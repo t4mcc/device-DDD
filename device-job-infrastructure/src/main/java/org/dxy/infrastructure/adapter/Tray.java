@@ -1,0 +1,26 @@
+package org.dxy.infrastructure.adapter;
+
+import org.dxy.domain.port.SchedulableResource;
+import org.dxy.domain.constant.Capability;
+import org.dxy.domain.constant.ResourceStatus;
+
+import java.util.Set;
+
+/**
+ * @ description:
+ * @ author: dxy
+ * @ createTime: 2026/1/18 17:54
+ */
+public class Tray implements SchedulableResource {
+    private final Long id;
+    private ResourceStatus status = ResourceStatus.IDLE;
+
+    public Tray(Long id) {
+        this.id = id;
+    }
+
+    @Override public Long getId() { return id; }
+    @Override public Set<Capability> getCapabilities() { return Set.of(Capability.MOVE_TRAY); }
+    @Override public ResourceStatus getStatus() { return status; }
+    @Override public void setStatus(ResourceStatus status) { this.status = status; }
+}

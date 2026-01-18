@@ -1,0 +1,27 @@
+package org.dxy.infrastructure.adapter;
+
+import org.dxy.domain.constant.Capability;
+import org.dxy.domain.constant.ResourceStatus;
+import org.dxy.domain.port.SchedulableResource;
+
+import java.util.Set;
+
+/**
+ * @ description:
+ * @ author: dxy
+ * @ createTime: 2026/1/18 17:55
+ */
+public class Flipper implements SchedulableResource {
+    private final Long id;
+    private ResourceStatus status = ResourceStatus.IDLE;
+
+    public Flipper(Long id) {
+        this.id = id;
+    }
+
+    @Override public Long getId() { return id; }
+    @Override public Set<Capability> getCapabilities() { return Set.of(Capability.FLIP_DISC); }
+    @Override public ResourceStatus getStatus() { return status; }
+    @Override public void setStatus(ResourceStatus status) { this.status = status; }
+}
+
