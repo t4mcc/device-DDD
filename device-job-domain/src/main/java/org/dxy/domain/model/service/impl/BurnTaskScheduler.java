@@ -6,7 +6,6 @@ import org.dxy.domain.model.aggregate.Resource;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.service.TaskScheduler;
 import org.dxy.domain.model.vo.ResourceRequirement;
-import org.dxy.domain.port.BurnTaskRepository;
 import org.dxy.domain.port.ResourceRepository;
 import org.springframework.stereotype.Service;
 

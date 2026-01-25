@@ -1,0 +1,16 @@
+package org.dxy.domain.command.task;
+
+import lombok.Builder;
+
+/**
+ * @description 创建任务命令 - 任务实体被创建，进入系统，但尚未参与调度
+ * @date: 2026/1/25 11:27
+ * @author dxy
+ */
+@Builder
+public record CreateTaskCommand(
+        String taskName,
+        String taskDescription,
+        String taskType
+) {
+}

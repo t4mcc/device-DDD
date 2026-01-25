@@ -9,7 +9,7 @@ import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 
 /**
- * @ description:
+ * @ description: 资源聚合
  * @ author: dxy
  * @ createTime: 2026/1/24 23:37
  */

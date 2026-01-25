@@ -10,6 +10,7 @@
         <module name="device-job-trigger" />
         <module name="device-job-app" />
         <module name="device-job-infrastructure" />
+        <module name="device-job-api" />
         <module name="device-job-application" />
       </profile>
     </annotationProcessing>
@@ -17,6 +18,7 @@
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
       <module name="device-job" options="-parameters" />
+      <module name="device-job-api" options="-parameters" />
       <module name="device-job-app" options="-parameters" />
       <module name="device-job-application" options="-parameters" />
       <module name="device-job-domain" options="-parameters" />
