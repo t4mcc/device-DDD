@@ -1,15 +1,15 @@
 package org.dxy.domain.command.resource;
 
 import lombok.Builder;
+import org.dxy.domain.model.vo.ResourceId;
 
 /**
- * @ description: 释放资源
- * @ author: dxy
- * @ createTime: 2026/1/25 11:22
+ * @description 释放资源命令 - 释放被占用的资源
+ * @date: 2026/1/25 11:22
+ * @author dxy
  */
 @Builder
 public record ReleaseResourceCommand(
-        Long resourceId
+        ResourceId resourceId
 ) {
-
 }

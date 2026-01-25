@@ -15,18 +15,21 @@
     <dependencies>
         <dependency>
             <groupId>org.dxy</groupId>
-            <artifactId>device-job-domain</artifactId>
+            <artifactId>device-job-api</artifactId>
         </dependency>
 
         <dependency>
             <groupId>org.dxy</groupId>
-            <artifactId>device-job-api</artifactId>
+            <artifactId>device-job-domain</artifactId>
         </dependency>
+
+
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
+
     </dependencies>
 
 

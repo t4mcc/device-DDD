@@ -1,6 +1,8 @@
 package org.dxy.domain.model.aggregate;
 
 import lombok.Data;
+import lombok.Getter;
+import org.dxy.domain.command.task.*;
 import org.dxy.domain.constant.TaskStatus;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.*;
@@ -16,7 +18,7 @@ import java.util.List;
  * @ author: dxy
  * @ createTime: 2026/1/24 23:37
  */
-@Data
+@Getter
 public class Task {
     private TaskId id;
     private String taskName;
@@ -37,18 +39,18 @@ public class Task {
     /**
      * 创建任务
      */
-    public static Task create(String taskName, String taskDescription, String taskType) {
+    public static Task create(CreateTaskCommand command) {
         Task task = new Task();
-        task.taskName = taskName;
-        task.taskDescription = taskDescription;
-        task.taskType = taskType;
+        task.taskName = command.taskName();
+        task.taskDescription = command.taskDescription();
+        task.taskType = command.taskType();
         task.status = TaskStatus.CREATED;
         
         // 发布任务创建事件
         task.addDomainEvent(TaskCreatedEvent.builder()
                 .taskId(task.id)
-                .taskName(taskName)
-                .taskType(taskType)
+                .taskName(command.taskName())
+                .taskType(command.taskType())
                 .build());
         
         return task;
@@ -57,7 +59,7 @@ public class Task {
     /**
      * 调度任务 - 进入调度队列
      */
-    public void schedule(Integer priority) {
+    public void schedule(ScheduleTaskCommand command) {
         if (status != TaskStatus.CREATED && status != TaskStatus.WAITING) {
             throw new IllegalStateException("只有 CREATED 或 WAITING 状态的任务才能被调度，当前状态：" + status);
         }
@@ -66,30 +68,30 @@ public class Task {
         // 发布任务调度事件
         addDomainEvent(TaskScheduledEvent.builder()
                 .taskId(this.id)
-                .priority(priority)
+                .priority(command.priority())
                 .build());
     }
     
     /**
      * 分配资源给任务
      */
-    public void assignResource(ResourceId resourceId) {
+    public void assignResource(AssignTaskCommand command) {
         if (status != TaskStatus.READY) {
             throw new IllegalStateException("只有 READY 状态的任务才能分配资源，当前状态：" + status);
         }
-        this.assignedResourceId = resourceId;
+        this.assignedResourceId = command.resourceId();
         
         // 发布任务分配事件
         addDomainEvent(TaskAssignedEvent.builder()
                 .taskId(this.id)
-                .resourceId(resourceId)
+                .resourceId(command.resourceId())
                 .build());
     }
 
     /**
      * 开始执行任务（由调度器调用）
      */
-    public void start() {
+    public void start(StartTaskCommand command) {
         if (status != TaskStatus.READY || assignedResourceId == null) {
             throw new IllegalStateException("任务状态不是 READY 或未分配资源，不能开始执行，当前状态：" + status);
         }
@@ -104,43 +106,43 @@ public class Task {
     /**
      * 标记任务完成
      */
-    public void complete(String result) {
+    public void complete(FinishTaskCommand command) {
         if (status != TaskStatus.RUNNING) {
             throw new IllegalStateException("只有 RUNNING 状态的任务才能完成，当前状态：" + status);
         }
         this.status = TaskStatus.COMPLETED;
-        this.result = result;
+        this.result = command.result();
         
         // 发布任务完成事件
         addDomainEvent(TaskFinishedEvent.builder()
                 .taskId(this.id)
-                .result(result)
+                .result(command.result())
                 .build());
     }
 
     /**
      * 标记任务失败
      */
-    public void fail(String errorMessage, String errorCode) {
+    public void fail(FailTaskCommand command) {
         if (status != TaskStatus.RUNNING) {
             throw new IllegalStateException("只有 RUNNING 状态的任务才能失败，当前状态：" + status);
         }
         this.status = TaskStatus.FAILED;
-        this.errorMessage = errorMessage;
-        this.errorCode = errorCode;
+        this.errorMessage = command.errorMessage();
+        this.errorCode = command.errorCode();
         
         // 发布任务失败事件
         addDomainEvent(TaskFailedEvent.builder()
                 .taskId(this.id)
-                .errorMessage(errorMessage)
-                .errorCode(errorCode)
+                .errorMessage(command.errorMessage())
+                .errorCode(command.errorCode())
                 .build());
     }
     
     /**
      * 请求重试失败的任务
      */
-    public void requestRetry(String retryReason, Integer maxRetryCount) {
+    public void requestRetry(RequestTaskRetryCommand command) {
         if (status != TaskStatus.FAILED) {
             throw new IllegalStateException("只有 FAILED 状态的任务才能请求重试，当前状态：" + status);
         }
@@ -148,14 +150,14 @@ public class Task {
             throw new IllegalStateException("任务重试次数已达上限：" + this.maxRetryCount);
         }
         
-        this.maxRetryCount = maxRetryCount != null ? maxRetryCount : this.maxRetryCount;
+        this.maxRetryCount = command.maxRetryCount() != null ? command.maxRetryCount() : this.maxRetryCount;
         this.retryCount++;
         this.status = TaskStatus.READY; // 重新进入可调度状态
         
         // 发布任务重试请求事件
         addDomainEvent(TaskRetryRequestedEvent.builder()
                 .taskId(this.id)
-                .retryReason(retryReason)
+                .retryReason(command.retryReason())
                 .maxRetryCount(this.maxRetryCount)
                 .build());
     }
@@ -173,7 +175,7 @@ public class Task {
     /**
      * 取消任务
      */
-    public void cancel(String cancelReason) {
+    public void cancel(CancelTaskCommand command) {
         if (status == TaskStatus.COMPLETED) {
             throw new IllegalStateException("已完成任务不能取消");
         }
@@ -186,7 +188,7 @@ public class Task {
         // 发布任务取消事件
         addDomainEvent(TaskCancelledEvent.builder()
                 .taskId(this.id)
-                .cancelReason(cancelReason)
+                .cancelReason(command.cancelReason())
                 .build());
     }
     

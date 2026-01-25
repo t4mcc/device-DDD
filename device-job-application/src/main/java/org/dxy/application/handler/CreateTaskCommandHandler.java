@@ -1,11 +1,19 @@
 package org.dxy.application.handler;
 
+import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.task.CreateTaskCommand;
+import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.port.EventRepository;
 import org.dxy.domain.port.TaskRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @ description:
@@ -16,11 +24,35 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CreateTaskCommandHandler implements CommandHandler<CreateTaskCommand> {
     private final TaskRepository taskRepository;
+    private final EventBus eventBus;
+    private final EventRepository eventRepository;
+
     @Transactional
     @Override
     public void handle(CreateTaskCommand command) {
         Task task = Task.create(command);
+        // 保存聚合
         taskRepository.save(task);
+        // 提取事件
+        List<DomainEvent> events = task.getDomainEvents();
+        // 5. 创建事件副本用于发布
+        List<DomainEvent> eventsCopy = new ArrayList<>(events);
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                // 使用事务提交前保存的事件副本
+                eventsCopy.forEach(eventBus::post);
+
+                // 保存事件
+                eventRepository.save(eventsCopy);
+
+                // 7. 清理事件
+                task.clearDomainEvents();
+            }
+        });
+
+
 
     }
 }

@@ -64,7 +64,7 @@
             <!-- 工程模块 -->
 
             <dependency>
-                <groupId>org.dxy</groupId>
+                <groupId>org.dxy.app</groupId>
                 <artifactId>device-job-app</artifactId>
                 <version>1.0-SNAPSHOT</version>
             </dependency>

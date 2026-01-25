@@ -1,15 +1,15 @@
 package org.dxy.domain.command.resource;
 
 import lombok.Builder;
+import org.dxy.domain.model.vo.ResourceId;
 
 /**
- * @description  资源从故障恢复
+ * @description 资源恢复命令 - 资源从故障状态恢复
  * @date: 2026/1/25 11:27
- * @auther dxy
+ * @author dxy
  */
-
 @Builder
 public record RecoverResourceCommand(
-        Long resourceId
+        ResourceId resourceId
 ) {
 }

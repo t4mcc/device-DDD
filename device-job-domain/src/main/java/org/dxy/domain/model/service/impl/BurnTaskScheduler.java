@@ -7,6 +7,7 @@ import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.service.TaskScheduler;
 import org.dxy.domain.model.vo.ResourceRequirement;
 import org.dxy.domain.port.ResourceRepository;
+import org.dxy.domain.port.TaskRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -23,7 +24,7 @@ import static org.dxy.domain.constant.ResourceType.*;
 public class BurnTaskScheduler implements TaskScheduler {
 
     private final ResourceRepository resourceRepository;
-    private final BurnTaskRepository taskRepository;
+    private final TaskRepository taskRepository;
 
 
     public boolean canSchedule(Task task) {
@@ -46,15 +47,15 @@ public class BurnTaskScheduler implements TaskScheduler {
         Resource drive = resourceRepository.findOneIdle(DRIVE);
         Resource robot = resourceRepository.findOneIdle(ROBOT);
 
-        // 2. 占用
-        disc.occupy(task.getId());
-        drive.occupy(task.getId());
-        robot.occupy(task.getId());
+//        // 2. 占用
+//        disc.occupy(task.getId());
+//        drive.occupy(task.getId());
+//        robot.occupy(task.getId());
 
         // 3. 保存
         resourceRepository.saveAll(List.of(disc, drive, robot));
 
         // 4. 推进任务状态
-        task.start();
+//        task.start();
     }
 }
