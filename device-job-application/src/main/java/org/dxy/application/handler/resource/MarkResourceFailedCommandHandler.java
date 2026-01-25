@@ -1,7 +1,8 @@
-package org.dxy.application.handler;
+package org.dxy.application.handler.resource;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
+import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.resource.MarkResourceFailedCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Resource;

@@ -1,8 +1,9 @@
-package org.dxy.application.handler;
+package org.dxy.application.handler.task;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.command.task.FinishTaskCommand;
+import org.dxy.application.handler.CommandHandler;
+import org.dxy.domain.command.task.FailTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.port.EventRepository;
@@ -16,22 +17,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * @description 完成任务命令处理器
+ * @description 任务失败命令处理器
  * @author dxy
  * @createTime 2026/1/25 22:29
  */
 @Service
 @RequiredArgsConstructor
-public class FinishTaskCommandHandler implements CommandHandler<FinishTaskCommand> {
+public class FailTaskCommandHandler implements CommandHandler<FailTaskCommand> {
     private final TaskRepository taskRepository;
     private final EventBus eventBus;
     private final EventRepository eventRepository;
 
     @Transactional
     @Override
-    public void handle(FinishTaskCommand command) {
+    public void handle(FailTaskCommand command) {
         Task task = taskRepository.findById(command.taskId());
-        task.complete(command);
+        task.fail(command);
         taskRepository.save(task);
         
         List<DomainEvent> events = task.pullDomainEvents();

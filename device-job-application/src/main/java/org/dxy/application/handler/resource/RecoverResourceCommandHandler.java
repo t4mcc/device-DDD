@@ -1,12 +1,13 @@
-package org.dxy.application.handler;
+package org.dxy.application.handler.resource;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.command.task.RequestTaskRetryCommand;
+import org.dxy.application.handler.CommandHandler;
+import org.dxy.domain.command.resource.RecoverResourceCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.Resource;
 import org.dxy.domain.port.EventRepository;
-import org.dxy.domain.port.TaskRepository;
+import org.dxy.domain.port.ResourceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -16,25 +17,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * @description 请求任务重试命令处理器
+ * @description 恢复资源命令处理器
  * @author dxy
  * @createTime 2026/1/25 22:29
  */
 @Service
 @RequiredArgsConstructor
-public class RequestTaskRetryCommandHandler implements CommandHandler<RequestTaskRetryCommand> {
-    private final TaskRepository taskRepository;
+public class RecoverResourceCommandHandler implements CommandHandler<RecoverResourceCommand> {
+    private final ResourceRepository resourceRepository;
     private final EventBus eventBus;
     private final EventRepository eventRepository;
 
     @Transactional
     @Override
-    public void handle(RequestTaskRetryCommand command) {
-        Task task = taskRepository.findById(command.taskId());
-        task.requestRetry(command);
-        taskRepository.save(task);
+    public void handle(RecoverResourceCommand command) {
+        Resource resource = resourceRepository.findById(command.resourceId());
+        resource.recover(command);
+        resourceRepository.save(resource);
         
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = resource.pullDomainEvents();
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

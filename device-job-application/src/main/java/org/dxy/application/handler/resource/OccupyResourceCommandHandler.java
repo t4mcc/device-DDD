@@ -1,12 +1,13 @@
-package org.dxy.application.handler;
+package org.dxy.application.handler.resource;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.command.task.StartTaskCommand;
+import org.dxy.application.handler.CommandHandler;
+import org.dxy.domain.command.resource.OccupyResourceCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.Resource;
 import org.dxy.domain.port.EventRepository;
-import org.dxy.domain.port.TaskRepository;
+import org.dxy.domain.port.ResourceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -16,25 +17,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * @description 启动任务命令处理器
+ * @description 占用资源命令处理器
  * @author dxy
  * @createTime 2026/1/25 22:29
  */
 @Service
 @RequiredArgsConstructor
-public class StartTaskCommandHandler implements CommandHandler<StartTaskCommand> {
-    private final TaskRepository taskRepository;
+public class OccupyResourceCommandHandler implements CommandHandler<OccupyResourceCommand> {
+    private final ResourceRepository resourceRepository;
     private final EventBus eventBus;
     private final EventRepository eventRepository;
 
     @Transactional
     @Override
-    public void handle(StartTaskCommand command) {
-        Task task = taskRepository.findById(command.taskId());
-        task.start(command);
-        taskRepository.save(task);
+    public void handle(OccupyResourceCommand command) {
+        Resource resource = resourceRepository.findById(command.resourceId());
+        resource.occupy(command);
+        resourceRepository.save(resource);
         
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = resource.pullDomainEvents();
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
