@@ -1,8 +1,8 @@
 package org.dxy.domain.constant;
 
 public enum ResourceStatus {
-    ONLINE,
-    OFFLINE,
+    FAILED,
+    OCCUPIED,
     IDLE,
     BUSY,
     FAULT

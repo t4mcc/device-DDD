@@ -9,6 +9,9 @@
         <option value="$PROJECT_DIR$/device-job-application/pom.xml" />
         <option value="$PROJECT_DIR$/device-job-bootstrap/pom.xml" />
         <option value="$PROJECT_DIR$/device-job-interface/pom.xml" />
+        <option value="$PROJECT_DIR$/device-job-app/pom.xml" />
+        <option value="$PROJECT_DIR$/device-job-trigger/pom.xml" />
+        <option value="$PROJECT_DIR$/pom.xml" />
       </list>
     </option>
   </component>
