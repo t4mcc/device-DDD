@@ -1,0 +1,48 @@
+package org.dxy.application.handler;
+
+import com.google.common.eventbus.EventBus;
+import lombok.RequiredArgsConstructor;
+import org.dxy.domain.command.task.CancelTaskCommand;
+import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.port.EventRepository;
+import org.dxy.domain.port.TaskRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * @description 取消任务命令处理器
+ * @author dxy
+ * @createTime 2026/1/25 22:29
+ */
+@Service
+@RequiredArgsConstructor
+public class CancelTaskCommandHandler implements CommandHandler<CancelTaskCommand> {
+    private final TaskRepository taskRepository;
+    private final EventBus eventBus;
+    private final EventRepository eventRepository;
+
+    @Transactional
+    @Override
+    public void handle(CancelTaskCommand command) {
+        Task task = taskRepository.findById(command.taskId());
+        task.cancel(command);
+        taskRepository.save(task);
+        
+        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> eventsCopy = new ArrayList<>(events);
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                eventsCopy.forEach(eventBus::post);
+                eventRepository.save(eventsCopy);
+            }
+        });
+    }
+}

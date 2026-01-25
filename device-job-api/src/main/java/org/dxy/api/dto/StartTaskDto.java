@@ -1,0 +1,13 @@
+package org.dxy.api.dto;
+
+import lombok.Data;
+
+/**
+ * @description 启动任务DTO
+ * @author dxy
+ * @createTime 2026/1/25 22:36
+ */
+@Data
+public class StartTaskDto {
+    private Long taskId;
+}

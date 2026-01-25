@@ -10,4 +10,8 @@ public class TaskId extends Identifier<Long>{
     protected TaskId(Long value) {
         super(value);
     }
+    
+    public static TaskId of(Long value) {
+        return new TaskId(value);
+    }
 }

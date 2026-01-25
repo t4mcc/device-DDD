@@ -1,6 +1,7 @@
 package org.dxy.domain.port;
 
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.vo.TaskId;
 
 /**
  * @ description:
@@ -10,4 +11,6 @@ import org.dxy.domain.model.aggregate.Task;
 public interface TaskRepository {
 
     void save(Task task);
+
+    Task findById(TaskId taskId);
 }

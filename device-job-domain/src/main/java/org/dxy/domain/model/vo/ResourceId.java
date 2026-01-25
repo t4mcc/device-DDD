@@ -10,4 +10,8 @@ public class ResourceId extends Identifier<Long> {
     protected ResourceId(Long value) {
         super(value);
     }
+    
+    public static ResourceId of(Long value) {
+        return new ResourceId(value);
+    }
 }

@@ -1,0 +1,53 @@
+package org.dxy.application.service;
+
+import lombok.RequiredArgsConstructor;
+import org.dxy.api.dto.*;
+import org.dxy.application.handler.*;
+import org.dxy.domain.command.resource.*;
+import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.TaskId;
+import org.springframework.stereotype.Service;
+
+/**
+ * @description 资源应用服务
+ * @author dxy
+ * @createTime 2026/1/25 22:40
+ */
+@Service
+@RequiredArgsConstructor
+public class ResourceApplicationService {
+    private final OccupyResourceCommandHandler occupyResourceHandler;
+    private final ReleaseResourceCommandHandler releaseResourceHandler;
+    private final MarkResourceFailedCommandHandler markResourceFailedHandler;
+    private final RecoverResourceCommandHandler recoverResourceHandler;
+
+    public void occupyResource(OccupyResourceDto dto) {
+        OccupyResourceCommand cmd = OccupyResourceCommand.builder()
+                .resourceId(ResourceId.of(dto.getResourceId()))
+                .taskId(TaskId.of(dto.getTaskId()))
+                .build();
+        occupyResourceHandler.handle(cmd);
+    }
+
+    public void releaseResource(ReleaseResourceDto dto) {
+        ReleaseResourceCommand cmd = ReleaseResourceCommand.builder()
+                .resourceId(ResourceId.of(dto.getResourceId()))
+                .build();
+        releaseResourceHandler.handle(cmd);
+    }
+
+    public void markResourceFailed(MarkResourceFailedDto dto) {
+        MarkResourceFailedCommand cmd = MarkResourceFailedCommand.builder()
+                .resourceId(ResourceId.of(dto.getResourceId()))
+                .failureReason(dto.getFailureReason())
+                .build();
+        markResourceFailedHandler.handle(cmd);
+    }
+
+    public void recoverResource(RecoverResourceDto dto) {
+        RecoverResourceCommand cmd = RecoverResourceCommand.builder()
+                .resourceId(ResourceId.of(dto.getResourceId()))
+                .build();
+        recoverResourceHandler.handle(cmd);
+    }
+}

@@ -16,9 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/1/25 22:29
+ * @description 创建任务命令处理器
+ * @author dxy
+ * @createTime 2026/1/25 22:29
  */
 @Service
 @RequiredArgsConstructor
@@ -34,8 +34,8 @@ public class CreateTaskCommandHandler implements CommandHandler<CreateTaskComman
         // 保存聚合
         taskRepository.save(task);
         // 提取事件
-        List<DomainEvent> events = task.getDomainEvents();
-        // 5. 创建事件副本用于发布
+        List<DomainEvent> events = task.pullDomainEvents();
+        // 创建事件副本用于发布
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -43,16 +43,9 @@ public class CreateTaskCommandHandler implements CommandHandler<CreateTaskComman
             public void afterCommit() {
                 // 使用事务提交前保存的事件副本
                 eventsCopy.forEach(eventBus::post);
-
                 // 保存事件
                 eventRepository.save(eventsCopy);
-
-                // 7. 清理事件
-                task.clearDomainEvents();
             }
         });
-
-
-
     }
 }
