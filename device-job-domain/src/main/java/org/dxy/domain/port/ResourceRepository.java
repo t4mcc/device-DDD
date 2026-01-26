@@ -11,11 +11,13 @@ public interface ResourceRepository {
 
     List<Resource> findIdle(ResourceType type, int limit);
 
-    void save(Resource resource);
+    boolean save(Resource resource);
 
-    void saveAll(List<Resource> resources);
+    boolean saveAll(List<Resource> resources);
 
     Resource findOneIdle(ResourceType resourceType);
 
     Resource findById(ResourceId resourceId);
+
+    boolean delete(Resource resource);
 }

@@ -2,7 +2,6 @@ package org.dxy.infrastructure;
 
 import org.dxy.domain.constant.Capability;
 import org.dxy.domain.constant.ResourceStatus;
-import org.dxy.domain.port.SchedulableResource;
 
 import java.util.Map;
 import java.util.Optional;
