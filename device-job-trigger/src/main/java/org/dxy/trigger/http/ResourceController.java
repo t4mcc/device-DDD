@@ -1,12 +1,9 @@
-package org.dxy.trigger.controller;
+package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.api.dto.*;
 import org.dxy.application.service.ResourceApplicationService;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * @description 资源控制器

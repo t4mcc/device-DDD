@@ -37,23 +37,23 @@ public class RedisConfig {
         return template;
     }
 
-    @Bean
-    public ObjectMapper objectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        
-        // 注册Java时间模块
-        mapper.registerModule(new JavaTimeModule());
-        
-        // 设置可见性
-        mapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        
-        // 启用默认类型信息
-        mapper.activateDefaultTyping(
-            LaissezFaireSubTypeValidator.instance,
-            ObjectMapper.DefaultTyping.NON_FINAL,
-            JsonTypeInfo.As.PROPERTY
-        );
-        
-        return mapper;
-    }
+//    @Bean
+//    public ObjectMapper objectMapper() {
+//        ObjectMapper mapper = new ObjectMapper();
+//
+//        // 注册Java时间模块
+//        mapper.registerModule(new JavaTimeModule());
+//
+//        // 设置可见性
+//        mapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+//
+////        // 启用默认类型信息
+////        mapper.activateDefaultTyping(
+////            LaissezFaireSubTypeValidator.instance,
+////            ObjectMapper.DefaultTyping.NON_FINAL,
+////            JsonTypeInfo.As.PROPERTY
+////        );
+//
+//        return mapper;
+//    }
 }
