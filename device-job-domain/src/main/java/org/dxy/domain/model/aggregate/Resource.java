@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.resource.*;
 import org.dxy.domain.constant.ResourceStatus;
+import org.dxy.domain.constant.ResourceType;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.resource.*;
 import org.dxy.domain.model.vo.ResourceId;
@@ -20,12 +21,45 @@ import java.util.List;
 @Getter
 public class Resource {
     private ResourceId id;
+    private ResourceType resourceType;
     private ResourceStatus status;
     private TaskId currentTaskId;
     
     // 领域事件列表
     private List<DomainEvent> domainEvents = new ArrayList<>();
 
+    /**
+     * 注册资源
+     */
+    public static Resource register(RegisterResourceCommand command) {
+        Resource resource = new Resource();
+        resource.id = command.resourceId();
+        resource.resourceType = command.resourceType();
+        resource.status = ResourceStatus.IDLE; // 新注册的资源默认为空闲状态
+        
+        // 发布资源注册事件
+        resource.addDomainEvent(ResourceRegisteredEvent.builder()
+                .resourceId(command.resourceId())
+                .resourceType(command.resourceType())
+                .build());
+        
+        return resource;
+    }
+    
+    /**
+     * 移除资源
+     */
+    public void remove(RemoveResourceCommand command) {
+        if (status == ResourceStatus.OCCUPIED) {
+            throw new IllegalStateException("资源移除失败：当前资源正在被使用，无法移除");
+        }
+        
+        // 发布资源移除事件
+        addDomainEvent(ResourceRemovedEvent.builder()
+                .resourceId(this.id)
+                .build());
+    }
+    
     /**
      * 占用资源
      */

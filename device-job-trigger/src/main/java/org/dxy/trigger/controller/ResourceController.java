@@ -20,6 +20,26 @@ public class ResourceController {
 
     private final ResourceApplicationService resourceApplicationService;
 
+    @PostMapping("/register")
+    public R<Void> registerResource(@RequestBody RegisterResourceDto dto) {
+        try {
+            resourceApplicationService.registerResource(dto);
+            return R.ok("资源注册成功");
+        } catch (Exception e) {
+            return R.fail("资源注册失败: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/remove")
+    public R<Void> removeResource(@RequestBody RemoveResourceDto dto) {
+        try {
+            resourceApplicationService.removeResource(dto);
+            return R.ok("资源移除成功");
+        } catch (Exception e) {
+            return R.fail("资源移除失败: " + e.getMessage());
+        }
+    }
+
     @PostMapping("/occupy")
     public R<Void> occupyResource(@RequestBody OccupyResourceDto dto) {
         try {

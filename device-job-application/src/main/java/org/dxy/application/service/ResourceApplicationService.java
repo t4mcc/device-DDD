@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.api.dto.*;
 import org.dxy.application.handler.resource.*;
 import org.dxy.domain.command.resource.*;
+import org.dxy.domain.constant.ResourceType;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 import org.springframework.stereotype.Service;
@@ -16,10 +17,27 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ResourceApplicationService {
+    private final RegisterResourceCommandHandler registerResourceHandler;
+    private final RemoveResourceCommandHandler removeResourceHandler;
     private final OccupyResourceCommandHandler occupyResourceHandler;
     private final ReleaseResourceCommandHandler releaseResourceHandler;
     private final MarkResourceFailedCommandHandler markResourceFailedHandler;
     private final RecoverResourceCommandHandler recoverResourceHandler;
+
+    public void registerResource(RegisterResourceDto dto) {
+        RegisterResourceCommand cmd = RegisterResourceCommand.builder()
+                .resourceId(ResourceId.of(dto.getResourceId()))
+                .resourceType(ResourceType.valueOf(dto.getResourceType()))
+                .build();
+        registerResourceHandler.handle(cmd);
+    }
+
+    public void removeResource(RemoveResourceDto dto) {
+        RemoveResourceCommand cmd = RemoveResourceCommand.builder()
+                .resourceId(ResourceId.of(dto.getResourceId()))
+                .build();
+        removeResourceHandler.handle(cmd);
+    }
 
     public void occupyResource(OccupyResourceDto dto) {
         OccupyResourceCommand cmd = OccupyResourceCommand.builder()
