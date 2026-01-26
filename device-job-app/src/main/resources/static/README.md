@@ -5,7 +5,7 @@
 1. **启动应用程序**
    - 确保Redis服务器正在运行 (默认: localhost:6379)
    - 启动Spring Boot应用程序
-   - 访问: http://localhost:8080
+   - 访问: http://localhost:8081
 
 2. **测试流程建议**
 
