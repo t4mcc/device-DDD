@@ -1,5 +1,8 @@
 package org.dxy.domain.model.vo;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * @ description:
  * @ author: dxy
@@ -7,7 +10,8 @@ package org.dxy.domain.model.vo;
  */
 public class TaskId extends Identifier<Long>{
 
-    protected TaskId(Long value) {
+    @JsonCreator
+    public TaskId(@JsonProperty("value") Long value) {
         super(value);
     }
     

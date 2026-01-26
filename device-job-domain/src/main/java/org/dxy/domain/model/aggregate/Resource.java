@@ -1,5 +1,6 @@
 package org.dxy.domain.model.aggregate;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.resource.*;
@@ -26,6 +27,7 @@ public class Resource {
     private TaskId currentTaskId;
     
     // 领域事件列表
+    @JsonIgnore
     private List<DomainEvent> domainEvents = new ArrayList<>();
 
     /**

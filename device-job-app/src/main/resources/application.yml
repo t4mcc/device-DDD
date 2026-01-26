@@ -1,0 +1,13 @@
+server:
+  port: 8081
+
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+logging:
+  level:
+    org.dxy.infrastructure: DEBUG
+    org.springframework.data.redis.connection.lettuce: DEBUG  # Lettuce 连接池相关日志，建议细化到 connection.lettuce 层

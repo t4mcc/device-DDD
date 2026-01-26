@@ -1,5 +1,6 @@
 package org.dxy.domain.model.aggregate;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import lombok.Getter;
 import org.dxy.domain.command.task.*;
@@ -18,7 +19,7 @@ import java.util.List;
  * @ author: dxy
  * @ createTime: 2026/1/24 23:37
  */
-@Getter
+@Data
 public class Task {
     private TaskId id;
     private String taskName;
@@ -33,6 +34,7 @@ public class Task {
     private Integer maxRetryCount = 3;
     
     // 领域事件列表
+    @JsonIgnore
     private List<DomainEvent> domainEvents = new ArrayList<>();
 
     

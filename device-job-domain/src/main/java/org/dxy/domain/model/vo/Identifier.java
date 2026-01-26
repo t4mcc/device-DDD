@@ -1,8 +1,9 @@
 package org.dxy.domain.model.vo;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 import java.io.Serializable;
 import java.util.Objects;
-import java.util.UUID;
 
 public abstract class Identifier<T> implements Serializable {
 
@@ -13,6 +14,11 @@ public abstract class Identifier<T> implements Serializable {
             throw new IllegalArgumentException("id value cannot be null");
         }
         this.value = value;
+    }
+
+    @JsonValue
+    public T getValue() {
+        return value;
     }
 
     public T value() {
