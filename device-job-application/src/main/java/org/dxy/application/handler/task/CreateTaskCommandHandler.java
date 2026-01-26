@@ -46,6 +46,8 @@ public class CreateTaskCommandHandler implements CommandHandler<CreateTaskComman
                 eventsCopy.forEach(eventBus::post);
                 // 保存事件
                 eventRepository.save(eventsCopy);
+                // 清理事件
+                task.clearDomainEvents();
             }
         });
     }
