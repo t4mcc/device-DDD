@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备任务管理系统 - 测试页面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+        }
+        
+        .section {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .section h2 {
+            color: #495057;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin: 5px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,123,255,0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+        }
+        
+        .btn-info {
+            background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+        }
+        
+        .status-section {
+            grid-column: 1 / -1;
+            margin-top: 20px;
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .status-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            border-left: 4px solid #007bff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .status-card h3 {
+            color: #495057;
+            margin-bottom: 15px;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid #f1f3f4;
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .badge {
+            background: #007bff;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .container {
+                margin: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏭 设备任务管理系统</h1>
+            <p>Task & Resource Management System</p>
+        </div>
+        
+        <div class="main-content">
+            <!-- 资源管理 -->
+            <div class="section">
+                <h2>🔧 资源管理</h2>
+                
+                <div class="form-group">
+                    <label>资源ID:</label>
+                    <input type="number" id="resourceId" placeholder="输入资源ID">
+                </div>
+                
+                <div class="form-group">
+                    <label>资源类型:</label>
+                    <select id="resourceType">
+                        <option value="DISC">光盘 (DISC)</option>
+                        <option value="DRIVE">光驱 (DRIVE)</option>
+                        <option value="ROBOT">机械手 (ROBOT)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>故障原因:</label>
+                    <input type="text" id="failureReason" placeholder="输入故障原因">
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-success" onclick="registerResource()">注册资源</button>
+                    <button class="btn btn-warning" onclick="markResourceFailed()">标记故障</button>
+                    <button class="btn btn-info" onclick="recoverResource()">恢复资源</button>
+                    <button class="btn btn-danger" onclick="removeResource()">移除资源</button>
+                </div>
+                
+                <div id="resourceMessage"></div>
+            </div>
+            
+            <!-- 任务管理 -->
+            <div class="section">
+                <h2>📋 任务管理</h2>
+                
+                <div class="form-group">
+                    <label>任务ID:</label>
+                    <input type="number" id="taskId" placeholder="输入任务ID">
+                </div>
+                
+                <div class="form-group">
+                    <label>任务名称:</label>
+                    <input type="text" id="taskName" placeholder="输入任务名称">
+                </div>
+                
+                <div class="form-group">
+                    <label>任务描述:</label>
+                    <textarea id="taskDescription" rows="3" placeholder="输入任务描述"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>任务类型:</label>
+                    <input type="text" id="taskType" placeholder="输入任务类型">
+                </div>
+                
+                <div class="form-group">
+                    <label>优先级:</label>
+                    <input type="number" id="priority" placeholder="输入优先级 (1-10)" min="1" max="10">
+                </div>
+                
+                <div class="form-group">
+                    <label>分配资源ID:</label>
+                    <input type="number" id="assignResourceId" placeholder="输入要分配的资源ID">
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-success" onclick="createTask()">创建任务</button>
+                    <button class="btn btn-info" onclick="scheduleTask()">调度任务</button>
+                    <button class="btn btn-warning" onclick="assignTask()">分配资源</button>
+                    <button class="btn" onclick="startTask()">启动任务</button>
+                    <button class="btn btn-success" onclick="finishTask()">完成任务</button>
+                    <button class="btn btn-danger" onclick="failTask()">标记失败</button>
+                    <button class="btn btn-warning" onclick="retryTask()">重试任务</button>
+                    <button class="btn btn-danger" onclick="cancelTask()">取消任务</button>
+                </div>
+                
+                <div id="taskMessage"></div>
+            </div>
+        </div>
+        
+        <!-- 系统状态 -->
+        <div class="section status-section">
+            <h2>📊 系统状态</h2>
+            <button class="btn btn-info" onclick="refreshStatus()">刷新状态</button>
+            <button class="btn btn-warning" onclick="clearAllData()">清空数据</button>
+            
+            <div class="status-grid">
+                <div class="status-card">
+                    <h3>📋 任务统计</h3>
+                    <div id="taskStats">
+                        <div class="status-item">
+                            <span>总任务数:</span>
+                            <span class="badge" id="totalTasks">0</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="status-card">
+                    <h3>🔧 资源统计</h3>
+                    <div id="resourceStats">
+                        <div class="status-item">
+                            <span>空闲光盘:</span>
+                            <span class="badge" id="idleDisc">0</span>
+                        </div>
+                        <div class="status-item">
+                            <span>空闲光驱:</span>
+                            <span class="badge" id="idleDrive">0</span>
+                        </div>
+                        <div class="status-item">
+                            <span>空闲机械手:</span>
+                            <span class="badge" id="idleRobot">0</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="status-card">
+                    <h3>📝 事件统计</h3>
+                    <div id="eventStats">
+                        <div class="status-item">
+                            <span>总事件数:</span>
+                            <span class="badge" id="totalEvents">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API 基础URL
+        const API_BASE = '';
+        
+        // 显示消息
+        function showMessage(elementId, message, isSuccess = true) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="message ${isSuccess ? 'success' : 'error'}">${message}</div>`;
+            setTimeout(() => {
+                element.innerHTML = '';
+            }, 3000);
+        }
+        
+        // 发送API请求
+        async function apiRequest(url, method = 'GET', data = null) {
+            try {
+                const options = {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                };
+                
+                if (data) {
+                    options.body = JSON.stringify(data);
+                }
+                
+                const response = await fetch(API_BASE + url, options);
+                const result = await response.json();
+                
+                return result;
+            } catch (error) {
+                console.error('API请求失败:', error);
+                return { ok: false, msg: '网络请求失败: ' + error.message };
+            }
+        }
+        
+        // 资源管理函数
+        async function registerResource() {
+            const resourceId = document.getElementById('resourceId').value;
+            const resourceType = document.getElementById('resourceType').value;
+            
+            if (!resourceId) {
+                showMessage('resourceMessage', '请输入资源ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/resource/register', 'POST', {
+                resourceId: parseInt(resourceId),
+                resourceType: resourceType
+            });
+            
+            showMessage('resourceMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function markResourceFailed() {
+            const resourceId = document.getElementById('resourceId').value;
+            const failureReason = document.getElementById('failureReason').value;
+            
+            if (!resourceId) {
+                showMessage('resourceMessage', '请输入资源ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/resource/fail', 'POST', {
+                resourceId: parseInt(resourceId),
+                failureReason: failureReason || '未知故障'
+            });
+            
+            showMessage('resourceMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function recoverResource() {
+            const resourceId = document.getElementById('resourceId').value;
+            
+            if (!resourceId) {
+                showMessage('resourceMessage', '请输入资源ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/resource/recover', 'POST', {
+                resourceId: parseInt(resourceId)
+            });
+            
+            showMessage('resourceMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function removeResource() {
+            const resourceId = document.getElementById('resourceId').value;
+            
+            if (!resourceId) {
+                showMessage('resourceMessage', '请输入资源ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/resource/remove', 'POST', {
+                resourceId: parseInt(resourceId)
+            });
+            
+            showMessage('resourceMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        // 任务管理函数
+        async function createTask() {
+            const taskName = document.getElementById('taskName').value;
+            const taskDescription = document.getElementById('taskDescription').value;
+            const taskType = document.getElementById('taskType').value;
+            
+            if (!taskName) {
+                showMessage('taskMessage', '请输入任务名称', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/create', 'POST', {
+                taskName: taskName,
+                taskDescription: taskDescription || '无描述',
+                taskType: taskType || 'DEFAULT'
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function scheduleTask() {
+            const taskId = document.getElementById('taskId').value;
+            const priority = document.getElementById('priority').value;
+            
+            if (!taskId) {
+                showMessage('taskMessage', '请输入任务ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/schedule', 'POST', {
+                taskId: parseInt(taskId),
+                priority: parseInt(priority) || 5
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function assignTask() {
+            const taskId = document.getElementById('taskId').value;
+            const resourceId = document.getElementById('assignResourceId').value;
+            
+            if (!taskId || !resourceId) {
+                showMessage('taskMessage', '请输入任务ID和资源ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/assign', 'POST', {
+                taskId: parseInt(taskId),
+                resourceId: parseInt(resourceId)
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function startTask() {
+            const taskId = document.getElementById('taskId').value;
+            
+            if (!taskId) {
+                showMessage('taskMessage', '请输入任务ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/start', 'POST', {
+                taskId: parseInt(taskId)
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function finishTask() {
+            const taskId = document.getElementById('taskId').value;
+            
+            if (!taskId) {
+                showMessage('taskMessage', '请输入任务ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/finish', 'POST', {
+                taskId: parseInt(taskId),
+                result: '任务执行成功'
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function failTask() {
+            const taskId = document.getElementById('taskId').value;
+            
+            if (!taskId) {
+                showMessage('taskMessage', '请输入任务ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/fail', 'POST', {
+                taskId: parseInt(taskId),
+                errorMessage: '任务执行失败',
+                errorCode: 'TASK_FAILED'
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function retryTask() {
+            const taskId = document.getElementById('taskId').value;
+            
+            if (!taskId) {
+                showMessage('taskMessage', '请输入任务ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/retry', 'POST', {
+                taskId: parseInt(taskId),
+                retryReason: '手动重试',
+                maxRetryCount: 3
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        async function cancelTask() {
+            const taskId = document.getElementById('taskId').value;
+            
+            if (!taskId) {
+                showMessage('taskMessage', '请输入任务ID', false);
+                return;
+            }
+            
+            const result = await apiRequest('/task/cancel', 'POST', {
+                taskId: parseInt(taskId),
+                cancelReason: '手动取消'
+            });
+            
+            showMessage('taskMessage', result.msg, result.ok);
+            if (result.ok) refreshStatus();
+        }
+        
+        // 系统状态函数
+        async function refreshStatus() {
+            const result = await apiRequest('/test/redis-status', 'GET');
+            
+            if (result.ok && result.data) {
+                const data = result.data;
+                
+                // 更新任务统计
+                document.getElementById('totalTasks').textContent = data.totalTasks || 0;
+                
+                // 更新任务状态统计
+                const taskStats = document.getElementById('taskStats');
+                let taskStatsHtml = `<div class="status-item"><span>总任务数:</span><span class="badge">${data.totalTasks || 0}</span></div>`;
+                
+                if (data.tasksByStatus) {
+                    Object.entries(data.tasksByStatus).forEach(([status, count]) => {
+                        taskStatsHtml += `<div class="status-item"><span>${status}:</span><span class="badge">${count}</span></div>`;
+                    });
+                }
+                taskStats.innerHTML = taskStatsHtml;
+                
+                // 更新资源统计
+                if (data.idleResourcesByType) {
+                    document.getElementById('idleDisc').textContent = data.idleResourcesByType.DISC || 0;
+                    document.getElementById('idleDrive').textContent = data.idleResourcesByType.DRIVE || 0;
+                    document.getElementById('idleRobot').textContent = data.idleResourcesByType.ROBOT || 0;
+                }
+                
+                // 更新事件统计
+                document.getElementById('totalEvents').textContent = data.totalEvents || 0;
+            }
+        }
+        
+        async function clearAllData() {
+            if (confirm('确定要清空所有测试数据吗？')) {
+                const result = await apiRequest('/test/clear-all', 'GET');
+                alert(result.msg);
+                if (result.ok) refreshStatus();
+            }
+        }
+        
+        // 页面加载时刷新状态
+        window.onload = function() {
+            refreshStatus();
+        };
+    </script>
+</body>
+</html>
