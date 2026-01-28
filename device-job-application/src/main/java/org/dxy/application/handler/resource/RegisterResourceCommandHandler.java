@@ -28,10 +28,12 @@ public class RegisterResourceCommandHandler implements CommandHandler<RegisterRe
     private final EventBus eventBus;
     private final EventRepository eventRepository;
 
-    @Transactional
+//    @Transactional
     @Override
     public void handle(RegisterResourceCommand command) {
+
         Resource resource = Resource.register(command);
+
         resourceRepository.save(resource);
         
         List<DomainEvent> events = resource.pullDomainEvents();
@@ -42,6 +44,7 @@ public class RegisterResourceCommandHandler implements CommandHandler<RegisterRe
             public void afterCommit() {
                 eventsCopy.forEach(eventBus::post);
                 eventRepository.save(eventsCopy);
+                resource.clearDomainEvents();
             }
         });
     }

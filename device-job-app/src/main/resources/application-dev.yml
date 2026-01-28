@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/device-job?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    type: com.zaxxer.hikari.HikariDataSource
+  data:
+    redis:
+      host: localhost
+      port: 6379
+#  autoconfigure:
+#    exclude:
+#      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+
+
+  flyway:
+    enabled: true               # 启用 Flyway
+    baseline-on-migrate: true   # 如果数据库不是空库，也允许执行 baseline
+    clean-disabled: true        # 禁止执行 flyway:clean，避免误删数据
+    locations: classpath:db/migration  # 默认扫描的 SQL 文件目录
+    table: flyway_schema_history # 存储版本记录的表
+    validateOnMigrate: false    # 不会进行 checksum 校验
+    out-of-order: true                                     # 跳过严格的顺序执行

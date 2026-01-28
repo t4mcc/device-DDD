@@ -8,6 +8,7 @@ import org.dxy.domain.constant.ResourceType;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * @description 资源应用服务
@@ -24,6 +25,7 @@ public class ResourceApplicationService {
     private final MarkResourceFailedCommandHandler markResourceFailedHandler;
     private final RecoverResourceCommandHandler recoverResourceHandler;
 
+    @Transactional
     public void registerResource(RegisterResourceDto dto) {
         RegisterResourceCommand cmd = RegisterResourceCommand.builder()
                 .resourceId(ResourceId.of(dto.getResourceId()))
