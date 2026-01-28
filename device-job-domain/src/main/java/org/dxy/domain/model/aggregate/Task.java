@@ -1,8 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import lombok.Data;
-import lombok.Getter;
+import lombok.*;
 import org.dxy.domain.command.task.*;
 import org.dxy.domain.constant.TaskStatus;
 import org.dxy.domain.event.DomainEvent;
@@ -20,6 +19,9 @@ import java.util.List;
  * @ createTime: 2026/1/24 23:37
  */
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Task {
     private TaskId id;
     private String taskName;

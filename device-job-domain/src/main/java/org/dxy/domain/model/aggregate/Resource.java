@@ -1,8 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
 import org.dxy.domain.command.resource.*;
 import org.dxy.domain.constant.ResourceStatus;
 import org.dxy.domain.constant.ResourceType;
@@ -19,10 +18,14 @@ import java.util.List;
  * @ author: dxy
  * @ createTime: 2026/1/24 23:37
  */
-@Getter
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Resource {
     private ResourceId id;
     private ResourceType resourceType;
+    private String resourceCode;
     private ResourceStatus status;
     private TaskId currentTaskId;
     

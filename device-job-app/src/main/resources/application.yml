@@ -4,8 +4,26 @@ server:
 spring:
   profiles:
     active: dev
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/device_job?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
+    username: root
+    password: 123456
+  
+  # MyBatis-Plus配置
+  mybatis-plus:
+    configuration:
+      map-underscore-to-camel-case: true
+      log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    global-config:
+      db-config:
+        logic-delete-field: deleted
+        logic-delete-value: 1
+        logic-not-delete-value: 0
+        id-type: assign_id
+    mapper-locations: classpath*:/mapper/**/*.xml
 
 logging:
   level:
     org.dxy.infrastructure: DEBUG
-    org.springframework.data.redis.connection.lettuce: DEBUG  # Lettuce 连接池相关日志，建议细化到 connection.lettuce 层
+    com.baomidou.mybatisplus: DEBUG
