@@ -8,6 +8,7 @@ import org.dxy.domain.constant.TaskStatus;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.port.TaskRepository;
+import org.dxy.infrastructure.persistent.service.ResourceService;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class TaskRepositoryImpl implements TaskRepository {
-    
+    private final ResourceService resourceService;
     private final RedisTemplate<String, String> redisTemplate;
     private final ObjectMapper objectMapper;
     
