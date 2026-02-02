@@ -1,4 +1,4 @@
-package org.dxy.api.dto;
+package org.dxy.api.dto.resource;
 
 import lombok.Data;
 

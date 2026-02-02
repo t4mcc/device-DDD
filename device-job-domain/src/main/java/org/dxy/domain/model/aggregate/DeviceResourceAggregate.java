@@ -7,6 +7,7 @@ import org.dxy.domain.constant.ResourceStatus;
 import org.dxy.domain.constant.ResourceType;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.resource.*;
+import org.dxy.domain.model.vo.DeviceId;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 
@@ -22,8 +23,9 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Resource {
+public class DeviceResourceAggregate {
     private ResourceId id;
+    private DeviceId deviceId;
     private ResourceType resourceType;
     private String resourceCode;
     private ResourceStatus status;
@@ -36,19 +38,19 @@ public class Resource {
     /**
      * 注册资源
      */
-    public static Resource register(RegisterResourceCommand command) {
-        Resource resource = new Resource();
-        resource.id = command.resourceId();
-        resource.resourceType = command.resourceType();
-        resource.status = ResourceStatus.IDLE; // 新注册的资源默认为空闲状态
+    public static DeviceResourceAggregate register(ResourceId resourceId,RegisterResourceCommand command) {
+        DeviceResourceAggregate deviceResourceAggregate = new DeviceResourceAggregate();
+        deviceResourceAggregate.id = resourceId;
+        deviceResourceAggregate.resourceType = command.resourceType();
+        deviceResourceAggregate.status = ResourceStatus.IDLE; // 新注册的资源默认为空闲状态
         
         // 发布资源注册事件
-        resource.addDomainEvent(ResourceRegisteredEvent.builder()
-                .resourceId(command.resourceId())
+        deviceResourceAggregate.addDomainEvent(ResourceRegisteredEvent.builder()
+                .resourceId(deviceResourceAggregate.id)
                 .resourceType(command.resourceType())
                 .build());
         
-        return resource;
+        return deviceResourceAggregate;
     }
     
     /**

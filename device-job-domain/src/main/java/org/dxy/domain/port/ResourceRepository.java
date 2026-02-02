@@ -1,7 +1,7 @@
 package org.dxy.domain.port;
 
 import org.dxy.domain.constant.ResourceType;
-import org.dxy.domain.model.aggregate.Resource;
+import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.vo.ResourceId;
 
 import java.util.List;
@@ -9,15 +9,15 @@ import java.util.List;
 public interface ResourceRepository {
     int countIdle(ResourceType type);
 
-    List<Resource> findIdle(ResourceType type, int limit);
+    List<DeviceResourceAggregate> findIdle(ResourceType type, int limit);
 
-    boolean save(Resource resource);
+    boolean save(DeviceResourceAggregate deviceResourceAggregate);
 
-    boolean saveAll(List<Resource> resources);
+    boolean saveAll(List<DeviceResourceAggregate> deviceResourceAggregates);
 
-    Resource findOneIdle(ResourceType resourceType);
+    DeviceResourceAggregate findOneIdle(ResourceType resourceType);
 
-    Resource findById(ResourceId resourceId);
+    DeviceResourceAggregate findById(ResourceId resourceId);
 
-    boolean delete(Resource resource);
+    boolean delete(DeviceResourceAggregate deviceResourceAggregate);
 }

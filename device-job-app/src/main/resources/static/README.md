@@ -68,12 +68,12 @@
 - POST /task/cancel - 取消任务
 
 ### 资源相关
-- POST /resource/register - 注册资源
-- POST /resource/occupy - 占用资源
-- POST /resource/release - 释放资源
-- POST /resource/fail - 标记资源故障
-- POST /resource/recover - 恢复资源
-- POST /resource/remove - 移除资源
+- POST /deviceResourceAggregate/register - 注册资源
+- POST /deviceResourceAggregate/occupy - 占用资源
+- POST /deviceResourceAggregate/release - 释放资源
+- POST /deviceResourceAggregate/fail - 标记资源故障
+- POST /deviceResourceAggregate/recover - 恢复资源
+- POST /deviceResourceAggregate/remove - 移除资源
 
 ### 系统监控
 - GET /test/redis-status - 获取系统状态
@@ -106,10 +106,10 @@
 
 ### Redis 键模式
 - `task:{id}` - 任务数据
-- `resource:{id}` - 资源数据
+- `deviceResourceAggregate:{id}` - 资源数据
 - `event:{id}` - 事件数据
 - `task:status:{STATUS}` - 任务状态索引
-- `resource:type:{TYPE}:idle` - 空闲资源索引
+- `deviceResourceAggregate:type:{TYPE}:idle` - 空闲资源索引
 
 ## ⚠️ 注意事项
 

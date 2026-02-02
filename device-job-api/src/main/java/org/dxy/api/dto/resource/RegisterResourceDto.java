@@ -1,4 +1,4 @@
-package org.dxy.api.dto;
+package org.dxy.api.dto.resource;
 
 import lombok.Data;
 
@@ -9,6 +9,6 @@ import lombok.Data;
  */
 @Data
 public class RegisterResourceDto {
-    private Long resourceId;
+//    private Long resourceId;
     private String resourceType;
 }

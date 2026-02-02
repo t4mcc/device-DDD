@@ -1,7 +1,7 @@
 package org.dxy.application.service;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.api.dto.*;
+import org.dxy.api.dto.resource.*;
 import org.dxy.application.handler.resource.*;
 import org.dxy.domain.command.resource.*;
 import org.dxy.domain.constant.ResourceType;
@@ -28,7 +28,6 @@ public class ResourceApplicationService {
     @Transactional
     public void registerResource(RegisterResourceDto dto) {
         RegisterResourceCommand cmd = RegisterResourceCommand.builder()
-                .resourceId(ResourceId.of(dto.getResourceId()))
                 .resourceType(ResourceType.valueOf(dto.getResourceType()))
                 .build();
         registerResourceHandler.handle(cmd);

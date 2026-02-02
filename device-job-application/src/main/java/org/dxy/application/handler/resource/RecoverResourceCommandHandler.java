@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.resource.RecoverResourceCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Resource;
+import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.port.EventRepository;
 import org.dxy.domain.port.ResourceRepository;
 import org.springframework.stereotype.Service;
@@ -31,11 +31,11 @@ public class RecoverResourceCommandHandler implements CommandHandler<RecoverReso
     @Transactional
     @Override
     public void handle(RecoverResourceCommand command) {
-        Resource resource = resourceRepository.findById(command.resourceId());
-        resource.recover(command);
-        resourceRepository.save(resource);
+        DeviceResourceAggregate deviceResourceAggregate = resourceRepository.findById(command.resourceId());
+        deviceResourceAggregate.recover(command);
+        resourceRepository.save(deviceResourceAggregate);
         
-        List<DomainEvent> events = resource.pullDomainEvents();
+        List<DomainEvent> events = deviceResourceAggregate.pullDomainEvents();
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

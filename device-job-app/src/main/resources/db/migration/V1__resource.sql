@@ -1,4 +1,4 @@
-CREATE TABLE `resource` (
+CREATE TABLE `deviceResourceAggregate` (
                             `id` BIGINT NOT NULL COMMENT '资源ID',
 
                             `resource_code` VARCHAR(64) DEFAULT NULL COMMENT '资源编码',

@@ -10,8 +10,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public class TaskId extends Identifier<Long>{
 
-    @JsonCreator
-    public TaskId(@JsonProperty("value") Long value) {
+
+    public TaskId(Long value) {
         super(value);
     }
     

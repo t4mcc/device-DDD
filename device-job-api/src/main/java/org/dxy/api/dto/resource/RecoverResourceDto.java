@@ -1,13 +1,13 @@
-package org.dxy.api.dto;
+package org.dxy.api.dto.resource;
 
 import lombok.Data;
 
 /**
- * @description 移除资源DTO
+ * @description 恢复资源DTO
  * @author dxy
  * @createTime 2026/1/25 22:36
  */
 @Data
-public class RemoveResourceDto {
+public class RecoverResourceDto {
     private Long resourceId;
 }

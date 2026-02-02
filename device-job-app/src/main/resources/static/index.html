@@ -397,16 +397,8 @@
 
         // 资源管理函数
         async function registerResource() {
-            const resourceId = document.getElementById('resourceId').value;
             const resourceType = document.getElementById('resourceType').value;
-
-            if (!resourceId) {
-                showMessage('resourceMessage', '请输入资源ID', false);
-                return;
-            }
-
             const result = await apiRequest('/resource/register', 'POST', {
-                resourceId: parseInt(resourceId),
                 resourceType: resourceType
             });
 

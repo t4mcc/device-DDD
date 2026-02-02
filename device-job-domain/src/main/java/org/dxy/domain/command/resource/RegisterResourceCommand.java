@@ -6,7 +6,6 @@ import org.dxy.domain.model.vo.ResourceId;
 
 @Builder
 public record RegisterResourceCommand(
-        ResourceId resourceId,
         ResourceType resourceType
 ) {
 }

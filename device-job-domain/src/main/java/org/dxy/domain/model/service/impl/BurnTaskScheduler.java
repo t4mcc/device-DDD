@@ -2,7 +2,7 @@ package org.dxy.domain.model.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.constant.ResourceType;
-import org.dxy.domain.model.aggregate.Resource;
+import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.service.TaskScheduler;
 import org.dxy.domain.model.vo.ResourceRequirement;
@@ -43,9 +43,9 @@ public class BurnTaskScheduler implements TaskScheduler {
         }
 
         // 1. 挑选资源
-        Resource disc = resourceRepository.findOneIdle(DISC);
-        Resource drive = resourceRepository.findOneIdle(DRIVE);
-        Resource robot = resourceRepository.findOneIdle(ROBOT);
+        DeviceResourceAggregate disc = resourceRepository.findOneIdle(DISC);
+        DeviceResourceAggregate drive = resourceRepository.findOneIdle(DRIVE);
+        DeviceResourceAggregate robot = resourceRepository.findOneIdle(ROBOT);
 
 //        // 2. 占用
 //        disc.occupy(task.getId());

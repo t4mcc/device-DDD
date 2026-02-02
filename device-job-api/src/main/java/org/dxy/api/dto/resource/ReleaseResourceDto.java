@@ -1,14 +1,13 @@
-package org.dxy.api.dto;
+package org.dxy.api.dto.resource;
 
 import lombok.Data;
 
 /**
- * @description 分配任务DTO
+ * @description 释放资源DTO
  * @author dxy
  * @createTime 2026/1/25 22:36
  */
 @Data
-public class AssignTaskDto {
-    private Long taskId;
+public class ReleaseResourceDto {
     private Long resourceId;
 }

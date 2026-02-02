@@ -2,6 +2,7 @@ package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.api.dto.*;
+import org.dxy.api.dto.task.*;
 import org.dxy.application.service.TaskApplicationService;
 import org.springframework.web.bind.annotation.*;
 

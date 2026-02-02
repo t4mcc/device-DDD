@@ -5,11 +5,13 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.resource.RegisterResourceCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Resource;
+import org.dxy.domain.factory.DeviceResourceFactory;
+import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
+import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.port.EventRepository;
+import org.dxy.domain.port.IdGenerator;
 import org.dxy.domain.port.ResourceRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -25,6 +27,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RegisterResourceCommandHandler implements CommandHandler<RegisterResourceCommand> {
     private final ResourceRepository resourceRepository;
+    private final DeviceResourceFactory deviceResourceFactory;
+
     private final EventBus eventBus;
     private final EventRepository eventRepository;
 
@@ -32,11 +36,11 @@ public class RegisterResourceCommandHandler implements CommandHandler<RegisterRe
     @Override
     public void handle(RegisterResourceCommand command) {
 
-        Resource resource = Resource.register(command);
+        DeviceResourceAggregate deviceResourceAggregate = deviceResourceFactory.register(command);
 
-        resourceRepository.save(resource);
+        resourceRepository.save(deviceResourceAggregate);
         
-        List<DomainEvent> events = resource.pullDomainEvents();
+        List<DomainEvent> events = deviceResourceAggregate.pullDomainEvents();
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -44,7 +48,7 @@ public class RegisterResourceCommandHandler implements CommandHandler<RegisterRe
             public void afterCommit() {
                 eventsCopy.forEach(eventBus::post);
                 eventRepository.save(eventsCopy);
-                resource.clearDomainEvents();
+                deviceResourceAggregate.clearDomainEvents();
             }
         });
     }
