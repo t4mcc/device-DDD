@@ -23,6 +23,11 @@
             <artifactId>device-job-domain</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>org.dxy</groupId>
+            <artifactId>device-job-infrastructure</artifactId>
+        </dependency>
+
 
 
         <dependency>

@@ -43,9 +43,9 @@ public class R<T> implements Serializable {
                 .build();
     }
 
-    public static <T> R<T> ok(T data, String msg) {
+    public static <T> R<T> ok(String msg, T data) {
         return R.<T>builder()
-                .code(200)
+                .code(0)
                 .msg(msg)
                 .data(data)
                 .ok(true)

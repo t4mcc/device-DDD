@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS `domain_event` (
     `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_by` varchar(100) DEFAULT 'system' COMMENT '更新人',
     `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `deleted` tinyint DEFAULT 0 COMMENT '逻辑删除标识 0-未删除 1-已删除',
+    `deleted` tinyint DEFAULT NULL COMMENT '逻辑删除标识 0-未删除 1-已删除',
     PRIMARY KEY (`id`),
     KEY `idx_event_type` (`event_type`),
     KEY `idx_aggregate` (`aggregate_type`, `aggregate_id`),

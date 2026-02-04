@@ -1,4 +1,4 @@
-package org.dxy.application.service;
+package org.dxy.application.service.cmd;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.api.dto.resource.*;

@@ -66,5 +66,6 @@ public class DomainEventPO {
 
     /** 逻辑删除标识 0-未删除 1-已删除 */
     @TableLogic
+    @TableField(fill = FieldFill.INSERT)
     private Integer deleted;
 }

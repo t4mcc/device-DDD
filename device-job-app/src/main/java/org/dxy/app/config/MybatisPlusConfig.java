@@ -42,6 +42,7 @@ public class MybatisPlusConfig {
                 this.strictInsertFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
                 this.strictInsertFill(metaObject, "createBy", String.class, "admin");
                 this.strictInsertFill(metaObject, "updateBy", String.class, "admin");
+                this.strictInsertFill(metaObject, "deleted", Integer.class, 0);
             }
 
             @Override

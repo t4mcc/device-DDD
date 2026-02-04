@@ -24,6 +24,8 @@
             <artifactId>device-job-api</artifactId>
         </dependency>
 
+
+
         <dependency>
             <groupId>org.redisson</groupId>
             <artifactId>redisson-spring-boot-starter</artifactId>

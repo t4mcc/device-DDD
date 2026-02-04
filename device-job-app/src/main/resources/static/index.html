@@ -314,6 +314,7 @@
         <div class="section status-section">
             <h2>📊 系统状态</h2>
             <button class="btn btn-info" onclick="refreshStatus()">刷新状态</button>
+            <button class="btn btn-success" onclick="initTestData()">初始化数据</button>
             <button class="btn btn-warning" onclick="clearAllData()">清空数据</button>
 
             <div class="status-grid">
@@ -601,7 +602,7 @@
 
         // 系统状态函数
         async function refreshStatus() {
-            const result = await apiRequest('/test/redis-status', 'GET');
+            const result = await apiRequest('/system/status', 'GET');
 
             if (result.ok && result.data) {
                 const data = result.data;
@@ -615,7 +616,9 @@
 
                 if (data.tasksByStatus) {
                     Object.entries(data.tasksByStatus).forEach(([status, count]) => {
-                        taskStatsHtml += `<div class="status-item"><span>${status}:</span><span class="badge">${count}</span></div>`;
+                        if (count > 0) {
+                            taskStatsHtml += `<div class="status-item"><span>${status}:</span><span class="badge">${count}</span></div>`;
+                        }
                     });
                 }
                 taskStats.innerHTML = taskStatsHtml;
@@ -632,9 +635,15 @@
             }
         }
 
+        async function initTestData() {
+            const result = await apiRequest('/system/init-data', 'GET');
+            alert(result.msg);
+            if (result.ok) refreshStatus();
+        }
+
         async function clearAllData() {
             if (confirm('确定要清空所有测试数据吗？')) {
-                const result = await apiRequest('/test/clear-all', 'GET');
+                const result = await apiRequest('/system/clear-all', 'GET');
                 alert(result.msg);
                 if (result.ok) refreshStatus();
             }
