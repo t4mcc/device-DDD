@@ -3,7 +3,7 @@ package org.dxy.trigger.http;
 import lombok.RequiredArgsConstructor;
 import org.dxy.api.dto.*;
 import org.dxy.api.dto.resource.*;
-import org.dxy.application.service.cmd.ResourceApplicationService;
+import org.dxy.application.service.cmd.ResourceCommandService;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class ResourceController {
 
-    private final ResourceApplicationService resourceApplicationService;
+    private final ResourceCommandService resourceApplicationService;
 
     @PostMapping("/register")
     public R<Void> registerResource(@RequestBody RegisterResourceDto dto) {

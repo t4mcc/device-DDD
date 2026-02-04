@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
-public class TaskApplicationService {
+public class TaskCommandService {
     private final CreateTaskCommandHandler createTaskHandler;
     private final ScheduleTaskCommandHandler scheduleTaskHandler;
     private final AssignTaskCommandHandler assignTaskHandler;

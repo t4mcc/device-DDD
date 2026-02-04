@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
-public class ResourceApplicationService {
+public class ResourceCommandService {
     private final RegisterResourceCommandHandler registerResourceHandler;
     private final RemoveResourceCommandHandler removeResourceHandler;
     private final OccupyResourceCommandHandler occupyResourceHandler;

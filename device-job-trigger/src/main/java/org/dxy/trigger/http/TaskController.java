@@ -3,7 +3,7 @@ package org.dxy.trigger.http;
 import lombok.RequiredArgsConstructor;
 import org.dxy.api.dto.*;
 import org.dxy.api.dto.task.*;
-import org.dxy.application.service.cmd.TaskApplicationService;
+import org.dxy.application.service.cmd.TaskCommandService;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class TaskController {
 
-    private final TaskApplicationService taskApplicationService;
+    private final TaskCommandService taskApplicationService;
 
     @PostMapping("/create")
     public R<Void> createTask(@RequestBody CreateTaskDto dto) {
