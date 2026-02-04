@@ -1,4 +1,4 @@
-package org.dxy.api.dto;
+package org.dxy.api.vo;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.Map;
 
 /**
- * @description 系统状态DTO
+ * @description 系统状态Vo
  * @author dxy
  * @createTime 2026/1/28 23:15
  */
@@ -16,7 +16,7 @@ import java.util.Map;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class SystemStatusDto {
+public class SystemStatusVo {
     
     /**
      * 总任务数

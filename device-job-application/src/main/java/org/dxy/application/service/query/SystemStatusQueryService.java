@@ -3,7 +3,7 @@ package org.dxy.application.service.query;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.api.dto.SystemStatusDto;
+import org.dxy.api.vo.SystemStatusVo;
 //import org.dxy.api.po.EventPO;
 import org.dxy.api.po.ResourcePO;
 import org.dxy.api.po.TaskPO;
@@ -35,7 +35,7 @@ public class SystemStatusQueryService {
     /**
      * 获取系统状态
      */
-    public SystemStatusDto getSystemStatus() {
+    public SystemStatusVo getSystemStatus() {
         try {
             // 获取任务统计
             Long totalTasks = taskService.count();
@@ -49,7 +49,7 @@ public class SystemStatusQueryService {
             // 获取事件统计
             Long totalEvents = eventService.count();
             
-            return SystemStatusDto.builder()
+            return SystemStatusVo.builder()
                     .totalTasks(totalTasks)
                     .tasksByStatus(tasksByStatus)
                     .totalResources(totalResources)
@@ -60,7 +60,7 @@ public class SystemStatusQueryService {
                     
         } catch (Exception e) {
             log.error("获取系统状态失败", e);
-            return SystemStatusDto.builder()
+            return SystemStatusVo.builder()
                     .totalTasks(0L)
                     .tasksByStatus(new HashMap<>())
                     .totalResources(0L)

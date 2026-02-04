@@ -1,4 +1,4 @@
-package org.dxy.api.dto;
+package org.dxy.api.vo;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

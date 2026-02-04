@@ -1,8 +1,8 @@
 package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.api.dto.R;
-import org.dxy.api.dto.SystemStatusDto;
+import org.dxy.api.vo.R;
+import org.dxy.api.vo.SystemStatusVo;
 import org.dxy.application.service.query.SystemStatusQueryService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,9 +24,9 @@ public class SystemController {
      * 获取系统状态
      */
     @GetMapping("/status")
-    public R<SystemStatusDto> getSystemStatus() {
+    public R<SystemStatusVo> getSystemStatus() {
         try {
-            SystemStatusDto status = systemStatusQueryService.getSystemStatus();
+            SystemStatusVo status = systemStatusQueryService.getSystemStatus();
             return R.ok("获取系统状态成功", status);
         } catch (Exception e) {
             return R.fail("获取系统状态失败: " + e.getMessage());
