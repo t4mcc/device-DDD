@@ -23,7 +23,7 @@ public class TaskConverter {
                 .id(task.getId() != null ? task.getId().getValue() : null)
                 .taskName(task.getTaskName())
                 .taskDescription(task.getTaskDescription())
-                .taskType(task.getTaskType())
+                .taskType(task.getTaskType().getCode())
                 .status(task.getStatus().name())
                 .assignedResourceId(task.getAssignedResourceId() != null ? task.getAssignedResourceId().getValue() : null)
                 .result(task.getResult())
@@ -43,7 +43,7 @@ public class TaskConverter {
                 .id(TaskId.of(taskPO.getId()))
                 .taskName(taskPO.getTaskName())
                 .taskDescription(taskPO.getTaskDescription())
-                .taskType(taskPO.getTaskType())
+                .taskType(TaskType.of(taskPO.getTaskType()))
                 .status(TaskStatus.valueOf(taskPO.getStatus()))
                 .build();
 

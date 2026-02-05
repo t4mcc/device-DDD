@@ -1,6 +1,7 @@
 package org.dxy.domain.command.task;
 
 import lombok.Builder;
+import org.dxy.domain.constant.TaskType;
 
 /**
  * @description 创建任务命令 - 任务实体被创建，进入系统，但尚未参与调度
@@ -11,6 +12,6 @@ import lombok.Builder;
 public record CreateTaskCommand(
         String taskName,
         String taskDescription,
-        String taskType
+        TaskType taskType
 ) {
 }

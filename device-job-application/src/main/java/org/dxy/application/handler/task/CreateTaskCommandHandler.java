@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.factory.TaskFactory;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.port.EventRepository;
 import org.dxy.domain.port.TaskRepository;
@@ -24,14 +25,16 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class CreateTaskCommandHandler implements CommandHandler<CreateTaskCommand> {
+    private final TaskFactory taskFactory;
     private final TaskRepository taskRepository;
     private final EventBus eventBus;
     private final EventRepository eventRepository;
 
+
     @Transactional
     @Override
     public void handle(CreateTaskCommand command) {
-        Task task = Task.create(command);
+        Task task = taskFactory.create(command);
         // 保存聚合
         taskRepository.save(task);
         // 提取事件

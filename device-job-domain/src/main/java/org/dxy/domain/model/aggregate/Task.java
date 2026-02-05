@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 import org.dxy.domain.command.task.*;
 import org.dxy.domain.constant.TaskStatus;
+import org.dxy.domain.constant.TaskType;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.*;
 import org.dxy.domain.model.vo.ResourceId;
@@ -26,7 +27,7 @@ public class Task {
     private TaskId id;
     private String taskName;
     private String taskDescription;
-    private String taskType;
+    private TaskType taskType;
     private TaskStatus status;
     private ResourceId assignedResourceId;
     private String result;
@@ -43,8 +44,9 @@ public class Task {
     /**
      * 创建任务
      */
-    public static Task create(CreateTaskCommand command) {
+    public static Task create(TaskId taskId ,CreateTaskCommand command) {
         Task task = new Task();
+        task.id = taskId;
         task.taskName = command.taskName();
         task.taskDescription = command.taskDescription();
         task.taskType = command.taskType();

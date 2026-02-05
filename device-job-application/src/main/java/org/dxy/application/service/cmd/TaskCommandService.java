@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.api.dto.task.*;
 import org.dxy.application.handler.task.*;
 import org.dxy.domain.command.task.*;
+import org.dxy.domain.constant.TaskType;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,7 @@ public class TaskCommandService {
         CreateTaskCommand cmd = CreateTaskCommand.builder()
                 .taskName(dto.getTaskName())
                 .taskDescription(dto.getTaskDescription())
-                .taskType(dto.getTaskType())
+                .taskType(TaskType.of(dto.getTaskType()))
                 .build();
         createTaskHandler.handle(cmd);
     }
