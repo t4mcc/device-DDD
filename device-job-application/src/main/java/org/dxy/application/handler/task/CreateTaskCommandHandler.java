@@ -34,7 +34,7 @@ public class CreateTaskCommandHandler implements CommandHandler<CreateTaskComman
     @Transactional
     @Override
     public void handle(CreateTaskCommand command) {
-        Task task = taskFactory.create(command);
+        Task task = taskFactory.build(command);
         // 保存聚合
         taskRepository.save(task);
         // 提取事件

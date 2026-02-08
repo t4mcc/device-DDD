@@ -7,9 +7,7 @@ import org.dxy.domain.command.resource.RegisterResourceCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.factory.DeviceResourceFactory;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
-import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.port.EventRepository;
-import org.dxy.domain.port.IdGenerator;
 import org.dxy.domain.port.ResourceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -36,7 +34,7 @@ public class RegisterResourceCommandHandler implements CommandHandler<RegisterRe
     @Override
     public void handle(RegisterResourceCommand command) {
 
-        DeviceResourceAggregate deviceResourceAggregate = deviceResourceFactory.register(command);
+        DeviceResourceAggregate deviceResourceAggregate = deviceResourceFactory.build(command);
 
         resourceRepository.save(deviceResourceAggregate);
         

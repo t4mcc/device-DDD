@@ -28,11 +28,12 @@ public class BurnTaskScheduler implements TaskScheduler {
 
 
     public boolean canSchedule(Task task) {
-        ResourceRequirement req = task.requiredResources();
-
-        return resourceRepository.countIdle(DISC) >= req.requiredBlankDiscs()
-                && resourceRepository.countIdle(ResourceType.DRIVE) >= req.requiredDrives()
-                && resourceRepository.countIdle(ResourceType.ROBOT) >= req.requiredRobots();
+//        ResourceRequirement req = task.requiredResources();
+//
+//        return resourceRepository.countIdle(DISC) >= req.requiredBlankDiscs()
+//                && resourceRepository.countIdle(ResourceType.DRIVE) >= req.requiredDrives()
+//                && resourceRepository.countIdle(ResourceType.ROBOT) >= req.requiredRobots();
+        return true;
     }
 
 

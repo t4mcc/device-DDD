@@ -10,6 +10,7 @@ import org.dxy.domain.event.task.*;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.ResourceRequirement;
 import org.dxy.domain.model.vo.TaskId;
+import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,7 +52,8 @@ public class Task {
         task.taskDescription = command.taskDescription();
         task.taskType = command.taskType();
         task.status = TaskStatus.CREATED;
-        
+
+
         // 发布任务创建事件
         task.addDomainEvent(TaskCreatedEvent.builder()
                 .taskId(task.id)
@@ -198,13 +200,13 @@ public class Task {
                 .build());
     }
     
-    /**
-     * 本任务需要的资源
-     * TODO: 后续可以根据任务类型 / 光盘类型 / 副本数 / RAID 策略 动态计算
-     */
-    public ResourceRequirement requiredResources() {
-        return new ResourceRequirement(1, 1, 1);
-    }
+//    /**
+//     * 本任务需要的资源
+//     * TODO: 后续可以根据任务类型 / 光盘类型 / 副本数 / RAID 策略 动态计算
+//     */
+//    public ResourceRequirement requiredResources() {
+////        return new ResourceRequirement(1, 1, 1);
+//    }
     
     /**
      * 添加领域事件
