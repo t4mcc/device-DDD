@@ -1,5 +1,6 @@
 package org.dxy.infrastructure.persistent.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.dxy.api.po.DomainEventPO;
 import org.dxy.infrastructure.persistent.mapper.EventMapper;
@@ -13,4 +14,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class EventServiceImpl extends ServiceImpl<EventMapper, DomainEventPO> implements EventService {
+    @Override
+    public void clearAll() {
+        this.remove(new LambdaQueryWrapper<>());
+    }
 }

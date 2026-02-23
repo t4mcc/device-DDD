@@ -9,4 +9,5 @@ import org.dxy.api.po.DomainEventPO;
  * @createTime 2026/1/28 23:02
  */
 public interface EventService extends IService<DomainEventPO> {
+    void clearAll();
 }
