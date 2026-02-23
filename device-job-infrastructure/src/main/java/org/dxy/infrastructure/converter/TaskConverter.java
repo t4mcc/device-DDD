@@ -3,7 +3,7 @@ package org.dxy.infrastructure.converter;
 import org.dxy.api.po.TaskPO;
 import org.dxy.domain.constant.TaskStatus;
 import org.dxy.domain.constant.TaskType;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 
@@ -14,32 +14,32 @@ import org.dxy.domain.model.vo.TaskId;
  */
 public class TaskConverter {
 
-    public static TaskPO toTaskPO(Task task) {
-        if (task == null) {
+    public static TaskPO toTaskPO(TaskAggregate taskAggregate) {
+        if (taskAggregate == null) {
             return null;
         }
         
         return TaskPO.builder()
-                .id(task.getId() != null ? task.getId().getValue() : null)
-                .taskName(task.getTaskName())
-                .taskDescription(task.getTaskDescription())
-                .taskType(task.getTaskType().getCode())
-                .status(task.getStatus().name())
-                .assignedResourceId(task.getAssignedResourceId() != null ? task.getAssignedResourceId().getValue() : null)
-                .result(task.getResult())
-                .errorMessage(task.getErrorMessage())
-                .errorCode(task.getErrorCode())
-                .retryCount(task.getRetryCount())
-                .maxRetryCount(task.getMaxRetryCount())
+                .id(taskAggregate.getId() != null ? taskAggregate.getId().getValue() : null)
+                .taskName(taskAggregate.getTaskName())
+                .taskDescription(taskAggregate.getTaskDescription())
+                .taskType(taskAggregate.getTaskType().getCode())
+                .status(taskAggregate.getStatus().name())
+                .assignedResourceId(taskAggregate.getAssignedResourceId() != null ? taskAggregate.getAssignedResourceId().getValue() : null)
+                .result(taskAggregate.getResult())
+                .errorMessage(taskAggregate.getErrorMessage())
+                .errorCode(taskAggregate.getErrorCode())
+                .retryCount(taskAggregate.getRetryCount())
+                .maxRetryCount(taskAggregate.getMaxRetryCount())
                 .build();
     }
 
-    public static Task toTask(TaskPO taskPO) {
+    public static TaskAggregate toTask(TaskPO taskPO) {
         if (taskPO == null) {
             return null;
         }
 
-        Task task = Task.builder()
+        TaskAggregate taskAggregate = TaskAggregate.builder()
                 .id(TaskId.of(taskPO.getId()))
                 .taskName(taskPO.getTaskName())
                 .taskDescription(taskPO.getTaskDescription())
@@ -49,15 +49,15 @@ public class TaskConverter {
 
 
         if (taskPO.getAssignedResourceId() != null) {
-            task.setAssignedResourceId(ResourceId.of(taskPO.getAssignedResourceId()));
+            taskAggregate.setAssignedResourceId(ResourceId.of(taskPO.getAssignedResourceId()));
         }
         
-        task.setResult(taskPO.getResult());
-        task.setErrorMessage(taskPO.getErrorMessage());
-        task.setErrorCode(taskPO.getErrorCode());
-        task.setRetryCount(taskPO.getRetryCount() != null ? taskPO.getRetryCount() : 0);
-        task.setMaxRetryCount(taskPO.getMaxRetryCount() != null ? taskPO.getMaxRetryCount() : 3);
+        taskAggregate.setResult(taskPO.getResult());
+        taskAggregate.setErrorMessage(taskPO.getErrorMessage());
+        taskAggregate.setErrorCode(taskPO.getErrorCode());
+        taskAggregate.setRetryCount(taskPO.getRetryCount() != null ? taskPO.getRetryCount() : 0);
+        taskAggregate.setMaxRetryCount(taskPO.getMaxRetryCount() != null ? taskPO.getMaxRetryCount() : 3);
         
-        return task;
+        return taskAggregate;
     }
 }

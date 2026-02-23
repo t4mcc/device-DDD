@@ -8,9 +8,7 @@ import org.dxy.domain.constant.TaskType;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.*;
 import org.dxy.domain.model.vo.ResourceId;
-import org.dxy.domain.model.vo.ResourceRequirement;
 import org.dxy.domain.model.vo.TaskId;
-import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +22,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Task {
+public class TaskAggregate {
     private TaskId id;
     private String taskName;
     private String taskDescription;
@@ -45,23 +43,23 @@ public class Task {
     /**
      * 创建任务
      */
-    public static Task create(TaskId taskId ,CreateTaskCommand command) {
-        Task task = new Task();
-        task.id = taskId;
-        task.taskName = command.taskName();
-        task.taskDescription = command.taskDescription();
-        task.taskType = command.taskType();
-        task.status = TaskStatus.CREATED;
+    public static TaskAggregate create(TaskId taskId , CreateTaskCommand command) {
+        TaskAggregate taskAggregate = new TaskAggregate();
+        taskAggregate.id = taskId;
+        taskAggregate.taskName = command.taskName();
+        taskAggregate.taskDescription = command.taskDescription();
+        taskAggregate.taskType = command.taskType();
+        taskAggregate.status = TaskStatus.CREATED;
 
 
         // 发布任务创建事件
-        task.addDomainEvent(TaskCreatedEvent.builder()
-                .taskId(task.id)
+        taskAggregate.addDomainEvent(TaskCreatedEvent.builder()
+                .taskId(taskAggregate.id)
                 .taskName(command.taskName())
                 .taskType(command.taskType())
                 .build());
         
-        return task;
+        return taskAggregate;
     }
     
     /**
@@ -230,4 +228,5 @@ public class Task {
     public void clearDomainEvents() {
         this.domainEvents.clear();
     }
+
 }

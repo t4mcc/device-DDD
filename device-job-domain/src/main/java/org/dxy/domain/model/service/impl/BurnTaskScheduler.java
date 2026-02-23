@@ -1,11 +1,9 @@
 package org.dxy.domain.model.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.constant.ResourceType;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.service.TaskScheduler;
-import org.dxy.domain.model.vo.ResourceRequirement;
 import org.dxy.domain.port.ResourceRepository;
 import org.dxy.domain.port.TaskRepository;
 import org.springframework.stereotype.Service;
@@ -27,7 +25,7 @@ public class BurnTaskScheduler implements TaskScheduler {
     private final TaskRepository taskRepository;
 
 
-    public boolean canSchedule(Task task) {
+    public boolean canSchedule(TaskAggregate taskAggregate) {
 //        ResourceRequirement req = task.requiredResources();
 //
 //        return resourceRepository.countIdle(DISC) >= req.requiredBlankDiscs()
@@ -38,8 +36,8 @@ public class BurnTaskScheduler implements TaskScheduler {
 
 
     @Override
-    public void schedule(Task task) {
-        if (!canSchedule(task)) {
+    public void schedule(TaskAggregate taskAggregate) {
+        if (!canSchedule(taskAggregate)) {
             throw new IllegalStateException("当前资源不足，无法执行刻录任务");
         }
 

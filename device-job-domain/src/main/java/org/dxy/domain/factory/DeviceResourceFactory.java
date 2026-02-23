@@ -4,13 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.resource.RegisterResourceCommand;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.vo.ResourceId;
-import org.dxy.domain.model.vo.ResourceRequirement;
-import org.dxy.domain.policy.TaskResourceRequirementPolicy;
 import org.dxy.domain.port.IdGenerator;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
-
-import java.util.List;
 
 /**
  * @ description:
@@ -25,7 +20,7 @@ public class DeviceResourceFactory {
 
 
     public DeviceResourceAggregate build(RegisterResourceCommand command) {
-        ResourceId resourceId = ResourceId.of(idGenerator.generate());
+        ResourceId resourceId = ResourceId.of(idGenerator.generateId());
 
         return DeviceResourceAggregate.register(resourceId, command);
     }

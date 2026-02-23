@@ -58,14 +58,14 @@
 ## 🔧 API 端点
 
 ### 任务相关
-- POST /task/create - 创建任务
-- POST /task/schedule - 调度任务
-- POST /task/assign - 分配任务
-- POST /task/start - 启动任务
-- POST /task/finish - 完成任务
-- POST /task/fail - 任务失败
-- POST /task/retry - 重试任务
-- POST /task/cancel - 取消任务
+- POST /taskAggregate/create - 创建任务
+- POST /taskAggregate/schedule - 调度任务
+- POST /taskAggregate/assign - 分配任务
+- POST /taskAggregate/start - 启动任务
+- POST /taskAggregate/finish - 完成任务
+- POST /taskAggregate/fail - 任务失败
+- POST /taskAggregate/retry - 重试任务
+- POST /taskAggregate/cancel - 取消任务
 
 ### 资源相关
 - POST /deviceResourceAggregate/register - 注册资源
@@ -105,10 +105,10 @@
 ## 📊 数据结构
 
 ### Redis 键模式
-- `task:{id}` - 任务数据
+- `taskAggregate:{id}` - 任务数据
 - `deviceResourceAggregate:{id}` - 资源数据
 - `event:{id}` - 事件数据
-- `task:status:{STATUS}` - 任务状态索引
+- `taskAggregate:status:{STATUS}` - 任务状态索引
 - `deviceResourceAggregate:type:{TYPE}:idle` - 空闲资源索引
 
 ## ⚠️ 注意事项

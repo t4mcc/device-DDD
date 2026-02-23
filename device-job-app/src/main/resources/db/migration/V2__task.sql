@@ -1,4 +1,4 @@
-CREATE TABLE `task` (
+CREATE TABLE `taskAggregate` (
                         `id` BIGINT NOT NULL COMMENT '任务ID',
 
                         `task_name` VARCHAR(128) DEFAULT NULL COMMENT '任务名称',

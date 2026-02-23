@@ -4,8 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.api.po.TaskPO;
+import org.dxy.application.port.TaskPort;
 import org.dxy.domain.constant.TaskStatus;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.port.TaskRepository;
 import org.dxy.infrastructure.converter.TaskConverter;
@@ -28,29 +29,29 @@ public class TaskRepositoryImpl implements TaskRepository {
     private final TaskService taskService;
 
     @Override
-    public void save(Task task) {
+    public void save(TaskAggregate taskAggregate) {
         try {
-            TaskPO taskPO = TaskConverter.toTaskPO(task);
+            TaskPO taskPO = TaskConverter.toTaskPO(taskAggregate);
             
             if (taskPO.getId() == null) {
                 boolean success = taskService.save(taskPO);
                 if (success && taskPO.getId() != null) {
                     // 更新领域对象的ID
-                    task.setId(TaskId.of(taskPO.getId()));
+                    taskAggregate.setId(TaskId.of(taskPO.getId()));
                 }
             } else {
                 taskService.updateById(taskPO);
             }
             
-            log.debug("保存任务成功: {}", task.getId() != null ? task.getId().getValue() : "new");
+            log.debug("保存任务成功: {}", taskAggregate.getId() != null ? taskAggregate.getId().getValue() : "new");
         } catch (Exception e) {
-            log.error("保存任务失败: {}", task.getId() != null ? task.getId().getValue() : "null", e);
+            log.error("保存任务失败: {}", taskAggregate.getId() != null ? taskAggregate.getId().getValue() : "null", e);
             throw new RuntimeException("保存任务失败", e);
         }
     }
 
     @Override
-    public Task findById(TaskId taskId) {
+    public TaskAggregate findById(TaskId taskId) {
         try {
             TaskPO taskPO = taskService.getById(taskId.getValue());
             
@@ -59,9 +60,9 @@ public class TaskRepositoryImpl implements TaskRepository {
                 return null;
             }
             
-            Task task = TaskConverter.toTask(taskPO);
+            TaskAggregate taskAggregate = TaskConverter.toTask(taskPO);
             log.debug("查找任务成功: {}", taskId.getValue());
-            return task;
+            return taskAggregate;
         } catch (Exception e) {
             log.error("查找任务失败: {}", taskId.getValue(), e);
             throw new RuntimeException("查找任务失败", e);
@@ -71,7 +72,7 @@ public class TaskRepositoryImpl implements TaskRepository {
     /**
      * 根据状态查找任务列表
      */
-    public List<Task> findByStatus(TaskStatus status) {
+    public List<TaskAggregate> findByStatus(TaskStatus status) {
         LambdaQueryWrapper<TaskPO> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(TaskPO::getStatus, status.name());
         

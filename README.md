@@ -139,11 +139,11 @@ device-job/
 org.dxy.domain/
 ├── command/           # 命令对象 - CQRS 命令模式
 │   ├── resource/      # 资源相关命令（注册、占用、释放等）
-│   └── task/          # 任务相关命令（创建、调度、执行等）
+│   └── taskAggregate/          # 任务相关命令（创建、调度、执行等）
 ├── constant/          # 领域常量 - 枚举和状态定义
 ├── event/             # 领域事件 - 事件驱动架构核心
 │   ├── resource/      # 资源状态变更事件
-│   └── task/          # 任务生命周期事件
+│   └── taskAggregate/          # 任务生命周期事件
 ├── factory/           # 领域工厂 - 复杂对象创建
 ├── model/             # 领域模型
 │   ├── aggregate/     # 聚合根（Task、DeviceResourceAggregate）
@@ -167,7 +167,7 @@ org.dxy.domain/
 org.dxy.application/
 ├── handler/           # 命令处理器 - 单一职责处理命令
 │   ├── resource/      # 资源管理命令处理
-│   └── task/          # 任务管理命令处理
+│   └── taskAggregate/          # 任务管理命令处理
 └── service/           # 应用服务
     ├── cmd/           # 命令服务（写操作）
     └── query/         # 查询服务（读操作）

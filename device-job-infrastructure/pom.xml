@@ -21,6 +21,11 @@
 
         <dependency>
             <groupId>org.dxy</groupId>
+            <artifactId>device-job-application</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.dxy</groupId>
             <artifactId>device-job-api</artifactId>
         </dependency>
 
@@ -46,6 +51,7 @@
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-core</artifactId>
         </dependency>
+
 
     </dependencies>
 </project>

@@ -473,7 +473,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/create', 'POST', {
+            const result = await apiRequest('/taskAggregate/create', 'POST', {
                 taskName: taskName,
                 taskDescription: taskDescription || '无描述',
                 taskType: taskType || 'burn'
@@ -492,7 +492,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/schedule', 'POST', {
+            const result = await apiRequest('/taskAggregate/schedule', 'POST', {
                 taskId: parseInt(taskId),
                 priority: parseInt(priority) || 5
             });
@@ -510,7 +510,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/assign', 'POST', {
+            const result = await apiRequest('/taskAggregate/assign', 'POST', {
                 taskId: parseInt(taskId),
                 resourceId: parseInt(resourceId)
             });
@@ -527,7 +527,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/start', 'POST', {
+            const result = await apiRequest('/taskAggregate/start', 'POST', {
                 taskId: parseInt(taskId)
             });
 
@@ -543,7 +543,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/finish', 'POST', {
+            const result = await apiRequest('/taskAggregate/finish', 'POST', {
                 taskId: parseInt(taskId),
                 result: '任务执行成功'
             });
@@ -560,7 +560,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/fail', 'POST', {
+            const result = await apiRequest('/taskAggregate/fail', 'POST', {
                 taskId: parseInt(taskId),
                 errorMessage: '任务执行失败',
                 errorCode: 'TASK_FAILED'
@@ -578,7 +578,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/retry', 'POST', {
+            const result = await apiRequest('/taskAggregate/retry', 'POST', {
                 taskId: parseInt(taskId),
                 retryReason: '手动重试',
                 maxRetryCount: 3
@@ -596,7 +596,7 @@
                 return;
             }
 
-            const result = await apiRequest('/task/cancel', 'POST', {
+            const result = await apiRequest('/taskAggregate/cancel', 'POST', {
                 taskId: parseInt(taskId),
                 cancelReason: '手动取消'
             });

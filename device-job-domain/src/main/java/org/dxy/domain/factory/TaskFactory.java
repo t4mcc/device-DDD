@@ -2,7 +2,7 @@ package org.dxy.domain.factory;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.task.CreateTaskCommand;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.ResourceRequirement;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.policy.TaskResourceRequirementPolicy;
@@ -23,12 +23,12 @@ public class TaskFactory {
     private final IdGenerator idGenerator;
     private final TaskResourceRequirementPolicy policy;
 
-    public Task build(CreateTaskCommand command) {
-        TaskId taskId = TaskId.of(idGenerator.generate());
+    public TaskAggregate build(CreateTaskCommand command) {
+        TaskId taskId = TaskId.of(idGenerator.generateId());
         List<ResourceRequirement> requirements =
                 CollectionUtils.isEmpty(command.customResourceRequirements())
                         ? policy.requirementsFor(command.taskType())
                         : command.customResourceRequirements();
-        return Task.create(taskId, command);
+        return TaskAggregate.create(taskId, command);
     }
 }

@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.task.FinishTaskCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.port.EventRepository;
 import org.dxy.domain.port.TaskRepository;
 import org.springframework.stereotype.Service;
@@ -31,11 +31,11 @@ public class FinishTaskCommandHandler implements CommandHandler<FinishTaskComman
     @Transactional
     @Override
     public void handle(FinishTaskCommand command) {
-        Task task = taskRepository.findById(command.taskId());
-        task.complete(command);
-        taskRepository.save(task);
+        TaskAggregate taskAggregate = taskRepository.findById(command.taskId());
+        taskAggregate.complete(command);
+        taskRepository.save(taskAggregate);
         
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = taskAggregate.pullDomainEvents();
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

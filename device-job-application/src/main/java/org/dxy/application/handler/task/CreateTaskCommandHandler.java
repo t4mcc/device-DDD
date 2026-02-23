@@ -6,7 +6,7 @@ import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.factory.TaskFactory;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.port.EventRepository;
 import org.dxy.domain.port.TaskRepository;
 import org.springframework.stereotype.Service;
@@ -34,11 +34,11 @@ public class CreateTaskCommandHandler implements CommandHandler<CreateTaskComman
     @Transactional
     @Override
     public void handle(CreateTaskCommand command) {
-        Task task = taskFactory.build(command);
+        TaskAggregate taskAggregate = taskFactory.build(command);
         // 保存聚合
-        taskRepository.save(task);
+        taskRepository.save(taskAggregate);
         // 提取事件
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = taskAggregate.pullDomainEvents();
         // 创建事件副本用于发布
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
@@ -50,7 +50,7 @@ public class CreateTaskCommandHandler implements CommandHandler<CreateTaskComman
                 // 保存事件
                 eventRepository.save(eventsCopy);
                 // 清理事件
-                task.clearDomainEvents();
+                taskAggregate.clearDomainEvents();
             }
         });
     }

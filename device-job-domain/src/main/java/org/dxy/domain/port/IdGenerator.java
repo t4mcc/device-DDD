@@ -9,5 +9,5 @@ public interface IdGenerator {
      * @date: 2026/2/2 22:11	
      * @auther dxy
      */
-    Long generate();
+    Long generateId();
 }

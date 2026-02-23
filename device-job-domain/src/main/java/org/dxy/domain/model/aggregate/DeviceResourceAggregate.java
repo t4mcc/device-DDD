@@ -7,6 +7,9 @@ import org.dxy.domain.constant.ResourceStatus;
 import org.dxy.domain.constant.ResourceType;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.resource.*;
+import org.dxy.domain.model.entity.Disc;
+import org.dxy.domain.model.entity.Drive;
+import org.dxy.domain.model.entity.Robot;
 import org.dxy.domain.model.vo.DeviceId;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
@@ -30,6 +33,10 @@ public class DeviceResourceAggregate {
     private String resourceCode;
     private ResourceStatus status;
     private TaskId currentTaskId;
+
+    private Drive drive;
+    private Disc disc;
+    private Robot robot;
     
     // 领域事件列表
     @JsonIgnore
@@ -51,6 +58,13 @@ public class DeviceResourceAggregate {
                 .build());
         
         return deviceResourceAggregate;
+    }
+
+
+    void assignTo(TaskId taskId) {
+        drive.assignTo(taskId);
+        disc.assignTo(taskId);
+        robot.assignTo(taskId);
     }
     
     /**

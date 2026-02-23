@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.task.CancelTaskCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.port.EventRepository;
 import org.dxy.domain.port.TaskRepository;
 import org.springframework.stereotype.Service;
@@ -31,11 +31,11 @@ public class CancelTaskCommandHandler implements CommandHandler<CancelTaskComman
     @Transactional
     @Override
     public void handle(CancelTaskCommand command) {
-        Task task = taskRepository.findById(command.taskId());
-        task.cancel(command);
-        taskRepository.save(task);
+        TaskAggregate taskAggregate = taskRepository.findById(command.taskId());
+        taskAggregate.cancel(command);
+        taskRepository.save(taskAggregate);
         
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = taskAggregate.pullDomainEvents();
         List<DomainEvent> eventsCopy = new ArrayList<>(events);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

@@ -1,6 +1,6 @@
 package org.dxy.domain.model.service;
 
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 
 /**
  * @description  调度服务
@@ -10,6 +10,6 @@ import org.dxy.domain.model.aggregate.Task;
  * @auther dxy
  */
 public interface TaskScheduler {
-    boolean canSchedule(Task task);
-    void schedule(Task task);
+    boolean canSchedule(TaskAggregate taskAggregate);
+    void schedule(TaskAggregate taskAggregate);
 }

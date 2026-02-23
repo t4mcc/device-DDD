@@ -1,6 +1,7 @@
 package org.dxy.domain.port;
 
-import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.BurnTaskAggregate;
+import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.TaskId;
 
 /**
@@ -10,7 +11,9 @@ import org.dxy.domain.model.vo.TaskId;
  */
 public interface TaskRepository {
 
-    void save(Task task);
+    void save(TaskAggregate taskAggregate);
 
-    Task findById(TaskId taskId);
+    TaskAggregate findById(TaskId taskId);
+
+//    BurnTaskAggregate load(TaskId taskId);
 }

@@ -18,7 +18,7 @@ public class HutoolIdGenerator implements IdGenerator {
     private final Snowflake snowflake = IdUtil.getSnowflake();
 
     @Override
-    public Long generate() {
+    public Long generateId() {
         return snowflake.nextId();
     }
 }
