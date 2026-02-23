@@ -1,9 +1,7 @@
-package org.dxy.application.port;
-
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-
-public interface EventPort {
-    long count();
-
-    void clearAll();
-}
+//package org.dxy.application.port;
+//
+//public interface EventPort {
+//    long count();
+//
+//    void clearAll();
+//}

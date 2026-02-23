@@ -3,11 +3,11 @@ package org.dxy.application.saga;
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import org.dxy.application.handler.resource.DiscMoveCommandHandler;
-import org.dxy.application.port.SagaStatePort;
 import org.dxy.domain.command.resource.DiscMoveCommand;
 import org.dxy.domain.model.vo.DiscId;
 import org.dxy.domain.model.vo.DriveId;
 import org.dxy.domain.port.IdGenerator;
+import org.dxy.infrastructure.persistent.service.SagaStateService;
 import org.springframework.stereotype.Service;
 
 /**
@@ -20,7 +20,8 @@ import org.springframework.stereotype.Service;
 public class BurnTaskSaga {
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
-    private final SagaStatePort sagaStatePort;
+//    private final SagaStatePort sagaStatePort;
+    private final SagaStateService sagaStateService;
     private final DiscMoveCommandHandler discMoveCommandHandler;
 
 
@@ -33,7 +34,7 @@ public class BurnTaskSaga {
         // ② 用工厂方法创建初始状态
         BurnTaskSagaState state = BurnTaskSagaState.init(sagaId, discId);
 
-        sagaStatePort.save(state);
+//        sagaStateService.save(state);
 
         // ③ 发送第一条“流程命令”
         DiscMoveCommand command = new DiscMoveCommand(DiscId.of(discId), DriveId.of(driveId));
