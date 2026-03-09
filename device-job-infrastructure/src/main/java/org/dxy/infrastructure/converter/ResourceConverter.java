@@ -1,8 +1,8 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.api.po.ResourcePO;
-import org.dxy.domain.constant.ResourceStatus;
-import org.dxy.domain.constant.ResourceType;
+import org.dxy.type.constant.ResourceStatus;
+import org.dxy.type.constant.ResourceType;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;

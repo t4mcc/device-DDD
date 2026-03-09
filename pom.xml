@@ -14,6 +14,7 @@
         <module>device-job-trigger</module>
         <module>device-job-infrastructure</module>
         <module>device-job-api</module>
+        <module>device-job-type</module>
     </modules>
 
     <repositories>
@@ -75,7 +76,11 @@
                 <version>1.0-SNAPSHOT</version>
             </dependency>
 
-
+            <dependency>
+                <groupId>org.dxy</groupId>
+                <artifactId>device-job-type</artifactId>
+                <version>1.0-SNAPSHOT</version>
+            </dependency>
 
 
 

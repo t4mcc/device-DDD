@@ -27,3 +27,4 @@ hs_err_pid*
 /device-job-application/target/
 /device-job-domain/target/
 /device-job-infrastructure/target/
+/.claude/

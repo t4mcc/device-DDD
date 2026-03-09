@@ -1,6 +1,6 @@
 package org.dxy.domain.policy;
 
-import org.dxy.domain.constant.TaskType;
+import org.dxy.type.constant.TaskType;
 import org.dxy.domain.model.vo.ResourceRequirement;
 
 import java.util.List;

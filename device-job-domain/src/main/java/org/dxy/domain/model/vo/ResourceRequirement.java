@@ -1,6 +1,6 @@
 package org.dxy.domain.model.vo;
 
-import org.dxy.domain.constant.ResourceType;
+import org.dxy.type.constant.ResourceType;
 
 public record ResourceRequirement(
 

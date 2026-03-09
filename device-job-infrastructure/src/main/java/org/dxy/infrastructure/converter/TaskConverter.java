@@ -1,8 +1,8 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.api.po.TaskPO;
-import org.dxy.domain.constant.TaskStatus;
-import org.dxy.domain.constant.TaskType;
+import org.dxy.type.constant.TaskStatus;
+import org.dxy.type.constant.TaskType;
 import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.model.vo.TaskId;

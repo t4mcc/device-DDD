@@ -4,13 +4,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.api.po.ResourcePO;
-import org.dxy.domain.constant.ResourceStatus;
-import org.dxy.domain.constant.ResourceType;
+import org.dxy.type.constant.ResourceStatus;
+import org.dxy.type.constant.ResourceType;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.vo.ResourceId;
 import org.dxy.domain.port.ResourceRepository;
 import org.dxy.infrastructure.converter.ResourceConverter;
-import org.dxy.infrastructure.persistent.service.ResourceService;
+import org.dxy.infrastructure.dao.service.ResourceService;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;

@@ -1,8 +1,7 @@
 package org.dxy.domain.command.resource;
 
 import lombok.Builder;
-import org.dxy.domain.constant.ResourceType;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.type.constant.ResourceType;
 
 @Builder
 public record RegisterResourceCommand(

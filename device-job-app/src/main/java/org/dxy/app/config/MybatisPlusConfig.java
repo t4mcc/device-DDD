@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * @createTime 2026/1/28 23:10
  */
 @Configuration
-@MapperScan("org.dxy.infrastructure.persistent.mapper")
+@MapperScan("org.dxy.infrastructure.dao.mapper")
 public class MybatisPlusConfig {
 
     /**

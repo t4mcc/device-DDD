@@ -1,9 +1,9 @@
 package org.dxy.domain.model.vo;
 
-import org.dxy.domain.constant.BurnStrategy;
-import org.dxy.domain.constant.Capability;
-import org.dxy.domain.constant.JobType;
-import org.dxy.domain.constant.ProcessStep;
+import org.dxy.type.constant.BurnStrategy;
+import org.dxy.type.constant.Capability;
+import org.dxy.type.constant.JobType;
+import org.dxy.type.constant.ProcessStep;
 
 import java.util.Set;
 

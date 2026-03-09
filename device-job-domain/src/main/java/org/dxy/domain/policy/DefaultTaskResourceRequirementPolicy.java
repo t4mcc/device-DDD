@@ -1,7 +1,7 @@
 package org.dxy.domain.policy;
 
-import org.dxy.domain.constant.ResourceType;
-import org.dxy.domain.constant.TaskType;
+import org.dxy.type.constant.ResourceType;
+import org.dxy.type.constant.TaskType;
 import org.dxy.domain.model.vo.ResourceRequirement;
 import org.springframework.stereotype.Component;
 

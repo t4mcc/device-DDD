@@ -1,7 +1,7 @@
 package org.dxy.domain.event.resource;
 
 import lombok.Builder;
-import org.dxy.domain.constant.ResourceType;
+import org.dxy.type.constant.ResourceType;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.ResourceId;
 

@@ -261,6 +261,44 @@
                 <div id="resourceMessage"></div>
             </div>
 
+            <!-- Saga流程测试 -->
+            <div class="section">
+                <h2>🔄 Saga流程测试</h2>
+
+                <div class="form-group">
+                    <label>光盘ID:</label>
+                    <input type="number" id="sagaDiscId" placeholder="输入光盘ID" value="1001">
+                </div>
+
+                <div class="form-group">
+                    <label>光驱ID:</label>
+                    <input type="number" id="sagaDriveId" placeholder="输入光驱ID" value="2001">
+                </div>
+
+                <div class="form-group">
+                    <label>批量测试数量:</label>
+                    <input type="number" id="batchCount" placeholder="批量测试数量" value="3" min="1" max="10">
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-success" onclick="startBurnSagaTest()">🚀 启动刻录Saga</button>
+                    <button class="btn btn-info" onclick="getBurnSagaStatus()">📊 查询状态</button>
+                    <button class="btn btn-warning" onclick="batchSagaTest()">🔄 批量测试</button>
+                    <button class="btn" onclick="getSagaFlowInfo()">📖 流程说明</button>
+                </div>
+
+                <div id="sagaMessage"></div>
+
+                <div style="margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 5px; font-size: 12px;">
+                    <strong>🔄 Saga流程:</strong><br>
+                    1️⃣ 📀 移盘 (DiscMoveCommand → DiscMovedEvent)<br>
+                    2️⃣ 🔥 刻录 (StartBurnCommand → BurnSucceededEvent)<br>
+                    3️⃣ ↩️ 还盘 (ReturnDiscCommand → DiscReturnedEvent)<br>
+                    ❌ 补偿: 刻录失败时自动还盘<br>
+                    <small style="color: #666;">💡 提示: 启动后请查看浏览器控制台或服务器日志观察详细执行过程</small>
+                </div>
+            </div>
+
             <!-- 任务管理 -->
             <div class="section">
                 <h2>📋 任务管理</h2>
@@ -313,55 +351,104 @@
 
                 <div id="taskMessage"></div>
             </div>
+
+            <div class="form-group">
+                <label>任务ID:</label>
+                <input type="number" id="taskId" placeholder="输入任务ID">
+            </div>
+
+            <div class="form-group">
+                <label>任务名称:</label>
+                <input type="text" id="taskName" placeholder="输入任务名称">
+            </div>
+
+            <div class="form-group">
+                <label>任务描述:</label>
+                <textarea id="taskDescription" rows="3" placeholder="输入任务描述"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>任务类型:</label>
+                <select id="taskType">
+                    <option value="burn">刻录任务 (BURN)</option>
+                    <option value="fetch">回迁任务 (MIGRATE_BACK)</option>
+                    <option value="composite">综合任务 (COMPOSITE)</option>
+                    <option value="clean">清理任务 (CLEAN)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>优先级:</label>
+                <input type="number" id="priority" placeholder="输入优先级 (1-10)" min="1" max="10">
+            </div>
+
+            <div class="form-group">
+                <label>分配资源ID:</label>
+                <input type="number" id="assignResourceId" placeholder="输入要分配的资源ID">
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-success" onclick="createTask()">创建任务</button>
+                <button class="btn btn-info" onclick="scheduleTask()">调度任务</button>
+                <button class="btn btn-warning" onclick="assignTask()">分配资源</button>
+                <button class="btn" onclick="startTask()">启动任务</button>
+                <button class="btn btn-success" onclick="finishTask()">完成任务</button>
+                <button class="btn btn-danger" onclick="failTask()">标记失败</button>
+                <button class="btn btn-warning" onclick="retryTask()">重试任务</button>
+                <button class="btn btn-danger" onclick="cancelTask()">取消任务</button>
+            </div>
+
+            <div id="taskMessage"></div>
         </div>
+    </div>
 
-        <!-- 系统状态 -->
-        <div class="section status-section">
-            <h2>📊 系统状态</h2>
-            <button class="btn btn-info" onclick="refreshStatus()">刷新状态</button>
-            <button class="btn btn-success" onclick="initTestData()">初始化数据</button>
-            <button class="btn btn-warning" onclick="clearAllData()">清空数据</button>
+    <!-- 系统状态 -->
+    <div class="section status-section">
+        <h2>📊 系统状态</h2>
+        <button class="btn btn-info" onclick="refreshStatus()">刷新状态</button>
+        <button class="btn btn-success" onclick="initTestData()">初始化数据</button>
+        <button class="btn btn-warning" onclick="clearAllData()">清空数据</button>
 
-            <div class="status-grid">
-                <div class="status-card">
-                    <h3>📋 任务统计</h3>
-                    <div id="taskStats">
-                        <div class="status-item">
-                            <span>总任务数:</span>
-                            <span class="badge" id="totalTasks">0</span>
-                        </div>
+        <div class="status-grid">
+            <div class="status-card">
+                <h3>📋 任务统计</h3>
+                <div id="taskStats">
+                    <div class="status-item">
+                        <span>总任务数:</span>
+                        <span class="badge" id="totalTasks">0</span>
                     </div>
                 </div>
+            </div>
 
-                <div class="status-card">
-                    <h3>🔧 资源统计</h3>
-                    <div id="resourceStats">
-                        <div class="status-item">
-                            <span>空闲光盘:</span>
-                            <span class="badge" id="idleDisc">0</span>
-                        </div>
-                        <div class="status-item">
-                            <span>空闲光驱:</span>
-                            <span class="badge" id="idleDrive">0</span>
-                        </div>
-                        <div class="status-item">
-                            <span>空闲机械手:</span>
-                            <span class="badge" id="idleRobot">0</span>
-                        </div>
+            <div class="status-card">
+                <h3>🔧 资源统计</h3>
+                <div id="resourceStats">
+                    <div class="status-item">
+                        <span>空闲光盘:</span>
+                        <span class="badge" id="idleDisc">0</span>
+                    </div>
+                    <div class="status-item">
+                        <span>空闲光驱:</span>
+                        <span class="badge" id="idleDrive">0</span>
+                    </div>
+                    <div class="status-item">
+                        <span>空闲机械手:</span>
+                        <span class="badge" id="idleRobot">0</span>
                     </div>
                 </div>
+            </div>
 
-                <div class="status-card">
-                    <h3>📝 事件统计</h3>
-                    <div id="eventStats">
-                        <div class="status-item">
-                            <span>总事件数:</span>
-                            <span class="badge" id="totalEvents">0</span>
-                        </div>
+            <div class="status-card">
+                <h3>📝 事件统计</h3>
+                <div id="eventStats">
+                    <div class="status-item">
+                        <span>总事件数:</span>
+                        <span class="badge" id="totalEvents">0</span>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
     </div>
 
     <script>
@@ -603,6 +690,93 @@
 
             showMessage('taskMessage', result.msg, result.ok);
             if (result.ok) refreshStatus();
+        }
+
+        // Saga流程测试函数
+        async function startBurnSagaTest() {
+            const discId = document.getElementById('sagaDiscId').value;
+            const driveId = document.getElementById('sagaDriveId').value;
+
+            if (!discId || !driveId) {
+                showMessage('sagaMessage', '请输入光盘ID和光驱ID', false);
+                return;
+            }
+
+            const result = await apiRequest('/saga/test/burn/start', 'POST', {
+                discId: parseInt(discId),
+                driveId: parseInt(driveId)
+            });
+
+            if (result.ok && result.data) {
+                let successHtml = `<strong>${result.msg}</strong><br>`;
+                successHtml += `<small>光盘ID: ${result.data.discId}, 光驱ID: ${result.data.driveId}</small><br>`;
+                successHtml += `<small>流程: ${result.data.流程}</small><br>`;
+                successHtml += `<small>${result.data.说明}</small>`;
+                showMessage('sagaMessage', successHtml, true);
+            } else {
+                showMessage('sagaMessage', result.msg, result.ok);
+            }
+        }
+
+        async function getBurnSagaStatus() {
+            const discId = document.getElementById('sagaDiscId').value;
+
+            if (!discId) {
+                showMessage('sagaMessage', '请输入光盘ID', false);
+                return;
+            }
+
+            const result = await apiRequest(`/saga/test/burn/status/${discId}`, 'GET');
+
+            if (result.ok && result.data) {
+                let statusHtml = `<strong>📊 Saga状态查询结果:</strong><br>`;
+                statusHtml += `SagaID: ${result.data.sagaId}<br>`;
+                statusHtml += `光盘ID: ${result.data.discId}, 光驱ID: ${result.data.driveId}<br>`;
+                statusHtml += `移盘: ${result.data.moved} | 刻录: ${result.data.burned} | 还盘: ${result.data.returned}<br>`;
+                statusHtml += `状态: ${result.data.completed}<br>`;
+                statusHtml += `当前步骤: ${result.data.currentStep}`;
+                showMessage('sagaMessage', statusHtml, true);
+            } else {
+                showMessage('sagaMessage', result.msg, result.ok);
+            }
+        }
+
+        async function batchSagaTest() {
+            const count = document.getElementById('batchCount').value || 3;
+
+            const result = await apiRequest(`/saga/test/burn/batch?count=${count}`, 'POST');
+
+            if (result.ok && result.data) {
+                let batchHtml = `<strong>${result.msg}</strong><br>`;
+                batchHtml += `<small>测试数量: ${result.data.count}</small><br>`;
+                batchHtml += `<small>${result.data.说明}</small>`;
+                showMessage('sagaMessage', batchHtml, true);
+            } else {
+                showMessage('sagaMessage', result.msg, result.ok);
+            }
+        }
+
+        async function getSagaFlowInfo() {
+            const result = await apiRequest('/saga/test/burn/info', 'GET');
+
+            if (result.ok && result.data) {
+                let infoHtml = '<div style="text-align: left; font-size: 12px;">';
+                infoHtml += `<strong>${result.data.流程名称}:</strong> ${result.data.流程步骤}<br>`;
+                infoHtml += `<strong>步骤详情:</strong><br>`;
+                infoHtml += `• ${result.data.步骤1}<br>`;
+                infoHtml += `• ${result.data.步骤2}<br>`;
+                infoHtml += `• ${result.data.步骤3}<br>`;
+                infoHtml += `<strong>补偿机制:</strong> ${result.data.补偿机制}<br>`;
+                infoHtml += `<strong>特点:</strong><br>`;
+                result.data.特点.forEach(feature => {
+                    infoHtml += `• ${feature}<br>`;
+                });
+                infoHtml += '</div>';
+
+                showMessage('sagaMessage', infoHtml, true);
+            } else {
+                showMessage('sagaMessage', result.msg, false);
+            }
         }
 
         // 系统状态函数

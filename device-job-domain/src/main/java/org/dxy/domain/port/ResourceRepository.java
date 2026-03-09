@@ -1,6 +1,6 @@
 package org.dxy.domain.port;
 
-import org.dxy.domain.constant.ResourceType;
+import org.dxy.type.constant.ResourceType;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.vo.ResourceId;
 

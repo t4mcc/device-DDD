@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-import static org.dxy.domain.constant.ResourceType.*;
+import static org.dxy.type.constant.ResourceType.*;
 
 /**
  * @ description:
