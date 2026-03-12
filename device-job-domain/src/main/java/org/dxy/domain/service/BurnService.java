@@ -1,8 +1,8 @@
-package org.dxy.domain.model.service;
+package org.dxy.domain.service;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.model.vo.DiscId;
-import org.dxy.domain.model.vo.DriveId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.springframework.stereotype.Service;
 
 @Service

@@ -5,7 +5,7 @@ import org.dxy.api.dto.resource.*;
 import org.dxy.application.handler.resource.*;
 import org.dxy.domain.command.resource.*;
 import org.dxy.type.constant.ResourceType;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.id.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

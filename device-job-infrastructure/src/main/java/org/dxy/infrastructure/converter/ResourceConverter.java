@@ -4,7 +4,7 @@ import org.dxy.api.po.ResourcePO;
 import org.dxy.type.constant.ResourceStatus;
 import org.dxy.type.constant.ResourceType;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.id.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 
 /**

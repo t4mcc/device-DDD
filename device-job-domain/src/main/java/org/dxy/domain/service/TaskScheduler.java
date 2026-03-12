@@ -1,4 +1,4 @@
-package org.dxy.domain.model.service;
+package org.dxy.domain.service;
 
 import org.dxy.domain.model.aggregate.TaskAggregate;
 

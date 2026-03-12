@@ -10,8 +10,8 @@ import org.dxy.domain.event.resource.*;
 import org.dxy.domain.model.entity.Disc;
 import org.dxy.domain.model.entity.Drive;
 import org.dxy.domain.model.entity.Robot;
-import org.dxy.domain.model.vo.DeviceId;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 
 import java.util.ArrayList;

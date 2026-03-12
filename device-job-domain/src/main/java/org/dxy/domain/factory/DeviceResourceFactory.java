@@ -3,7 +3,7 @@ package org.dxy.domain.factory;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.resource.RegisterResourceCommand;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.id.ResourceId;
 import org.dxy.domain.port.IdGenerator;
 import org.springframework.stereotype.Component;
 

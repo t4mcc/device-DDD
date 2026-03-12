@@ -2,7 +2,7 @@ package org.dxy.domain.event.resource;
 
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.id.ResourceId;
 
 /**
  * @description 资源移除事件 - 资源从系统中被移除

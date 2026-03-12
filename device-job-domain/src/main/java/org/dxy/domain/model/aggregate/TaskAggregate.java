@@ -7,7 +7,7 @@ import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.*;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.id.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 
 import java.util.ArrayList;

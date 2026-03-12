@@ -1,0 +1,25 @@
+package org.dxy.infrastructure.adapter;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.dxy.domain.model.aggregate.DriveAggregate;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.port.DriveRepository;
+import org.springframework.stereotype.Repository;
+
+/**
+ * @ description:
+ * @ author: dxy
+ * @ createTime: 2026/3/12 22:39
+ */
+
+@Slf4j
+@Repository
+@RequiredArgsConstructor
+public class DriveRepositoryImpl implements DriveRepository {
+
+    @Override
+    public DriveAggregate getById(DriveId driveId) {
+        return null;
+    }
+}

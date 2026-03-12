@@ -1,7 +1,8 @@
-package org.dxy.domain.model.vo;
+package org.dxy.domain.model.vo.id;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.dxy.domain.model.vo.Identifier;
 
 /**
  * @ description:

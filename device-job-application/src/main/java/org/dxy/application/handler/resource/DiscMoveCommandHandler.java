@@ -5,6 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.resource.DiscMoveCommand;
 import org.dxy.domain.event.resource.DiscMovedEvent;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.service.DiscMoveDomainService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -19,15 +22,15 @@ import org.springframework.stereotype.Service;
 public class DiscMoveCommandHandler implements CommandHandler<DiscMoveCommand> {
 
     private final ApplicationEventPublisher eventPublisher;
-
+    private final DiscMoveDomainService discMoveDomainService;
     @Override
     public void handle(DiscMoveCommand command) {
-        log.info("处理移盘命令: discId={}, driveId={}", 
-                command.discId().value(), command.driveId().value());
+        log.info("处理移盘命令: command：{}", command.toString());
         
         try {
+
             // 模拟移盘操作
-            simulateMoveDisc(command.discId(), command.driveId());
+            discMoveDomainService.moveDiscToDrive(command.discId(), command.driveId());
             
             // 发布移盘完成事件
             DiscMovedEvent event = new DiscMovedEvent(command.discId(), command.driveId());
@@ -42,17 +45,5 @@ public class DiscMoveCommandHandler implements CommandHandler<DiscMoveCommand> {
         }
     }
 
-    /**
-     * 模拟移盘操作
-     */
-    private void simulateMoveDisc(org.dxy.domain.model.vo.DiscId discId, org.dxy.domain.model.vo.DriveId driveId) {
-        log.info("执行移盘操作: 将光盘 {} 移动到光驱 {}", discId.value(), driveId.value());
-        
-        // 模拟操作耗时
-        try {
-            Thread.sleep(500);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
+
 }

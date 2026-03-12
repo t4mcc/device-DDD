@@ -1,8 +1,8 @@
 package org.dxy.application.saga.command;
 
 import lombok.Builder;
-import org.dxy.domain.model.vo.DiscId;
-import org.dxy.domain.model.vo.DriveId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 
 /**
  * @ description: 还盘命令

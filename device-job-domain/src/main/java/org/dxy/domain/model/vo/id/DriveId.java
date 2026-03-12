@@ -1,4 +1,6 @@
-package org.dxy.domain.model.vo;
+package org.dxy.domain.model.vo.id;
+
+import org.dxy.domain.model.vo.Identifier;
 
 /**
  * @ description: 光驱ID值对象

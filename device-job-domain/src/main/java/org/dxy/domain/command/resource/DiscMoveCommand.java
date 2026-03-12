@@ -1,8 +1,10 @@
 package org.dxy.domain.command.resource;
 
-import org.dxy.domain.model.vo.DiscId;
-import org.dxy.domain.model.vo.DriveId;
+import lombok.Builder;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 
+@Builder
 public record DiscMoveCommand(
         DiscId discId,
         DriveId driveId

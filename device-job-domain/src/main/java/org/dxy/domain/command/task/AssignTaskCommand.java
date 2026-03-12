@@ -1,7 +1,7 @@
 package org.dxy.domain.command.task;
 
 import lombok.Builder;
-import org.dxy.domain.model.vo.ResourceId;
+import org.dxy.domain.model.vo.id.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
 
 /**

@@ -1,4 +1,6 @@
-package org.dxy.domain.model.vo;
+package org.dxy.domain.model.vo.id;
+
+import org.dxy.domain.model.vo.Identifier;
 
 /**
  * @ description:
@@ -6,7 +8,7 @@ package org.dxy.domain.model.vo;
  * @ createTime: 2026/1/31 12:22
  */
 
-public class DeviceId extends Identifier<Long>{
+public class DeviceId extends Identifier<Long> {
     public DeviceId(Long value) {
         super(value);
     }

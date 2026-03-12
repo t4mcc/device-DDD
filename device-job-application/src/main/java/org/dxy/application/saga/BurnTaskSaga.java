@@ -4,7 +4,6 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.api.po.SagaPO;
-import org.dxy.api.po.TaskPO;
 import org.dxy.application.handler.resource.DiscMoveCommandHandler;
 import org.dxy.application.saga.command.ReturnDiscCommand;
 import org.dxy.application.saga.command.StartBurnCommand;
@@ -15,8 +14,8 @@ import org.dxy.domain.event.resource.BurnFailedEvent;
 import org.dxy.domain.event.resource.BurnSucceededEvent;
 import org.dxy.domain.event.resource.DiscMovedEvent;
 import org.dxy.domain.event.resource.DiscReturnedEvent;
-import org.dxy.domain.model.vo.DiscId;
-import org.dxy.domain.model.vo.DriveId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.IdGenerator;
 import org.dxy.infrastructure.dao.service.SagaService;
 import org.dxy.type.constant.BurnSagaStep;
@@ -56,9 +55,13 @@ public class BurnTaskSaga {
         sagaService.save(sagaPO);
 
         // ③ 发送第一步命令：移盘
-        DiscMoveCommand command = new DiscMoveCommand(DiscId.of(discId), DriveId.of(driveId));
+        DiscMoveCommand command = DiscMoveCommand.builder()
+                .discId(DiscId.of(discId))
+                .driveId(DriveId.of(driveId))
+                .build();
+        // TODO 后续可以改造为异步发布命令
+//        eventBus.post(command);
         discMoveCommandHandler.handle(command);
-        
         log.info("Saga已启动，等待移盘完成: sagaId={}", sagaId);
     }
 
