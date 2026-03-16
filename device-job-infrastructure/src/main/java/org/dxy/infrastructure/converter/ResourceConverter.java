@@ -6,44 +6,70 @@ import org.dxy.type.constant.ResourceType;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.vo.id.ResourceId;
 import org.dxy.domain.model.vo.TaskId;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
+import org.mapstruct.factory.Mappers;
 
 /**
  * @description 资源转换器
  * @author dxy
  * @createTime 2026/1/28 23:04
  */
-public class ResourceConverter {
+@Mapper
+public interface ResourceConverter {
 
-    public static ResourcePO toResourcePO(DeviceResourceAggregate deviceResourceAggregate) {
-        if (deviceResourceAggregate == null) {
-            return null;
-        }
-        
-        return ResourcePO.builder()
-                .id(deviceResourceAggregate.getId() != null ? deviceResourceAggregate.getId().getValue() : null)
-//                .resourceCode(resource.getResourceCode())
-                .resourceType(deviceResourceAggregate.getResourceType().name())
-                .status(deviceResourceAggregate.getStatus().name())
-                .currentTaskId(deviceResourceAggregate.getCurrentTaskId() != null ? deviceResourceAggregate.getCurrentTaskId().getValue() : null)
-                .build();
+    ResourceConverter INSTANCE = Mappers.getMapper(ResourceConverter.class);
+
+    @Mapping(source = "id", target = "id", qualifiedByName = "resourceIdToLong")
+    @Mapping(source = "resourceType", target = "resourceType", qualifiedByName = "resourceTypeToString")
+    @Mapping(source = "status", target = "status", qualifiedByName = "resourceStatusToString")
+    @Mapping(source = "currentTaskId", target = "currentTaskId", qualifiedByName = "taskIdToLong")
+    ResourcePO toResourcePO(DeviceResourceAggregate deviceResourceAggregate);
+
+    @Mapping(source = "id", target = "id", qualifiedByName = "longToResourceId")
+    @Mapping(source = "resourceType", target = "resourceType", qualifiedByName = "stringToResourceType")
+    @Mapping(source = "status", target = "status", qualifiedByName = "stringToResourceStatus")
+    @Mapping(source = "currentTaskId", target = "currentTaskId", qualifiedByName = "longToTaskId")
+    DeviceResourceAggregate toResource(ResourcePO resourcePO);
+
+    @Named("resourceIdToLong")
+    default Long resourceIdToLong(ResourceId resourceId) {
+        return resourceId != null ? resourceId.getValue() : null;
     }
 
-    public static DeviceResourceAggregate toResource(ResourcePO resourcePO) {
-        if (resourcePO == null) {
-            return null;
-        }
+    @Named("longToResourceId")
+    default ResourceId longToResourceId(Long id) {
+        return id != null ? ResourceId.of(id) : null;
+    }
 
-        DeviceResourceAggregate deviceResourceAggregate = DeviceResourceAggregate.builder()
-                .id(ResourceId.of(resourcePO.getId()))
-                .resourceCode(resourcePO.getResourceCode())
-                .resourceType(ResourceType.valueOf(resourcePO.getResourceType()))
-                .status(ResourceStatus.valueOf(resourcePO.getStatus()))
-                .build();
-        
-        if (resourcePO.getCurrentTaskId() != null) {
-            deviceResourceAggregate.setCurrentTaskId(TaskId.of(resourcePO.getCurrentTaskId()));
-        }
-        
-        return deviceResourceAggregate;
+    @Named("resourceTypeToString")
+    default String resourceTypeToString(ResourceType resourceType) {
+        return resourceType != null ? resourceType.name() : null;
+    }
+
+    @Named("stringToResourceType")
+    default ResourceType stringToResourceType(String resourceType) {
+        return resourceType != null ? ResourceType.valueOf(resourceType) : null;
+    }
+
+    @Named("resourceStatusToString")
+    default String resourceStatusToString(ResourceStatus status) {
+        return status != null ? status.name() : null;
+    }
+
+    @Named("stringToResourceStatus")
+    default ResourceStatus stringToResourceStatus(String status) {
+        return status != null ? ResourceStatus.valueOf(status) : null;
+    }
+
+    @Named("taskIdToLong")
+    default Long taskIdToLong(TaskId taskId) {
+        return taskId != null ? taskId.getValue() : null;
+    }
+
+    @Named("longToTaskId")
+    default TaskId longToTaskId(Long taskId) {
+        return taskId != null ? TaskId.of(taskId) : null;
     }
 }

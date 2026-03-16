@@ -46,14 +46,14 @@ public class ResourceRepositoryImpl implements ResourceRepository {
         
         List<ResourcePO> resourcePOs = resourceService.list(queryWrapper);
         return resourcePOs.stream()
-                .map(ResourceConverter::toResource)
+                .map(ResourceConverter.INSTANCE::toResource)
                 .collect(Collectors.toList());
     }
 
     @Override
     public boolean save(DeviceResourceAggregate deviceResourceAggregate) {
         try {
-            ResourcePO resourcePO = ResourceConverter.toResourcePO(deviceResourceAggregate);
+            ResourcePO resourcePO = ResourceConverter.INSTANCE.toResourcePO(deviceResourceAggregate);
             
 //            if (resourcePO.getId() == null) {
 //                return resourceService.save(resourcePO);
@@ -71,7 +71,7 @@ public class ResourceRepositoryImpl implements ResourceRepository {
     public boolean saveAll(List<DeviceResourceAggregate> deviceResourceAggregates) {
         try {
             List<ResourcePO> resourcePOs = deviceResourceAggregates.stream()
-                    .map(ResourceConverter::toResourcePO)
+                    .map(ResourceConverter.INSTANCE::toResourcePO)
                     .collect(Collectors.toList());
             
             return resourceService.saveOrUpdateBatch(resourcePOs);
@@ -89,13 +89,13 @@ public class ResourceRepositoryImpl implements ResourceRepository {
                    .last("LIMIT 1");
         
         ResourcePO resourcePO = resourceService.getOne(queryWrapper);
-        return ResourceConverter.toResource(resourcePO);
+        return ResourceConverter.INSTANCE.toResource(resourcePO);
     }
 
     @Override
     public DeviceResourceAggregate findById(ResourceId resourceId) {
         ResourcePO resourcePO = resourceService.getById(resourceId.getValue());
-        return ResourceConverter.toResource(resourcePO);
+        return ResourceConverter.INSTANCE.toResource(resourcePO);
     }
 
     @Override

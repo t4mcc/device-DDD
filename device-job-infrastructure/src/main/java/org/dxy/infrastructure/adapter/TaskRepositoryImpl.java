@@ -30,7 +30,7 @@ public class TaskRepositoryImpl implements TaskRepository {
     @Override
     public void save(TaskAggregate taskAggregate) {
         try {
-            TaskPO taskPO = TaskConverter.toTaskPO(taskAggregate);
+            TaskPO taskPO = TaskConverter.INSTANCE.toTaskPO(taskAggregate);
             
             if (taskPO.getId() == null) {
                 boolean success = taskService.save(taskPO);
@@ -59,7 +59,7 @@ public class TaskRepositoryImpl implements TaskRepository {
                 return null;
             }
             
-            TaskAggregate taskAggregate = TaskConverter.toTask(taskPO);
+            TaskAggregate taskAggregate = TaskConverter.INSTANCE.toTask(taskPO);
             log.debug("查找任务成功: {}", taskId.getValue());
             return taskAggregate;
         } catch (Exception e) {
@@ -77,7 +77,7 @@ public class TaskRepositoryImpl implements TaskRepository {
         
         List<TaskPO> taskPOs = taskService.list(queryWrapper);
         return taskPOs.stream()
-                .map(TaskConverter::toTask)
+                .map(TaskConverter.INSTANCE::toTask)
                 .collect(Collectors.toList());
     }
     

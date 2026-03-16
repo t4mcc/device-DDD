@@ -7,8 +7,8 @@ import org.dxy.api.po.SagaPO;
 import org.dxy.application.handler.resource.DiscMoveCommandHandler;
 import org.dxy.application.saga.command.ReturnDiscCommand;
 import org.dxy.application.saga.command.StartBurnCommand;
-import org.dxy.application.saga.handler.ReturnDiscCommandHandler;
-import org.dxy.application.saga.handler.StartBurnCommandHandler;
+//import org.dxy.application.saga.handler.ReturnDiscCommandHandler;
+//import org.dxy.application.saga.handler.StartBurnCommandHandler;
 import org.dxy.domain.command.resource.DiscMoveCommand;
 import org.dxy.domain.event.resource.BurnFailedEvent;
 import org.dxy.domain.event.resource.BurnSucceededEvent;
@@ -36,8 +36,8 @@ public class BurnTaskSaga {
     private final EventBus eventBus;
     private final SagaService sagaService;
     private final DiscMoveCommandHandler discMoveCommandHandler;
-    private final StartBurnCommandHandler startBurnCommandHandler;
-    private final ReturnDiscCommandHandler returnDiscCommandHandler;
+//    private final StartBurnCommandHandler startBurnCommandHandler;
+//    private final ReturnDiscCommandHandler returnDiscCommandHandler;
 
     /**
      * 启动刻录任务Saga
