@@ -6,7 +6,7 @@ import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.ResourceRequirement;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.policy.TaskResourceRequirementPolicy;
-import org.dxy.domain.port.IdGenerator;
+import org.dxy.domain.port.repository.IdGenerator;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 

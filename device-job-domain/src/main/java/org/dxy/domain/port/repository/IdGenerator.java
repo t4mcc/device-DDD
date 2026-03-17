@@ -1,4 +1,4 @@
-package org.dxy.domain.port;
+package org.dxy.domain.port.repository;
 
 public interface IdGenerator {
 

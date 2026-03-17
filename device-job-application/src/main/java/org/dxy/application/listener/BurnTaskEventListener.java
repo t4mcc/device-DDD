@@ -12,6 +12,10 @@ import org.springframework.stereotype.Component;
  * @ description: 刻录任务事件监听器
  * @ author: dxy
  * @ createTime: 2026/3/16 23:20
+ * 
+ * @deprecated 已被Saga模式替代，请使用 BurnTaskProcessManager 或 EnhancedBurnTaskProcessManager
+ * @see org.dxy.application.saga.BurnTaskProcessManager
+ * @see org.dxy.application.saga.EnhancedBurnTaskProcessManager
  */
 @Slf4j
 @Component

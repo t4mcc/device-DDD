@@ -2,7 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import cn.hutool.core.lang.Snowflake;
 import cn.hutool.core.util.IdUtil;
-import org.dxy.domain.port.IdGenerator;
+import org.dxy.domain.port.repository.IdGenerator;
 import org.springframework.stereotype.Component;
 
 /**

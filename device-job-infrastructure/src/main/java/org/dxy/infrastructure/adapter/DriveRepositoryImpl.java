@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.aggregate.DriveAggregate;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.port.DriveRepository;
+import org.dxy.domain.port.repository.DriveRepository;
 import org.springframework.stereotype.Repository;
 
 /**

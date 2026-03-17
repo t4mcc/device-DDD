@@ -6,7 +6,7 @@ import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.task.ReturnDiscCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.BurnTaskAggregate;
-import org.dxy.domain.port.EventRepository;
+import org.dxy.domain.port.repository.EventRepository;
 import org.dxy.domain.repository.BurnTaskRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

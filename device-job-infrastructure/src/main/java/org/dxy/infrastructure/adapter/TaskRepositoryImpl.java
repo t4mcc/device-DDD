@@ -7,7 +7,7 @@ import org.dxy.api.po.TaskPO;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.TaskId;
-import org.dxy.domain.port.TaskRepository;
+import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.infrastructure.converter.TaskConverter;
 import org.dxy.infrastructure.dao.service.TaskService;
 import org.springframework.stereotype.Repository;

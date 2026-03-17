@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
 import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.service.TaskScheduler;
-import org.dxy.domain.port.ResourceRepository;
-import org.dxy.domain.port.TaskRepository;
+import org.dxy.domain.port.repository.ResourceRepository;
+import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

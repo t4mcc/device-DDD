@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.api.po.DomainEventPO;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.port.EventRepository;
+import org.dxy.domain.port.repository.EventRepository;
 import org.dxy.infrastructure.dao.service.EventService;
 import org.springframework.stereotype.Repository;
 

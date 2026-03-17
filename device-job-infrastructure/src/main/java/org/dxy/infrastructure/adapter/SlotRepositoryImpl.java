@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.aggregate.SlotAggregate;
 import org.dxy.domain.model.vo.id.SlotId;
-import org.dxy.domain.port.SlotRepository;
+import org.dxy.domain.port.repository.SlotRepository;
 import org.springframework.stereotype.Repository;
 
 /**
