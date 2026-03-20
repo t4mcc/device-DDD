@@ -1,6 +1,9 @@
 package org.dxy.domain.model.aggregate;
 
+import lombok.Getter;
+import org.dxy.domain.command.resource.AssignResourceCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.event.resource.ResourceAssignedEvent;
 import org.dxy.domain.event.task.*;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -10,12 +13,14 @@ import org.dxy.type.constant.TaskStatus;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @ description:
  * @ author: dxy
  * @ createTime: 2026/3/16 22:32
  */
+@Getter
 public class BurnTaskAggregate {
     private TaskId taskId;
     private TaskStatus taskStatus;
@@ -154,32 +159,41 @@ public class BurnTaskAggregate {
     /**
      * 任务失败
      */
-    public void fail(String reason) {
+    public void markFailed(String errorCode, String message) {
         this.step = BurnStep.FAILED;
         this.taskStatus = TaskStatus.FAILED;
         
-        addDomainEvent(new BurnTaskFailedEvent(taskId, step, taskStatus, discId, driveId, reason));
+        addDomainEvent(new BurnTaskFailedEvent(taskId, step, taskStatus, discId, driveId, errorCode, message));
     }
 
-    // Getters
-    public TaskId getTaskId() {
-        return taskId;
-    }
 
-    public TaskStatus getTaskStatus() {
-        return taskStatus;
-    }
+    public void assignResource(AssignResourceCommand command) {
+        DiscId discId = command.discId();
+        DriveId driveId = command.driveId();
+        // 1. 基础校验
+        if (discId == null || driveId == null) {
+            throw new IllegalArgumentException("分配资源失败：discId 或 driveId 不能为空");
+        }
 
-    public BurnStep getStep() {
-        return step;
-    }
+        // 2. 状态校验（只有待执行状态才能分配资源）
+        if (this.taskStatus != TaskStatus.PENDING) {
+            throw new IllegalStateException("当前状态不允许分配资源: " + this.taskStatus);
+        }
 
-    public DiscId getDiscId() {
-        return discId;
-    }
+        // 3. 防止重复分配（幂等保护）
+        if (Objects.equals(this.discId, discId) && Objects.equals(this.driveId, driveId)) {
+            return; // 已分配相同资源 → 直接返回
+        }
 
-    public DriveId getDriveId() {
-        return driveId;
-    }
+        if (this.discId != null || this.driveId != null) {
+            throw new IllegalStateException("资源已分配且不一致");
+        }
 
+        // 4. 赋值
+        this.discId = discId;
+        this.driveId = driveId;
+
+        // 5. 发布领域事件
+        addDomainEvent(new ResourceAssignedEvent(taskId, discId, driveId));
+    }
 }

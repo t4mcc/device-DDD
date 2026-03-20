@@ -1,12 +1,11 @@
-package org.dxy.application.saga.command;
+package org.dxy.domain.command.resource;
 
 import lombok.Builder;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 
 @Builder
-public record StartBurnCommand(
-        Long sagaId,
+public record AssignResourceCommand(
         DiscId discId,
         DriveId driveId
 ) {

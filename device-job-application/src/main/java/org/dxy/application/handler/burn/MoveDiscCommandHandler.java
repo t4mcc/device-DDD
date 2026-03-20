@@ -39,7 +39,7 @@ public class MoveDiscCommandHandler implements CommandHandler<MoveDiscCommand> {
     @Override
     public void handle(MoveDiscCommand command) {
         // 1️⃣ 获取任务聚合
-        BurnTaskAggregate aggregate = burnTaskRepository.findById(command.taskId())
+        BurnTaskAggregate burnTaskAggregate = burnTaskRepository.findById(command.taskId())
                 .orElseThrow(() -> new IllegalArgumentException("刻录任务不存在: " + command.taskId()));
 
         // 2️⃣ 执行物理动作（机械手搬盘） —— 不在事务中
@@ -51,17 +51,17 @@ public class MoveDiscCommandHandler implements CommandHandler<MoveDiscCommand> {
                     command.taskId(), command.discId(), command.driveId(),
                     result.getErrorCode(), result.getMessage());
 
-            aggregate.markFailed(result.getErrorCode(), result.getMessage());
-            burnTaskRepository.save(aggregate); // 可以记录失败状态
+            burnTaskAggregate.markFailed(result.getErrorCode(), result.getMessage());
+            burnTaskRepository.save(burnTaskAggregate); // 可以记录失败状态
             return; // 停止后续动作
         }
 
         // 3️⃣ 成功后更新聚合状态
-        aggregate.moveDisc(); // 聚合内只管理业务状态
-        burnTaskRepository.save(aggregate);
+        burnTaskAggregate.moveDisc(); // 聚合内只管理业务状态
+        burnTaskRepository.save(burnTaskAggregate);
 
         // 4️⃣ 发布事件
-        postDomainEvents(aggregate);
+        postDomainEvents(burnTaskAggregate);
     }
 
     /**

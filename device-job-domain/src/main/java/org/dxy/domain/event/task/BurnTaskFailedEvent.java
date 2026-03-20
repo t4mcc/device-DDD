@@ -18,6 +18,7 @@ public record BurnTaskFailedEvent(
         TaskStatus taskStatus,
         DiscId discId,
         DriveId driveId,
+        String errorCode,
         String reason
 ) implements DomainEvent {
 }

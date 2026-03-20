@@ -9,7 +9,6 @@ import org.dxy.domain.model.vo.id.DriveId;
  * @ createTime: 2026/2/8 11:57
  */
 public record DiscReturnedEvent(
-        Long sagaId,
         DiscId discId,
         DriveId driveId
 ) {

@@ -23,10 +23,6 @@
             <artifactId>device-job-api</artifactId>
         </dependency>
 
-        <dependency>
-            <groupId>org.dxy</groupId>
-            <artifactId>device-job-infrastructure</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>org.dxy</groupId>
