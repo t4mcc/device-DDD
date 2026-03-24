@@ -33,25 +33,23 @@ public class BurnTaskAggregate {
 
 
     public static BurnTaskAggregate create(
-            TaskId taskId,
-            DiscId discId,
-            DriveId driveId
+            TaskId taskId
     ){
         BurnTaskAggregate aggregate  = new BurnTaskAggregate();
         aggregate .taskId = taskId;
         aggregate.taskStatus = TaskStatus.PENDING;
         aggregate .step = BurnStep.INIT;
-        aggregate .discId = discId;
-        aggregate .driveId = driveId;
-        aggregate.addDomainEvent(
-                BurnTaskCreatedEvent.builder()
-                        .taskId(taskId)
-                        .discId(discId)
-                        .driveId(driveId)
-                        .step(aggregate.step)
-                        .taskStatus(aggregate.taskStatus)
-                        .build()
-        );
+//        aggregate .discId = discId;
+//        aggregate .driveId = driveId;
+//        aggregate.addDomainEvent(
+//                BurnTaskCreatedEvent.builder()
+//                        .taskId(taskId)
+//                        .discId(discId)
+//                        .driveId(driveId)
+//                        .step(aggregate.step)
+//                        .taskStatus(aggregate.taskStatus)
+//                        .build()
+//        );
 
         return aggregate;
     }
@@ -91,7 +89,7 @@ public class BurnTaskAggregate {
         this.taskStatus = TaskStatus.RUNNING;
         this.step = BurnStep.FETCH_DISC;
         
-        addDomainEvent(new BurnTaskStartedEvent(taskId, step, taskStatus, discId, driveId));
+//        addDomainEvent(new BurnTaskStartedEvent(taskId, step, taskStatus, discId, driveId));
     }
 
     /**
@@ -195,5 +193,9 @@ public class BurnTaskAggregate {
 
         // 5. 发布领域事件
         addDomainEvent(new ResourceAssignedEvent(taskId, discId, driveId));
+    }
+
+    public void markPicking() {
+
     }
 }

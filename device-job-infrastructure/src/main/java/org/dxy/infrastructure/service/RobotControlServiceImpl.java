@@ -3,7 +3,6 @@ package org.dxy.infrastructure.service;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.service.RobotControlService;
 import org.springframework.stereotype.Service;
 
 /**

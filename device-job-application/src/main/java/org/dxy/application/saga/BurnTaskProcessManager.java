@@ -4,10 +4,20 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.burn.*;
 import org.dxy.domain.command.task.*;
+import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.*;
+import org.dxy.domain.model.aggregate.BurnTaskAggregate;
+import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.port.repository.IdGenerator;
+import org.dxy.domain.repository.BurnTaskRepository;
 import org.dxy.type.constant.BurnStep;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * @ description: 刻录任务流程管理器 - Saga模式
@@ -21,43 +31,24 @@ public class BurnTaskProcessManager {
     
     private final StartBurnTaskCommandHandler startBurnTaskCommandHandler;
     private final MoveDiscCommandHandler moveDiscCommandHandler;
-    private final StartBurnCommandHandler startBurnCommandHandler;
     private final CompleteBurnCommandHandler completeBurnCommandHandler;
     private final CompleteVerifyCommandHandler completeVerifyCommandHandler;
     private final ReturnDiscCommandHandler returnDiscCommandHandler;
+    private final IdGenerator idGenerator;
+    private final BurnTaskRepository burnTaskRepository;
+    
+    /**
+     * 开始刻录任务流程
+     */
+    public void startBurnTask() {
+        Long id = idGenerator.generateId();
+        TaskId taskId = TaskId.of(id);
+        BurnTaskAggregate aggregate = BurnTaskAggregate.create(taskId);
 
-    
-    /**
-     * 监听刻录任务创建事件，自动开始任务
-     */
-    @EventListener
-    public void on(BurnTaskCreatedEvent event) {
-        log.info("监听到刻录任务创建事件，任务ID: {}", event.taskId());
-        
-        // 自动开始刻录任务
-        StartBurnTaskCommand command = new StartBurnTaskCommand(event.taskId());
-        startBurnTaskCommandHandler.handle(command);
-    }
-    
-    /**
-     * 监听刻录任务开始事件，自动执行移盘
-     */
-    @EventListener
-    public void on(BurnTaskStartedEvent event) {
-        log.info("监听到刻录任务开始事件，任务ID: {}，当前步骤: {}，开始移盘", 
-                event.taskId(), event.step());
-        
-        // 验证步骤合法性
-        if (event.step() != BurnStep.FETCH_DISC) {
-            log.warn("步骤不匹配，期望: {}, 实际: {}", BurnStep.FETCH_DISC, event.step());
-            return;
-        }
-        
-        // 模拟移盘操作延迟
-        simulateDelay(1000, "移盘准备");
-        
+        burnTaskRepository.save(aggregate);
+
         // 自动执行移盘
-        MoveDiscCommand command = new MoveDiscCommand(event.taskId());
+        MoveDiscCommand command = new MoveDiscCommand(aggregate.getTaskId());
         moveDiscCommandHandler.handle(command);
     }
     

@@ -12,8 +12,6 @@ import org.dxy.domain.model.vo.id.DriveId;
  */
 @Builder
 public record MoveDiscCommand(
-        TaskId taskId,
-        DiscId discId,
-        DriveId driveId
+        TaskId taskId
 ) {
 }
