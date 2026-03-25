@@ -101,7 +101,7 @@ public class BurnTaskAggregate {
         }
         
         this.step = BurnStep.LOAD_DISC;
-        addDomainEvent(new DiscMovedEvent(taskId, step, discId, driveId));
+        addDomainEvent(new DiscMoveSucceededEvent(taskId, step, discId, driveId));
     }
 
     /**

@@ -1,6 +1,5 @@
 package org.dxy.trigger.http;
 
-import org.dxy.application.service.BurnTaskApplicationService;
 import org.springframework.web.bind.annotation.*;
 
 /**

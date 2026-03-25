@@ -9,6 +9,8 @@ public enum RobotStatus {
     /** 空闲状态，可执行新任务 */
     IDLE,
 
+    ASSIGNED,   // 已分配任务
+
     /** 忙碌状态，正在执行任务 */
     BUSY,
 

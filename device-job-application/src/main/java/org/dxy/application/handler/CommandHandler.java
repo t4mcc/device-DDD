@@ -1,5 +1,7 @@
 package org.dxy.application.handler;
 
-public interface CommandHandler<C> {
-    void handle(C command);
+import org.dxy.domain.command.Command;
+
+public interface CommandHandler<T extends Command> {
+    void handle(T command);
 }

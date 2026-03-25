@@ -68,16 +68,16 @@ public class DiscMoveDomainService {
         // 2️⃣ 领域校验（必须在设备操作前）
         validateBeforeMove(discId, drive, slot);
 
-        // 3️⃣ 执行设备操作（外部系统）
-        DeviceResult result = robotArmControl.placeDiscToDrive(discId, driveId);
-
-        // 4️⃣ 处理结果
-        if (!result.isSuccess()) {
-            return handleMoveFailed(discId, driveId, result);
-        }
+//        // 3️⃣ 执行设备操作（外部系统）
+//        DeviceResult result = robotArmControl.placeDiscToDrive(discId, driveId);
+//
+//        // 4️⃣ 处理结果
+//        if (!result.isSuccess()) {
+//            return handleMoveFailed(discId, driveId, result);
+//        }
 
         // 5️⃣ 更新领域状态
-        return applyMoveSuccess(disc, drive, slot, robot, slotId, driveId, taskId)
+        return applyMoveSuccess(disc, drive, slot, robot, slotId, driveId, taskId);
     }
 
     private void validateBeforeMove(DiscId discId, DriveAggregate drive, SlotAggregate slot) {
@@ -96,11 +96,11 @@ public class DiscMoveDomainService {
 
         // 给机械手分配任务
         robot.assignTask(taskId);
-
-        robot.moveDisc(disc.getDiscId(), driveId);
-        slot.removeDisc();
-        drive.loadDisc(disc.getDiscId());
-        disc.moveToDrive(driveId);
+        robot.startMoveDisc(disc.getDiscId(), driveId);
+//        robot.moveDisc(disc.getDiscId(), driveId);
+//        slot.removeDisc();
+//        drive.loadDisc(disc.getDiscId());
+//        disc.moveToDrive(driveId);
 
         return robot.getDomainEvents();
     }

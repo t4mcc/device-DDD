@@ -1,23 +1,22 @@
 package org.dxy.application.saga;
 
+import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.handler.burn.*;
+import org.dxy.application.handler.CommandDispatcher;
 import org.dxy.domain.command.task.*;
-import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.*;
 import org.dxy.domain.model.aggregate.BurnTaskAggregate;
 import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.port.RobotArmControl;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.repository.BurnTaskRepository;
 import org.dxy.type.constant.BurnStep;
+import org.dxy.type.dto.DeviceResult;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @ description: 刻录任务流程管理器 - Saga模式
@@ -29,14 +28,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BurnTaskProcessManager {
     
-    private final StartBurnTaskCommandHandler startBurnTaskCommandHandler;
-    private final MoveDiscCommandHandler moveDiscCommandHandler;
-    private final CompleteBurnCommandHandler completeBurnCommandHandler;
-    private final CompleteVerifyCommandHandler completeVerifyCommandHandler;
-    private final ReturnDiscCommandHandler returnDiscCommandHandler;
+//    private final StartBurnTaskCommandHandler startBurnTaskCommandHandler;
+//    private final MoveDiscCommandHandler moveDiscCommandHandler;
+//    private final CompleteBurnCommandHandler completeBurnCommandHandler;
+//    private final CompleteVerifyCommandHandler completeVerifyCommandHandler;
+//    private final ReturnDiscCommandHandler returnDiscCommandHandler;
     private final IdGenerator idGenerator;
     private final BurnTaskRepository burnTaskRepository;
-    
+    private final CommandDispatcher commandDispatcher;
+    private final RobotArmControl robotArmControl;
+    private final EventBus eventBus;
+
     /**
      * 开始刻录任务流程
      */
@@ -49,14 +51,63 @@ public class BurnTaskProcessManager {
 
         // 自动执行移盘
         MoveDiscCommand command = new MoveDiscCommand(aggregate.getTaskId());
-        moveDiscCommandHandler.handle(command);
+        commandDispatcher.dispatch(command);
+    }
+
+
+    @EventListener   // 或 @KafkaListener 等
+    public void on(DiscMoveStartedEvent event) {
+        TaskId taskId = event.taskId();
+        DiscId discId = event.discId();
+        DriveId driveId = event.driveId();
+
+        try {
+            // 1️⃣ 调用设备
+            DeviceResult result = robotArmControl.placeDiscToDrive(discId, driveId);
+
+            // 2️⃣ 根据结果发布事件
+            if (result.isSuccess()) {
+                eventBus.post(
+                        DiscMoveSucceededEvent.builder()
+                                .taskId(taskId)
+                                .discId(discId)
+                                .driveId(driveId)
+                                .build()
+                );
+            } else {
+                // 构建失败事件
+                eventBus.post(
+                        DiscMoveFailedEvent.builder()
+                                .taskId(taskId)
+                                .discId(discId)
+                                .driveId(driveId)
+                                .reason(result.getMessage() != null ? result.getMessage() : "Unknown error")
+                                .errorCode(result.getErrorCode())
+                                .build()
+                );
+            }
+        } catch (Exception e) {
+            // 3️⃣ 捕获异常，发布失败事件，并可进入重试或死信队列
+            eventBus.post(
+                    DiscMoveFailedEvent.builder()
+                            .taskId(taskId)
+                            .discId(discId)
+                            .driveId(driveId)
+                            .reason(e.getMessage() != null ? e.getMessage() : "Exception during device operation")
+                            .errorCode("DEVICE_EXCEPTION")
+                            .build()
+            );
+
+            // TODO: 可以把 taskId/discId 放入重试队列或死信队列
+            log.error("Disc move failed for discId={} driveId={}, taskId={}", discId, driveId, taskId, e);
+        }
     }
     
     /**
      * 监听移盘完成事件，自动开始刻录
      */
     @EventListener
-    public void on(DiscMovedEvent event) {
+    public void on(DiscMoveSucceededEvent event) {
         log.info("监听到移盘完成事件，任务ID: {}，当前步骤: {}，开始刻录", 
                 event.taskId(), event.step());
         
