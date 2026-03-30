@@ -24,12 +24,9 @@ import java.util.Objects;
 public class BurnTaskAggregate extends Aggregate {
     private TaskId taskId;
     private TaskStatus taskStatus;
-    private BurnStep step;
+//    private BurnStep step;
     private DiscId discId;
     private DriveId driveId;
-
-
-    private List<DomainEvent> domainEvents = new ArrayList<>();
 
 
     public static BurnTaskAggregate create(
@@ -38,7 +35,7 @@ public class BurnTaskAggregate extends Aggregate {
         BurnTaskAggregate aggregate  = new BurnTaskAggregate();
         aggregate .taskId = taskId;
         aggregate.taskStatus = TaskStatus.INIT;
-        aggregate .step = BurnStep.INIT;
+//        aggregate .step = BurnStep.INIT;
         return aggregate;
     }
 
@@ -56,10 +53,10 @@ public class BurnTaskAggregate extends Aggregate {
         this.driveId = driveId;
 
         this.taskStatus = TaskStatus.DISC_READY;
-        this.step = BurnStep.DISC_LOADED;
+//        this.step = BurnStep.DISC_LOADED;
 
         // 3️⃣ 产生领域事件
-        this.domainEvents.add(
+        addDomainEvent(
                 DiscPlacedIntoDriveEvent.builder()
                         .taskId(this.taskId)
                         .discId(discId)
@@ -69,78 +66,6 @@ public class BurnTaskAggregate extends Aggregate {
     }
 
 
-
-    /**
-     * 移盘 - 取盘并放入光驱
-     */
-    public void moveDisc() {
-        if (this.step != BurnStep.FETCH_DISC) {
-            throw new IllegalStateException("当前步骤不正确，无法执行移盘操作");
-        }
-        
-        this.step = BurnStep.LOAD_DISC;
-        addDomainEvent(new DiscMoveSucceededEvent(taskId, step, discId, driveId));
-    }
-
-    /**
-     * 开始刻录
-     */
-    public void startBurn() {
-        if (this.step != BurnStep.LOAD_DISC) {
-            throw new IllegalStateException("当前步骤不正确，无法开始刻录");
-        }
-        
-        this.step = BurnStep.BURN;
-        addDomainEvent(new BurnStartedEvent(taskId, step, discId, driveId));
-    }
-
-    /**
-     * 刻录完成
-     */
-    public void burnCompleted() {
-        if (this.step != BurnStep.BURN) {
-            throw new IllegalStateException("当前步骤不正确，无法完成刻录");
-        }
-        
-        this.step = BurnStep.VERIFY;
-        addDomainEvent(new BurnCompletedEvent(taskId, step, discId, driveId));
-    }
-
-    /**
-     * 校验完成
-     */
-    public void verifyCompleted() {
-        if (this.step != BurnStep.VERIFY) {
-            throw new IllegalStateException("当前步骤不正确，无法完成校验");
-        }
-        
-        this.step = BurnStep.RETURN_DISC;
-        addDomainEvent(new VerifyCompletedEvent(taskId, step, discId, driveId));
-    }
-
-    /**
-     * 还盘
-     */
-    public void returnDisc() {
-        if (this.step != BurnStep.RETURN_DISC) {
-            throw new IllegalStateException("当前步骤不正确，无法执行还盘操作");
-        }
-        
-        this.step = BurnStep.FINISHED;
-        this.taskStatus = TaskStatus.SUCCESS;
-        
-        addDomainEvent(new DiscReturnedEvent(taskId, step, taskStatus, discId, driveId));
-    }
-
-    /**
-     * 任务失败
-     */
-    public void markFailed(String errorCode, String message) {
-        this.step = BurnStep.FAILED;
-        this.taskStatus = TaskStatus.FAILED;
-        
-        addDomainEvent(new BurnTaskFailedEvent(taskId, step, taskStatus, discId, driveId, errorCode, message));
-    }
 
 
     public void assignResource(AssignResourceCommand command) {
@@ -184,5 +109,56 @@ public class BurnTaskAggregate extends Aggregate {
 
     public boolean canRetryMove() {
         return false;
+    }
+
+    public void startBurning() {
+
+    }
+
+    public void completeBurning() {
+        // 1️⃣ 状态校验：只有在刻录中才允许完成
+        if (this.taskStatus != TaskStatus.BURNING) {
+            throw new IllegalStateException(
+                    "当前状态不允许完成刻录: " + this.taskStatus
+            );
+        }
+
+        // 2️⃣ 推进状态
+        this.taskStatus = TaskStatus.COMPLETED;
+//        this.step = BurnStep.BURN_COMPLETED;
+
+        // 3️⃣ 产生领域事件
+        addDomainEvent(
+                BurnCompletedEvent.builder()
+                        .taskId(this.taskId)
+                        .discId(this.discId)
+                        .driveId(this.driveId)
+                        .build()
+        );
+    }
+
+    public void failBurning(String reason) {
+        this.taskStatus = TaskStatus.FAILED;
+//        this.step = BurnStep.; // 如果你在 BurnStep 定义失败状态
+        addDomainEvent(
+                BurnFailedEvent.builder()
+                        .taskId(this.taskId)
+                        .discId(this.discId)
+                        .driveId(this.driveId)
+                        .reason(reason)
+                        .build()
+        );
+    }
+
+    public void startReturningDisc() {
+    }
+
+    public void completeReturningDisc() {
+        
+        
+    }
+
+    public void failReturningDisc(String message) {
+
     }
 }

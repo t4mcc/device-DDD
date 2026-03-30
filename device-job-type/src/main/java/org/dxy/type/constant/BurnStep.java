@@ -13,7 +13,7 @@ public enum BurnStep {
     BURN_WRITE,       // 写入数据
     BURN_VERIFY,      // 校验刻录结果
     BURN_COMPLETED,   // 刻录完成
+    BURN_FAILED,      // 刻录失败
     DISC_RETURNING,   // 光盘还盘中
     DISC_RETURNED     // 光盘已还盘成功
-
 }

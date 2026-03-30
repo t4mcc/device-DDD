@@ -51,4 +51,6 @@ public interface RobotArmControl {
      * @author dxy
      */
     RobotArmStatus getStatus();
+
+    DeviceResult returnDisc(DiscId discId, DriveId driveId);
 }

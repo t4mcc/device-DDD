@@ -34,4 +34,9 @@ public class RobotArmControlImpl implements RobotArmControl {
     public RobotArmStatus getStatus() {
         return null;
     }
+
+    @Override
+    public DeviceResult returnDisc(DiscId discId, DriveId driveId) {
+        return null;
+    }
 }

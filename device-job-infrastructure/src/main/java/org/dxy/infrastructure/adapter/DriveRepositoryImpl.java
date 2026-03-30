@@ -22,4 +22,9 @@ public class DriveRepositoryImpl implements DriveRepository {
     public DriveAggregate getById(DriveId driveId) {
         return null;
     }
+
+    @Override
+    public DriveAggregate findIdleDrive() {
+        return null;
+    }
 }

@@ -10,10 +10,6 @@ import org.dxy.domain.model.vo.TaskId;
  */
 public interface TaskRepository {
 
-    void save(TaskAggregate taskAggregate);
-
-    TaskAggregate findById(TaskId taskId);
-
     BurnTaskAggregate findBurnTaskById(TaskId taskId);
 
     void saveBurnTask(BurnTaskAggregate burnTaskAggregate);

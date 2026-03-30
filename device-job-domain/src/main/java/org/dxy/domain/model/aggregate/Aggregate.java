@@ -20,6 +20,17 @@ public abstract class Aggregate {
     // 所有聚合的默认事件列表
     private final List<DomainEvent> domainEvents = new ArrayList<>();
 
+
+    /**
+     * 获取并清空领域事件
+     */
+    public List<DomainEvent> pullDomainEvents() {
+        List<DomainEvent> events = new ArrayList<>(this.domainEvents);
+        this.domainEvents.clear();
+        return events;
+    }
+
+
     /**
      * 获取聚合产生的领域事件（返回副本，保证封装性）
      */

@@ -120,6 +120,9 @@ public class BurnTaskProcessManager {
 //        commandDispatcher.dispatch(command);
     }
 
+
+
+
     // 业务层监听事件，下发命令
     @EventListener
     public void on(DiscPlacedIntoDriveEvent event) {
@@ -127,6 +130,9 @@ public class BurnTaskProcessManager {
         StartBurnCommand command = new StartBurnCommand(event.taskId());
         commandDispatcher.dispatch(command);
     }
+
+
+
 
     @EventListener
     public void on(DiscMoveFailedEvent event) {
@@ -172,59 +178,34 @@ public class BurnTaskProcessManager {
      */
     @EventListener
     public void on(BurnCompletedEvent event) {
-        log.info("监听到刻录完成事件，任务ID: {}，当前步骤: {}，开始校验", 
-                event.taskId(), event.step());
-        
-        // 验证步骤合法性
-        if (event.step() != BurnStep.VERIFY) {
-            log.warn("步骤不匹配，期望: {}, 实际: {}", BurnStep.VERIFY, event.step());
-            return;
-        }
-        
-        // 模拟校验过程延迟
-        simulateDelay(2000, "校验进行中");
-        
-        // 自动完成校验
-        CompleteVerifyCommand command = new CompleteVerifyCommand(event.taskId());
-        completeVerifyCommandHandler.handle(command);
+        TaskId taskId = event.taskId();
+
+        BurnTaskAggregate aggregate = burnTaskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalStateException("任务不存在"));
+
+        aggregate.startReturningDisc();
+        burnTaskRepository.save(aggregate);
+
+        // 构建还盘命令
+        ReturnDiscCommand command = ReturnDiscCommand.builder()
+                .taskId(taskId)
+                .discId(aggregate.getDiscId())
+                .driveId(aggregate.getDriveId())
+                .build();
+
+        commandDispatcher.dispatch(command);
+
+        log.info("任务 {} 刻录完成，已触发还盘命令", taskId);
     }
     
-    /**
-     * 监听校验完成事件，自动还盘
-     */
-    @EventListener
-    public void on(VerifyCompletedEvent event) {
-        log.info("监听到校验完成事件，任务ID: {}，当前步骤: {}，开始还盘", 
-                event.taskId(), event.step());
-        
-        // 验证步骤合法性
-        if (event.step() != BurnStep.RETURN_DISC) {
-            log.warn("步骤不匹配，期望: {}, 实际: {}", BurnStep.RETURN_DISC, event.step());
-            return;
-        }
-        
-        // 模拟还盘操作延迟
-        simulateDelay(1000, "还盘操作");
-        
-        // 自动还盘
-        ReturnDiscCommand command = new ReturnDiscCommand(event.taskId());
-        returnDiscCommandHandler.handle(command);
-    }
+
     
     /**
      * 监听还盘完成事件，任务结束
      */
     @EventListener
     public void on(DiscReturnedEvent event) {
-        log.info("监听到还盘完成事件，任务ID: {}，当前步骤: {}，刻录任务完成", 
-                event.taskId(), event.step());
-        
-        // 验证步骤合法性
-        if (event.step() != BurnStep.FINISHED) {
-            log.warn("步骤不匹配，期望: {}, 实际: {}", BurnStep.FINISHED, event.step());
-        }
-        
-        log.info("刻录任务流程完成，任务ID: {}", event.taskId());
+
     }
     
     /**
@@ -232,49 +213,7 @@ public class BurnTaskProcessManager {
      */
     @EventListener
     public void on(BurnTaskFailedEvent event) {
-        log.error("监听到刻录任务失败事件，任务ID: {}，当前步骤: {}，失败原因: {}", 
-                event.taskId(), event.step(), event.reason());
-        
-        // 根据失败时的步骤执行相应的补偿逻辑
-        executeCompensation(event);
+
     }
-    
-    /**
-     * 执行补偿逻辑
-     */
-    private void executeCompensation(BurnTaskFailedEvent event) {
-        BurnStep failedStep = event.step();
-        
-        log.info("开始执行补偿逻辑，失败步骤: {}", failedStep);
-        
-        switch (failedStep) {
-            case BURN, VERIFY -> {
-                // 如果在刻录或校验阶段失败，需要还盘
-                log.info("刻录/校验失败，执行还盘补偿");
-                ReturnDiscCommand compensateCommand = new ReturnDiscCommand(event.taskId());
-                returnDiscCommandHandler.handle(compensateCommand);
-            }
-            case LOAD_DISC -> {
-                // 如果在放盘阶段失败，可能需要清理资源
-                log.info("放盘失败，清理资源");
-                // 这里可以添加资源清理逻辑
-            }
-            default -> {
-                log.info("其他步骤失败，无需特殊补偿");
-            }
-        }
-    }
-    
-    /**
-     * 模拟操作延迟
-     */
-    private void simulateDelay(long millis, String operation) {
-        try {
-            log.debug("{}中，等待{}ms", operation, millis);
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            log.warn("{}被中断", operation);
-        }
-    }
+
 }

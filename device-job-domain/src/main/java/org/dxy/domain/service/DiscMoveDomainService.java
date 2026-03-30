@@ -69,7 +69,7 @@ public class DiscMoveDomainService {
         validateBeforeMove(discId, drive, slot);
 
 //        // 3️⃣ 执行设备操作（外部系统）
-//        DeviceResult result = robotArmControl.placeDiscToDrive(discId, driveId);
+        DeviceResult result = robotArmControl.placeDiscToDrive(discId, driveId);
 //
 //        // 4️⃣ 处理结果
 //        if (!result.isSuccess()) {

@@ -25,7 +25,9 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public Disc findAvailableDisc() {
+    public DiscAggregate findBlankDisc() {
         return null;
     }
+
+
 }
