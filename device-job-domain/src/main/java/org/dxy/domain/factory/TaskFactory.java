@@ -2,7 +2,6 @@ package org.dxy.domain.factory;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.task.CreateTaskCommand;
-import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.ResourceRequirement;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.port.repository.IdGenerator;

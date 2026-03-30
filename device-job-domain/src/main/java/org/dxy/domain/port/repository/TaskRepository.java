@@ -1,7 +1,6 @@
 package org.dxy.domain.port.repository;
 
 import org.dxy.domain.model.aggregate.BurnTaskAggregate;
-import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.model.vo.TaskId;
 
 /**

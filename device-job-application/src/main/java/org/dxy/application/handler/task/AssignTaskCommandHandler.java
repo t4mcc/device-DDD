@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.command.task.AssignTaskCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.port.repository.EventRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Service;

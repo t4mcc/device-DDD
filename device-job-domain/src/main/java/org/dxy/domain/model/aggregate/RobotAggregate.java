@@ -1,7 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
 import org.dxy.domain.event.task.DiscMoveFailedEvent;
-import org.dxy.domain.event.task.DiscMoveStartedEvent;
+import org.dxy.domain.event.task.DiscReadyForMoveEvent;
 import org.dxy.domain.event.task.DiscMoveSucceededEvent;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -36,7 +36,7 @@ public class RobotAggregate extends Aggregate {
         }
 
         // 先不发事件
-        addDomainEvent(new DiscMoveStartedEvent(
+        addDomainEvent(new DiscReadyForMoveEvent(
                 taskId,
                 discId,
                 driveId

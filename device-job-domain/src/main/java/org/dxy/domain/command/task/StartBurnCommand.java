@@ -1,5 +1,6 @@
 package org.dxy.domain.command.task;
 
+import org.dxy.domain.command.Command;
 import org.dxy.domain.model.vo.TaskId;
 
 /**
@@ -9,5 +10,5 @@ import org.dxy.domain.model.vo.TaskId;
  */
 public record StartBurnCommand(
         TaskId taskId
-) {
+) implements Command {
 }

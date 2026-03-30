@@ -21,7 +21,7 @@ import java.util.Objects;
  * @ createTime: 2026/3/16 22:32
  */
 @Getter
-public class BurnTaskAggregate {
+public class BurnTaskAggregate extends Aggregate {
     private TaskId taskId;
     private TaskStatus taskStatus;
     private BurnStep step;
@@ -37,60 +37,38 @@ public class BurnTaskAggregate {
     ){
         BurnTaskAggregate aggregate  = new BurnTaskAggregate();
         aggregate .taskId = taskId;
-        aggregate.taskStatus = TaskStatus.PENDING;
+        aggregate.taskStatus = TaskStatus.INIT;
         aggregate .step = BurnStep.INIT;
-//        aggregate .discId = discId;
-//        aggregate .driveId = driveId;
-//        aggregate.addDomainEvent(
-//                BurnTaskCreatedEvent.builder()
-//                        .taskId(taskId)
-//                        .discId(discId)
-//                        .driveId(driveId)
-//                        .step(aggregate.step)
-//                        .taskStatus(aggregate.taskStatus)
-//                        .build()
-//        );
-
         return aggregate;
     }
 
 
-    /**
-     * 添加领域事件
-     */
-    private void addDomainEvent(DomainEvent event) {
-        this.domainEvents.add(event);
-    }
-
-    /**
-     * 获取并清空领域事件
-     */
-    public List<DomainEvent> pullDomainEvents() {
-        List<DomainEvent> events = new ArrayList<>(this.domainEvents);
-        this.domainEvents.clear();
-        return events;
-    }
-
-    /**
-     * 清空领域事件
-     */
-    public void clearDomainEvents() {
-        this.domainEvents.clear();
-    }
-
-    /**
-     * 开始刻录任务
-     */
-    public void start() {
-        if (this.taskStatus != TaskStatus.PENDING) {
-            throw new IllegalStateException("任务状态不正确，无法开始执行");
+    public void onDiscMoveSucceeded(DiscId discId, DriveId driveId) {
+        // 1️⃣ 状态校验（非常关键，防止流程乱掉）
+        if (this.taskStatus != TaskStatus.MOVING_DISC) {
+            throw new IllegalStateException(
+                    "当前状态不允许处理移盘成功: " + this.taskStatus
+            );
         }
-        
-        this.taskStatus = TaskStatus.RUNNING;
-        this.step = BurnStep.FETCH_DISC;
-        
-//        addDomainEvent(new BurnTaskStartedEvent(taskId, step, taskStatus, discId, driveId));
+
+        // 2️⃣ 更新聚合内部状态
+        this.discId = discId;
+        this.driveId = driveId;
+
+        this.taskStatus = TaskStatus.DISC_READY;
+        this.step = BurnStep.DISC_LOADED;
+
+        // 3️⃣ 产生领域事件
+        this.domainEvents.add(
+                DiscPlacedIntoDriveEvent.builder()
+                        .taskId(this.taskId)
+                        .discId(discId)
+                        .driveId(driveId)
+                        .build()
+        );
     }
+
+
 
     /**
      * 移盘 - 取盘并放入光驱
@@ -174,7 +152,7 @@ public class BurnTaskAggregate {
         }
 
         // 2. 状态校验（只有待执行状态才能分配资源）
-        if (this.taskStatus != TaskStatus.PENDING) {
+        if (this.taskStatus != TaskStatus.INIT) {
             throw new IllegalStateException("当前状态不允许分配资源: " + this.taskStatus);
         }
 
@@ -197,5 +175,14 @@ public class BurnTaskAggregate {
 
     public void markPicking() {
 
+    }
+
+
+
+    public void onDiscMoveFailed(DiscId discId, DriveId driveId, String reason, String s) {
+    }
+
+    public boolean canRetryMove() {
+        return false;
     }
 }

@@ -27,12 +27,6 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class BurnTaskProcessManager {
-    
-//    private final StartBurnTaskCommandHandler startBurnTaskCommandHandler;
-//    private final MoveDiscCommandHandler moveDiscCommandHandler;
-//    private final CompleteBurnCommandHandler completeBurnCommandHandler;
-//    private final CompleteVerifyCommandHandler completeVerifyCommandHandler;
-//    private final ReturnDiscCommandHandler returnDiscCommandHandler;
     private final IdGenerator idGenerator;
     private final BurnTaskRepository burnTaskRepository;
     private final CommandDispatcher commandDispatcher;
@@ -55,8 +49,8 @@ public class BurnTaskProcessManager {
     }
 
 
-    @EventListener   // 或 @KafkaListener 等
-    public void on(DiscMoveStartedEvent event) {
+    @EventListener
+    public void on(DiscReadyForMoveEvent event) {
         TaskId taskId = event.taskId();
         DiscId discId = event.discId();
         DriveId driveId = event.driveId();
@@ -108,43 +102,69 @@ public class BurnTaskProcessManager {
      */
     @EventListener
     public void on(DiscMoveSucceededEvent event) {
-        log.info("监听到移盘完成事件，任务ID: {}，当前步骤: {}，开始刻录", 
-                event.taskId(), event.step());
-        
-        // 验证步骤合法性
-        if (event.step() != BurnStep.LOAD_DISC) {
-            log.warn("步骤不匹配，期望: {}, 实际: {}", BurnStep.LOAD_DISC, event.step());
-            return;
-        }
-        
-        // 模拟刻录准备延迟
-        simulateDelay(1000, "刻录准备");
-        
-        // 自动开始刻录
-        StartBurnCommand command = new StartBurnCommand(event.taskId());
-        startBurnCommandHandler.handle(command);
+        log.info("移盘已成功,event:{}", event);
+
+        TaskId taskId = event.taskId();
+
+        // 1️⃣ 加载聚合（保证状态一致性）
+        BurnTaskAggregate aggregate = burnTaskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalStateException("任务不存在"));
+
+        // 2️⃣ 让聚合推进状态
+        aggregate.onDiscMoveSucceeded(event.discId(), event.driveId());
+
+        burnTaskRepository.save(aggregate);
+
+//        // 3️⃣ 下发“开始刻录”命令
+//        StartBurnCommand command = new StartBurnCommand(taskId);
+//        commandDispatcher.dispatch(command);
     }
-    
-    /**
-     * 监听刻录开始事件，模拟刻录过程并自动完成
-     */
+
+    // 业务层监听事件，下发命令
     @EventListener
-    public void on(BurnStartedEvent event) {
-        log.info("监听到刻录开始事件，任务ID: {}，当前步骤: {}，模拟刻录过程", 
-                event.taskId(), event.step());
-        
-        // 验证步骤合法性
-        if (event.step() != BurnStep.BURN) {
-            log.warn("步骤不匹配，期望: {}, 实际: {}", BurnStep.BURN, event.step());
-            return;
+    public void on(DiscPlacedIntoDriveEvent event) {
+        log.info("任务 {} 光盘已就绪，准备下发刻录命令", event.taskId());
+        StartBurnCommand command = new StartBurnCommand(event.taskId());
+        commandDispatcher.dispatch(command);
+    }
+
+    @EventListener
+    public void on(DiscMoveFailedEvent event) {
+        log.info("移盘已失败,event:{}", event);
+
+        TaskId taskId = event.taskId();
+
+        BurnTaskAggregate aggregate = burnTaskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalStateException("任务不存在"));
+
+        // 1️⃣ 更新聚合状态（记录失败）
+        aggregate.onDiscMoveFailed(
+                event.discId(),
+                event.driveId(),
+                event.reason(),
+                event.errorCode()
+        );
+
+        burnTaskRepository.save(aggregate);
+
+        // 2️⃣ 决策：是否重试
+        if (aggregate.canRetryMove()) {
+            log.info("准备重试移盘, taskId={}", taskId);
+
+            MoveDiscCommand retryCommand = new MoveDiscCommand(taskId);
+            commandDispatcher.dispatch(retryCommand);
+
+        } else {
+            // 3️⃣ 流程终止 / 进入人工处理
+            log.warn("移盘失败且不可重试, taskId={}", taskId);
+
+//            eventBus.post(
+//                    BurnTaskFailedEvent.builder()
+//                            .taskId(taskId)
+//                            .reason("移盘失败且超过重试次数")
+//                            .build()
+//            );
         }
-        
-        // 模拟刻录过程延迟
-        simulateDelay(3000, "刻录进行中");
-        
-        // 自动完成刻录
-        CompleteBurnCommand command = new CompleteBurnCommand(event.taskId());
-        completeBurnCommandHandler.handle(command);
     }
     
     /**

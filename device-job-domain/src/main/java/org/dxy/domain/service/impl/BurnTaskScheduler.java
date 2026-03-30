@@ -2,7 +2,6 @@ package org.dxy.domain.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.DeviceResourceAggregate;
-import org.dxy.domain.model.aggregate.TaskAggregate;
 import org.dxy.domain.service.TaskScheduler;
 import org.dxy.domain.port.repository.ResourceRepository;
 import org.dxy.domain.port.repository.TaskRepository;
