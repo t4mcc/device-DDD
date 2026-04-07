@@ -7,6 +7,7 @@ package org.dxy.type.constant;
  */
 public enum TaskStatus {
     INIT,           // 初始化
+    READY,          // 已准备好资源
     MOVING_DISC,    // 移盘中
     DISC_READY,     // 已入驱动器
     BURNING,        // 刻录中

@@ -4,10 +4,9 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandHandler;
-import org.dxy.domain.command.task.StartBurnCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.task.BurnFailedEvent;
-import org.dxy.domain.model.aggregate.BurnTaskAggregate;
+import org.dxy.domain.event.burn.BurnFailedEvent;
+import org.dxy.domain.model.aggregate.BurnTask;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.port.repository.EventRepository;
 import org.dxy.domain.repository.BurnTaskRepository;
@@ -41,12 +40,12 @@ public class StartBurnCommandHandler implements CommandHandler<StartBurnCommand>
         TaskId taskId = command.taskId();
 
         // 1️⃣ 加载聚合，保证业务一致性
-        BurnTaskAggregate aggregate = burnTaskRepository.findById(taskId)
+        BurnTask aggregate = burnTaskRepository.findById(taskId)
                 .orElseThrow(() -> new IllegalStateException("任务不存在: " + taskId));
 
         // 2️⃣ 状态检查
-        if (aggregate.getTaskStatus() != TaskStatus.DISC_READY) {
-            log.warn("任务 {} 状态不允许开始刻录: {}", taskId, aggregate.getTaskStatus());
+        if (aggregate.getStatus() != TaskStatus.DISC_READY) {
+            log.warn("任务 {} 状态不允许开始刻录: {}", taskId, aggregate.getStatus());
             return;
         }
 

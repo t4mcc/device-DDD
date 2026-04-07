@@ -4,10 +4,8 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandHandler;
-import org.dxy.domain.command.resource.DiscMoveCommand;
-import org.dxy.domain.command.task.MoveDiscCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.BurnTaskAggregate;
+import org.dxy.domain.model.aggregate.BurnTask;
 import org.dxy.domain.port.repository.EventRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.service.DiscMoveDomainService;
@@ -41,9 +39,9 @@ public class MoveDiscCommandHandler implements CommandHandler<MoveDiscCommand> {
             // 模拟移盘操作
             List<DomainEvent> events = discMoveDomainService.autoMoveDiscToDriveWithTask(command.taskId());
 
-            BurnTaskAggregate burnTaskAggregate = taskRepository.findBurnTaskById(command.taskId());
-            burnTaskAggregate.markPicking();
-            taskRepository.updateBurnTask(burnTaskAggregate);
+            BurnTask burnTask = taskRepository.findBurnTaskById(command.taskId());
+            burnTask.markPicking();
+            taskRepository.updateBurnTask(burnTask);
 
             List<DomainEvent> eventsCopy = new ArrayList<>(events);
 

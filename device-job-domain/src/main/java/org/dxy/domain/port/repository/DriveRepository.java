@@ -1,12 +1,15 @@
 package org.dxy.domain.port.repository;
 
-import org.dxy.domain.model.aggregate.DriveAggregate;
+import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.entity.Disc;
 import org.dxy.domain.model.vo.id.DriveId;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public interface DriveRepository {
-    DriveAggregate getById(DriveId driveId);
+    Drive getById(DriveId driveId);
 
-    DriveAggregate findIdleDrive();
+    Drive findIdleDrive();
+
+    Drive findAndLockIdleDrive(Consumer<Drive> allocateAction);
 }

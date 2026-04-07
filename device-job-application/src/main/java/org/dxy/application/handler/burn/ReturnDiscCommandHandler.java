@@ -4,11 +4,9 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandHandler;
-import org.dxy.domain.command.task.ReturnDiscCommand;
-import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.task.DiscReturnFailedEvent;
-import org.dxy.domain.event.task.DiscReturnedEvent;
-import org.dxy.domain.model.aggregate.BurnTaskAggregate;
+import org.dxy.domain.event.burn.DiscReturnFailedEvent;
+import org.dxy.domain.event.burn.DiscReturnSucceededEvent;
+import org.dxy.domain.model.aggregate.BurnTask;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -18,10 +16,7 @@ import org.dxy.domain.repository.BurnTaskRepository;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -47,7 +42,7 @@ public class ReturnDiscCommandHandler implements CommandHandler<ReturnDiscComman
         DriveId driveId = command.driveId();
 
         // 1️⃣ 加载聚合
-        BurnTaskAggregate aggregate = burnTaskRepository.findById(taskId)
+        BurnTask aggregate = burnTaskRepository.findById(taskId)
                 .orElseThrow(() -> new IllegalStateException("任务不存在: " + taskId));
 
         try {
@@ -64,7 +59,7 @@ public class ReturnDiscCommandHandler implements CommandHandler<ReturnDiscComman
                 burnTaskRepository.save(aggregate);
 
                 // 发布还盘完成事件
-                DiscReturnedEvent event = DiscReturnedEvent.builder()
+                DiscReturnSucceededEvent event = DiscReturnSucceededEvent.builder()
                         .taskId(taskId)
                         .discId(discId)
                         .driveId(driveId)

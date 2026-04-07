@@ -2,10 +2,12 @@ package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.model.aggregate.DriveAggregate;
+import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.springframework.stereotype.Repository;
+
+import java.util.function.Consumer;
 
 /**
  * @ description:
@@ -19,12 +21,17 @@ import org.springframework.stereotype.Repository;
 public class DriveRepositoryImpl implements DriveRepository {
 
     @Override
-    public DriveAggregate getById(DriveId driveId) {
+    public Drive getById(DriveId driveId) {
         return null;
     }
 
     @Override
-    public DriveAggregate findIdleDrive() {
+    public Drive findIdleDrive() {
+        return null;
+    }
+
+    @Override
+    public Drive findAndLockIdleDrive(Consumer<Drive> allocateAction) {
         return null;
     }
 }

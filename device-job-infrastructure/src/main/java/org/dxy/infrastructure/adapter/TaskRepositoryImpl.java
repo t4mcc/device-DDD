@@ -1,6 +1,6 @@
 package org.dxy.infrastructure.adapter;
 
-import org.dxy.domain.model.aggregate.BurnTaskAggregate;
+import org.dxy.domain.model.aggregate.BurnTask;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Repository;
@@ -14,17 +14,17 @@ import org.springframework.stereotype.Repository;
 public class TaskRepositoryImpl implements TaskRepository {
 
     @Override
-    public BurnTaskAggregate findBurnTaskById(TaskId taskId) {
+    public BurnTask findBurnTaskById(TaskId taskId) {
         return null;
     }
 
     @Override
-    public void saveBurnTask(BurnTaskAggregate burnTaskAggregate) {
+    public void saveBurnTask(BurnTask burnTask) {
 
     }
 
     @Override
-    public void updateBurnTask(BurnTaskAggregate burnTaskAggregate) {
+    public void updateBurnTask(BurnTask burnTask) {
 
     }
 }

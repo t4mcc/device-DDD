@@ -1,7 +1,7 @@
 package org.dxy.domain.port.repository;
 
-import org.dxy.domain.model.aggregate.RobotAggregate;
+import org.dxy.domain.model.aggregate.Robot;
 
 public interface RobotRepository {
-    RobotAggregate acquireAvailableRobot();
+    Robot acquireAvailableRobot();
 }

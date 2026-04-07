@@ -1,10 +1,17 @@
 package org.dxy.domain.port.repository;
 
-import org.dxy.domain.model.aggregate.DiscAggregate;
+import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.entity.Disc;
 import org.dxy.domain.model.vo.id.DiscId;
 
-public interface DiscRepository {
-    DiscAggregate getById(DiscId discId);
+import java.util.function.Consumer;
 
-    DiscAggregate findBlankDisc();
+public interface DiscRepository {
+    Disc getById(DiscId discId);
+
+    Disc findBlankDisc();
+
+    Disc findAndLockBlankDisc(Consumer<Disc> allocateAction);
+
+    void update(Disc disc);
 }
