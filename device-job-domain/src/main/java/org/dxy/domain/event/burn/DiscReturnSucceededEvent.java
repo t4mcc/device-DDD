@@ -5,7 +5,6 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.type.constant.BurnStep;
 import org.dxy.type.constant.TaskStatus;
 
 @Builder
