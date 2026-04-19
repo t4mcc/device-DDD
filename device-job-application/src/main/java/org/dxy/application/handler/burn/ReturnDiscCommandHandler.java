@@ -4,8 +4,8 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandHandler;
-import org.dxy.domain.event.burn.DiscReturnFailedEvent;
-import org.dxy.domain.event.burn.DiscReturnSucceededEvent;
+import org.dxy.domain.event.burn.DiscsMoveOutFailedEvent;
+import org.dxy.domain.event.burn.DiscsMovedOutEvent;
 import org.dxy.domain.model.aggregate.BurnTask;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -59,7 +59,7 @@ public class ReturnDiscCommandHandler implements CommandHandler<ReturnDiscComman
                 burnTaskRepository.save(aggregate);
 
                 // 发布还盘完成事件
-                DiscReturnSucceededEvent event = DiscReturnSucceededEvent.builder()
+                DiscsMovedOutEvent event = DiscsMovedOutEvent.builder()
                         .taskId(taskId)
                         .discId(discId)
                         .driveId(driveId)
@@ -75,7 +75,7 @@ public class ReturnDiscCommandHandler implements CommandHandler<ReturnDiscComman
                 aggregate.failReturningDisc(result.getMessage());
                 burnTaskRepository.save(aggregate);
 
-                DiscReturnFailedEvent event = DiscReturnFailedEvent.builder()
+                DiscsMoveOutFailedEvent event = DiscsMoveOutFailedEvent.builder()
                         .taskId(taskId)
                         .discId(discId)
                         .driveId(driveId)
@@ -94,7 +94,7 @@ public class ReturnDiscCommandHandler implements CommandHandler<ReturnDiscComman
             aggregate.failReturningDisc(e.getMessage());
             burnTaskRepository.save(aggregate);
 
-            DiscReturnFailedEvent event = DiscReturnFailedEvent.builder()
+            DiscsMoveOutFailedEvent event = DiscsMoveOutFailedEvent.builder()
                     .taskId(taskId)
                     .discId(discId)
                     .driveId(driveId)

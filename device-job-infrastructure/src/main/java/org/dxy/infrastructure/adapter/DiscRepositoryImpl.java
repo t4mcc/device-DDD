@@ -2,7 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.api.po.DiscPo;
+import org.dxy.type.po.DiscPo;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.entity.Disc;
 import org.dxy.domain.model.vo.id.DiscId;

@@ -1,7 +1,7 @@
 package org.dxy.infrastructure.dao.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import org.dxy.api.po.TaskPO;
+import org.dxy.type.po.TaskPO;
 
 import java.util.Map;
 

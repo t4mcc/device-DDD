@@ -2,7 +2,7 @@ package org.dxy.infrastructure.dao.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import org.dxy.api.po.TaskPO;
+import org.dxy.type.po.TaskPO;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.infrastructure.dao.mapper.TaskMapper;
 import org.dxy.infrastructure.dao.service.TaskService;

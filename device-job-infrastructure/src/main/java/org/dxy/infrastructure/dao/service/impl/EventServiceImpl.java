@@ -2,7 +2,7 @@ package org.dxy.infrastructure.dao.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import org.dxy.api.po.DomainEventPO;
+import org.dxy.type.po.DomainEventPO;
 import org.dxy.infrastructure.dao.mapper.EventMapper;
 import org.dxy.infrastructure.dao.service.EventService;
 import org.springframework.stereotype.Service;

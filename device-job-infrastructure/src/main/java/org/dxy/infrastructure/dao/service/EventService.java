@@ -1,7 +1,7 @@
 package org.dxy.infrastructure.dao.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import org.dxy.api.po.DomainEventPO;
+import org.dxy.type.po.DomainEventPO;
 
 /**
  * @description 事件服务接口

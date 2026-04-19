@@ -4,8 +4,8 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.command.burn.DiscMoveCommand;
-import org.dxy.domain.event.burn.DiscMoveFailedEvent;
-import org.dxy.domain.event.burn.DiscMoveSucceededEvent;
+import org.dxy.domain.event.burn.DiscsMoveInFailedEvent;
+import org.dxy.domain.event.burn.DiscsMovedInEvent;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -39,7 +39,7 @@ public class DiscMoveCommandListener {
             // 2️⃣ 根据结果发布事件
             if (result.isSuccess()) {
                 eventBus.post(
-                        DiscMoveSucceededEvent.builder()
+                        DiscsMovedInEvent.builder()
                                 .taskId(taskId)
                                 .discId(discId)
                                 .driveId(driveId)
@@ -48,7 +48,7 @@ public class DiscMoveCommandListener {
             } else {
                 // 构建失败事件
                 eventBus.post(
-                        DiscMoveFailedEvent.builder()
+                        DiscsMoveInFailedEvent.builder()
                                 .taskId(taskId)
                                 .discId(discId)
                                 .driveId(driveId)
@@ -60,7 +60,7 @@ public class DiscMoveCommandListener {
         } catch (Exception e) {
             // 3️⃣ 捕获异常，发布失败事件，并可进入重试或死信队列
             eventBus.post(
-                    DiscMoveFailedEvent.builder()
+                    DiscsMoveInFailedEvent.builder()
                             .taskId(taskId)
                             .discId(discId)
                             .driveId(driveId)

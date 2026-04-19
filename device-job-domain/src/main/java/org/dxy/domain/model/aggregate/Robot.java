@@ -1,7 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
-import org.dxy.domain.event.burn.DiscMoveFailedEvent;
-import org.dxy.domain.event.burn.DiscMoveSucceededEvent;
+import org.dxy.domain.event.burn.DiscsMoveInFailedEvent;
+import org.dxy.domain.event.burn.DiscsMovedInEvent;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -50,7 +50,7 @@ public class Robot extends Aggregate {
         }
 
         status = RobotStatus.BUSY;
-        DiscMoveSucceededEvent event = DiscMoveSucceededEvent.builder()
+        DiscsMovedInEvent event = DiscsMovedInEvent.builder()
                 .taskId(this.taskId)
                 .discId(discId)
                 .driveId(driveId)
@@ -62,7 +62,7 @@ public class Robot extends Aggregate {
     public void markMoveSuccess(DiscId discId, DriveId driveId) {
         this.status = RobotStatus.IDLE;
 
-        DiscMoveSucceededEvent event = DiscMoveSucceededEvent.builder()
+        DiscsMovedInEvent event = DiscsMovedInEvent.builder()
                 .taskId(this.taskId)
                 .discId(discId)
                 .driveId(driveId)
@@ -75,7 +75,7 @@ public class Robot extends Aggregate {
     public void markMoveFailed(DiscId discId, DriveId driveId, String reason) {
         this.status = RobotStatus.IDLE;
 
-        DiscMoveFailedEvent event = DiscMoveFailedEvent.builder()
+        DiscsMoveInFailedEvent event = DiscsMoveInFailedEvent.builder()
                 .taskId(taskId)
                 .discId(discId)
                 .driveId(driveId)

@@ -32,7 +32,7 @@ public class BurnTaskSaga {
 
 
     @EventListener
-    public void on(DiscMoveSucceededEvent event) {
+    public void on(DiscsMovedInEvent event) {
 
         DiscMoveCommand.builder()
                 .taskId(event.taskId())
@@ -48,7 +48,7 @@ public class BurnTaskSaga {
      * 监听移盘完成事件，自动开始刻录
      */
     @EventListener
-    public void on(DiscMoveFailedEvent event) {
+    public void on(DiscsMoveInFailedEvent event) {
         log.info("移盘已成功,event:{}", event);
 
         TaskId taskId = event.taskId();
@@ -72,7 +72,7 @@ public class BurnTaskSaga {
 
     // 业务层监听事件，下发命令
     @EventListener
-    public void on(BurnSucceededEvent event) {
+    public void on(BurningCompletedEvent event) {
         log.info("任务 {} 光盘已就绪，准备下发刻录命令", event.taskId());
         StartBurnCommand command = new StartBurnCommand(event.taskId());
         commandDispatcher.dispatch(command);
@@ -82,7 +82,7 @@ public class BurnTaskSaga {
 
 
     @EventListener
-    public void on(BurnFailedEvent event) {
+    public void on(BurningFailedEvent event) {
         log.info("移盘已失败,event:{}", event);
 
         TaskId taskId = event.taskId();
@@ -122,7 +122,7 @@ public class BurnTaskSaga {
     
 
     @EventListener
-    public void on(DiscReturnSucceededEvent event) {
+    public void on(DiscsMovedOutEvent event) {
         TaskId taskId = event.taskId();
 
         BurnTask aggregate = burnTaskRepository.findById(taskId)
@@ -147,7 +147,7 @@ public class BurnTaskSaga {
     
 
     @EventListener
-    public void on(DiscReturnFailedEvent event) {
+    public void on(DiscsMoveOutFailedEvent event) {
 
     }
     

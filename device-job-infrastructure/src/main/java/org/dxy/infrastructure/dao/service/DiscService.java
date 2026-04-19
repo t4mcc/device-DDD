@@ -1,6 +1,6 @@
 package org.dxy.infrastructure.dao.service;
 
-import org.dxy.api.po.DiscPo;
+import org.dxy.type.po.DiscPo;
 
 import java.util.List;
 

@@ -13,9 +13,11 @@
         <module name="device-job-application" />
         <module name="device-job-type" />
         <module name="device-job-infrastructure" />
-        <module name="device-job-api" />
       </profile>
     </annotationProcessing>
+    <bytecodeTargetLevel>
+      <module name="device-job-api" target="17" />
+    </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">

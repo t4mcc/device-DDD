@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandHandler;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.burn.BurnFailedEvent;
+import org.dxy.domain.event.burn.BurningFailedEvent;
 import org.dxy.domain.model.aggregate.BurnTask;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.port.repository.EventRepository;
@@ -83,7 +83,7 @@ public class StartBurnCommandHandler implements CommandHandler<StartBurnCommand>
             burnTaskRepository.save(aggregate);
 
             eventBus.post(
-                    BurnFailedEvent.builder()
+                    BurningFailedEvent.builder()
                             .taskId(taskId)
                             .discId(aggregate.getDiscId())
                             .driveId(aggregate.getDriveId())

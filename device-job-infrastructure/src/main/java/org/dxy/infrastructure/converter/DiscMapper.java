@@ -1,6 +1,6 @@
 package org.dxy.infrastructure.converter;
 
-import org.dxy.api.po.DiscPo;
+import org.dxy.type.po.DiscPo;
 import org.dxy.domain.model.aggregate.Disc;
 
 /**

@@ -2,7 +2,7 @@ package org.dxy.infrastructure.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
-import org.dxy.api.po.DomainEventPO;
+import org.dxy.type.po.DomainEventPO;
 
 /**
  * @description 事件Mapper
