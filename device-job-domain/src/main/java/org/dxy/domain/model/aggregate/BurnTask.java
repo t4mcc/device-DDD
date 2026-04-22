@@ -5,142 +5,91 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.type.constant.BurnTaskStatus;
 import org.dxy.type.constant.BurnTaskStep;
-import org.dxy.type.constant.TaskStatus;
 
-/**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/3/16 22:32
- */
 @Slf4j
 @Getter
 public class BurnTask extends Aggregate {
+
     private TaskId taskId;
     private DriveId driveId;
     private DiscId discId;
-    private BurnTaskStep taskStep;   // 当前处于哪个流程步骤（推荐使用）
+
+    // 生命周期结果
+    private BurnTaskStatus status;
+
+    // 当前执行步骤
+    private BurnTaskStep step;
+
+    // 错误信息（统一收敛）
     private String errorCode;
     private String errorReason;
 
-
-    // ==================== 工厂方法 ====================
+    // ==================== 工厂 ====================
 
     public static BurnTask create(TaskId taskId) {
-        BurnTask aggregate = new BurnTask();
-        aggregate.taskId = taskId;   // 推荐使用值对象
-        aggregate.taskStep = BurnTaskStep.INIT;
-        return aggregate;
+        BurnTask task = new BurnTask();
+        task.taskId = taskId;
+        task.step = BurnTaskStep.INIT;
+        task.status = BurnTaskStatus.INIT;
+        return task;
     }
 
-    // ==================== 领域行为 ====================
+    // ==================== 领域行为 Command（我想做什么）====================
 
-    /**
-     * 分配资源（光盘 + 光驱）
-     */
     public void assignResources(DiscId discId, DriveId driveId) {
-        if (this.taskStep != BurnTaskStep.INIT) {
-            throw new IllegalStateException("当前任务步骤不允许分配资源，当前步骤: " + this.taskStep);
-        }
+        assertStatus(BurnTaskStatus.INIT);
 
         this.discId = discId;
         this.driveId = driveId;
-        this.taskStep = BurnTaskStep.RESOURCES_ALLOCATED;
+
+        this.status = BurnTaskStatus.IN_PROGRESS;
+        this.step = BurnTaskStep.WAITING_DISC;
     }
 
-    /**
-     * 进入刻录阶段
-     */
-    public void toBurning() {
-        if (this.taskStep != BurnTaskStep.RESOURCES_ALLOCATED && this.taskStep != BurnTaskStep.DISC_MOVED_IN) {
-            throw new IllegalStateException("当前步骤不允许开始刻录，当前步骤: " + this.taskStep);
-        }
+    public void complete() {
+        assertStatus(BurnTaskStatus.IN_PROGRESS);
 
-        this.taskStep = BurnTaskStep.BURNING;
+        this.status = BurnTaskStatus.COMPLETED;
+        this.step = BurnTaskStep.COMPLETED;
     }
 
-    /**
-     * 刻录完成
-     */
-    public void toBurned() {
-        if (this.taskStep != BurnTaskStep.BURNING) {
-            throw new IllegalStateException("当前步骤不允许完成刻录，当前步骤: " + this.taskStep);
-        }
+    public void fail(String reason) {
+        if (isTerminal()) return;
 
-        this.taskStep = BurnTaskStep.BURNED;
-    }
-
-    /**
-     * 进入还盘阶段
-     */
-    public void toReturning() {
-        if (this.taskStep != BurnTaskStep.BURNED) {
-            throw new IllegalStateException("当前步骤不允许进入还盘，当前步骤: " + this.taskStep);
-        }
-
-        this.taskStep = BurnTaskStep.RETURNING;
-    }
-
-    /**
-     * 任务完成（还盘结束）
-     */
-    public void toCompleted() {
-        if (this.taskStep != BurnTaskStep.RETURNING) {
-            throw new IllegalStateException("当前步骤不允许完成任务，当前步骤: " + this.taskStep);
-        }
-
-        this.taskStep = BurnTaskStep.COMPLETED;
-    }
-
-    /**
-     * 移盘失败
-     */
-    public void toMoveFailed(String reason) {
-        if (isTerminalState()) {
-            log.warn("任务已是最终状态，忽略移盘失败事件: taskId={}", this.getTaskId());
-            return;
-        }
-
-        this.taskStep = BurnTaskStep.MOVE_IN_FAILED;
+        this.status = BurnTaskStatus.FAILED;
         this.errorReason = reason;
-
-        log.error("刻录任务移盘失败: taskId={}, reason={}", this.getTaskId(), reason);
+        this.step = BurnTaskStep.FAILED;
     }
 
-    /**
-     * 刻录失败
-     */
-    public void toBurnFailed(String reason) {
-        if (isTerminalState()) {
-            log.warn("任务已是最终状态，忽略刻录失败事件: taskId={}", this.getTaskId());
-            return;
+    // ================= Event（已经发生什么） =================
+
+    public void onDiscMovedIn() {
+        assertStatus(BurnTaskStatus.IN_PROGRESS);
+        this.step = BurnTaskStep.BURNING;
+    }
+
+    public void onBurnCompleted() {
+        this.step = BurnTaskStep.VERIFYING;
+    }
+
+    public void onReturnCompleted() {
+        this.step = BurnTaskStep.RETURNING;
+    }
+
+    // ================= Rule =================
+
+    private void assertStatus(BurnTaskStatus expected) {
+        if (this.status != expected) {
+            throw new IllegalStateException(
+                    "状态不允许操作: " + status + " -> " + expected
+            );
         }
-
-        this.taskStep = BurnTaskStep.BURN_FAILED;
-        this.errorReason = reason;
-
-        log.error("刻录任务刻录失败: taskId={}, reason={}", this.getTaskId(), reason);
     }
 
-    /**
-     * 还盘失败
-     */
-    public void toReturnFailed(String reason) {
-        if (isTerminalState()) {
-            log.warn("任务已是最终状态，忽略还盘失败事件: taskId={}", this.getTaskId());
-            return;
-        }
-
-        this.taskStep = BurnTaskStep.MOVE_OUT_FAILED;
-        this.errorReason = reason;
-
-        log.error("刻录任务还盘失败: taskId={}, reason={}", this.getTaskId(), reason);
-    }
-
-
-    private boolean isTerminalState() {
-        return this.taskStep == BurnTaskStep.COMPLETED
-                || this.taskStep == BurnTaskStep.FAILED
-                || this.taskStep == BurnTaskStep.CANCELLED;
+    private boolean isTerminal() {
+        return this.status == BurnTaskStatus.COMPLETED
+                || this.status == BurnTaskStatus.FAILED;
     }
 }

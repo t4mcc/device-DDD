@@ -6,7 +6,7 @@ package org.dxy.type.event.device;
  * @ createTime: 2026/3/17
  */
 public record DiscMoveFailed(
-        Long processId,
+        Long taskId,
         Long discId,
         Long driveId,
         String errorCode,

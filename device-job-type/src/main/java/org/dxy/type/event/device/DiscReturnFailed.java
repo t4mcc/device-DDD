@@ -6,7 +6,7 @@ package org.dxy.type.event.device;
  * @ createTime: 2026/3/17
  */
 public record DiscReturnFailed(
-        Long processId,
+        Long taskId,
         Long discId,
         String errorCode,
         String errorMessage

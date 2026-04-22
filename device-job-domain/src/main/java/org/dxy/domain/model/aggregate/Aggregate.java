@@ -30,21 +30,6 @@ public abstract class Aggregate {
         return events;
     }
 
-
-    /**
-     * 获取聚合产生的领域事件（返回副本，保证封装性）
-     */
-    public List<DomainEvent> getDomainEvents() {
-        return new ArrayList<>(domainEvents);
-    }
-
-    /**
-     * 清理领域事件
-     */
-    public void clearDomainEvents() {
-        domainEvents.clear();
-    }
-
     /**
      * 聚合内部方法调用，用于添加领域事件
      */
