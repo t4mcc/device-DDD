@@ -76,4 +76,19 @@ public class Drive {
     public void allocateToTask(TaskId taskId) {
 
     }
+
+    public void discInserted(DiscId discId) {
+    }
+
+    public void completeBurning() {
+    }
+
+    public void burnFailed(String errorCode, String errorReason) {
+    }
+
+    public void returnCompleted() {
+    }
+
+    public void returnFailed(String errorCode, String errorReason) {
+    }
 }

@@ -5,7 +5,7 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.TaskId;
 
 @Builder
-public record BurningTaskCreatedEvent(
+public record BurnTaskCreatedEvent(
         TaskId taskId
 ) implements DomainEvent {
 }

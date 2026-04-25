@@ -7,11 +7,9 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 
 @Builder
-public record DiscsMoveOutFailedEvent(
-        TaskId taskId,      // 任务ID
-        DiscId discId,      // 光盘ID
-        DriveId driveId,    // 驱动器ID
-        String errorCode,    // 可选错误码
-        String reason      // 失败原因
+public record DiscReturnStartedEvent(
+        TaskId taskId,
+        DiscId discId,
+        DriveId driveId
 ) implements DomainEvent {
 }

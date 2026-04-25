@@ -1,14 +1,16 @@
 package org.dxy.domain.model.aggregate;
 
+import org.dxy.domain.command.burn.*;
+import org.dxy.domain.event.burn.*;
 import lombok.Getter;
-import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.constant.BurnTaskStatus;
 import org.dxy.type.constant.BurnTaskStep;
+import org.dxy.type.constant.StepStatus;
+import org.dxy.type.constant.TaskType;
 
-@Slf4j
 @Getter
 public class BurnTask extends Aggregate {
 
@@ -16,80 +18,164 @@ public class BurnTask extends Aggregate {
     private DriveId driveId;
     private DiscId discId;
 
-    // 生命周期结果
-    private BurnTaskStatus status;
-
-    // 当前执行步骤
     private BurnTaskStep step;
-
-    // 错误信息（统一收敛）
+    private StepStatus stepStatus;
+    private BurnTaskStatus status;
+    private TaskType taskType;
     private String errorCode;
     private String errorReason;
 
-    // ==================== 工厂 ====================
+    // ==================== CREATE ====================
 
-    public static BurnTask create(TaskId taskId) {
-        BurnTask task = new BurnTask();
-        task.taskId = taskId;
-        task.step = BurnTaskStep.INIT;
-        task.status = BurnTaskStatus.INIT;
-        return task;
+    public static BurnTask create(BurnTaskCreatedCommand command) {
+        BurnTask agg = new BurnTask();
+        agg.taskId = command.taskId();
+        agg.driveId = null;
+        agg.discId = null;
+        agg.step = BurnTaskStep.INIT;
+        agg.stepStatus = StepStatus.SUCCESS;
+        agg.status = BurnTaskStatus.INIT;
+        agg.taskType = TaskType.BURN;
+        agg.errorCode = null;
+        agg.errorReason = null;
+
+        agg.addEvent(BurnTaskCreatedEvent.builder()
+                .taskId(command.taskId())
+                .build());
+
+        return agg;
     }
 
-    // ==================== 领域行为 Command（我想做什么）====================
+    // ==================== COMMANDS ====================
 
-    public void assignResources(DiscId discId, DriveId driveId) {
-        assertStatus(BurnTaskStatus.INIT);
+    public void handle(ResourcesAllocatedCommand cmd) {
+        ensureStep(BurnTaskStep.INIT);
+        this.discId = cmd.discId();
+        this.driveId = cmd.driveId();
+        advanceTo(BurnTaskStep.RESOURCES_ALLOCATED, BurnTaskStatus.PENDING);
 
-        this.discId = discId;
-        this.driveId = driveId;
-
-        this.status = BurnTaskStatus.IN_PROGRESS;
-        this.step = BurnTaskStep.WAITING_DISC;
+        addEvent(ResourcesAllocatedEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
     }
 
-    public void complete() {
-        assertStatus(BurnTaskStatus.IN_PROGRESS);
+    // ==================== MOVE IN ====================
 
-        this.status = BurnTaskStatus.COMPLETED;
-        this.step = BurnTaskStep.COMPLETED;
+    public void handle(DiscMoveStartedCommand cmd) {
+        ensureStep(BurnTaskStep.RESOURCES_ALLOCATED);
+        advanceTo(BurnTaskStep.MOVE_IN, BurnTaskStatus.RUNNING);
+
+        addEvent(DiscMoveStartedEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
     }
 
-    public void fail(String reason) {
-        if (isTerminal()) return;
+    public void handle(DiscMoveSucceededCommand cmd) {
+        ensureStep(BurnTaskStep.MOVE_IN);
+        completeCurrentStep();
 
-        this.status = BurnTaskStatus.FAILED;
-        this.errorReason = reason;
-        this.step = BurnTaskStep.FAILED;
+        addEvent(DiscMoveSucceededEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
     }
 
-    // ================= Event（已经发生什么） =================
+    public void handle(DiscMoveFailedCommand cmd) {
+        ensureStep(BurnTaskStep.MOVE_IN);
+        markCurrentStepFailed(cmd.errorReason());
 
-    public void onDiscMovedIn() {
-        assertStatus(BurnTaskStatus.IN_PROGRESS);
-        this.step = BurnTaskStep.BURNING;
+        addEvent(DiscMoveFailedEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId)
+                .errorCode(errorCode).errorReason(errorReason).build());
     }
 
-    public void onBurnCompleted() {
-        this.step = BurnTaskStep.VERIFYING;
+    // ==================== BURN ====================
+
+    public void handle(BurnStartedCommand cmd) {
+        ensureStep(BurnTaskStep.MOVE_IN);
+        advanceTo(BurnTaskStep.BURN, BurnTaskStatus.RUNNING);
+
+        addEvent(BurnStartedEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
     }
 
-    public void onReturnCompleted() {
-        this.step = BurnTaskStep.RETURNING;
+    public void handle(BurnSucceededCommand cmd) {
+        ensureStep(BurnTaskStep.BURN);
+        completeCurrentStep();
+
+        addEvent(BurnSucceededEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
     }
 
-    // ================= Rule =================
+    public void handle(BurnFailedCommand cmd) {
+        ensureStep(BurnTaskStep.BURN);
+        markCurrentStepFailed(cmd.errorReason());
 
-    private void assertStatus(BurnTaskStatus expected) {
-        if (this.status != expected) {
+        addEvent(BurnFailedEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId)
+                .errorCode(errorCode).errorReason(errorReason).build());
+    }
+
+    // ==================== MOVE OUT ====================
+
+    public void handle(DiscReturnStartedCommand cmd) {
+        ensureStep(BurnTaskStep.BURN);
+        advanceTo(BurnTaskStep.MOVE_OUT, BurnTaskStatus.RUNNING);
+
+        addEvent(DiscReturnStartedEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
+    }
+
+    public void handle(DiscReturnSucceededCommand cmd) {
+        ensureStep(BurnTaskStep.MOVE_OUT);
+        completeCurrentStep();
+        this.status = BurnTaskStatus.SUCCESS; // 最后一步成功 → 任务成功
+
+        addEvent(DiscReturnSucceededEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
+    }
+
+    public void handle(DiscReturnFailedCommand cmd) {
+        ensureStep(BurnTaskStep.MOVE_OUT);
+        markCurrentStepFailed(cmd.errorReason());
+
+        addEvent(DiscReturnFailedEvent.builder()
+                .taskId(taskId).discId(discId).driveId(driveId)
+                .errorCode(errorCode).errorReason(errorReason).build());
+    }
+
+    // ==================== 一致性状态推进（核心收敛点） ====================
+
+    /**
+     * 推进到下一步：step 更新 + stepStatus 重置为 RUNNING
+     */
+    private void advanceTo(BurnTaskStep nextStep, BurnTaskStatus newStatus) {
+        this.step = nextStep;
+        this.stepStatus = StepStatus.RUNNING;
+        this.status = newStatus;
+    }
+
+    /**
+     * 当前步骤成功：stepStatus = SUCCESS（step 不推进，由下一个 Started handler 推进）
+     */
+    private void completeCurrentStep() {
+        this.stepStatus = StepStatus.SUCCESS;
+        // status 保持 RUNNING，只有整体完成或失败才改变
+    }
+
+    /**
+     * 当前步骤失败：stepStatus = FAILED + status = FAILED（强制一致）
+     */
+    private void markCurrentStepFailed(String errorReason) {
+        this.stepStatus = StepStatus.FAILED;
+        this.status = BurnTaskStatus.FAILED; // 不可漂移
+        this.errorReason = errorReason;
+    }
+
+    // ==================== 规则 ====================
+
+    private void ensureStep(BurnTaskStep expected) {
+        if (this.step != expected) {
             throw new IllegalStateException(
-                    "状态不允许操作: " + status + " -> " + expected
-            );
+                    "非法状态流转，当前 step=" + step + "，期望=" + expected);
         }
     }
 
-    private boolean isTerminal() {
-        return this.status == BurnTaskStatus.COMPLETED
-                || this.status == BurnTaskStatus.FAILED;
-    }
+
 }

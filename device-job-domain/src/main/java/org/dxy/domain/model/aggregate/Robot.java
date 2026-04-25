@@ -1,7 +1,5 @@
 package org.dxy.domain.model.aggregate;
 
-import org.dxy.domain.event.burn.DiscsMoveInFailedEvent;
-import org.dxy.domain.event.burn.DiscsMovedInEvent;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;

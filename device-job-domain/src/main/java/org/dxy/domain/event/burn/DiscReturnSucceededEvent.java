@@ -7,12 +7,9 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 
 @Builder
-public record DiscsMoveInFailedEvent(
+public record DiscReturnSucceededEvent(
         TaskId taskId,
         DiscId discId,
-        DriveId driveId,
-
-        String errorCode,   // 设备/系统错误码（可选）
-        String reason      // 人可读失败原因
+        DriveId driveId
 ) implements DomainEvent {
 }

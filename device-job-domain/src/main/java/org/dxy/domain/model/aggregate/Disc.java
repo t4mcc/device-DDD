@@ -37,4 +37,7 @@ public class Disc {
     public void allocateToTask(TaskId taskId) {
 
     }
+
+    public void moveIn(DriveId driveId) {
+    }
 }

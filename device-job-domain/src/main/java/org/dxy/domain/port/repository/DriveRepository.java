@@ -12,4 +12,6 @@ public interface DriveRepository {
     Drive findIdleDrive();
 
     Drive findAndLockIdleDrive(Consumer<Drive> allocateAction);
+
+    void update(Drive drive);
 }

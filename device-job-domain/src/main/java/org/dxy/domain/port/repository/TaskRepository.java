@@ -21,4 +21,6 @@ public interface TaskRepository {
     BurnTask getById(TaskId taskId);
 
     void save(BurnTask task);
+
+    BurnTask load(TaskId taskId);
 }

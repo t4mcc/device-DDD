@@ -1,16 +1,14 @@
 package org.dxy.domain.command.burn;
 
-import lombok.Builder;
 import org.dxy.domain.command.Command;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import lombok.Builder;
 
 @Builder
-public record DiscMoveCommand(
-        TaskId taskId,      // 任务ID
-        DiscId discId,      // 光盘ID
-        DriveId driveId     // 驱动器ID
+public record BurnSucceededCommand(TaskId taskId,
+                                   DiscId discId,
+                                   DriveId driveId
 ) implements Command {
 }
-

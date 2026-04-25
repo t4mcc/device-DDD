@@ -34,7 +34,7 @@ public class BurnProcessService {
 
         taskRepository.save(task);
 
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = task.pullEvents();
         events.forEach(eventBus::post);
     }
 
@@ -48,7 +48,7 @@ public class BurnProcessService {
 
         taskRepository.save(task);
 
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = task.pullEvents();
         events.forEach(eventBus::post);
     }
 
@@ -62,7 +62,7 @@ public class BurnProcessService {
 
         taskRepository.save(task);
 
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = task.pullEvents();
         events.forEach(eventBus::post);
     }
 
@@ -76,7 +76,7 @@ public class BurnProcessService {
 
         taskRepository.save(task);
 
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = task.pullEvents();
         events.forEach(eventBus::post);
     }
 
@@ -88,7 +88,7 @@ public class BurnProcessService {
 
         taskRepository.save(task);
 
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = task.pullEvents();
         events.forEach(eventBus::post);
     }
 
@@ -100,7 +100,7 @@ public class BurnProcessService {
 
         taskRepository.save(task);
 
-        List<DomainEvent> events = task.pullDomainEvents();
+        List<DomainEvent> events = task.pullEvents();
         events.forEach(eventBus::post);
     }
 }
