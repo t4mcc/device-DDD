@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.command.burn.*;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.burn.*;
-import org.dxy.domain.model.aggregate.BurnTask;
+import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.vo.TaskId;
@@ -45,7 +45,7 @@ public class DeviceListener {
         DiscId discId = event.discId();
         DriveId driveId = event.driveId();
 
-        BurnTask burnTask = taskRepository.load(taskId);
+        Task task = taskRepository.load(taskId);
         Disc disc = discRepository.getById(discId);
         Drive drive = driveRepository.getById(driveId);
 
@@ -55,17 +55,17 @@ public class DeviceListener {
                 .driveId(driveId)
                 .build();
         // 执行领域行为
-        burnTask.handle(command);
+        task.handle(command);
         disc.moveIn(driveId);
         drive.discInserted(discId);
 
         // 持久化
-        taskRepository.update(burnTask);
+        taskRepository.update(task);
         discRepository.update(disc);
         driveRepository.update(drive);
 
         // 发布领域事件
-        publishDomainEvents(burnTask);
+        publishDomainEvents(task);
     }
 
     /**
@@ -80,7 +80,7 @@ public class DeviceListener {
         String errorCode = event.errorCode();
         String errorReason = event.errorReason();
 
-        BurnTask burnTask = taskRepository.load(taskId);
+        Task task = taskRepository.load(taskId);
         Drive drive = driveRepository.getById(driveId);
 
         DiscMoveFailedCommand command = DiscMoveFailedCommand.builder()
@@ -91,12 +91,12 @@ public class DeviceListener {
                 .errorReason(errorReason)
                 .build();
 
-        burnTask.handle(command);
+        task.handle(command);
 
-        taskRepository.update(burnTask);
+        taskRepository.update(task);
         driveRepository.update(drive);
 
-        publishDomainEvents(burnTask);
+        publishDomainEvents(task);
     }
 
     /**
@@ -109,7 +109,7 @@ public class DeviceListener {
         DiscId discId = event.discId();
         DriveId driveId = event.driveId();
 
-        BurnTask burnTask = taskRepository.load(taskId);
+        Task task = taskRepository.load(taskId);
         Drive drive = driveRepository.getById(driveId);
 
 
@@ -119,13 +119,13 @@ public class DeviceListener {
                 .driveId(driveId)
                 .build();
 
-        burnTask.handle(command);
+        task.handle(command);
         drive.completeBurning();
 
-        taskRepository.update(burnTask);
+        taskRepository.update(task);
         driveRepository.update(drive);
 
-        publishDomainEvents(burnTask);
+        publishDomainEvents(task);
     }
 
     /**
@@ -140,7 +140,7 @@ public class DeviceListener {
         String errorCode = event.errorCode();
         String errorReason = event.errorReason();
 
-        BurnTask burnTask = taskRepository.load(taskId);
+        Task task = taskRepository.load(taskId);
         Drive drive = driveRepository.getById(driveId);
 
 
@@ -151,15 +151,15 @@ public class DeviceListener {
                 .errorCode(errorCode)
                 .errorReason(errorReason)
                 .build();
-        burnTask.handle(command);
+        task.handle(command);
 
 
         drive.burnFailed(errorCode, errorReason);
 
-        taskRepository.update(burnTask);
+        taskRepository.update(task);
         driveRepository.update(drive);
 
-        publishDomainEvents(burnTask);
+        publishDomainEvents(task);
     }
 
     /**
@@ -172,21 +172,21 @@ public class DeviceListener {
         DiscId discId = event.discId();
         DriveId driveId = event.driveId();
 
-        BurnTask burnTask = taskRepository.load(taskId);
+        Task task = taskRepository.load(taskId);
         Drive drive = driveRepository.getById(driveId);
 
         DiscReturnSucceededCommand command = DiscReturnSucceededCommand.builder()
                 .taskId(taskId)
                 .discId(discId)
                 .driveId(driveId).build();
-        burnTask.handle(command);
+        task.handle(command);
 
         drive.returnCompleted();
 
-        taskRepository.update(burnTask);
+        taskRepository.update(task);
         driveRepository.update(drive);
 
-        publishDomainEvents(burnTask);
+        publishDomainEvents(task);
     }
 
     /**
@@ -201,7 +201,7 @@ public class DeviceListener {
         String errorCode = event.errorCode();
         String errorReason = event.errorReason();
 
-        BurnTask burnTask = taskRepository.load(taskId);
+        Task task = taskRepository.load(taskId);
         Drive drive = driveRepository.getById(driveId);
 
         DiscReturnFailedCommand command = DiscReturnFailedCommand.builder()
@@ -211,21 +211,124 @@ public class DeviceListener {
                 .errorCode(errorCode)
                 .errorReason(errorReason)
                 .build();
-        burnTask.handle(command);
+        task.handle(command);
 
         drive.returnFailed(errorCode, errorReason);
 
-        taskRepository.update(burnTask);
+        taskRepository.update(task);
         driveRepository.update(drive);
 
-        publishDomainEvents(burnTask);
+        publishDomainEvents(task);
     }
 
-    /**
-     * 统一发布领域事件并清空
-     */
-    private void publishDomainEvents(BurnTask burnTask) {
-        List<DomainEvent> events = burnTask.pullEvents();
+    // ==================== 回迁 ====================
+
+    @EventListener
+    @Transactional
+    public void on(MigrateSucceededEvent event) {
+        TaskId taskId = event.taskId();
+        DiscId discId = event.discId();
+        DriveId driveId = event.driveId();
+
+        Task task = taskRepository.load(taskId);
+        Drive drive = driveRepository.getById(driveId);
+
+        MigrateSucceededCommand command = MigrateSucceededCommand.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .driveId(driveId)
+                .build();
+
+        task.handle(command);
+
+        taskRepository.update(task);
+        driveRepository.update(drive);
+
+        publishDomainEvents(task);
+    }
+
+    @EventListener
+    @Transactional
+    public void on(MigrateFailedEvent event) {
+        TaskId taskId = event.taskId();
+        DiscId discId = event.discId();
+        DriveId driveId = event.driveId();
+        String errorCode = event.errorCode();
+        String errorReason = event.errorReason();
+
+        Task task = taskRepository.load(taskId);
+        Drive drive = driveRepository.getById(driveId);
+
+        MigrateFailedCommand command = MigrateFailedCommand.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .driveId(driveId)
+                .errorCode(errorCode)
+                .errorReason(errorReason)
+                .build();
+
+        task.handle(command);
+
+        taskRepository.update(task);
+        driveRepository.update(drive);
+
+        publishDomainEvents(task);
+    }
+
+    // ==================== 清理 ====================
+
+    @EventListener
+    @Transactional
+    public void on(CleanSucceededEvent event) {
+        TaskId taskId = event.taskId();
+        DiscId discId = event.discId();
+        DriveId driveId = event.driveId();
+
+        Task task = taskRepository.load(taskId);
+
+        CleanSucceededCommand command = CleanSucceededCommand.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .driveId(driveId)
+                .build();
+
+        task.handle(command);
+
+        taskRepository.update(task);
+
+        publishDomainEvents(task);
+    }
+
+    @EventListener
+    @Transactional
+    public void on(CleanFailedEvent event) {
+        TaskId taskId = event.taskId();
+        DiscId discId = event.discId();
+        DriveId driveId = event.driveId();
+        String errorCode = event.errorCode();
+        String errorReason = event.errorReason();
+
+        Task task = taskRepository.load(taskId);
+
+        CleanFailedCommand command = CleanFailedCommand.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .driveId(driveId)
+                .errorCode(errorCode)
+                .errorReason(errorReason)
+                .build();
+
+        task.handle(command);
+
+        taskRepository.update(task);
+
+        publishDomainEvents(task);
+    }
+
+    // ==================== 事件发布 ====================
+
+    private void publishDomainEvents(Task task) {
+        List<DomainEvent> events = task.pullEvents();
         if (!events.isEmpty()) {
             eventBus.post(events);
         }

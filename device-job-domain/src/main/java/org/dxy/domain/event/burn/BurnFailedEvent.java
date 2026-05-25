@@ -5,12 +5,14 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.type.constant.TaskType;
 
 @Builder
 public record BurnFailedEvent(
         TaskId taskId,
         DiscId discId,
         DriveId driveId,
+        TaskType taskType,
         String errorCode,
         String errorReason
 ) implements DomainEvent {

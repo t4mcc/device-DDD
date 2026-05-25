@@ -1,12 +1,17 @@
 package org.dxy.application.service;
 
-
-
-import lombok.RequiredArgsConstructor;
 import com.google.common.eventbus.EventBus;
+import lombok.RequiredArgsConstructor;
+import org.dxy.domain.command.burn.*;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.BurnTask;
+import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.event.device.*;
 import org.springframework.stereotype.Component;
@@ -14,93 +19,137 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/4/23 0:18
+ * 物理设备事件处理服务
+ * 接收设备层事件，转为领域命令驱动 Task 状态机
  */
 @Component
 @RequiredArgsConstructor
 public class BurnProcessService {
+
     private final EventBus eventBus;
     private final TaskRepository taskRepository;
+    private final DiscRepository discRepository;
+    private final DriveRepository driveRepository;
 
-    // ================= 1️⃣ 移盘成功 =================
+    // ================= 移盘 =================
 
     public void on(DiscMoveSucceeded event) {
+        TaskId taskId = TaskId.of(event.taskId());
+        DiscId discId = DiscId.of(event.discId());
+        DriveId driveId = DriveId.of(event.driveId());
 
-        BurnTask task = taskRepository.getById(TaskId.of(event.taskId()));
+        Task task = taskRepository.load(taskId);
+        Disc disc = discRepository.getById(discId);
+        Drive drive = driveRepository.getById(driveId);
 
-        task.onDiscMovedIn();
-
-        taskRepository.save(task);
-
-        List<DomainEvent> events = task.pullEvents();
-        events.forEach(eventBus::post);
-    }
-
-    // ================= 2️⃣ 刻录成功 =================
-
-    public void on(BurnSucceeded event) {
-
-        BurnTask task = taskRepository.getById(TaskId.of(event.taskId()));
-
-        task.onBurnCompleted();
+        task.handle(DiscMoveSucceededCommand.builder()
+                .taskId(taskId).discId(discId).driveId(driveId).build());
+        disc.moveIn(driveId);
+        drive.discInserted(discId);
 
         taskRepository.save(task);
+        discRepository.update(disc);
+        driveRepository.update(drive);
 
-        List<DomainEvent> events = task.pullEvents();
-        events.forEach(eventBus::post);
+        publishEvents(task);
     }
-
-    // ================= 3️⃣ 还盘成功 =================
-
-    public void on(DiscReturnSucceeded event) {
-
-        BurnTask task = taskRepository.getById(TaskId.of(event.taskId()));
-
-        task.onReturnCompleted();
-
-        taskRepository.save(task);
-
-        List<DomainEvent> events = task.pullEvents();
-        events.forEach(eventBus::post);
-    }
-
-    // ================= 4️⃣ 失败统一处理 =================
 
     public void on(DiscMoveFailed event) {
+        TaskId taskId = TaskId.of(event.taskId());
+        DiscId discId = DiscId.of(event.discId());
+        DriveId driveId = DriveId.of(event.driveId());
 
-        BurnTask task = taskRepository.getById(TaskId.of(event.taskId()));
+        Task task = taskRepository.load(taskId);
+        Drive drive = driveRepository.getById(driveId);
 
-        task.fail(event.errorMessage());
+        task.handle(DiscMoveFailedCommand.builder()
+                .taskId(taskId).discId(discId).driveId(driveId)
+                .errorCode(event.errorCode()).errorReason(event.errorMessage()).build());
 
         taskRepository.save(task);
+        driveRepository.update(drive);
 
-        List<DomainEvent> events = task.pullEvents();
-        events.forEach(eventBus::post);
+        publishEvents(task);
+    }
+
+    // ================= 刻录 =================
+
+    public void on(BurnSucceeded event) {
+        TaskId taskId = TaskId.of(event.taskId());
+        DriveId driveId = DriveId.of(event.driveId());
+
+        Task task = taskRepository.load(taskId);
+        Drive drive = driveRepository.getById(driveId);
+
+        task.handle(BurnSucceededCommand.builder()
+                .taskId(taskId).discId(task.getDiscId()).driveId(driveId).build());
+        drive.completeBurning();
+
+        taskRepository.save(task);
+        driveRepository.update(drive);
+
+        publishEvents(task);
     }
 
     public void on(BurnFailed event) {
+        TaskId taskId = TaskId.of(event.taskId());
+        DriveId driveId = DriveId.of(event.driveId());
 
-        BurnTask task = taskRepository.getById(TaskId.of(event.taskId()));
+        Task task = taskRepository.load(taskId);
+        Drive drive = driveRepository.getById(driveId);
 
-        task.fail(event.errorMessage());
+        task.handle(BurnFailedCommand.builder()
+                .taskId(taskId).discId(task.getDiscId()).driveId(driveId)
+                .errorCode(event.errorCode()).errorReason(event.errorMessage()).build());
+        drive.burnFailed(event.errorCode(), event.errorMessage());
 
         taskRepository.save(task);
+        driveRepository.update(drive);
 
-        List<DomainEvent> events = task.pullEvents();
-        events.forEach(eventBus::post);
+        publishEvents(task);
+    }
+
+    // ================= 还盘 =================
+
+    public void on(DiscReturnSucceeded event) {
+        TaskId taskId = TaskId.of(event.taskId());
+        DiscId discId = DiscId.of(event.discId());
+
+        Task task = taskRepository.load(taskId);
+        Drive drive = driveRepository.getById(task.getDriveId());
+
+        task.handle(DiscReturnSucceededCommand.builder()
+                .taskId(taskId).discId(discId).driveId(task.getDriveId()).build());
+        drive.returnCompleted();
+
+        taskRepository.save(task);
+        driveRepository.update(drive);
+
+        publishEvents(task);
     }
 
     public void on(DiscReturnFailed event) {
+        TaskId taskId = TaskId.of(event.taskId());
+        DiscId discId = DiscId.of(event.discId());
 
-        BurnTask task = taskRepository.getById(TaskId.of(event.taskId()));
+        Task task = taskRepository.load(taskId);
+        Drive drive = driveRepository.getById(task.getDriveId());
 
-        task.fail(event.errorMessage());
+        task.handle(DiscReturnFailedCommand.builder()
+                .taskId(taskId).discId(discId).driveId(task.getDriveId())
+                .errorCode(event.errorCode()).errorReason(event.errorMessage()).build());
+        drive.returnFailed(event.errorCode(), event.errorMessage());
 
         taskRepository.save(task);
+        driveRepository.update(drive);
 
+        publishEvents(task);
+    }
+
+    private void publishEvents(Task task) {
         List<DomainEvent> events = task.pullEvents();
-        events.forEach(eventBus::post);
+        if (!events.isEmpty()) {
+            eventBus.post(events);
+        }
     }
 }

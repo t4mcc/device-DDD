@@ -1,10 +1,9 @@
 package org.dxy.domain.model.aggregate;
 
 /**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/4/26 9:51
+ * @deprecated 已合并到 {@link Task}，统一使用 Task 聚合
  */
+@Deprecated
 public class FetchTask extends Aggregate{
 
 }

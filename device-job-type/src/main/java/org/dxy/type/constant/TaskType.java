@@ -11,26 +11,13 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 public enum TaskType {
 
-    BURN("burn", "刻录任务"),
-
-    MIGRATE_BACK("fetch", "回迁任务"),
-
-    COMPOSITE("composite", "综合任务"),
-
-    CLEAN("clean", "清理任务");
+    SCAN("SCAN", "扫描任务"),
+    FETCH("FETCH", "抓取任务"),
+    BURN("BURN", "刻录任务"),
+    MIGRATE("MIGRATE", "回迁任务"),
+    CLEANUP("CLEANUP", "清理任务"),
+    COMPOSITE("COMPOSITE", "综合任务");
 
     private final String code;
     private final String description;
-
-    private static final Map<String, TaskType> CACHE =
-            Arrays.stream(values())
-                    .collect(Collectors.toMap(TaskType::getCode, t -> t));
-
-    public static TaskType of(String code) {
-        TaskType type = CACHE.get(code);
-        if (type == null) {
-            throw new IllegalArgumentException("未知的 TaskType code: " + code);
-        }
-        return type;
-    }
 }

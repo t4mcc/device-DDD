@@ -1,9 +1,7 @@
 package org.dxy.domain.port.repository;
 
-import org.dxy.domain.model.aggregate.BurnTask;
+import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.TaskId;
-
-import java.util.Optional;
 
 /**
  * @ description:
@@ -12,15 +10,15 @@ import java.util.Optional;
  */
 public interface TaskRepository {
 
-    void saveBurnTask(BurnTask burnTask);
+    void saveBurnTask(Task task);
 
-    void updateBurnTask(BurnTask burnTask);
+    void updateBurnTask(Task task);
 
-    void update(BurnTask task);
+    void update(Task task);
 
-    BurnTask getById(TaskId taskId);
+    Task getById(TaskId taskId);
 
-    void save(BurnTask task);
+    void save(Task task);
 
-    BurnTask load(TaskId taskId);
+    Task load(TaskId taskId);
 }
