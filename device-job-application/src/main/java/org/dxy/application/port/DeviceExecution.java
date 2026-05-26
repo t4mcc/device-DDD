@@ -4,7 +4,7 @@ import org.dxy.domain.model.vo.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 
-public interface DeviceExecutionPort {
+public interface DeviceExecution {
 
     void moveDisc(TaskId taskId, DiscId discId, DriveId driveId);
 

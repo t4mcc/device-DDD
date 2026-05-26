@@ -3,10 +3,12 @@ package org.dxy.application.saga;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandDispatcher;
-import org.dxy.application.port.DeviceExecutionPort;
+import org.dxy.application.port.DeviceExecution;
+import org.dxy.application.strategy.TaskFlowStrategy;
+import org.dxy.domain.command.Command;
 import org.dxy.domain.command.burn.*;
+import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.burn.*;
-import org.dxy.type.constant.TaskType;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +22,7 @@ import org.springframework.stereotype.Component;
  *   清理任务: 清理操作
  *   综合任务: 移盘 → 刻录 → 还盘 (逐盘执行)
  *
- * 通过 {@link DeviceExecutionPort} 触发物理设备操作，不依赖具体基础设施
+ * 通过 {@link DeviceExecution} 触发物理设备操作，不依赖具体基础设施
  */
 @Slf4j
 @Component
@@ -28,7 +30,8 @@ import org.springframework.stereotype.Component;
 public class BurnTaskSaga {
 
     private final CommandDispatcher dispatcher;
-    private final DeviceExecutionPort deviceExecution;
+    private final DeviceExecution deviceExecution;
+    private final TaskFlowStrategy flowStrategy;
 
     // ==================== 创建任务 ====================
 
@@ -54,21 +57,7 @@ public class BurnTaskSaga {
     @EventListener
     public void on(ResourcesAllocatedEvent event) {
         log.info("[Saga] 资源分配完成，类型={} | event={}", event.taskType(), event);
-        switch (event.taskType()) {
-            case CLEANUP:
-                dispatcher.dispatch(CleanStartedCommand.builder()
-                        .taskId(event.taskId())
-                        .discId(event.discId())
-                        .driveId(event.driveId())
-                        .build());
-                break;
-            default:
-                dispatcher.dispatch(DiscMoveStartedCommand.builder()
-                        .taskId(event.taskId())
-                        .discId(event.discId())
-                        .driveId(event.driveId())
-                        .build());
-        }
+        dispatchNext(event);
     }
 
     // ==================== 移盘 ====================
@@ -82,11 +71,7 @@ public class BurnTaskSaga {
     @EventListener
     public void on(DiscMoveSucceededEvent event) {
         log.info("[Saga] 移盘成功，类型={} | event={}", event.taskType(), event);
-        dispatcher.dispatch(BurnStartedCommand.builder()
-                .taskId(event.taskId())
-                .discId(event.discId())
-                .driveId(event.driveId())
-                .build());
+        dispatchNext(event);
     }
 
     @EventListener
@@ -112,21 +97,7 @@ public class BurnTaskSaga {
     @EventListener
     public void on(BurnSucceededEvent event) {
         log.info("[Saga] 刻录成功，类型={} | event={}", event.taskType(), event);
-        switch (event.taskType()) {
-            case MIGRATE:
-                dispatcher.dispatch(MigrateStartedCommand.builder()
-                        .taskId(event.taskId())
-                        .discId(event.discId())
-                        .driveId(event.driveId())
-                        .build());
-                break;
-            default:
-                dispatcher.dispatch(DiscReturnStartedCommand.builder()
-                        .taskId(event.taskId())
-                        .discId(event.discId())
-                        .driveId(event.driveId())
-                        .build());
-        }
+        dispatchNext(event);
     }
 
     @EventListener
@@ -152,11 +123,7 @@ public class BurnTaskSaga {
     @EventListener
     public void on(MigrateSucceededEvent event) {
         log.info("[Saga] 回迁成功，准备还盘 | event={}", event);
-        dispatcher.dispatch(DiscReturnStartedCommand.builder()
-                .taskId(event.taskId())
-                .discId(event.discId())
-                .driveId(event.driveId())
-                .build());
+        dispatchNext(event);
     }
 
     @EventListener
@@ -212,5 +179,12 @@ public class BurnTaskSaga {
                 .errorCode(event.errorCode())
                 .errorReason(event.errorReason())
                 .build());
+    }
+
+    private void dispatchNext(DomainEvent event) {
+        Command cmd = flowStrategy.nextStep(event);
+        if (cmd != null) {
+            dispatcher.dispatch(cmd);
+        }
     }
 }
