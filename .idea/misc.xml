@@ -12,6 +12,7 @@
         <option value="$PROJECT_DIR$/device-job-app/pom.xml" />
         <option value="$PROJECT_DIR$/device-job-trigger/pom.xml" />
         <option value="$PROJECT_DIR$/pom.xml" />
+        <option value="$PROJECT_DIR$/device-job-admin/pom.xml" />
       </list>
     </option>
     <option name="ignoredFiles">

@@ -1,16 +1,14 @@
 package org.dxy.domain.model.aggregate;
 
-import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.event.burn.DiscMoveFailedEvent;
+import org.dxy.domain.event.burn.DiscMoveStartedEvent;
+import org.dxy.domain.event.burn.DiscMoveSucceededEvent;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.type.constant.RobotStatus;
 
-/**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/3/12 21:05
- */
 public class Robot extends Aggregate {
     private TaskId taskId;
     private RobotId robotId;
@@ -25,65 +23,50 @@ public class Robot extends Aggregate {
         this.status = RobotStatus.BUSY;
     }
 
-
     public void startMoveDisc(DiscId discId, DriveId driveId) {
-
         if (status != RobotStatus.BUSY) {
             throw new IllegalStateException("robot not ready");
         }
 
-        // 先不发事件
-        addDomainEvent(new DiscReadyForMoveEvent(
-                taskId,
-                discId,
-                driveId
-        ));
+        addEvent(DiscMoveStartedEvent.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .driveId(driveId)
+                .build());
     }
 
-
     public void moveDisc(DiscId discId, DriveId driveId) {
-
-        if(status != RobotStatus.IDLE){
+        if (status != RobotStatus.IDLE) {
             throw new IllegalArgumentException("robot busy");
         }
 
         status = RobotStatus.BUSY;
-        DiscsMovedInEvent event = DiscsMovedInEvent.builder()
+        addEvent(DiscMoveSucceededEvent.builder()
                 .taskId(this.taskId)
                 .discId(discId)
                 .driveId(driveId)
-                .build();
-        addDomainEvent(event);
-        // TODO 可以考虑异步发送移盘命令？
+                .build());
     }
 
     public void markMoveSuccess(DiscId discId, DriveId driveId) {
         this.status = RobotStatus.IDLE;
 
-        DiscsMovedInEvent event = DiscsMovedInEvent.builder()
+        addEvent(DiscMoveSucceededEvent.builder()
                 .taskId(this.taskId)
                 .discId(discId)
                 .driveId(driveId)
-                .build();
-
-        addDomainEvent(event);
+                .build());
     }
-
 
     public void markMoveFailed(DiscId discId, DriveId driveId, String reason) {
         this.status = RobotStatus.IDLE;
 
-        DiscsMoveInFailedEvent event = DiscsMoveInFailedEvent.builder()
+        addEvent(DiscMoveFailedEvent.builder()
                 .taskId(taskId)
                 .discId(discId)
                 .driveId(driveId)
-                .reason(reason)
                 .errorCode("DEVICE_ERROR")
-                .build();
-
-        addDomainEvent(event);
+                .errorReason(reason)
+                .build());
     }
-
-
-
 }

@@ -2,7 +2,7 @@ package org.dxy.domain.model.aggregate;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 

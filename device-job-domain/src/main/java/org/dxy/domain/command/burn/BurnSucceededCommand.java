@@ -1,7 +1,7 @@
 package org.dxy.domain.command.burn;
 
 import org.dxy.domain.command.Command;
-import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import lombok.Builder;

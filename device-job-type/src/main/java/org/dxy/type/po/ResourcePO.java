@@ -29,6 +29,10 @@ public class ResourcePO {
      */
     private String resourceCode;
 
+    private Long deviceId;
+
+    private String deviceCode;
+
     /**
      * 资源类型
      * drive：光驱
@@ -49,6 +53,8 @@ public class ResourcePO {
      * 当前占用的任务ID
      */
     private Long currentTaskId;
+
+    private String metadataJson;
 
     /** 创建人 */
     @TableField(fill = FieldFill.INSERT)

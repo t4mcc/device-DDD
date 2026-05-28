@@ -1,7 +1,5 @@
 package org.dxy.domain.model.vo.id;
 
-import org.dxy.domain.model.vo.Identifier;
-
 /**
  * @ description:
  * @ author: dxy

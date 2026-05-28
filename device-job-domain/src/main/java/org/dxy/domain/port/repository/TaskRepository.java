@@ -1,7 +1,7 @@
 package org.dxy.domain.port.repository;
 
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.model.vo.id.TaskId;
 
 /**
  * @ description:

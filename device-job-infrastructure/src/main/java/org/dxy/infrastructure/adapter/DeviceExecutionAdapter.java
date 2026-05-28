@@ -3,7 +3,7 @@ package org.dxy.infrastructure.adapter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.port.DeviceExecution;
-import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.infrastructure.device.DeviceOperator;

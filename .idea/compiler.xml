@@ -9,19 +9,27 @@
         <outputRelativeToContentRoot value="true" />
         <module name="device-job-domain" />
         <module name="device-job-trigger" />
+        <module name="ruoyi-framework" />
         <module name="device-job-app" />
+        <module name="ruoyi-system" />
         <module name="device-job-application" />
         <module name="device-job-type" />
+        <module name="ruoyi-common" />
+        <module name="ruoyi-generator" />
         <module name="device-job-infrastructure" />
+        <module name="ruoyi-quartz" />
+        <module name="ruoyi-admin" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
       <module name="device-job-api" target="17" />
+      <module name="ruoyi" target="17" />
     </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
       <module name="device-job" options="-parameters" />
+      <module name="device-job-admin" options="-parameters" />
       <module name="device-job-api" options="-parameters" />
       <module name="device-job-app" options="-parameters" />
       <module name="device-job-application" options="-parameters" />
@@ -29,6 +37,13 @@
       <module name="device-job-infrastructure" options="-parameters" />
       <module name="device-job-trigger" options="-parameters" />
       <module name="device-job-type" options="-parameters" />
+      <module name="ruoyi" options="-parameters" />
+      <module name="ruoyi-admin" options="-parameters" />
+      <module name="ruoyi-common" options="-parameters" />
+      <module name="ruoyi-framework" options="-parameters" />
+      <module name="ruoyi-generator" options="-parameters" />
+      <module name="ruoyi-quartz" options="-parameters" />
+      <module name="ruoyi-system" options="-parameters" />
     </option>
   </component>
 </project>

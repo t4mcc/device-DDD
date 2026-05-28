@@ -34,4 +34,9 @@ public class DriveRepositoryImpl implements DriveRepository {
     public Drive findAndLockIdleDrive(Consumer<Drive> allocateAction) {
         return null;
     }
+
+    @Override
+    public void update(Drive drive) {
+
+    }
 }

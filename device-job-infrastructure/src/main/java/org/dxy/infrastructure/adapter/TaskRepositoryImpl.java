@@ -1,7 +1,7 @@
 package org.dxy.infrastructure.adapter;
 
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.vo.TaskId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Repository;
 
@@ -13,7 +13,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class TaskRepositoryImpl implements TaskRepository {
 
-    @Override
     public Task findBurnTaskById(TaskId taskId) {
         return null;
     }
@@ -26,5 +25,25 @@ public class TaskRepositoryImpl implements TaskRepository {
     @Override
     public void updateBurnTask(Task task) {
 
+    }
+
+    @Override
+    public void update(Task task) {
+
+    }
+
+    @Override
+    public Task getById(TaskId taskId) {
+        return null;
+    }
+
+    @Override
+    public void save(Task task) {
+
+    }
+
+    @Override
+    public Task load(TaskId taskId) {
+        return null;
     }
 }

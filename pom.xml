@@ -13,8 +13,8 @@
         <module>device-job-domain</module>
         <module>device-job-trigger</module>
         <module>device-job-infrastructure</module>
-        <module>device-job-api</module>
         <module>device-job-type</module>
+        <module>device-job-admin</module>
     </modules>
 
     <repositories>
@@ -36,7 +36,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
     <developers>
@@ -65,7 +64,7 @@
             <!-- 工程模块 -->
 
             <dependency>
-                <groupId>org.dxy.app</groupId>
+                <groupId>org.dxy</groupId>
                 <artifactId>device-job-app</artifactId>
                 <version>1.0-SNAPSHOT</version>
             </dependency>
@@ -104,7 +103,7 @@
 
             <dependency>
                 <groupId>org.dxy</groupId>
-                <artifactId>device-job-api</artifactId>
+                <artifactId>device-job-admin</artifactId>
                 <version>1.0-SNAPSHOT</version>
             </dependency>
 
@@ -179,13 +178,6 @@
                 <groupId>org.dxy</groupId>
                 <artifactId>dynamic-threadpool-spring-boot-starter</artifactId>
                 <version>1.0-SNAPSHOT</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-starter-test</artifactId>
-                <version>3.1.5</version>
-                <scope>test</scope>
             </dependency>
 
             <dependency>
