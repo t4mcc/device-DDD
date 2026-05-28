@@ -193,4 +193,167 @@ export namespace System {
       remark?: string;
     }
   }
+  export namespace Dept {
+    export interface ResDept {
+      deptId: number;
+      parentId: number;
+      parentName: string;
+      ancestors: string;
+      deptName: string;
+      orderNum: number;
+      leader: string;
+      phone: string;
+      email: string;
+      status: string;
+      delFlag: string;
+      createBy: string;
+      createTime: string;
+      updateBy: string;
+      updateTime: string;
+      remark: string;
+      children?: ResDept[];
+    }
+    export interface Form {
+      deptId?: number;
+      parentId: number;
+      deptName: string;
+      orderNum: number;
+      leader?: string;
+      phone?: string;
+      email?: string;
+      status?: string;
+      remark?: string;
+    }
+  }
+  export namespace Post {
+    export interface ResPost {
+      postId: number;
+      postCode: string;
+      postName: string;
+      postSort: string;
+      status: string;
+      createBy: string;
+      createTime: string;
+      remark: string;
+    }
+    export interface ResPage {
+      code: number;
+      msg: string;
+      total: number;
+      rows: ResPost[];
+    }
+  }
+  export namespace Dict {
+    export interface ResType {
+      dictId: number;
+      dictName: string;
+      dictType: string;
+      status: string;
+      createBy: string;
+      createTime: string;
+      remark: string;
+    }
+    export interface ResPage {
+      code: number;
+      msg: string;
+      total: number;
+      rows: ResType[];
+    }
+    export interface ResData {
+      dictCode: number;
+      dictSort: number;
+      dictLabel: string;
+      dictValue: string;
+      dictType: string;
+      cssClass: string;
+      listClass: string;
+      isDefault: string;
+      status: string;
+      createTime: string;
+      remark: string;
+    }
+    export interface ResDataPage {
+      code: number;
+      msg: string;
+      total: number;
+      rows: ResData[];
+    }
+  }
+  export namespace Config {
+    export interface ResConfig {
+      configId: number;
+      configName: string;
+      configKey: string;
+      configValue: string;
+      configType: string;
+      createBy: string;
+      createTime: string;
+      remark: string;
+    }
+    export interface ResPage {
+      code: number;
+      msg: string;
+      total: number;
+      rows: ResConfig[];
+    }
+  }
+  export namespace Notice {
+    export interface ResNotice {
+      noticeId: number;
+      noticeTitle: string;
+      noticeType: string;
+      noticeContent: string;
+      status: string;
+      createBy: string;
+      createTime: string;
+      remark: string;
+    }
+    export interface ResPage {
+      code: number;
+      msg: string;
+      total: number;
+      rows: ResNotice[];
+    }
+  }
+  export namespace Log {
+    export interface ResOperlog {
+      operId: number;
+      title: string;
+      businessType: number;
+      operName: string;
+      deptName: string;
+      operUrl: string;
+      operIp: string;
+      operLocation: string;
+      operParam: string;
+      jsonResult: string;
+      status: number;
+      errorMsg: string;
+      operTime: string;
+      costTime: number;
+    }
+    export interface ResPage {
+      code: number;
+      msg: string;
+      total: number;
+      rows: ResOperlog[];
+    }
+    export interface ResLogininfor {
+      infoId: number;
+      loginName: string;
+      status: string;
+      ipaddr: string;
+      loginLocation: string;
+      browser: string;
+      os: string;
+      msg: string;
+      loginTime: string;
+    }
+    export interface ResLoginPage {
+      code: number;
+      msg: string;
+      total: number;
+      rows: ResLogininfor[];
+    }
+  }
 }

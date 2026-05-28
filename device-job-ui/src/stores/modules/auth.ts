@@ -33,21 +33,27 @@ export const useAuthStore = defineStore({
   }
 });
 
-// 后端 url → 前端组件路径（RuoYi 菜单 url 可能和 views 目录不一致时使用）
+// 后端 url → 前端组件路径
 const VIEW_MAP: Record<string, string> = {
   "/system/role": "/system/roleManage/index",
   "/system/menu": "/system/menuMange/index",
   "/system/user": "/system/accountManage/index",
   "/system/dept": "/system/departmentManage/index",
+  "/system/post": "/system/postManage/index",
   "/system/dict": "/system/dictManage/index",
+  "/system/config": "/system/configManage/index",
+  "/system/notice": "/system/noticeManage/index",
   "/monitor/job": "/system/timingTask/index",
   "/monitor/operlog": "/system/systemLog/index",
   "/monitor/logininfor": "/system/systemLog/index"
 };
 
+// 全屏页面（不包裹 sidebar/header）
+const FULL_SCREEN_SET = new Set(["/dataScreen"]);
+
 function viewPath(url: string): string {
   if (!url || url === "#") return "";
-  return VIEW_MAP[url] || url.replace(/^\//, "") + "/index";
+  return VIEW_MAP[url] || "/" + url.replace(/^\//, "") + "/index";
 }
 
 /** 将 RuoYi 扁平菜单列表构建为前端 MenuOptions 树 */
@@ -66,7 +72,7 @@ function buildMenus(flat: System.Menu.ResMenu[], pid = 0): Menu.MenuOptions[] {
           icon: m.icon || "",
           title: m.menuName || "-",
           isHide: m.visible === "1",
-          isFull: false,
+          isFull: FULL_SCREEN_SET.has(m.url || ""),
           isAffix: false,
           isKeepAlive: false
         }

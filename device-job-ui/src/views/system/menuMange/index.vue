@@ -21,7 +21,7 @@
       <el-table-column prop="menuName" label="菜单名称" min-width="200" show-overflow-tooltip />
       <el-table-column prop="icon" label="图标" width="80" align="center">
         <template #default="{ row }">
-          <el-icon v-if="row.icon" :size="18"><component :is="row.icon.replace('el-icon-', '')" /></el-icon>
+          <el-icon v-if="row.icon && row.icon !== '#'" :size="18"><component :is="row.icon" /></el-icon>
           <span v-else>-</span>
         </template>
       </el-table-column>

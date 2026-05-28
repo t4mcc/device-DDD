@@ -127,3 +127,134 @@ export const getUserDeptTreeApi = () => {
 export const getAllRoleListApi = (): Promise<System.User.ResPage> => {
   return http.post(`/system/role/list`, qs.stringify({ pageNum: 1, pageSize: 1000 })) as any;
 };
+
+// ==================== 部门管理 ====================
+
+/** 部门列表（树形） */
+export const getDeptListApi = (params?: { deptName?: string; status?: string }) => {
+  return http.post<System.Dept.ResDept[]>(`/system/dept/list`, qs.stringify(params || {}));
+};
+
+/** 部门树数据 */
+export const getDeptTreeDataApi = (excludeId?: number) => {
+  return http.get<System.Menu.TreeNode[]>(`/system/dept/treeData/${excludeId || 0}`);
+};
+
+/** 根据ID查部门 */
+export const getDeptByIdApi = (deptId: number): Promise<System.Dept.ResDept> => {
+  return http.post(`/system/dept/list`, qs.stringify({ deptId })) as any;
+};
+
+/** 新增部门 */
+export const addDeptApi = (params: System.Dept.Form) => {
+  return http.post(`/system/dept/add`, qs.stringify(params));
+};
+
+/** 编辑部门 */
+export const editDeptApi = (params: System.Dept.Form) => {
+  return http.post(`/system/dept/edit`, qs.stringify(params));
+};
+
+/** 删除部门 */
+export const deleteDeptApi = (deptId: number) => {
+  return http.get(`/system/dept/remove/${deptId}`);
+};
+
+// ==================== 岗位管理 ====================
+
+export const getPostListApi = (params?: any): Promise<System.Post.ResPage> => {
+  return http.post(`/system/post/list`, qs.stringify(params || {})) as any;
+};
+export const addPostApi = (params: any) => {
+  return http.post(`/system/post/add`, qs.stringify(params));
+};
+export const editPostApi = (params: any) => {
+  return http.post(`/system/post/edit`, qs.stringify(params));
+};
+export const deletePostApi = (ids: string) => {
+  return http.post(`/system/post/remove`, qs.stringify({ ids }));
+};
+
+// ==================== 字典管理 ====================
+
+export const getDictTypeListApi = (params?: any): Promise<System.Dict.ResPage> => {
+  return http.post(`/system/dict/list`, qs.stringify(params || {})) as any;
+};
+export const addDictTypeApi = (params: any) => {
+  return http.post(`/system/dict/add`, qs.stringify(params));
+};
+export const editDictTypeApi = (params: any) => {
+  return http.post(`/system/dict/edit`, qs.stringify(params));
+};
+export const deleteDictTypeApi = (ids: string) => {
+  return http.post(`/system/dict/remove`, qs.stringify({ ids }));
+};
+export const getDictDataListApi = (params?: any): Promise<System.Dict.ResDataPage> => {
+  return http.post(`/system/dict/data/list`, qs.stringify(params || {})) as any;
+};
+export const addDictDataApi = (params: any) => {
+  return http.post(`/system/dict/data/add`, qs.stringify(params));
+};
+export const editDictDataApi = (params: any) => {
+  return http.post(`/system/dict/data/edit`, qs.stringify(params));
+};
+export const deleteDictDataApi = (ids: string) => {
+  return http.post(`/system/dict/data/remove`, qs.stringify({ ids }));
+};
+
+// ==================== 参数配置 ====================
+
+export const getConfigListApi = (params?: any): Promise<System.Config.ResPage> => {
+  return http.post(`/system/config/list`, qs.stringify(params || {})) as any;
+};
+export const addConfigApi = (params: any) => {
+  return http.post(`/system/config/add`, qs.stringify(params));
+};
+export const editConfigApi = (params: any) => {
+  return http.post(`/system/config/edit`, qs.stringify(params));
+};
+export const deleteConfigApi = (ids: string) => {
+  return http.post(`/system/config/remove`, qs.stringify({ ids }));
+};
+
+// ==================== 通知公告 ====================
+
+export const getNoticeListApi = (params?: any): Promise<System.Notice.ResPage> => {
+  return http.post(`/system/notice/list`, qs.stringify(params || {})) as any;
+};
+export const addNoticeApi = (params: any) => {
+  return http.post(`/system/notice/add`, qs.stringify(params));
+};
+export const editNoticeApi = (params: any) => {
+  return http.post(`/system/notice/edit`, qs.stringify(params));
+};
+export const deleteNoticeApi = (ids: string) => {
+  return http.post(`/system/notice/remove`, qs.stringify({ ids }));
+};
+
+// ==================== 操作日志 ====================
+
+export const getOperlogListApi = (params?: any): Promise<System.Log.ResPage> => {
+  return http.post(`/monitor/operlog/list`, qs.stringify(params || {})) as any;
+};
+export const deleteOperlogApi = (ids: string) => {
+  return http.post(`/monitor/operlog/remove`, qs.stringify({ ids }));
+};
+export const cleanOperlogApi = () => {
+  return http.post(`/monitor/operlog/clean`);
+};
+
+// ==================== 登录日志 ====================
+
+export const getLogininforListApi = (params?: any): Promise<System.Log.ResLoginPage> => {
+  return http.post(`/monitor/logininfor/list`, qs.stringify(params || {})) as any;
+};
+export const deleteLogininforApi = (ids: string) => {
+  return http.post(`/monitor/logininfor/remove`, qs.stringify({ ids }));
+};
+export const cleanLogininforApi = () => {
+  return http.post(`/monitor/logininfor/clean`);
+};
+export const unlockAccountApi = (loginName: string) => {
+  return http.post(`/monitor/logininfor/unlock`, qs.stringify({ loginName }));
+};

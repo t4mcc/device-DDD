@@ -26,11 +26,18 @@
         </template>
       </el-table-column>
       <el-table-column prop="createTime" label="创建时间" width="170" align="center" />
-      <el-table-column label="操作" width="200" fixed="right" align="center">
+      <el-table-column label="操作" width="120" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" :icon="EditPen" @click="handleEdit(row)">编辑</el-button>
-          <el-button link type="warning" :icon="Lock" @click="handleResetPwd(row)">重置密码</el-button>
-          <el-button link type="danger" :icon="Delete" @click="handleDelete(row)">删除</el-button>
+          <el-dropdown @command="cmd => handleCommand(cmd, row)">
+            <el-button link type="primary" :icon="Operation">操作</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="edit" :icon="EditPen">编辑</el-dropdown-item>
+                <el-dropdown-item command="resetPwd" :icon="Lock">重置密码</el-dropdown-item>
+                <el-dropdown-item command="delete" :icon="Delete" divided>删除</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </template>
       </el-table-column>
     </el-table>
@@ -106,7 +113,7 @@
 <script setup lang="ts" name="accountManage">
 import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox, FormInstance, FormRules } from "element-plus";
-import { Delete, EditPen, CirclePlus, RefreshRight, Search, Lock } from "@element-plus/icons-vue";
+import { Delete, EditPen, CirclePlus, RefreshRight, Search, Lock, Operation } from "@element-plus/icons-vue";
 import {
   getUserListApi,
   addUserApi,
@@ -209,6 +216,13 @@ const handleStatus = async (row: System.User.ResUser) => {
   } catch {
     row.status = row.status === "0" ? "1" : "0";
   }
+};
+
+/** 操作下拉菜单命令分发 */
+const handleCommand = (cmd: string, row: System.User.ResUser) => {
+  if (cmd === "edit") handleEdit(row);
+  else if (cmd === "resetPwd") handleResetPwd(row);
+  else if (cmd === "delete") handleDelete(row);
 };
 
 const handleResetPwd = (row: System.User.ResUser) => {
