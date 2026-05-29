@@ -1,5 +1,8 @@
 package org.dxy.type.po;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 /**
@@ -9,7 +12,9 @@ import lombok.Data;
  */
 
 @Data
+@TableName("disc")
 public class DiscPo {
 
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 }

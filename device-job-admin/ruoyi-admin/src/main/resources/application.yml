@@ -45,6 +45,11 @@ user:
 
 # Spring配置
 spring:
+  mvc:
+    pathmatch:
+      matching-strategy: ant_path_matcher
+  autoconfigure:
+    exclude: org.springdoc.webmvc.ui.SwaggerConfig
   # 模板引擎
   thymeleaf:
     mode: HTML

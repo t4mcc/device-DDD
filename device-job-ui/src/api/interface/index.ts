@@ -315,6 +315,40 @@ export namespace System {
       rows: ResNotice[];
     }
   }
+  export namespace Device {
+    export interface AddRequest {
+      deviceName: string;
+      host: string;
+      port: number;
+    }
+    export interface AddResult {
+      taskId: number;
+      deviceId: number;
+      deviceCode: string;
+      deviceName: string;
+      robotIds: number[];
+      driveIds: number[];
+      magazineIds: number[];
+      slotIds: number[];
+      syncResult: SyncResult;
+    }
+    export interface SyncRequest {
+      deviceCode: string;
+      deviceName: string;
+      host: string;
+      port: number;
+    }
+    export interface SyncResult {
+      deviceCode: string;
+      driveCount: number;
+      magazineCount: number;
+      slotCount: number;
+      robotCount: number;
+      createdCount: number;
+      updatedCount: number;
+      statusCounts: Record<string, number>;
+    }
+  }
   export namespace Log {
     export interface ResOperlog {
       operId: number;

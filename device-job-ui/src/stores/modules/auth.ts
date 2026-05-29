@@ -43,6 +43,7 @@ const VIEW_MAP: Record<string, string> = {
   "/system/dict": "/system/dictManage/index",
   "/system/config": "/system/configManage/index",
   "/system/notice": "/system/noticeManage/index",
+  "/devices": "/device/deviceManage/index",
   "/monitor/job": "/system/timingTask/index",
   "/monitor/operlog": "/system/systemLog/index",
   "/monitor/logininfor": "/system/systemLog/index"

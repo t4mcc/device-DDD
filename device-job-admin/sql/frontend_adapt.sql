@@ -42,3 +42,8 @@ VALUES (0, '首页', 0, '0', '/home', '', 'C', '0', '1', '', 'HomeFilled', 'admi
 
 -- 4. 给首页菜单分配权限给超级管理员角色
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 0);
+
+-- 5. 新增设备管理菜单
+INSERT IGNORE INTO sys_menu (menu_id, menu_name, parent_id, order_num, url, target, menu_type, visible, is_refresh, perms, icon, create_by, create_time, update_by, update_time, remark)
+VALUES (200, '设备管理', 0, '5', '/devices', '', 'C', '0', '1', 'device:manage', 'Cpu', 'admin', NOW(), '', NULL, '设备管理菜单');
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 200);

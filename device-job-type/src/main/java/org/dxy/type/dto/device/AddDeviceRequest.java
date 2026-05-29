@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AddDeviceRequest {
-    private Long taskId;
     private String deviceName;
     private String host;
     private Integer port;

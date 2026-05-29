@@ -232,6 +232,18 @@ export const deleteNoticeApi = (ids: string) => {
   return http.post(`/system/notice/remove`, qs.stringify({ ids }));
 };
 
+// ==================== 设备管理 ====================
+
+/** 添加设备（JSON body，走 8081 端口） */
+export const addDeviceApi = (params: System.Device.AddRequest) => {
+  return http.post(`/api/device/devices`, params, { baseURL: "" } as any);
+};
+
+/** 同步设备配置（JSON body，走 8081 端口） */
+export const syncDeviceConfigApi = (params: System.Device.SyncRequest) => {
+  return http.post(`/api/device/devices/sync-config`, params, { baseURL: "" } as any);
+};
+
 // ==================== 操作日志 ====================
 
 export const getOperlogListApi = (params?: any): Promise<System.Log.ResPage> => {

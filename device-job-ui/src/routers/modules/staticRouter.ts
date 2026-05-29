@@ -25,8 +25,8 @@ export const staticRouter: RouteRecordRaw[] = [
     redirect: HOME_URL,
     children: [
       {
-        path: "/home/index",
-        name: "home",
+        path: "/home",
+        name: "homePage",
         component: () => import("@/views/home/index.vue"),
         meta: {
           icon: "HomeFilled",

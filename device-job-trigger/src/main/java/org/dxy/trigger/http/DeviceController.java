@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/devices")
-public class DeviceConfigController {
+public class DeviceController {
 
     private final DeviceResourceSyncService deviceResourceSyncService;
     private final DeviceTaskApplicationService deviceTaskApplicationService;

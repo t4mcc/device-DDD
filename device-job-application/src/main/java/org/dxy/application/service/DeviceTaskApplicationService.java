@@ -37,7 +37,7 @@ public class DeviceTaskApplicationService {
     public AddDeviceResult addDevice(AddDeviceRequest request) {
         validate(request);
 
-        TaskId taskId = TaskId.of(request.getTaskId() == null ? idGenerator.generateId() : request.getTaskId());
+        TaskId taskId = TaskId.of(idGenerator.generateId());
         Task task = Task.create(TaskCreatedCommand.builder()
                 .taskId(taskId)
                 .taskType(TaskType.DEVICE_CONFIG)
