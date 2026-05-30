@@ -2,6 +2,7 @@ package org.dxy.domain.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.dxy.domain.command.burn.ResourcesAllocatedCommand;
 import org.dxy.domain.model.aggregate.*;
 import org.dxy.domain.port.repository.*;
 import org.springframework.stereotype.Component;
@@ -15,29 +16,52 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class DiscMoveDomainService {
+
     private final DiscRepository discRepository;
     private final DriveRepository driveRepository;
     private final TaskRepository taskRepository;
 
-
     public boolean tryAllocateResources(Task task) {
-        Disc disc = discRepository.findAndLockBlankDisc(d -> d.allocateToTask(task.getTaskId()));
-        if (disc == null) return false;
 
-        Drive drive = driveRepository.findAndLockIdleDrive(d -> d.allocateToTask(task.getTaskId()));
-        if (drive == null) {
-            // 释放之前锁的光盘
-            disc.release();
-            discRepository.update(disc);
+        log.info("开始分配资源, taskId={}", task.getTaskId());
+
+        Disc disc = discRepository.findAndLockBlankDisc(
+                d -> d.allocateToTask(task.getTaskId()));
+
+        if (disc == null) {
+            log.info("无可用光盘, taskId={}", task.getTaskId());
             return false;
         }
 
-        task.assignResources(disc.getDiscId(), drive.getDriveId());
+        Drive drive = driveRepository.findAndLockIdleDrive(
+                d -> d.allocateToTask(task.getTaskId()));
+
+        if (drive == null) {
+            log.info("无可用光驱, taskId={}", task.getTaskId());
+
+            disc.release();
+            discRepository.update(disc);
+
+            return false;
+        }
+
+        ResourcesAllocatedCommand command = ResourcesAllocatedCommand.builder()
+                .driveId(drive.getDriveId())
+                .discId(disc.getDiscId())
+                .build();
+        task.handle(command);
+
+//        task.assignResources(
+//                disc.getDiscId(),
+//                drive.getDriveId());
+
         taskRepository.update(task);
+
+        log.info("资源分配成功, taskId={}, discId={}, driveId={}",
+                task.getTaskId(),
+                disc.getDiscId(),
+                drive.getDriveId());
+
         return true;
     }
-
-
-
-
 }

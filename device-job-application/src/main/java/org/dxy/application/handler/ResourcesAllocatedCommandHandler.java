@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-@Component
+@Component("ResourcesAllocatedCommand")
 @RequiredArgsConstructor
 public class ResourcesAllocatedCommandHandler implements CommandHandler<ResourcesAllocatedCommand> {
 

@@ -74,16 +74,6 @@ public class Task extends Aggregate {
         return task;
     }
 
-    public void assignResources(DiscId discId, DriveId driveId) {
-        if (discId == null) {
-            throw new IllegalArgumentException("discId cannot be null");
-        }
-        if (driveId == null) {
-            throw new IllegalArgumentException("driveId cannot be null");
-        }
-        this.discId = discId;
-        this.driveId = driveId;
-    }
 
     public void completeDeviceConfig(DeviceId deviceId) {
         if (this.taskType != TaskType.DEVICE_CONFIG) {
