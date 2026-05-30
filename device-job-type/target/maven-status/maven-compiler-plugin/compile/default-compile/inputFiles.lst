@@ -5,6 +5,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\Assig
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ProcessStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\R.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\RemoveResourceDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\MagazineConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DrivePO.java
@@ -53,6 +54,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\SagaS
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceConfigSnapshot.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\DeviceResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazinePO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateTaskResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DriveConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\AllocationResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotStatus.java

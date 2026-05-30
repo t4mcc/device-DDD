@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.application.port.DeviceResourceRepository;
 import org.dxy.infrastructure.dao.mapper.DeviceMapper;
+import org.dxy.infrastructure.dao.mapper.DiscMapper;
 import org.dxy.infrastructure.dao.mapper.DriveMapper;
 import org.dxy.infrastructure.dao.mapper.MagazineMapper;
 import org.dxy.type.po.DevicePO;
+import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
 import org.springframework.stereotype.Repository;
@@ -18,6 +20,7 @@ public class DeviceResourceRepositoryImpl implements DeviceResourceRepository {
     private final DeviceMapper deviceMapper;
     private final DriveMapper driveMapper;
     private final MagazineMapper magazineMapper;
+    private final DiscMapper discMapper;
 
     @Override
     public UpsertResult upsertDevice(DevicePO device) {
@@ -65,6 +68,24 @@ public class DeviceResourceRepositoryImpl implements DeviceResourceRepository {
         existing.setMagazineName(magazine.getMagazineName());
         existing.setStatus(magazine.getStatus());
         magazineMapper.updateById(existing);
+        return new UpsertResult(false, existing.getId());
+    }
+
+    @Override
+    public UpsertResult upsertDisc(DiscPO disc) {
+        DiscPO existing = discMapper.selectOne(new LambdaQueryWrapper<DiscPO>()
+                .eq(DiscPO::getDeviceId, disc.getDeviceId())
+                .eq(DiscPO::getDiscNo, disc.getDiscNo())
+                .last("LIMIT 1"));
+        if (existing == null) {
+            discMapper.insert(disc);
+            return new UpsertResult(true, disc.getId());
+        }
+        existing.setDiscType(disc.getDiscType());
+        existing.setCapacity(disc.getCapacity());
+        existing.setWritable(disc.getWritable());
+        existing.setStatus(disc.getStatus());
+        discMapper.updateById(existing);
         return new UpsertResult(false, existing.getId());
     }
 }

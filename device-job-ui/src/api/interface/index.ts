@@ -348,6 +348,15 @@ export namespace System {
       updatedCount: number;
       statusCounts: Record<string, number>;
     }
+    export interface CreateTaskRequest {
+      deviceId: number | string;
+      taskType: string;
+    }
+    export interface CreateTaskResult {
+      taskId: number;
+      taskType: string;
+      status: string;
+    }
   }
   export namespace Log {
     export interface ResOperlog {

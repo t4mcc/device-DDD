@@ -8,6 +8,9 @@ import { checkStatus } from "./helper/checkStatus";
 import { AxiosCanceler } from "./helper/axiosCancel";
 import { useUserStore } from "@/stores/modules/user";
 import router from "@/routers";
+import JSONbig from "json-bigint";
+
+const JSONbigStr = JSONbig({ storeAsString: true });
 
 export interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
   loading?: boolean;
@@ -20,7 +23,20 @@ const config = {
   // 设置超时时间
   timeout: ResultEnum.TIMEOUT as number,
   // 跨域时候允许携带凭证
-  withCredentials: true
+  withCredentials: true,
+  // 防止 Long 精度丢失
+  transformResponse: [
+    (data: any) => {
+      if (typeof data === "string") {
+        try {
+          return JSONbigStr.parse(data);
+        } catch {
+          return data;
+        }
+      }
+      return data;
+    }
+  ]
 };
 
 const axiosCanceler = new AxiosCanceler();

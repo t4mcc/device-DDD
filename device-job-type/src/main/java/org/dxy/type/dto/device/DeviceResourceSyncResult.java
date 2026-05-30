@@ -17,6 +17,7 @@ public class DeviceResourceSyncResult {
     private int magazineCount;
     private int slotCount;
     private int robotCount;
+    private int discCount;
     private int createdCount;
     private int updatedCount;
     private Map<String, Long> statusCounts;

@@ -24,8 +24,10 @@ org\dxy\type\dto\task\ScheduleTaskDto.class
 org\dxy\type\po\DevicePO.class
 org\dxy\type\dto\resource\OccupyResourceDto.class
 org\dxy\type\dto\device\AddDeviceResult.class
+org\dxy\type\dto\device\CreateTaskRequest$CreateTaskRequestBuilder.class
 org\dxy\type\dto\device\MagazineConfig.class
 org\dxy\type\command\device\ExecuteDiscReturnCommand$ExecuteDiscReturnCommandBuilder.class
+org\dxy\type\dto\device\CreateTaskResult.class
 org\dxy\type\dto\task\RetryTaskDto.class
 org\dxy\type\event\device\BurnSucceeded.class
 org\dxy\type\po\DiscPO$DiscPOBuilder.class
@@ -35,6 +37,7 @@ org\dxy\type\constant\TaskStatus.class
 org\dxy\type\constant\SagaType.class
 org\dxy\type\event\device\BurnFailed.class
 org\dxy\type\constant\JobType.class
+org\dxy\type\dto\device\CreateTaskResult$CreateTaskResultBuilder.class
 org\dxy\type\dto\task\AssignTaskDto.class
 org\dxy\type\dto\resource\MarkResourceFailedDto.class
 org\dxy\type\vo\R.class
@@ -54,6 +57,7 @@ org\dxy\type\dto\device\DeviceResourceSyncRequest$DeviceResourceSyncRequestBuild
 org\dxy\type\dto\device\DriveConfig$DriveConfigBuilder.class
 org\dxy\type\dto\device\DeviceResourceSyncResult$DeviceResourceSyncResultBuilder.class
 org\dxy\type\command\device\ExecuteAddDeviceCommand$ExecuteAddDeviceCommandBuilder.class
+org\dxy\type\dto\device\CreateTaskRequest.class
 org\dxy\type\constant\ResourceEventType.class
 org\dxy\type\constant\StepStatus.class
 org\dxy\type\command\device\ExecuteAddDeviceCommand.class

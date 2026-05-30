@@ -244,6 +244,31 @@ export const syncDeviceConfigApi = (params: System.Device.SyncRequest) => {
   return http.post(`/api/device/devices/sync-config`, params, { baseURL: "" } as any);
 };
 
+/** 创建任务（刻录/回迁/清理） */
+export const createTaskApi = (params: System.Device.CreateTaskRequest) => {
+  return http.post(`/api/device/devices/tasks`, params, { baseURL: "" } as any);
+};
+
+/** 设备列表 */
+export const getDeviceListApi = (): Promise<any> => {
+  return http.get(`/api/device/devices`, undefined, { baseURL: "" } as any) as any;
+};
+
+/** 获取设备下的光驱 */
+export const getDriveListApi = (deviceId: number | string): Promise<any> => {
+  return http.get(`/api/device/devices/${deviceId}/drives`, undefined, { baseURL: "" } as any) as any;
+};
+
+/** 获取设备下的盘匣 */
+export const getMagazineListApi = (deviceId: number | string): Promise<any> => {
+  return http.get(`/api/device/devices/${deviceId}/magazines`, undefined, { baseURL: "" } as any) as any;
+};
+
+/** 获取设备下的光盘 */
+export const getDiscListApi = (deviceId: number | string): Promise<any> => {
+  return http.get(`/api/device/devices/${deviceId}/discs`, undefined, { baseURL: "" } as any) as any;
+};
+
 // ==================== 操作日志 ====================
 
 export const getOperlogListApi = (params?: any): Promise<System.Log.ResPage> => {

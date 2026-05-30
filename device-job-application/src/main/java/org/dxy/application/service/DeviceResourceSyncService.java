@@ -15,6 +15,7 @@ import org.dxy.type.dto.device.MagazineConfig;
 import org.dxy.type.dto.device.RobotConfig;
 import org.dxy.type.dto.device.SlotConfig;
 import org.dxy.type.po.DevicePO;
+import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,7 @@ public class DeviceResourceSyncService {
                 .magazineCount(size(context.snapshot.getMagazines()))
                 .slotCount(size(context.snapshot.getSlots()))
                 .robotCount(size(context.snapshot.getRobots()))
+                .discCount(context.discIds.size())
                 .createdCount(context.created)
                 .updatedCount(context.updated)
                 .statusCounts(context.statusCounts)
@@ -80,7 +82,7 @@ public class DeviceResourceSyncService {
         syncDevice(snapshot, deviceCode, context, request);
         syncDrives(snapshot, deviceCode, context);
         syncMagazines(snapshot, deviceCode, context);
-        syncSlots(snapshot, deviceCode, context);
+        syncDiscs(snapshot, context);
         syncRobots(snapshot, deviceCode, context);
         return context;
     }
@@ -95,7 +97,6 @@ public class DeviceResourceSyncService {
                 .status("ONLINE")
                 .build();
         DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertDevice(device);
-        context.deviceResourceId = result.resourceId();
         context.statusCounts.merge(device.getStatus(), 1L, Long::sum);
         if (result.created()) context.created++;
         else context.updated++;
@@ -131,18 +132,35 @@ public class DeviceResourceSyncService {
                     .build();
             DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertMagazine(po);
             context.magazineIds.add(result.resourceId());
+            context.magazineCodeToId.put(magazine.getResourceCode(), result.resourceId());
             context.statusCounts.merge(po.getStatus(), 1L, Long::sum);
             if (result.created()) context.created++;
             else context.updated++;
         }
     }
 
-    private void syncSlots(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
+    private void syncDiscs(DeviceConfigSnapshot snapshot, SyncContext context) {
         for (SlotConfig slot : safeList(snapshot.getSlots())) {
-            if (slot.getResourceCode() == null || slot.getResourceCode().isBlank()) continue;
-            context.slotIds.add(0L);
+            String discCode = slot.getLoadedDiscCode();
+            if (discCode == null || discCode.isBlank()) continue;
+            String magCode = slot.getMagazineCode();
+            Long magazineId = magCode != null ? context.magazineCodeToId.get(magCode) : null;
+            DiscPO po = DiscPO.builder()
+                    .id(idGenerator.generateId())
+                    .deviceId(context.getDeviceId())
+                    .magazineId(magazineId)
+                    .discNo(discCode)
+                    .status(normalizeStatus(slot.getStatus()).name())
+                    .writable(1)
+                    .build();
+            DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertDisc(po);
+            context.discIds.add(result.resourceId());
+            context.statusCounts.merge(po.getStatus(), 1L, Long::sum);
+            if (result.created()) context.created++;
+            else context.updated++;
         }
     }
+
 
     private void syncRobots(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
         for (RobotConfig robot : safeList(snapshot.getRobots())) {
@@ -186,12 +204,11 @@ public class DeviceResourceSyncService {
         private final DeviceConfigSnapshot snapshot;
         private final Long deviceId;
         private final String deviceCode;
-        private Long deviceResourceId;
         private final java.util.List<Long> robotIds = new java.util.ArrayList<>();
         private final java.util.List<Long> driveIds = new java.util.ArrayList<>();
         private final java.util.List<Long> magazineIds = new java.util.ArrayList<>();
-        private final java.util.List<Long> slotIds = new java.util.ArrayList<>();
         private final java.util.List<Long> discIds = new java.util.ArrayList<>();
+        private final Map<String, Long> magazineCodeToId = new LinkedHashMap<>();
         private int created;
         private int updated;
         private final Map<String, Long> statusCounts = new LinkedHashMap<>();
@@ -204,12 +221,10 @@ public class DeviceResourceSyncService {
 
         public DeviceConfigSnapshot getSnapshot() { return snapshot; }
         public Long getDeviceId() { return deviceId; }
-        public Long getDeviceResourceId() { return deviceResourceId; }
         public String getDeviceCode() { return deviceCode; }
         public java.util.List<Long> getRobotIds() { return robotIds; }
         public java.util.List<Long> getDriveIds() { return driveIds; }
         public java.util.List<Long> getMagazineIds() { return magazineIds; }
-        public java.util.List<Long> getSlotIds() { return slotIds; }
         public java.util.List<Long> getDiscIds() { return discIds; }
 
         public DeviceResourceSyncResult toResult() {

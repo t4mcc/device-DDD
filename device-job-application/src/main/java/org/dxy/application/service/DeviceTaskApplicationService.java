@@ -14,6 +14,8 @@ import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.AddDeviceRequest;
 import org.dxy.type.dto.device.AddDeviceResult;
+import org.dxy.type.dto.device.CreateTaskRequest;
+import org.dxy.type.dto.device.CreateTaskResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +61,26 @@ public class DeviceTaskApplicationService {
             publish(task.pullEvents());
             throw e;
         }
+    }
+
+    @Transactional
+    public CreateTaskResult createTask(CreateTaskRequest request) {
+        TaskType taskType = TaskType.valueOf(request.getTaskType().toUpperCase());
+        TaskId taskId = TaskId.of(idGenerator.generateId());
+        Task task = Task.create(TaskCreatedCommand.builder()
+                .taskId(taskId)
+                .taskType(taskType)
+                .build());
+
+        taskRepository.save(task);
+        publish(task.pullEvents());
+
+        log.info("创建任务: taskId={}, type={}, status={}", taskId.value(), taskType, task.getStatus());
+        return CreateTaskResult.builder()
+                .taskId(taskId.value())
+                .taskType(taskType.name())
+                .status(task.getStatus().name())
+                .build();
     }
 
     private void publish(List<DomainEvent> events) {
