@@ -6,7 +6,6 @@ import org.dxy.application.port.DeviceConfigProvider;
 import org.dxy.application.port.DeviceResourceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.type.constant.ResourceStatus;
-import org.dxy.type.constant.ResourceType;
 import org.dxy.type.dto.device.DeviceConfigSnapshot;
 import org.dxy.type.dto.device.DeviceConnection;
 import org.dxy.type.dto.device.DeviceResourceSyncRequest;
@@ -15,7 +14,9 @@ import org.dxy.type.dto.device.DriveConfig;
 import org.dxy.type.dto.device.MagazineConfig;
 import org.dxy.type.dto.device.RobotConfig;
 import org.dxy.type.dto.device.SlotConfig;
-import org.dxy.type.po.ResourcePO;
+import org.dxy.type.po.DevicePO;
+import org.dxy.type.po.DrivePO;
+import org.dxy.type.po.MagazinePO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +39,6 @@ public class DeviceResourceSyncService {
     @Transactional
     public DeviceResourceSyncResult sync(DeviceResourceSyncRequest request) {
         SyncContext context = syncAndCollect(request);
-
         return DeviceResourceSyncResult.builder()
                 .deviceCode(context.deviceCode)
                 .driveCount(size(context.snapshot.getDrives()))
@@ -54,7 +54,6 @@ public class DeviceResourceSyncService {
     @Transactional
     public SyncContext syncAndCollect(DeviceResourceSyncRequest request) {
         validate(request);
-
         DeviceConnection connection = DeviceConnection.builder()
                 .deviceCode(request.getDeviceCode())
                 .deviceName(request.getDeviceName())
@@ -65,12 +64,10 @@ public class DeviceResourceSyncService {
         if (snapshot == null) {
             throw new IllegalStateException("Device config read failed: empty response");
         }
-
         String deviceCode = firstText(snapshot.getDeviceCode(), request.getDeviceCode(), request.getDeviceName());
         if (deviceCode == null) {
             throw new IllegalStateException("Device config read failed: missing device code");
         }
-
         Long deviceId = snapshot.getDeviceId();
         if (deviceId == null) {
             deviceId = idGenerator.generateId();
@@ -79,9 +76,8 @@ public class DeviceResourceSyncService {
         if (snapshot.getDeviceName() == null || snapshot.getDeviceName().isBlank()) {
             snapshot.setDeviceName(request.getDeviceName());
         }
-
         SyncContext context = new SyncContext(snapshot, deviceId, deviceCode);
-        syncDevice(snapshot, deviceCode, context);
+        syncDevice(snapshot, deviceCode, context, request);
         syncDrives(snapshot, deviceCode, context);
         syncMagazines(snapshot, deviceCode, context);
         syncSlots(snapshot, deviceCode, context);
@@ -89,80 +85,74 @@ public class DeviceResourceSyncService {
         return context;
     }
 
-    private void syncDevice(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
-        ResourcePO resource = baseResource(snapshot, deviceCode, ResourceType.DEVICE, deviceCode, "IDLE");
-        resource.setId(snapshot.getDeviceId());
-        resource.setMetadataJson(metadataJson(null, "IDLE", null, null, snapshot.getDeviceName()));
-        Long resourceId = upsert(resource, context);
-        context.deviceResourceId = resourceId;
+    private void syncDevice(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context, DeviceResourceSyncRequest request) {
+        DevicePO device = DevicePO.builder()
+                .id(snapshot.getDeviceId())
+                .deviceCode(deviceCode)
+                .deviceName(snapshot.getDeviceName())
+                .host(request.getHost())
+                .port(request.getPort())
+                .status("ONLINE")
+                .build();
+        DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertDevice(device);
+        context.deviceResourceId = result.resourceId();
+        context.statusCounts.merge(device.getStatus(), 1L, Long::sum);
+        if (result.created()) context.created++;
+        else context.updated++;
     }
 
     private void syncDrives(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
         for (DriveConfig drive : safeList(snapshot.getDrives())) {
-            ResourcePO resource = baseResource(snapshot, deviceCode, ResourceType.DRIVE, drive.getResourceCode(), drive.getStatus());
-            resource.setMetadataJson(metadataJson(drive.getIndex(), drive.getStatus(), drive.getErrorCode(), drive.getErrorMessage(), null));
-            Long resourceId = upsert(resource, context);
-            context.driveIds.add(resourceId);
+            if (drive.getResourceCode() == null || drive.getResourceCode().isBlank()) continue;
+            DrivePO po = DrivePO.builder()
+                    .id(idGenerator.generateId())
+                    .deviceId(context.getDeviceId())
+                    .driveCode(drive.getResourceCode())
+                    .driveName(drive.getResourceCode())
+                    .status(normalizeStatus(drive.getStatus()).name())
+                    .build();
+            DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertDrive(po);
+            context.driveIds.add(result.resourceId());
+            context.statusCounts.merge(po.getStatus(), 1L, Long::sum);
+            if (result.created()) context.created++;
+            else context.updated++;
         }
     }
 
     private void syncMagazines(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
         for (MagazineConfig magazine : safeList(snapshot.getMagazines())) {
-            ResourcePO resource = baseResource(snapshot, deviceCode, ResourceType.MAGAZINE, magazine.getResourceCode(), magazine.getStatus());
-            resource.setMetadataJson(metadataJson(magazine.getIndex(), magazine.getStatus(), magazine.getErrorCode(), magazine.getErrorMessage(), null));
-            Long resourceId = upsert(resource, context);
-            context.magazineIds.add(resourceId);
+            if (magazine.getResourceCode() == null || magazine.getResourceCode().isBlank()) continue;
+            MagazinePO po = MagazinePO.builder()
+                    .id(idGenerator.generateId())
+                    .deviceId(context.getDeviceId())
+                    .magazineCode(magazine.getResourceCode())
+                    .magazineName(magazine.getResourceCode())
+                    .status(normalizeStatus(magazine.getStatus()).name())
+                    .build();
+            DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertMagazine(po);
+            context.magazineIds.add(result.resourceId());
+            context.statusCounts.merge(po.getStatus(), 1L, Long::sum);
+            if (result.created()) context.created++;
+            else context.updated++;
         }
     }
 
     private void syncSlots(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
         for (SlotConfig slot : safeList(snapshot.getSlots())) {
-            ResourcePO resource = baseResource(snapshot, deviceCode, ResourceType.SLOT, slot.getResourceCode(), slot.getStatus());
-            resource.setMetadataJson(metadataJson(slot.getIndex(), slot.getStatus(), slot.getErrorCode(), slot.getErrorMessage(),
-                    firstText(slot.getLoadedDiscCode(), slot.getMagazineCode())));
-            Long resourceId = upsert(resource, context);
-            context.slotIds.add(resourceId);
+            if (slot.getResourceCode() == null || slot.getResourceCode().isBlank()) continue;
+            context.slotIds.add(0L);
         }
     }
 
     private void syncRobots(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
         for (RobotConfig robot : safeList(snapshot.getRobots())) {
-            ResourcePO resource = baseResource(snapshot, deviceCode, ResourceType.ROBOT, robot.getResourceCode(), robot.getStatus());
-            resource.setMetadataJson(metadataJson(robot.getIndex(), robot.getStatus(), robot.getErrorCode(), robot.getErrorMessage(), null));
-            Long resourceId = upsert(resource, context);
-            context.robotIds.add(resourceId);
+            if (robot.getResourceCode() == null || robot.getResourceCode().isBlank()) continue;
+            context.robotIds.add(0L);
         }
-    }
-
-    private ResourcePO baseResource(DeviceConfigSnapshot snapshot, String deviceCode, ResourceType type, String resourceCode, String status) {
-        if (resourceCode == null || resourceCode.isBlank()) {
-            throw new IllegalStateException("Device config read failed: missing " + type + " resource code");
-        }
-        return ResourcePO.builder()
-                .id(idGenerator.generateId())
-                .deviceId(snapshot.getDeviceId())
-                .deviceCode(deviceCode)
-                .resourceCode(resourceCode)
-                .resourceType(type.name())
-                .status(normalizeStatus(status).name())
-                .build();
-    }
-
-    private Long upsert(ResourcePO resource, SyncContext context) {
-        DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertByDeviceTypeAndCode(resource);
-        if (result.created()) {
-            context.created++;
-        } else {
-            context.updated++;
-        }
-        context.statusCounts.merge(resource.getStatus(), 1L, Long::sum);
-        return result.resourceId();
     }
 
     private ResourceStatus normalizeStatus(String rawStatus) {
-        if (rawStatus == null || rawStatus.isBlank()) {
-            return ResourceStatus.IDLE;
-        }
+        if (rawStatus == null || rawStatus.isBlank()) return ResourceStatus.IDLE;
         String value = rawStatus.trim().toUpperCase(Locale.ROOT);
         return switch (value) {
             case "IDLE", "AVAILABLE", "READY", "ONLINE", "EMPTY" -> ResourceStatus.IDLE;
@@ -174,55 +164,14 @@ public class DeviceResourceSyncService {
         };
     }
 
-    private String metadataJson(Integer index, String rawStatus, String errorCode, String errorMessage, String loadedDiscCode) {
-        Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put("index", index);
-        metadata.put("rawStatus", rawStatus);
-        metadata.put("errorCode", errorCode);
-        metadata.put("errorMessage", errorMessage);
-        metadata.put("loadedDiscCode", loadedDiscCode);
-        StringBuilder json = new StringBuilder("{");
-        metadata.entrySet().stream()
-                .filter(entry -> entry.getValue() != null)
-                .forEach(entry -> {
-                    if (json.length() > 1) {
-                        json.append(',');
-                    }
-                    json.append('"').append(escapeJson(entry.getKey())).append('"').append(':');
-                    Object value = entry.getValue();
-                    if (value instanceof Number) {
-                        json.append(value);
-                    } else {
-                        json.append('"').append(escapeJson(String.valueOf(value))).append('"');
-                    }
-                });
-        json.append('}');
-        return json.toString();
-    }
-
-    private String escapeJson(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
-    }
-
     private void validate(DeviceResourceSyncRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("Sync request must not be null");
-        }
-        if (request.getHost() == null || request.getHost().isBlank()) {
-            throw new IllegalArgumentException("Device host must not be blank");
-        }
-        if (request.getPort() == null || request.getPort() <= 0) {
-            throw new IllegalArgumentException("Device port must be positive");
-        }
+        if (request == null) throw new IllegalArgumentException("Sync request must not be null");
+        if (request.getHost() == null || request.getHost().isBlank()) throw new IllegalArgumentException("Device host must not be blank");
+        if (request.getPort() == null || request.getPort() <= 0) throw new IllegalArgumentException("Device port must be positive");
     }
 
     private String firstText(String... values) {
-        return Stream.of(values)
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(value -> !value.isEmpty())
-                .findFirst()
-                .orElse(null);
+        return Stream.of(values).filter(Objects::nonNull).map(String::trim).filter(v -> !v.isEmpty()).findFirst().orElse(null);
     }
 
     private <T> List<T> safeList(List<T> values) {
@@ -242,6 +191,7 @@ public class DeviceResourceSyncService {
         private final java.util.List<Long> driveIds = new java.util.ArrayList<>();
         private final java.util.List<Long> magazineIds = new java.util.ArrayList<>();
         private final java.util.List<Long> slotIds = new java.util.ArrayList<>();
+        private final java.util.List<Long> discIds = new java.util.ArrayList<>();
         private int created;
         private int updated;
         private final Map<String, Long> statusCounts = new LinkedHashMap<>();
@@ -252,37 +202,15 @@ public class DeviceResourceSyncService {
             this.deviceCode = deviceCode;
         }
 
-        public DeviceConfigSnapshot getSnapshot() {
-            return snapshot;
-        }
-
-        public Long getDeviceId() {
-            return deviceId;
-        }
-
-        public Long getDeviceResourceId() {
-            return deviceResourceId;
-        }
-
-        public String getDeviceCode() {
-            return deviceCode;
-        }
-
-        public java.util.List<Long> getRobotIds() {
-            return robotIds;
-        }
-
-        public java.util.List<Long> getDriveIds() {
-            return driveIds;
-        }
-
-        public java.util.List<Long> getMagazineIds() {
-            return magazineIds;
-        }
-
-        public java.util.List<Long> getSlotIds() {
-            return slotIds;
-        }
+        public DeviceConfigSnapshot getSnapshot() { return snapshot; }
+        public Long getDeviceId() { return deviceId; }
+        public Long getDeviceResourceId() { return deviceResourceId; }
+        public String getDeviceCode() { return deviceCode; }
+        public java.util.List<Long> getRobotIds() { return robotIds; }
+        public java.util.List<Long> getDriveIds() { return driveIds; }
+        public java.util.List<Long> getMagazineIds() { return magazineIds; }
+        public java.util.List<Long> getSlotIds() { return slotIds; }
+        public java.util.List<Long> getDiscIds() { return discIds; }
 
         public DeviceResourceSyncResult toResult() {
             return DeviceResourceSyncResult.builder()

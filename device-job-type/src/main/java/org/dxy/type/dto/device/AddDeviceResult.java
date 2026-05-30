@@ -19,6 +19,6 @@ public class AddDeviceResult {
     private List<Long> robotIds;
     private List<Long> driveIds;
     private List<Long> magazineIds;
-    private List<Long> slotIds;
+    private List<Long> discIds;
     private DeviceResourceSyncResult syncResult;
 }

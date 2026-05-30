@@ -2,7 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.type.po.DiscPo;
+import org.dxy.type.po.DiscPO;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.port.repository.DiscRepository;
@@ -17,11 +17,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/3/12 22:38
- */
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -29,8 +24,6 @@ public class DiscRepositoryImpl implements DiscRepository {
     private final DiscService discService;
     private final RedissonClient redissonClient;
     private final DiscMapper discMapper;
-
-
 
     @Override
     public Disc getById(DiscId discId) {
@@ -44,9 +37,9 @@ public class DiscRepositoryImpl implements DiscRepository {
 
     @Override
     public Disc findAndLockBlankDisc(Consumer<Disc> allocateAction) {
-        List<DiscPo> blankDiscs = discService.findAvailableDiscIds();
+        List<DiscPO> blankDiscs = discService.findAvailableDiscIds();
 
-        for (DiscPo po : blankDiscs) {
+        for (DiscPO po : blankDiscs) {
             Long discId = po.getId();
             RLock lock = redissonClient.getLock("disc-lock:" + discId);
 

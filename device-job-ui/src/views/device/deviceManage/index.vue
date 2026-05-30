@@ -174,15 +174,17 @@
         <el-descriptions-item label="设备名称">{{ addResult.deviceName }}</el-descriptions-item>
         <el-descriptions-item label="任务ID">{{ addResult.taskId }}</el-descriptions-item>
       </el-descriptions>
-      <el-divider content-position="left">同步结果</el-divider>
-      <el-descriptions v-if="addResult.syncResult" :column="3" border size="small">
-        <el-descriptions-item label="驱动器">{{ addResult.syncResult.driveCount }}</el-descriptions-item>
-        <el-descriptions-item label="仓位">{{ addResult.syncResult.magazineCount }}</el-descriptions-item>
-        <el-descriptions-item label="卡槽">{{ addResult.syncResult.slotCount }}</el-descriptions-item>
-        <el-descriptions-item label="机器人">{{ addResult.syncResult.robotCount }}</el-descriptions-item>
-        <el-descriptions-item label="新增">{{ addResult.syncResult.createdCount }}</el-descriptions-item>
-        <el-descriptions-item label="更新">{{ addResult.syncResult.updatedCount }}</el-descriptions-item>
-      </el-descriptions>
+      <el-alert v-if="!addResult.syncResult" type="info" :closable="false" show-icon title="设备注册成功，正在后台同步设备资源..." />
+      <template v-if="addResult.syncResult">
+        <el-divider content-position="left">同步结果</el-divider>
+        <el-descriptions :column="3" border size="small">
+          <el-descriptions-item label="驱动器">{{ addResult.syncResult.driveCount }}</el-descriptions-item>
+          <el-descriptions-item label="仓位">{{ addResult.syncResult.magazineCount }}</el-descriptions-item>
+          <el-descriptions-item label="机器人">{{ addResult.syncResult.robotCount }}</el-descriptions-item>
+          <el-descriptions-item label="新增">{{ addResult.syncResult.createdCount }}</el-descriptions-item>
+          <el-descriptions-item label="更新">{{ addResult.syncResult.updatedCount }}</el-descriptions-item>
+        </el-descriptions>
+      </template>
     </el-card>
   </div>
 </template>

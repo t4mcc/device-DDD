@@ -326,11 +326,11 @@ export namespace System {
       deviceId: number;
       deviceCode: string;
       deviceName: string;
-      robotIds: number[];
-      driveIds: number[];
-      magazineIds: number[];
-      slotIds: number[];
-      syncResult: SyncResult;
+      robotIds?: number[];
+      driveIds?: number[];
+      magazineIds?: number[];
+      discIds?: number[];
+      syncResult?: SyncResult;
     }
     export interface SyncRequest {
       deviceCode: string;

@@ -3,33 +3,68 @@ package org.dxy.infrastructure.adapter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.application.port.DeviceResourceRepository;
-import org.dxy.infrastructure.dao.mapper.ResourceMapper;
-import org.dxy.type.po.ResourcePO;
+import org.dxy.infrastructure.dao.mapper.DeviceMapper;
+import org.dxy.infrastructure.dao.mapper.DriveMapper;
+import org.dxy.infrastructure.dao.mapper.MagazineMapper;
+import org.dxy.type.po.DevicePO;
+import org.dxy.type.po.DrivePO;
+import org.dxy.type.po.MagazinePO;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class DeviceResourceRepositoryImpl implements DeviceResourceRepository {
 
-    private final ResourceMapper resourceMapper;
+    private final DeviceMapper deviceMapper;
+    private final DriveMapper driveMapper;
+    private final MagazineMapper magazineMapper;
 
     @Override
-    public UpsertResult upsertByDeviceTypeAndCode(ResourcePO resource) {
-        ResourcePO existing = resourceMapper.selectOne(new LambdaQueryWrapper<ResourcePO>()
-                .eq(ResourcePO::getDeviceCode, resource.getDeviceCode())
-                .eq(ResourcePO::getResourceType, resource.getResourceType())
-                .eq(ResourcePO::getResourceCode, resource.getResourceCode())
+    public UpsertResult upsertDevice(DevicePO device) {
+        DevicePO existing = deviceMapper.selectOne(new LambdaQueryWrapper<DevicePO>()
+                .eq(DevicePO::getDeviceCode, device.getDeviceCode())
                 .last("LIMIT 1"));
-
         if (existing == null) {
-            resourceMapper.insert(resource);
-            return new UpsertResult(true, resource.getId());
+            deviceMapper.insert(device);
+            return new UpsertResult(true, device.getId());
         }
+        existing.setDeviceName(device.getDeviceName());
+        existing.setHost(device.getHost());
+        existing.setPort(device.getPort());
+        existing.setStatus(device.getStatus());
+        deviceMapper.updateById(existing);
+        return new UpsertResult(false, existing.getId());
+    }
 
-        existing.setDeviceId(resource.getDeviceId());
-        existing.setStatus(resource.getStatus());
-        existing.setMetadataJson(resource.getMetadataJson());
-        resourceMapper.updateById(existing);
+    @Override
+    public UpsertResult upsertDrive(DrivePO drive) {
+        DrivePO existing = driveMapper.selectOne(new LambdaQueryWrapper<DrivePO>()
+                .eq(DrivePO::getDeviceId, drive.getDeviceId())
+                .eq(DrivePO::getDriveCode, drive.getDriveCode())
+                .last("LIMIT 1"));
+        if (existing == null) {
+            driveMapper.insert(drive);
+            return new UpsertResult(true, drive.getId());
+        }
+        existing.setDriveName(drive.getDriveName());
+        existing.setStatus(drive.getStatus());
+        driveMapper.updateById(existing);
+        return new UpsertResult(false, existing.getId());
+    }
+
+    @Override
+    public UpsertResult upsertMagazine(MagazinePO magazine) {
+        MagazinePO existing = magazineMapper.selectOne(new LambdaQueryWrapper<MagazinePO>()
+                .eq(MagazinePO::getDeviceId, magazine.getDeviceId())
+                .eq(MagazinePO::getMagazineCode, magazine.getMagazineCode())
+                .last("LIMIT 1"));
+        if (existing == null) {
+            magazineMapper.insert(magazine);
+            return new UpsertResult(true, magazine.getId());
+        }
+        existing.setMagazineName(magazine.getMagazineName());
+        existing.setStatus(magazine.getStatus());
+        magazineMapper.updateById(existing);
         return new UpsertResult(false, existing.getId());
     }
 }

@@ -9,15 +9,11 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.RobotId;
-import org.dxy.domain.model.vo.id.SlotId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.AddDeviceRequest;
 import org.dxy.type.dto.device.AddDeviceResult;
-import org.dxy.type.dto.device.DeviceResourceSyncRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +27,6 @@ public class DeviceTaskApplicationService {
     private final TaskRepository taskRepository;
     private final EventBus eventBus;
     private final IdGenerator idGenerator;
-    private final DeviceResourceSyncService deviceResourceSyncService;
 
     @Transactional
     public AddDeviceResult addDevice(AddDeviceRequest request) {
@@ -44,38 +39,19 @@ public class DeviceTaskApplicationService {
                 .build());
 
         try {
-            DeviceResourceSyncService.SyncContext syncContext = deviceResourceSyncService.syncAndCollect(DeviceResourceSyncRequest.builder()
-                    .deviceCode(request.getDeviceName())
-                    .deviceName(request.getDeviceName())
-                    .host(request.getHost())
-                    .port(request.getPort())
-                    .build());
+            DeviceId deviceId = DeviceId.of(idGenerator.generateId());
+            Device device = Device.register(deviceId, request.getDeviceName(), request.getHost(), request.getPort());
 
-            Device device = Device.register(
-                    DeviceId.of(syncContext.getDeviceId()),
-                    request.getDeviceName(),
-                    request.getHost(),
-                    request.getPort(),
-                    syncContext.getRobotIds().stream().map(RobotId::of).toList(),
-                    syncContext.getDriveIds().stream().map(DriveId::of).toList(),
-                    syncContext.getSlotIds().stream().map(SlotId::of).toList()
-            );
-
-            task.completeDeviceConfig(DeviceId.of(syncContext.getDeviceId()));
+            task.completeDeviceConfig(deviceId);
             taskRepository.save(task);
             publish(task.pullEvents());
             publish(device.pullEvents());
 
             return AddDeviceResult.builder()
                     .taskId(taskId.value())
-                    .deviceId(syncContext.getDeviceId())
-                    .deviceCode(syncContext.getDeviceCode())
+                    .deviceId(deviceId.value())
+                    .deviceCode(request.getDeviceName())
                     .deviceName(request.getDeviceName())
-                    .robotIds(syncContext.getRobotIds())
-                    .driveIds(syncContext.getDriveIds())
-                    .magazineIds(syncContext.getMagazineIds())
-                    .slotIds(syncContext.getSlotIds())
-                    .syncResult(syncContext.toResult())
                     .build();
         } catch (RuntimeException e) {
             task.failDeviceConfig("DEVICE_CONFIG_FAILED", e.getMessage());
@@ -90,17 +66,12 @@ public class DeviceTaskApplicationService {
     }
 
     private void validate(AddDeviceRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("Add device request must not be null");
-        }
-        if (request.getDeviceName() == null || request.getDeviceName().isBlank()) {
+        if (request == null) throw new IllegalArgumentException("Add device request must not be null");
+        if (request.getDeviceName() == null || request.getDeviceName().isBlank())
             throw new IllegalArgumentException("Device name must not be blank");
-        }
-        if (request.getHost() == null || request.getHost().isBlank()) {
+        if (request.getHost() == null || request.getHost().isBlank())
             throw new IllegalArgumentException("Device host must not be blank");
-        }
-        if (request.getPort() == null || request.getPort() <= 0) {
+        if (request.getPort() == null || request.getPort() <= 0)
             throw new IllegalArgumentException("Device port must be positive");
-        }
     }
 }

@@ -1,10 +1,16 @@
 package org.dxy.application.port;
 
-import org.dxy.type.po.ResourcePO;
+import org.dxy.type.po.DevicePO;
+import org.dxy.type.po.DrivePO;
+import org.dxy.type.po.MagazinePO;
 
 public interface DeviceResourceRepository {
-    UpsertResult upsertByDeviceTypeAndCode(ResourcePO resource);
 
-    record UpsertResult(boolean created, Long resourceId) {
-    }
+    UpsertResult upsertDevice(DevicePO device);
+
+    UpsertResult upsertDrive(DrivePO drive);
+
+    UpsertResult upsertMagazine(MagazinePO magazine);
+
+    record UpsertResult(boolean created, Long resourceId) {}
 }

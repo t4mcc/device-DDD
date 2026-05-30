@@ -8,53 +8,27 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-/**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/1/28 22:31
- */
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@TableName("resource")
-public class ResourcePO {
+@TableName("drive")
+public class DrivePO {
 
     @TableId(type = IdType.ASSIGN_ID)
-    private Long id;                 // 数据库主键
+    private Long id;
 
-    /**
-     * 资源编码
-     */
-    private String resourceCode;
-
+    /** 所属设备ID */
     private Long deviceId;
 
-    private String deviceCode;
+    /** 光驱编码 */
+    private String driveCode;
 
-    /**
-     * 资源类型
-     * drive：光驱
-     * robot 机械手
-     * disc 光盘
-     */
-    private String resourceType;
+    /** 光驱名称 */
+    private String driveName;
 
-    /**
-     * 资源类型
-     * idle：空闲
-     * busy 工作
-     * offline 离线
-     */
+    /** 状态 */
     private String status;
-
-    /**
-     * 当前占用的任务ID
-     */
-    private Long currentTaskId;
-
-    private String metadataJson;
 
     /** 创建人 */
     @TableField(fill = FieldFill.INSERT)
@@ -72,9 +46,8 @@ public class ResourcePO {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
-    /** 逻辑删除标识 0-未删除 1-已删除 */
+    /** 逻辑删除 */
     @TableLogic
     @TableField(fill = FieldFill.INSERT)
     private Integer deleted;
-
 }
