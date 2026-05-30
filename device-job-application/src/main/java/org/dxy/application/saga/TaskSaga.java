@@ -1,5 +1,6 @@
 package org.dxy.application.saga;
 
+import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandDispatcher;
@@ -10,21 +11,8 @@ import org.dxy.domain.command.burn.*;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.burn.*;
 import org.dxy.type.constant.TaskType;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/**
- * 统一任务 Saga
- * 负责监听领域事件并按任务类型驱动不同流程
- *
- * 流程映射:
- *   刻录任务: 移盘 → 刻录 → 还盘
- *   回迁任务: 移盘 → 刻录 → 回迁 → 还盘
- *   清理任务: 清理操作
- *   综合任务: 移盘 → 刻录 → 还盘 (逐盘执行)
- *
- * 通过 {@link DeviceExecution} 触发物理设备操作，不依赖具体基础设施
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,7 +24,7 @@ public class TaskSaga {
 
     // ==================== 创建任务 ====================
 
-    @EventListener
+    @Subscribe
     public void on(TaskCreatedEvent event) {
         log.info("[Saga] 任务创建，类型={} | event={}", event.taskType(), event);
         if (event.taskType() == TaskType.DEVICE_CONFIG) {
@@ -47,18 +35,10 @@ public class TaskSaga {
                 .build());
     }
 
-    /** 兼容旧版 BurnTaskCreatedEvent */
-    @EventListener
-    public void on(BurnTaskCreatedEvent event) {
-        log.info("[Saga] 收到旧版刻录任务创建事件 | event={}", event);
-        dispatcher.dispatch(ResourcesAllocatedCommand.builder()
-                .taskId(event.taskId())
-                .build());
-    }
 
     // ==================== 资源分配 ====================
 
-    @EventListener
+    @Subscribe
     public void on(ResourcesAllocatedEvent event) {
         log.info("[Saga] 资源分配完成，类型={} | event={}", event.taskType(), event);
         dispatchNext(event);
@@ -66,19 +46,19 @@ public class TaskSaga {
 
     // ==================== 移盘 ====================
 
-    @EventListener
+    @Subscribe
     public void on(DiscMoveStartedEvent event) {
         log.info("[Saga] 移盘 | event={}", event);
         deviceExecution.moveDisc(event.taskId(), event.discId(), event.driveId());
     }
 
-    @EventListener
+    @Subscribe
     public void on(DiscMoveSucceededEvent event) {
         log.info("[Saga] 移盘成功，类型={} | event={}", event.taskType(), event);
         dispatchNext(event);
     }
 
-    @EventListener
+    @Subscribe
     public void on(DiscMoveFailedEvent event) {
         log.error("[Saga] 移盘失败 | event={}", event);
         dispatcher.dispatch(BurnFailedCommand.builder()
@@ -92,19 +72,19 @@ public class TaskSaga {
 
     // ==================== 刻录 ====================
 
-    @EventListener
+    @Subscribe
     public void on(BurnStartedEvent event) {
         log.info("[Saga] 刻录 | event={}", event);
         deviceExecution.burn(event.taskId(), event.discId(), event.driveId());
     }
 
-    @EventListener
+    @Subscribe
     public void on(BurnSucceededEvent event) {
         log.info("[Saga] 刻录成功，类型={} | event={}", event.taskType(), event);
         dispatchNext(event);
     }
 
-    @EventListener
+    @Subscribe
     public void on(BurnFailedEvent event) {
         log.error("[Saga] 刻录失败 | event={}", event);
         dispatcher.dispatch(BurnFailedCommand.builder()
@@ -118,19 +98,18 @@ public class TaskSaga {
 
     // ==================== 回迁 ====================
 
-    @EventListener
+    @Subscribe
     public void on(MigrateStartedEvent event) {
         log.info("[Saga] 回迁 | event={}", event);
-        // TODO: 回迁物理操作 - ExecuteMigrateCommand
     }
 
-    @EventListener
+    @Subscribe
     public void on(MigrateSucceededEvent event) {
         log.info("[Saga] 回迁成功，准备还盘 | event={}", event);
         dispatchNext(event);
     }
 
-    @EventListener
+    @Subscribe
     public void on(MigrateFailedEvent event) {
         log.error("[Saga] 回迁失败 | event={}", event);
         dispatcher.dispatch(BurnFailedCommand.builder()
@@ -144,36 +123,35 @@ public class TaskSaga {
 
     // ==================== 清理 ====================
 
-    @EventListener
+    @Subscribe
     public void on(CleanStartedEvent event) {
         log.info("[Saga] 清理 | event={}", event);
-        // TODO: 清理物理操作 - ExecuteCleanCommand
     }
 
-    @EventListener
+    @Subscribe
     public void on(CleanSucceededEvent event) {
         log.info("[Saga] 清理完成 | event={}", event);
     }
 
-    @EventListener
+    @Subscribe
     public void on(CleanFailedEvent event) {
         log.error("[Saga] 清理失败 | event={}", event);
     }
 
     // ==================== 还盘 ====================
 
-    @EventListener
+    @Subscribe
     public void on(DiscReturnStartedEvent event) {
         log.info("[Saga] 还盘 | event={}", event);
         deviceExecution.returnDisc(event.taskId(), event.discId(), event.driveId());
     }
 
-    @EventListener
+    @Subscribe
     public void on(DiscReturnSucceededEvent event) {
         log.info("[Saga] 还盘成功，任务完成 | event={}", event);
     }
 
-    @EventListener
+    @Subscribe
     public void on(DiscReturnFailedEvent event) {
         log.error("[Saga] 还盘失败 | event={}", event);
         dispatcher.dispatch(BurnFailedCommand.builder()

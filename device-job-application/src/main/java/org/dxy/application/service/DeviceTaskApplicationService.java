@@ -18,7 +18,10 @@ import org.dxy.type.dto.device.CreateTaskRequest;
 import org.dxy.type.dto.device.CreateTaskResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -73,7 +76,16 @@ public class DeviceTaskApplicationService {
                 .build());
 
         taskRepository.save(task);
-        publish(task.pullEvents());
+        List<DomainEvent> events = task.pullEvents();
+        // 5. 创建事件副本用于发布
+        List<DomainEvent> eventsCopy = new ArrayList<>(events);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                // 使用事务提交前保存的事件副本
+                eventsCopy.forEach(eventBus::post);
+            }
+        });
 
         log.info("创建任务: taskId={}, type={}, status={}", taskId.value(), taskType, task.getStatus());
         return CreateTaskResult.builder()

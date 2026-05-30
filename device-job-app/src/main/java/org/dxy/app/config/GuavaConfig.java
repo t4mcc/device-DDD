@@ -4,6 +4,7 @@ import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.eventbus.EventBus;
 import org.dxy.application.listener.EventListener;
+import org.dxy.application.saga.TaskSaga;
 import org.dxy.domain.event.DomainEvent;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,9 +23,10 @@ public class GuavaConfig {
     }
 
     @Bean
-    public EventBus eventBus(List<EventListener<? extends DomainEvent>> allListeners) {
+    public EventBus eventBus(List<EventListener<? extends DomainEvent>> allListeners, TaskSaga taskSaga) {
         EventBus eventBus = new EventBus();
         allListeners.forEach(eventBus::register);
+        eventBus.register(taskSaga);
         return eventBus;
     }
 }

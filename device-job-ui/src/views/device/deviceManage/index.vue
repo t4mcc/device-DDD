@@ -31,6 +31,9 @@
         <div class="section-hd">
           <h3 class="section-tt">设备信息</h3>
           <div class="section-actions">
+            <el-button size="small" type="primary" @click="handleCreateTask('BURN')">刻录</el-button>
+            <el-button size="small" type="success" @click="handleCreateTask('MIGRATE')">回迁</el-button>
+            <el-button size="small" type="warning" @click="handleCreateTask('CLEANUP')">清理</el-button>
             <el-button size="small" text type="primary" @click="handleDeviceEdit(activeDev)">编辑</el-button>
           </div>
         </div>
@@ -277,11 +280,10 @@ function discsByMagazine(magId: string) {
 }
 
 async function handleCreateTask(taskType: string) {
-  if (!activeId.value || !driveSelected.value.length) return;
+  if (!activeId.value) return;
   try {
     await createTaskApi({ deviceId: activeId.value, taskType });
     ElMessage.success(`${taskType} 任务已创建`);
-    driveSelected.value = [];
   } catch {
     /* handled */
   }

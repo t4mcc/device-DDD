@@ -1,49 +1,74 @@
 package org.dxy.infrastructure.adapter;
 
+import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.infrastructure.dao.mapper.TaskMapper;
+import org.dxy.infrastructure.dao.service.TaskService;
+import org.dxy.type.constant.TaskStatus;
+import org.dxy.type.constant.TaskType;
+import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Repository;
 
-/**
- * @ description: 
- * @ author: dxy 
- * @ createTime: 2026/3/31 0:02 
- */
 @Repository
+@RequiredArgsConstructor
 public class TaskRepositoryImpl implements TaskRepository {
 
-    public Task findBurnTaskById(TaskId taskId) {
-        return null;
-    }
-
-    @Override
-    public void saveBurnTask(Task task) {
-
-    }
-
-    @Override
-    public void updateBurnTask(Task task) {
-
-    }
-
-    @Override
-    public void update(Task task) {
-
-    }
-
-    @Override
-    public Task getById(TaskId taskId) {
-        return null;
-    }
+    private final TaskMapper taskMapper;
 
     @Override
     public void save(Task task) {
-
+        taskMapper.insert(toPO(task));
     }
 
     @Override
     public Task load(TaskId taskId) {
-        return null;
+        TaskPO po = taskMapper.selectById(taskId.value());
+        if (po == null) return null;
+        return toDomain(po);
+    }
+
+    @Override
+    public void update(Task task) {
+        taskMapper.updateById(toPO(task));
+    }
+
+    @Override
+    public Task getById(TaskId taskId) {
+        return load(taskId);
+    }
+
+    @Override
+    public void saveBurnTask(Task task) {
+        save(task);
+    }
+
+    @Override
+    public void updateBurnTask(Task task) {
+        update(task);
+    }
+
+    private TaskPO toPO(Task task) {
+        return TaskPO.builder()
+                .id(task.getTaskId().value())
+                .taskType(task.getTaskType().name())
+                .status(task.getStatus().name())
+                .errorCode(task.getErrorCode())
+                .errorMessage(task.getErrorReason())
+                .build();
+    }
+
+    private Task toDomain(TaskPO po) {
+        return Task.load(
+                TaskId.of(po.getId()),
+                TaskType.valueOf(po.getTaskType()),
+                po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : TaskStatus.INIT,
+                po.getErrorCode(),
+                po.getErrorMessage()
+        );
     }
 }

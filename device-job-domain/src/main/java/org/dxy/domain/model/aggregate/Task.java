@@ -68,8 +68,8 @@ public class Task extends Aggregate {
         task.stepStatus = StepStatus.SUCCESS;
         task.status = TaskStatus.INIT;
         task.addEvent(TaskCreatedEvent.builder()
-                .taskId(command.taskId())
-                .taskType(command.taskType())
+                .taskId(task.taskId)
+                .taskType(task.taskType)
                 .build());
         return task;
     }
@@ -293,6 +293,18 @@ public class Task extends Aggregate {
                 .errorCode(cmd.errorCode())
                 .errorReason(cmd.errorReason())
                 .build());
+    }
+
+    public static Task load(TaskId taskId, TaskType taskType, TaskStatus status, String errorCode, String errorReason) {
+        Task task = new Task();
+        task.taskId = taskId;
+        task.taskType = taskType;
+        task.step = TaskStep.INIT;
+        task.stepStatus = org.dxy.type.constant.StepStatus.SUCCESS;
+        task.status = status;
+        task.errorCode = errorCode;
+        task.errorReason = errorReason;
+        return task;
     }
 
     private void advanceTo(TaskStep nextStep, TaskStatus newStatus) {
