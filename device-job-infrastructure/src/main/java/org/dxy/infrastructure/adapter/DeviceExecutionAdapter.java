@@ -1,7 +1,6 @@
 package org.dxy.infrastructure.adapter;
 
 import com.google.common.eventbus.EventBus;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.port.DeviceExecution;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -13,15 +12,20 @@ import org.dxy.type.dto.DeviceResult;
 import org.dxy.type.event.device.BurnCompleted;
 import org.dxy.type.event.device.DiscMoveCompleted;
 import org.dxy.type.event.device.DiscReturnCompleted;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class DeviceExecutionAdapter implements DeviceExecution {
 
     private final DeviceOperator deviceOperator;
     private final EventBus eventBus;
+
+    public DeviceExecutionAdapter(DeviceOperator deviceOperator, @Lazy EventBus eventBus) {
+        this.deviceOperator = deviceOperator;
+        this.eventBus = eventBus;
+    }
 
     @Override
     public void moveDisc(TaskId taskId, TaskType taskType, DiscId discId, DriveId driveId) {
