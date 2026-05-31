@@ -1,5 +1,6 @@
 package org.dxy.infrastructure.dao.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.dxy.type.po.DiscPO;
 import org.dxy.infrastructure.dao.mapper.DiscMapper;
@@ -12,6 +13,8 @@ import java.util.List;
 public class DiscServiceImpl extends ServiceImpl<DiscMapper, DiscPO> implements DiscService {
     @Override
     public List<DiscPO> findAvailableDiscIds() {
-        return this.list();
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getStatus, "AVAILABLE");
+        return this.list(wrapper);
     }
 }

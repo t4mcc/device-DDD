@@ -27,12 +27,16 @@ public class DiscRepositoryImpl implements DiscRepository {
 
     @Override
     public Disc getById(DiscId discId) {
-        return null;
+        DiscPO po = discService.getById(discId.value());
+        if (po == null) return null;
+        return discMapper.toDomain(po);
     }
 
     @Override
     public Disc findBlankDisc() {
-        return null;
+        List<DiscPO> availableDiscs = discService.findAvailableDiscIds();
+        if (availableDiscs.isEmpty()) return null;
+        return discMapper.toDomain(availableDiscs.get(0));
     }
 
     @Override
@@ -48,7 +52,7 @@ public class DiscRepositoryImpl implements DiscRepository {
                 locked = lock.tryLock(100, 5000, TimeUnit.MILLISECONDS);
                 if (!locked) continue;
 
-                Disc disc = discMapper.toAggregate(po);
+                Disc disc = discMapper.toDomain(po);
 
                 if (disc.getStatus() != DiscStatus.AVAILABLE) continue;
 
@@ -70,7 +74,8 @@ public class DiscRepositoryImpl implements DiscRepository {
 
     @Override
     public void update(Disc disc) {
-
+        DiscPO po = discMapper.toPO(disc);
+        discService.updateById(po);
     }
 
 
