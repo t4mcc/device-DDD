@@ -1,15 +1,11 @@
 package org.dxy.type.event.device;
 
-/**
- * @ description: 移盘失败事件 - 设备底层返回
- * @ author: dxy
- * @ createTime: 2026/3/17
- */
-public record DiscMoveFailed(
+public record DiscMoveCompleted(
         Long taskId,
+        String taskType,
         Long discId,
         Long driveId,
+        boolean success,
         String errorCode,
         String errorMessage
-) {
-}
+) {}

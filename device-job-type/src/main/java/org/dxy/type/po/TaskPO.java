@@ -66,6 +66,31 @@ public class TaskPO {
     private String errorCode;
 
     /**
+     * 当前步骤
+     */
+    private String step;
+
+    /**
+     * 步骤状态
+     */
+    private String stepStatus;
+
+    /**
+     * 设备ID
+     */
+    private Long deviceId;
+
+    /**
+     * 光盘ID
+     */
+    private Long discId;
+
+    /**
+     * 光驱ID
+     */
+    private Long driveId;
+
+    /**
      * 已重试次数
      */
     private Integer retryCount;

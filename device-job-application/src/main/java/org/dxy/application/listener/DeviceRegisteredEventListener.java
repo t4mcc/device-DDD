@@ -18,6 +18,7 @@ import org.dxy.type.dto.device.DeviceResourceSyncRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -33,7 +34,7 @@ public class DeviceRegisteredEventListener implements EventListener<DeviceRegist
 
     @Override
     @Subscribe
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void on(DeviceRegisteredEvent event) {
         log.info("设备注册成功: {}, 开始同步资源", event.deviceName());
 

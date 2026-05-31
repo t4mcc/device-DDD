@@ -117,6 +117,7 @@ public class Task extends Aggregate {
                 .taskId(taskId)
                 .discId(discId)
                 .driveId(driveId)
+                .taskType(taskType)
                 .build());
     }
 
@@ -138,6 +139,7 @@ public class Task extends Aggregate {
                 .taskId(taskId)
                 .discId(discId)
                 .driveId(driveId)
+                .taskType(taskType)
                 .errorCode(cmd.errorCode())
                 .errorReason(cmd.errorReason())
                 .build());
@@ -285,13 +287,18 @@ public class Task extends Aggregate {
                 .build());
     }
 
-    public static Task load(TaskId taskId, TaskType taskType, TaskStatus status, String errorCode, String errorReason) {
+    public static Task load(TaskId taskId, TaskType taskType, TaskStep step, StepStatus stepStatus, TaskStatus status,
+                           DeviceId deviceId, DiscId discId, DriveId driveId,
+                           String errorCode, String errorReason) {
         Task task = new Task();
         task.taskId = taskId;
         task.taskType = taskType;
-        task.step = TaskStep.INIT;
-        task.stepStatus = org.dxy.type.constant.StepStatus.SUCCESS;
+        task.step = step != null ? step : TaskStep.INIT;
+        task.stepStatus = stepStatus != null ? stepStatus : StepStatus.SUCCESS;
         task.status = status;
+        task.deviceId = deviceId;
+        task.discId = discId;
+        task.driveId = driveId;
         task.errorCode = errorCode;
         task.errorReason = errorReason;
         return task;

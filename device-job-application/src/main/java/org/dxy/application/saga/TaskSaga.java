@@ -49,7 +49,7 @@ public class TaskSaga {
     @Subscribe
     public void on(DiscMoveStartedEvent event) {
         log.info("[Saga] 移盘 | event={}", event);
-        deviceExecution.moveDisc(event.taskId(), event.discId(), event.driveId());
+        deviceExecution.moveDisc(event.taskId(), event.taskType(), event.discId(), event.driveId());
     }
 
     @Subscribe
@@ -75,7 +75,7 @@ public class TaskSaga {
     @Subscribe
     public void on(BurnStartedEvent event) {
         log.info("[Saga] 刻录 | event={}", event);
-        deviceExecution.burn(event.taskId(), event.discId(), event.driveId());
+        deviceExecution.burn(event.taskId(), event.taskType(), event.discId(), event.driveId());
     }
 
     @Subscribe
@@ -143,7 +143,7 @@ public class TaskSaga {
     @Subscribe
     public void on(DiscReturnStartedEvent event) {
         log.info("[Saga] 还盘 | event={}", event);
-        deviceExecution.returnDisc(event.taskId(), event.discId(), event.driveId());
+        deviceExecution.returnDisc(event.taskId(), event.taskType(), event.discId(), event.driveId());
     }
 
     @Subscribe

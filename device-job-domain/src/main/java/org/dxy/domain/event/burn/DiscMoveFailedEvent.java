@@ -5,13 +5,15 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.type.constant.TaskType;
 
 @Builder
 public record DiscMoveFailedEvent(
         TaskId taskId,
         DiscId discId,
         DriveId driveId,
-         String errorCode,
+        TaskType taskType,
+        String errorCode,
         String errorReason
 ) implements DomainEvent {
 }

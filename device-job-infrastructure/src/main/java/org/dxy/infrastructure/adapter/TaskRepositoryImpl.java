@@ -9,7 +9,9 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.infrastructure.dao.mapper.TaskMapper;
 import org.dxy.infrastructure.dao.service.TaskService;
+import org.dxy.type.constant.StepStatus;
 import org.dxy.type.constant.TaskStatus;
+import org.dxy.type.constant.TaskStep;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Repository;
@@ -57,6 +59,11 @@ public class TaskRepositoryImpl implements TaskRepository {
                 .id(task.getTaskId().value())
                 .taskType(task.getTaskType().name())
                 .status(task.getStatus().name())
+                .step(task.getStep().name())
+                .stepStatus(task.getStepStatus().name())
+                .deviceId(task.getDeviceId() != null ? task.getDeviceId().value() : null)
+                .discId(task.getDiscId() != null ? task.getDiscId().value() : null)
+                .driveId(task.getDriveId() != null ? task.getDriveId().value() : null)
                 .errorCode(task.getErrorCode())
                 .errorMessage(task.getErrorReason())
                 .build();
@@ -66,7 +73,12 @@ public class TaskRepositoryImpl implements TaskRepository {
         return Task.load(
                 TaskId.of(po.getId()),
                 TaskType.valueOf(po.getTaskType()),
+                po.getStep() != null ? TaskStep.valueOf(po.getStep()) : null,
+                po.getStepStatus() != null ? StepStatus.valueOf(po.getStepStatus()) : null,
                 po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : TaskStatus.INIT,
+                po.getDeviceId() != null ? DeviceId.of(po.getDeviceId()) : null,
+                po.getDiscId() != null ? DiscId.of(po.getDiscId()) : null,
+                po.getDriveId() != null ? DriveId.of(po.getDriveId()) : null,
                 po.getErrorCode(),
                 po.getErrorMessage()
         );
