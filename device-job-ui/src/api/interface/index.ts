@@ -358,6 +358,31 @@ export namespace System {
       status: string;
     }
   }
+  export namespace Task {
+    export interface ResTask {
+      id: number;
+      taskName: string;
+      taskDescription: string;
+      taskType: string;
+      status: string;
+      step: string;
+      stepStatus: string;
+      deviceId: number;
+      discId: number;
+      driveId: number;
+      assignedResourceId: number;
+      result: string;
+      errorMessage: string;
+      errorCode: string;
+      retryCount: number;
+      maxRetryCount: number;
+      createBy: string;
+      createTime: string;
+      updateBy: string;
+      updateTime: string;
+    }
+  }
+
   export namespace Log {
     export interface ResOperlog {
       operId: number;

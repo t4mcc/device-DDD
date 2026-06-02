@@ -1,5 +1,11 @@
 # 数据源配置
 spring:
+    flyway:
+        enabled: true
+        locations: classpath:db/migration
+        table: flyway_schema_history
+        baseline-on-migrate: true
+        out-of-order: false
     datasource:
         type: com.alibaba.druid.pool.DruidDataSource
         driverClassName: com.mysql.cj.jdbc.Driver

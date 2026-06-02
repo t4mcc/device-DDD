@@ -269,6 +269,33 @@ export const getDiscListApi = (deviceId: number | string): Promise<any> => {
   return http.get(`/api/device/devices/${deviceId}/discs`, undefined, { baseURL: "" } as any) as any;
 };
 
+// ==================== 任务管理 ====================
+
+/** 任务列表 */
+export const getTaskListApi = (params?: System.Task.ResTask): Promise<any> => {
+  return http.get(`/api/device/tasks`, params, { baseURL: "" } as any) as any;
+};
+
+/** 按状态筛选任务 */
+export const getTaskListByStatusApi = (status: string): Promise<any> => {
+  return http.get(`/api/device/tasks`, { status }, { baseURL: "" } as any) as any;
+};
+
+/** 按类型筛选任务 */
+export const getTaskListByTypeApi = (taskType: string): Promise<any> => {
+  return http.get(`/api/device/tasks`, { taskType }, { baseURL: "" } as any) as any;
+};
+
+/** 任务详情 */
+export const getTaskDetailApi = (id: number): Promise<any> => {
+  return http.get(`/api/device/tasks/${id}`, undefined, { baseURL: "" } as any) as any;
+};
+
+/** 创建任务 */
+export const createTaskForDeviceApi = (params: System.Device.CreateTaskRequest) => {
+  return http.post(`/api/device/tasks`, params, { baseURL: "" } as any);
+};
+
 // ==================== 操作日志 ====================
 
 export const getOperlogListApi = (params?: any): Promise<System.Log.ResPage> => {
