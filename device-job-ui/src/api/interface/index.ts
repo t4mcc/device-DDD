@@ -383,6 +383,23 @@ export namespace System {
     }
   }
 
+  export namespace TaskGroup {
+    export interface ResTaskReadNode {
+      id: number;
+      taskGroupId: number;
+      parentId: number | null;
+      taskName: string;
+      taskType: string;
+      stepCode: string;
+      status: string;
+      errorMessage: string;
+      deviceId: number;
+      sortOrder: number;
+      createTime: string;
+      updateTime: string;
+    }
+  }
+
   export namespace Log {
     export interface ResOperlog {
       operId: number;

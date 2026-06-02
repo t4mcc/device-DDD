@@ -10,6 +10,7 @@ import org.dxy.application.listener.DiscReturnCompletedListener;
 import org.dxy.application.listener.EventListener;
 import org.dxy.application.saga.TaskSaga;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.infrastructure.listener.TaskReadSyncListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import com.google.common.eventbus.Subscribe;
@@ -43,7 +44,8 @@ public class GuavaConfig {
             TaskSaga taskSaga,
             DiscMoveCompletedListener discMoveCompletedListener,
             BurnCompletedListener burnCompletedListener,
-            DiscReturnCompletedListener discReturnCompletedListener) {
+            DiscReturnCompletedListener discReturnCompletedListener,
+            TaskReadSyncListener taskReadSyncListener) {
 
         EventBus eventBus = new EventBus();
 
@@ -63,6 +65,9 @@ public class GuavaConfig {
 
         printSubscribers(discReturnCompletedListener);
         eventBus.register(discReturnCompletedListener);
+
+        printSubscribers(taskReadSyncListener);
+        eventBus.register(taskReadSyncListener);
 
         return eventBus;
     }
