@@ -37,6 +37,13 @@ public class TaskReadService {
         return taskReadMapper.selectList(wrapper);
     }
 
+    public List<TaskReadPO> findByParentId(Long parentId) {
+        LambdaQueryWrapper<TaskReadPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(TaskReadPO::getParentId, parentId)
+                .orderByAsc(TaskReadPO::getSortOrder);
+        return taskReadMapper.selectList(wrapper);
+    }
+
     public TaskReadPO findByGroupIdAndStepCode(Long groupId, String stepCode) {
         LambdaQueryWrapper<TaskReadPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(TaskReadPO::getTaskGroupId, groupId)
@@ -67,14 +74,14 @@ public class TaskReadService {
 
     public List<TaskReadPO> listRootNodes() {
         LambdaQueryWrapper<TaskReadPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.isNull(TaskReadPO::getParentId)
+        wrapper.eq(TaskReadPO::getLevel, 1)
                 .orderByDesc(TaskReadPO::getCreateTime);
         return taskReadMapper.selectList(wrapper);
     }
 
     public List<TaskReadPO> listRootNodesByStatus(String status) {
         LambdaQueryWrapper<TaskReadPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.isNull(TaskReadPO::getParentId)
+        wrapper.eq(TaskReadPO::getLevel, 1)
                 .eq(TaskReadPO::getStatus, status)
                 .orderByDesc(TaskReadPO::getCreateTime);
         return taskReadMapper.selectList(wrapper);
@@ -82,7 +89,7 @@ public class TaskReadService {
 
     public List<TaskReadPO> listRootNodesByType(String taskType) {
         LambdaQueryWrapper<TaskReadPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.isNull(TaskReadPO::getParentId)
+        wrapper.eq(TaskReadPO::getLevel, 1)
                 .eq(TaskReadPO::getTaskType, taskType)
                 .orderByDesc(TaskReadPO::getCreateTime);
         return taskReadMapper.selectList(wrapper);

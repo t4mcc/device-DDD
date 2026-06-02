@@ -12,6 +12,7 @@ create table task_read (
     device_id bigint default null comment '设备ID',
     disc_id bigint default null comment '光盘ID',
     drive_id bigint default null comment '光驱ID',
+    level tinyint default 1 comment '层级：1=任务组 2=子任务',
     sort_order int default 0 comment '同级排序',
     create_time datetime default null comment '创建时间',
     update_time datetime default null comment '更新时间',

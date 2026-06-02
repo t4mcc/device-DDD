@@ -22,50 +22,62 @@
       </div>
     </div>
 
-    <el-table
-      v-loading="loading"
-      :data="tableData"
-      border
-      stripe
-      row-key="id"
-      :tree-props="{ children: 'children' }"
-      default-expand-all
-    >
-      <el-table-column label="任务" min-width="260">
+    <el-table v-loading="loading" :data="tableData" border stripe row-key="id" @expand-change="onExpandChange">
+      <el-table-column type="expand" width="50">
         <template #default="{ row }">
-          <span v-if="row.parentId" class="sub-row">
-            <span class="sub-task-name">{{ row.taskName }}</span>
-            <el-tag type="info" size="small" effect="plain" class="step-tag">{{ row.stepCode }}</el-tag>
-          </span>
-          <span v-else class="group-name">{{ row.taskName }}</span>
+          <el-table :data="row._children || []" border stripe size="small" class="sub-table">
+            <el-table-column label="子任务" min-width="160">
+              <template #default="{ row: sub }">
+                <span class="sub-task-name">{{ sub.taskName }}</span>
+                <el-tag type="info" size="small" effect="plain" class="step-tag">{{ sub.stepCode }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="120" align="center">
+              <template #default="{ row: sub }">
+                <el-tag :type="subStatusTag(sub.status)" size="small">
+                  {{ sub.status || "PENDING" }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="光盘ID" width="110" align="center">
+              <template #default="{ row: sub }">
+                {{ sub.discId ?? "-" }}
+              </template>
+            </el-table-column>
+            <el-table-column label="光驱ID" width="110" align="center">
+              <template #default="{ row: sub }">
+                {{ sub.driveId ?? "-" }}
+              </template>
+            </el-table-column>
+            <el-table-column label="错误信息" min-width="200">
+              <template #default="{ row: sub }">
+                <span v-if="sub.errorMessage" class="err-text">{{ sub.errorMessage }}</span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+          </el-table>
         </template>
       </el-table-column>
+      <el-table-column prop="taskName" label="任务组" min-width="200" show-overflow-tooltip />
       <el-table-column prop="taskType" label="类型" width="110" align="center">
         <template #default="{ row }">
-          <el-tag v-if="!row.parentId" :type="typeTag(row.taskType)" size="small">{{ row.taskType }}</el-tag>
+          <el-tag :type="typeTag(row.taskType)" size="small">{{ row.taskType }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="120" align="center">
+      <el-table-column prop="status" label="状态" width="100" align="center">
         <template #default="{ row }">
-          <el-tag v-if="row.parentId" :type="subStatusTag(row.status)" size="small">
-            {{ row.status || "PENDING" }}
-          </el-tag>
-          <el-tag v-else :type="statusTag(row.status)" size="small">{{ row.status }}</el-tag>
+          <el-tag :type="statusTag(row.status)" size="small">{{ row.status }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="deviceId" label="设备ID" width="120" show-overflow-tooltip>
         <template #default="{ row }">
-          {{ row.parentId ? "" : (row.deviceId ?? "-") }}
+          {{ row.deviceId ?? "-" }}
         </template>
       </el-table-column>
-      <el-table-column prop="createTime" label="创建时间" width="170" align="center">
-        <template #default="{ row }">
-          {{ row.parentId ? "" : (row.createTime ?? "-") }}
-        </template>
-      </el-table-column>
+      <el-table-column prop="createTime" label="创建时间" width="170" align="center" />
       <el-table-column label="操作" width="100" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button v-if="!row.parentId" link type="primary" :icon="View" @click="handleView(row)">详情</el-button>
+          <el-button link type="primary" :icon="View" @click="handleView(row)">详情</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -89,7 +101,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailVisible" title="任务详情" width="650px" :close-on-click-modal="false">
+    <el-dialog v-model="detailVisible" title="任务详情" width="800px" :close-on-click-modal="false">
       <template v-if="currentGroup">
         <el-descriptions :column="2" border>
           <el-descriptions-item label="任务ID" :span="2">{{ currentGroup.id }}</el-descriptions-item>
@@ -100,7 +112,7 @@
           <el-descriptions-item label="状态">
             <el-tag :type="statusTag(currentGroup.status)" size="small">{{ currentGroup.status }}</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="设备ID" :span="2">{{ currentGroup.deviceId || "-" }}</el-descriptions-item>
+          <el-descriptions-item label="设备ID">{{ currentGroup.deviceId || "-" }}</el-descriptions-item>
           <el-descriptions-item label="光盘ID">{{ currentGroup.discId ?? "-" }}</el-descriptions-item>
           <el-descriptions-item label="光驱ID">{{ currentGroup.driveId ?? "-" }}</el-descriptions-item>
           <el-descriptions-item label="创建时间">{{ currentGroup.createTime || "-" }}</el-descriptions-item>
@@ -108,23 +120,37 @@
         </el-descriptions>
         <div class="detail-sub-section">
           <div class="detail-sub-title">子任务</div>
-          <div class="sub-task-row">
-            <div
-              v-for="sub in (currentGroup as any).children || []"
-              :key="sub.id"
-              class="sub-task-card"
-              :class="(sub.status || 'PENDING').toLowerCase()"
-            >
-              <div class="sub-task-header">
+          <el-table :data="detailChildren" border stripe size="small">
+            <el-table-column label="子任务" min-width="160">
+              <template #default="{ row: sub }">
                 <span class="sub-task-name">{{ sub.taskName }}</span>
-                <el-tag :type="subStatusTag(sub.status)" size="small" effect="dark">
+                <el-tag type="info" size="small" effect="plain" class="step-tag">{{ sub.stepCode }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="120" align="center">
+              <template #default="{ row: sub }">
+                <el-tag :type="subStatusTag(sub.status)" size="small">
                   {{ sub.status || "PENDING" }}
                 </el-tag>
-              </div>
-              <div class="sub-task-code">{{ sub.stepCode }}</div>
-              <div v-if="sub.errorMessage" class="sub-task-error">{{ sub.errorMessage }}</div>
-            </div>
-          </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="光盘ID" width="110" align="center">
+              <template #default="{ row: sub }">
+                {{ sub.discId ?? "-" }}
+              </template>
+            </el-table-column>
+            <el-table-column label="光驱ID" width="110" align="center">
+              <template #default="{ row: sub }">
+                {{ sub.driveId ?? "-" }}
+              </template>
+            </el-table-column>
+            <el-table-column label="错误信息" min-width="200">
+              <template #default="{ row: sub }">
+                <span v-if="sub.errorMessage" class="err-text">{{ sub.errorMessage }}</span>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
+          </el-table>
         </div>
       </template>
       <template #footer>
@@ -142,16 +168,12 @@ import {
   getTaskGroupListApi,
   getTaskGroupListByStatusApi,
   getTaskGroupListByTypeApi,
+  getTaskGroupChildrenApi,
   createTaskForDeviceApi
 } from "@/api/modules/system";
-import type { System } from "@/api/interface";
-
-interface TreeNode extends System.TaskGroup.ResTaskReadNode {
-  children?: TreeNode[];
-}
 
 const loading = ref(false);
-const tableData = ref<TreeNode[]>([]);
+const tableData = ref<any[]>([]);
 
 const filterStatus = ref("");
 const filterType = ref("");
@@ -184,28 +206,8 @@ const formRules: FormRules = {
 };
 
 const detailVisible = ref(false);
-const currentGroup = ref<TreeNode | null>(null);
-
-function buildTree(flat: System.TaskGroup.ResTaskReadNode[]): TreeNode[] {
-  const groupMap = new Map<number, TreeNode[]>();
-  const roots: TreeNode[] = [];
-
-  for (const node of flat) {
-    if (!node.parentId) {
-      roots.push({ ...node, children: [] });
-    } else {
-      const list = groupMap.get(node.taskGroupId) || [];
-      list.push(node);
-      groupMap.set(node.taskGroupId, list);
-    }
-  }
-
-  for (const root of roots) {
-    root.children = groupMap.get(root.id) || [];
-  }
-
-  return roots;
-}
+const currentGroup = ref<any>(null);
+const detailChildren = ref<any[]>([]);
 
 function typeTag(t: string) {
   const m: Record<string, string> = { BURN: "warning", MIGRATE: "success", CLEANUP: "info", DEVICE_CONFIG: "" };
@@ -226,12 +228,20 @@ async function fetchGroupList() {
   loading.value = true;
   try {
     const res: any = await getTaskGroupListApi();
-    const raw = Array.isArray(res) ? res : res.data || [];
-    tableData.value = buildTree(raw);
+    const raw: any[] = Array.isArray(res) ? res : res.data || [];
+    tableData.value = raw;
     filterStatus.value = "";
     filterType.value = "";
   } finally {
     loading.value = false;
+  }
+}
+
+async function onExpandChange(row: any, expandedRows: any[]) {
+  const expanded = expandedRows.some(r => r.id === row.id);
+  if (expanded && !row._children) {
+    const res: any = await getTaskGroupChildrenApi(row.id);
+    row._children = Array.isArray(res) ? res : res.data || [];
   }
 }
 
@@ -246,8 +256,8 @@ async function onFilterChange() {
     } else {
       res = await getTaskGroupListApi();
     }
-    const raw = Array.isArray(res) ? res : res.data || [];
-    tableData.value = buildTree(raw);
+    const raw: any[] = Array.isArray(res) ? res : res.data || [];
+    tableData.value = raw;
   } finally {
     loading.value = false;
   }
@@ -275,8 +285,10 @@ async function handleSubmit() {
   }
 }
 
-function handleView(row: TreeNode) {
+async function handleView(row: any) {
   currentGroup.value = row;
+  const res: any = await getTaskGroupChildrenApi(row.id);
+  detailChildren.value = Array.isArray(res) ? res : res.data || [];
   detailVisible.value = true;
 }
 
@@ -319,6 +331,7 @@ onMounted(() => {
     font-weight: 700;
     color: #333;
   }
+
   .stat-label {
     font-size: 12px;
     color: #909399;
@@ -370,80 +383,22 @@ onMounted(() => {
   }
 }
 
-.group-name {
-  font-weight: 600;
-}
-
-.sub-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.sub-table {
+  margin: 8px 0;
 }
 
 .sub-task-name {
   font-size: 13px;
+  margin-right: 8px;
 }
 
 .step-tag {
   font-size: 11px;
 }
 
-.sub-task-row {
-  display: flex;
-  gap: 16px;
-  padding: 12px 0;
-}
-
-.sub-task-card {
-  flex: 1;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
-  padding: 12px 16px;
-  background: #fafafa;
-  transition: box-shadow 0.2s;
-
-  &:hover {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  }
-
-  &.success {
-    border-left: 4px solid #52c41a;
-    background: #f6ffed;
-  }
-
-  &.running {
-    border-left: 4px solid #fa8c16;
-    background: #fff7e6;
-  }
-
-  &.failed {
-    border-left: 4px solid #ff4d4f;
-    background: #fff1f0;
-  }
-
-  &.pending {
-    border-left: 4px solid #d9d9d9;
-  }
-}
-
-.sub-task-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.sub-task-code {
-  font-size: 12px;
-  color: #909399;
-  margin-bottom: 4px;
-}
-
-.sub-task-error {
-  font-size: 12px;
+.err-text {
   color: #ff4d4f;
-  margin-top: 4px;
-  word-break: break-all;
+  font-size: 12px;
 }
 
 .detail-sub-section {

@@ -318,7 +318,7 @@ export const getTaskGroupDetailApi = (id: number): Promise<System.TaskGroup.ResT
   return http.get(`/api/device/task-groups/${id}`, undefined, { baseURL: "" } as any) as any;
 };
 
-/** 子节点列表（展开树用） */
+/** 子节点列表（展开用） */
 export const getTaskGroupChildrenApi = (groupId: number): Promise<System.TaskGroup.ResTaskReadNode[]> => {
   return http.get(`/api/device/task-groups/${groupId}/children`, undefined, { baseURL: "" } as any) as any;
 };

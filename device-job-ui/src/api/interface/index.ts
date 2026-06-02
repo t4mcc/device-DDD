@@ -394,6 +394,9 @@ export namespace System {
       status: string;
       errorMessage: string;
       deviceId: number;
+      discId: number | null;
+      driveId: number | null;
+      level: number;
       sortOrder: number;
       createTime: string;
       updateTime: string;
