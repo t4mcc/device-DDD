@@ -9,14 +9,13 @@ import org.dxy.domain.command.task.TaskFailedCommand;
 import org.dxy.domain.command.task.TaskPausedCommand;
 import org.dxy.domain.command.task.TaskResumedCommand;
 import org.dxy.domain.command.task.TaskStartedCommand;
-import org.dxy.domain.event.burn.TaskCreatedEvent;
+import org.dxy.domain.event.task.TaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.event.task.TaskPausedEvent;
 import org.dxy.domain.event.task.TaskResumedEvent;
 import org.dxy.domain.event.task.TaskStartedEvent;
-import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -38,10 +37,8 @@ class TaskTest {
 
         task.handle(CompleteDeviceConfigCommand.builder()
                 .taskId(task.getTaskId())
-                .deviceId(DeviceId.of(100L))
                 .build());
 
-        assertEquals(DeviceId.of(100L), task.getDeviceId());
         assertEquals(TaskStatus.SUCCESS, task.getStatus());
         assertInstanceOf(TaskCreatedEvent.class, task.pullEvents().get(0));
     }
@@ -56,7 +53,6 @@ class TaskTest {
         assertThrows(IllegalStateException.class, () ->
                 task.handle(CompleteDeviceConfigCommand.builder()
                         .taskId(task.getTaskId())
-                        .deviceId(DeviceId.of(100L))
                         .build()));
     }
 

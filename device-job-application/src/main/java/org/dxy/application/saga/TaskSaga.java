@@ -10,12 +10,11 @@ import org.dxy.domain.command.burn.ResourcesAllocatedCommand;
 import org.dxy.domain.command.burn.ReturnDiscCommand;
 import org.dxy.domain.command.task.TaskCompletedCommand;
 import org.dxy.domain.command.task.TaskStartedCommand;
-import org.dxy.domain.event.burn.TaskCreatedEvent;
+import org.dxy.domain.event.task.TaskCreatedEvent;
 import org.dxy.domain.event.disc.DiscReturnedToSlotEvent;
 import org.dxy.domain.event.drive.DriveCompletedEvent;
 import org.dxy.domain.event.drive.DriveLoadedEvent;
 import org.dxy.domain.model.vo.ResourceAllocation;
-import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskType;
 import org.springframework.stereotype.Component;
 

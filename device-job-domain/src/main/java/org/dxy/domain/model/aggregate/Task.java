@@ -10,14 +10,13 @@ import org.dxy.domain.command.task.TaskFailedCommand;
 import org.dxy.domain.command.task.TaskPausedCommand;
 import org.dxy.domain.command.task.TaskResumedCommand;
 import org.dxy.domain.command.task.TaskStartedCommand;
-import org.dxy.domain.event.burn.TaskCreatedEvent;
+import org.dxy.domain.event.task.TaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.event.task.TaskPausedEvent;
 import org.dxy.domain.event.task.TaskResumedEvent;
 import org.dxy.domain.event.task.TaskStartedEvent;
-import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -28,9 +27,6 @@ public class Task extends Aggregate {
     private TaskId taskId;
     private TaskType taskType;
     private TaskStatus status;
-
-    private DeviceId deviceId;
-
     private String errorCode;
     private String errorReason;
 
@@ -51,10 +47,6 @@ public class Task extends Aggregate {
             throw new IllegalStateException("Only DEVICE_CONFIG task can complete device config");
         }
         validateNotTerminated();
-        if (cmd.deviceId() == null) {
-            throw new IllegalArgumentException("deviceId cannot be null");
-        }
-        this.deviceId = cmd.deviceId();
         this.status = TaskStatus.SUCCESS;
     }
 
@@ -122,13 +114,11 @@ public class Task extends Aggregate {
     }
 
     public static Task load(TaskId taskId, TaskType taskType, TaskStatus status,
-                           DeviceId deviceId,
                            String errorCode, String errorReason) {
         Task task = new Task();
         task.taskId = taskId;
         task.taskType = taskType;
         task.status = status != null ? status : TaskStatus.NEW;
-        task.deviceId = deviceId;
         task.errorCode = errorCode;
         task.errorReason = errorReason;
         return task;

@@ -1,7 +1,6 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -14,7 +13,6 @@ import org.mapstruct.Named;
 public interface TaskConverter {
 
     @Mapping(target = "id", source = "taskId", qualifiedByName = "fromTaskId")
-    @Mapping(target = "deviceId", source = "deviceId", qualifiedByName = "fromDeviceId")
     @Mapping(target = "errorMessage", source = "errorReason")
     @Mapping(target = "taskName", ignore = true)
     @Mapping(target = "taskDescription", ignore = true)
@@ -34,7 +32,6 @@ public interface TaskConverter {
                 mapToTaskId(po.getId()),
                 po.getTaskType() != null ? TaskType.valueOf(po.getTaskType()) : null,
                 po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : TaskStatus.NEW,
-                mapToDeviceId(po.getDeviceId()),
                 po.getErrorCode(),
                 po.getErrorMessage()
         );
@@ -45,16 +42,7 @@ public interface TaskConverter {
         return value == null ? null : value.value();
     }
 
-    @Named("fromDeviceId")
-    default Long fromDeviceId(DeviceId value) {
-        return value == null ? null : value.value();
-    }
-
     default TaskId mapToTaskId(Long value) {
         return value == null ? null : TaskId.of(value);
-    }
-
-    default DeviceId mapToDeviceId(Long value) {
-        return value == null ? null : DeviceId.of(value);
     }
 }

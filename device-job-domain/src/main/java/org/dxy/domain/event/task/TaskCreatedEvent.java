@@ -1,4 +1,4 @@
-package org.dxy.domain.event.burn;
+package org.dxy.domain.event.task;
 
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
