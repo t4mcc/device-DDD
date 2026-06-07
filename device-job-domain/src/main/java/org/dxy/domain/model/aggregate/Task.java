@@ -1,15 +1,25 @@
 package org.dxy.domain.model.aggregate;
 
 import lombok.Getter;
-import org.dxy.domain.command.burn.*;
-import org.dxy.domain.event.burn.*;
-import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.command.burn.TaskCreatedCommand;
+import org.dxy.domain.command.task.CompleteDeviceConfigCommand;
+import org.dxy.domain.command.task.FailDeviceConfigCommand;
+import org.dxy.domain.command.task.TaskCancelledCommand;
+import org.dxy.domain.command.task.TaskCompletedCommand;
+import org.dxy.domain.command.task.TaskFailedCommand;
+import org.dxy.domain.command.task.TaskPausedCommand;
+import org.dxy.domain.command.task.TaskResumedCommand;
+import org.dxy.domain.command.task.TaskStartedCommand;
+import org.dxy.domain.event.burn.TaskCreatedEvent;
+import org.dxy.domain.event.task.TaskCancelledEvent;
+import org.dxy.domain.event.task.TaskCompletedEvent;
+import org.dxy.domain.event.task.TaskFailedEvent;
+import org.dxy.domain.event.task.TaskPausedEvent;
+import org.dxy.domain.event.task.TaskResumedEvent;
+import org.dxy.domain.event.task.TaskStartedEvent;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.type.constant.StepStatus;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
-import org.dxy.type.constant.TaskStep;
 import org.dxy.type.constant.TaskType;
 
 @Getter
@@ -17,13 +27,9 @@ public class Task extends Aggregate {
 
     private TaskId taskId;
     private TaskType taskType;
-    private TaskStep step;
-    private StepStatus stepStatus;
     private TaskStatus status;
 
     private DeviceId deviceId;
-    private DriveId driveId;
-    private DiscId discId;
 
     private String errorCode;
     private String errorReason;
@@ -32,9 +38,7 @@ public class Task extends Aggregate {
         Task task = new Task();
         task.taskId = command.taskId();
         task.taskType = command.taskType();
-        task.step = TaskStep.INIT;
-        task.stepStatus = StepStatus.SUCCESS;
-        task.status = TaskStatus.INIT;
+        task.status = TaskStatus.NEW;
         task.addEvent(TaskCreatedEvent.builder()
                 .taskId(task.taskId)
                 .taskType(task.taskType)
@@ -42,270 +46,96 @@ public class Task extends Aggregate {
         return task;
     }
 
-
-    public void completeDeviceConfig(DeviceId deviceId) {
+    public void handle(CompleteDeviceConfigCommand cmd) {
         if (this.taskType != TaskType.DEVICE_CONFIG) {
             throw new IllegalStateException("Only DEVICE_CONFIG task can complete device config");
         }
         validateNotTerminated();
-        if (deviceId == null) {
+        if (cmd.deviceId() == null) {
             throw new IllegalArgumentException("deviceId cannot be null");
         }
-        this.deviceId = deviceId;
-        this.step = TaskStep.DEVICE_CONFIG;
-        this.stepStatus = StepStatus.SUCCESS;
-        this.status = TaskStatus.COMPLETED;
+        this.deviceId = cmd.deviceId();
+        this.status = TaskStatus.SUCCESS;
     }
 
-    public void failDeviceConfig(String errorCode, String errorReason) {
+    public void handle(FailDeviceConfigCommand cmd) {
         if (this.taskType != TaskType.DEVICE_CONFIG) {
             throw new IllegalStateException("Only DEVICE_CONFIG task can fail device config");
         }
-        this.step = TaskStep.DEVICE_CONFIG;
-        markCurrentStepFailed(errorCode, errorReason);
+        this.status = TaskStatus.FAILED;
+        this.errorCode = cmd.errorCode();
+        this.errorReason = cmd.errorReason();
     }
 
-    public void handle(ResourcesAllocatedCommand cmd) {
-        ensureStep(TaskStep.INIT);
-        this.discId = cmd.discId();
-        this.driveId = cmd.driveId();
-        advanceTo(TaskStep.RESOURCES_ALLOCATED, TaskStatus.READY);
-        addEvent(ResourcesAllocatedEvent.builder()
+    public void handle(TaskStartedCommand cmd) {
+        this.status = TaskStatus.RUNNING;
+        addEvent(TaskStartedEvent.builder()
                 .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
                 .taskType(taskType)
                 .build());
     }
 
-    public void handle(DiscMoveStartedCommand cmd) {
-        ensureStep(TaskStep.RESOURCES_ALLOCATED);
-        advanceTo(TaskStep.MOVE_IN, TaskStatus.RUNNING);
-        addEvent(DiscMoveStartedEvent.builder()
+    public void handle(TaskCompletedCommand cmd) {
+        validateNotTerminated();
+        this.status = TaskStatus.SUCCESS;
+        addEvent(TaskCompletedEvent.builder()
                 .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
                 .taskType(taskType)
                 .build());
     }
 
-    public void handle(DiscMoveSucceededCommand cmd) {
-        ensureStep(TaskStep.MOVE_IN);
-        completeCurrentStep();
-        addEvent(DiscMoveSucceededEvent.builder()
+    public void handle(TaskFailedCommand cmd) {
+        this.status = TaskStatus.FAILED;
+        this.errorCode = cmd.errorCode();
+        this.errorReason = cmd.errorReason();
+        addEvent(TaskFailedEvent.builder()
                 .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void handle(DiscMoveFailedCommand cmd) {
-        ensureStep(TaskStep.MOVE_IN);
-        markCurrentStepFailed(cmd.errorCode(), cmd.errorReason());
-        addEvent(DiscMoveFailedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
                 .taskType(taskType)
                 .errorCode(cmd.errorCode())
                 .errorReason(cmd.errorReason())
                 .build());
     }
 
-    public void handle(BurnStartedCommand cmd) {
-        ensureStep(TaskStep.MOVE_IN);
-        advanceTo(TaskStep.BURN, TaskStatus.RUNNING);
-        addEvent(BurnStartedEvent.builder()
+    public void handle(TaskPausedCommand cmd) {
+        this.status = TaskStatus.PAUSED;
+        this.errorReason = cmd.reason();
+        addEvent(TaskPausedEvent.builder()
                 .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
+                .reason(cmd.reason())
                 .build());
     }
 
-    public void handle(BurnSucceededCommand cmd) {
-        ensureStep(TaskStep.BURN);
-        completeCurrentStep();
-        addEvent(BurnSucceededEvent.builder()
+    public void handle(TaskResumedCommand cmd) {
+        this.status = TaskStatus.RUNNING;
+        addEvent(TaskResumedEvent.builder()
                 .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
                 .build());
     }
 
-    public void handle(BurnFailedCommand cmd) {
-        ensureStep(TaskStep.BURN);
-        markCurrentStepFailed(cmd.errorCode(), cmd.errorReason());
-        addEvent(BurnFailedEvent.builder()
+    public void handle(TaskCancelledCommand cmd) {
+        this.status = TaskStatus.CANCELLED;
+        this.errorReason = cmd.reason();
+        addEvent(TaskCancelledEvent.builder()
                 .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .errorCode(cmd.errorCode())
-                .errorReason(cmd.errorReason())
+                .reason(cmd.reason())
                 .build());
     }
 
-    public void handle(MigrateStartedCommand cmd) {
-        ensureStep(TaskStep.BURN);
-        advanceTo(TaskStep.MIGRATE, TaskStatus.RUNNING);
-        addEvent(MigrateStartedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void handle(MigrateSucceededCommand cmd) {
-        ensureStep(TaskStep.MIGRATE);
-        completeCurrentStep();
-        addEvent(MigrateSucceededEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void handle(MigrateFailedCommand cmd) {
-        ensureStep(TaskStep.MIGRATE);
-        markCurrentStepFailed(cmd.errorCode(), cmd.errorReason());
-        addEvent(MigrateFailedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .errorCode(cmd.errorCode())
-                .errorReason(cmd.errorReason())
-                .build());
-    }
-
-    public void handle(CleanStartedCommand cmd) {
-        ensureStep(TaskStep.RESOURCES_ALLOCATED);
-        advanceTo(TaskStep.CLEAN, TaskStatus.RUNNING);
-        addEvent(CleanStartedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void handle(CleanSucceededCommand cmd) {
-        ensureStep(TaskStep.CLEAN);
-        completeCurrentStep();
-        this.status = TaskStatus.COMPLETED;
-        addEvent(CleanSucceededEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void handle(CleanFailedCommand cmd) {
-        ensureStep(TaskStep.CLEAN);
-        markCurrentStepFailed(cmd.errorCode(), cmd.errorReason());
-        addEvent(CleanFailedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .errorCode(cmd.errorCode())
-                .errorReason(cmd.errorReason())
-                .build());
-    }
-
-    public void handle(DiscReturnStartedCommand cmd) {
-        ensureOneOf(TaskStep.BURN, TaskStep.MIGRATE);
-        advanceTo(TaskStep.MOVE_OUT, TaskStatus.RUNNING);
-        addEvent(DiscReturnStartedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void handle(DiscReturnSucceededCommand cmd) {
-        ensureStep(TaskStep.MOVE_OUT);
-        completeCurrentStep();
-        this.status = TaskStatus.COMPLETED;
-        addEvent(DiscReturnSucceededEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void handle(DiscReturnFailedCommand cmd) {
-        ensureStep(TaskStep.MOVE_OUT);
-        markCurrentStepFailed(cmd.errorCode(), cmd.errorReason());
-        addEvent(DiscReturnFailedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .taskType(taskType)
-                .errorCode(cmd.errorCode())
-                .errorReason(cmd.errorReason())
-                .build());
-    }
-
-    public static Task load(TaskId taskId, TaskType taskType, TaskStep step, StepStatus stepStatus, TaskStatus status,
-                           DeviceId deviceId, DiscId discId, DriveId driveId,
+    public static Task load(TaskId taskId, TaskType taskType, TaskStatus status,
+                           DeviceId deviceId,
                            String errorCode, String errorReason) {
         Task task = new Task();
         task.taskId = taskId;
         task.taskType = taskType;
-        task.step = step != null ? step : TaskStep.INIT;
-        task.stepStatus = stepStatus != null ? stepStatus : StepStatus.SUCCESS;
-        task.status = status;
+        task.status = status != null ? status : TaskStatus.NEW;
         task.deviceId = deviceId;
-        task.discId = discId;
-        task.driveId = driveId;
         task.errorCode = errorCode;
         task.errorReason = errorReason;
         return task;
     }
 
-    private void advanceTo(TaskStep nextStep, TaskStatus newStatus) {
-        this.step = nextStep;
-        this.stepStatus = StepStatus.RUNNING;
-        this.status = newStatus;
-    }
-
-    private void completeCurrentStep() {
-        this.stepStatus = StepStatus.SUCCESS;
-    }
-
-    private void markCurrentStepFailed(String errorCode, String errorReason) {
-        this.stepStatus = StepStatus.FAILED;
-        this.status = TaskStatus.FAILED;
-        this.errorCode = errorCode;
-        this.errorReason = errorReason;
-    }
-
-    private void ensureStep(TaskStep expected) {
-        if (this.step != expected) {
-            throw new IllegalStateException("Illegal task step: current=" + step + ", expected=" + expected);
-        }
-    }
-
-    private void ensureOneOf(TaskStep... expected) {
-        for (TaskStep step : expected) {
-            if (this.step == step) {
-                return;
-            }
-        }
-        throw new IllegalStateException("Illegal task step: current=" + step);
-    }
-
     private void validateNotTerminated() {
-        if (this.status == TaskStatus.COMPLETED || this.status == TaskStatus.FAILED) {
+        if (this.status == TaskStatus.SUCCESS || this.status == TaskStatus.FAILED || this.status == TaskStatus.CANCELLED) {
             throw new IllegalStateException("Task already terminated: " + this.status);
         }
     }

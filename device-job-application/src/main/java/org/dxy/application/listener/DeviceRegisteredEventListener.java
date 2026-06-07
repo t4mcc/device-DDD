@@ -5,15 +5,19 @@ import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.service.DeviceResourceSyncService;
+import org.dxy.domain.command.task.CompleteDeviceConfigCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.RobotId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
+import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.dto.device.DeviceResourceSyncRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -30,6 +34,7 @@ public class DeviceRegisteredEventListener implements EventListener<DeviceRegist
 
     private final DeviceResourceSyncService deviceResourceSyncService;
     private final DeviceRepository deviceRepository;
+    private final TaskRepository taskRepository;
     @Lazy @Autowired private EventBus eventBus;
 
     @Override
@@ -66,6 +71,25 @@ public class DeviceRegisteredEventListener implements EventListener<DeviceRegist
         List<DomainEvent> events = device.pullEvents();
         if (!events.isEmpty()) {
             eventBus.post(events);
+        }
+
+        // ========== 硬件同步完成 → 完成 DEVICE_CONFIG 任务 ==========
+        TaskId taskId = event.taskId();
+        if (taskId != null) {
+            Task task = taskRepository.load(taskId);
+            if (task != null) {
+                try {
+                    task.handle(CompleteDeviceConfigCommand.builder()
+                            .taskId(event.taskId())
+                            .deviceId(event.deviceId())
+                            .build());
+                    taskRepository.update(task);
+                    List<DomainEvent> taskEvents = task.pullEvents();
+                    taskEvents.forEach(eventBus::post);
+                } catch (Exception e) {
+                    log.error("完成设备配置任务失败: taskId={}", taskId.value(), e);
+                }
+            }
         }
     }
 }

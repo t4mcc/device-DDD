@@ -1,0 +1,15 @@
+package org.dxy.domain.event.disc;
+
+import lombok.Builder;
+import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.type.constant.TaskType;
+
+@Builder
+public record DiscReturnedToSlotEvent(
+        DiscId discId,
+        TaskId taskId,
+        TaskType taskType
+) implements DomainEvent {
+}

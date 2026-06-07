@@ -1,94 +1,85 @@
 package org.dxy.domain.model.aggregate;
 
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.event.drive.DriveCompletedEvent;
+import org.dxy.domain.event.drive.DriveLoadedEvent;
+import org.dxy.domain.event.drive.DriveUnloadedEvent;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.type.constant.TaskType;
 
-/**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/3/12 20:58
- */
 @Getter
-@AllArgsConstructor
-public class Drive {
-    /** 光驱唯一标识 */
+public class Drive extends Aggregate {
+
     private DriveId driveId;
-
-    /** 当前光驱中加载的光盘ID，如果为空表示光驱空闲 */
     private DiscId loadedDiscId;
+    private TaskId currentTaskId;
 
+    public Drive(DriveId driveId, DiscId loadedDiscId) {
+        this.driveId = driveId;
+        this.loadedDiscId = loadedDiscId;
+    }
 
-
-    // ================== 领域行为 ==================
-
-    /**
-     * 校验光驱是否空闲
-     *
-     * @throws IllegalStateException 如果光驱已被占用
-     */
     public void checkIdle() {
         if (loadedDiscId != null) {
-            throw new IllegalStateException("光驱已被占用，当前光盘ID：" + loadedDiscId);
+            throw new IllegalStateException("Drive is occupied, current disc: " + loadedDiscId);
         }
     }
 
-    /**
-     * 光驱加载光盘
-     *
-     * @param discId 要加载的光盘ID
-     */
     public void loadDisc(DiscId discId) {
-        checkIdle();  // 保证光驱空闲才能加载
+        checkIdle();
         this.loadedDiscId = discId;
     }
 
-    /**
-     * 光驱移除光盘
-     */
     public void removeDisc() {
         if (loadedDiscId == null) {
-            throw new IllegalStateException("光驱为空，没有光盘可以移除");
+            throw new IllegalStateException("Drive is empty, no disc to remove");
         }
         this.loadedDiscId = null;
     }
 
-    /**
-     * 是否空闲
-     *
-     * @return true 表示空闲
-     */
     public boolean isIdle() {
         return loadedDiscId == null;
     }
 
-    /**
-     * 获取当前光盘ID
-     *
-     * @return 光盘ID，可能为空
-     */
     public DiscId currentDisc() {
         return loadedDiscId;
     }
 
     public void allocateToTask(TaskId taskId) {
-
+        if (loadedDiscId != null) {
+            throw new IllegalStateException("Drive is occupied, cannot allocate to task");
+        }
+        this.currentTaskId = taskId;
     }
 
-    public void discInserted(DiscId discId) {
+    public void confirmLoaded(DiscId discId, TaskId taskId, TaskType taskType) {
+        this.loadedDiscId = discId;
+        this.currentTaskId = taskId;
+        addEvent(DriveLoadedEvent.builder()
+                .driveId(driveId)
+                .discId(discId)
+                .taskId(taskId)
+                .taskType(taskType)
+                .build());
     }
 
-    public void completeBurning() {
+    public void confirmCompleted(TaskId taskId, TaskType taskType) {
+        addEvent(DriveCompletedEvent.builder()
+                .driveId(driveId)
+                .discId(loadedDiscId)
+                .taskId(taskId)
+                .taskType(taskType)
+                .build());
     }
 
-    public void burnFailed(String errorCode, String errorReason) {
-    }
-
-    public void returnCompleted() {
-    }
-
-    public void returnFailed(String errorCode, String errorReason) {
+    public void confirmUnloaded(TaskId taskId) {
+        addEvent(DriveUnloadedEvent.builder()
+                .driveId(driveId)
+                .taskId(taskId)
+                .build());
+        this.loadedDiscId = null;
+        this.currentTaskId = null;
     }
 }

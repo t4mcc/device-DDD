@@ -3,7 +3,11 @@ package org.dxy.infrastructure.listener;
 import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.event.burn.*;
+import org.dxy.application.saga.event.ResourcesAllocatedEvent;
+import org.dxy.domain.event.burn.TaskCreatedEvent;
+import org.dxy.domain.event.task.TaskCompletedEvent;
+import org.dxy.domain.event.task.TaskFailedEvent;
+import org.dxy.domain.event.task.TaskStartedEvent;
 import org.dxy.infrastructure.service.TaskReadService;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.po.TaskReadPO;
@@ -24,7 +28,6 @@ public class TaskReadSyncListener {
         long taskId = event.taskId().value();
         log.info("[ReadModel] 任务创建: id={}, type={}", taskId, event.taskType());
 
-        // group node
         TaskReadPO group = TaskReadPO.builder()
                 .id(taskId)
                 .taskGroupId(taskId)
@@ -37,7 +40,6 @@ public class TaskReadSyncListener {
                 .build();
         taskReadService.save(group);
 
-        // sub-task templates by task type
         List<SubTemplate> templates = subTemplates(event.taskType());
         for (int i = 0; i < templates.size(); i++) {
             SubTemplate t = templates.get(i);
@@ -82,91 +84,21 @@ public class TaskReadSyncListener {
     }
 
     @Subscribe
-    public void on(DiscMoveSucceededEvent event) {
-        log.info("[ReadModel] 移盘成功: taskId={}", event.taskId().value());
-        updateSubTask(event.taskId().value(), "MOVE_IN", "SUCCESS", null);
+    public void on(TaskStartedEvent event) {
+        log.info("[ReadModel] 任务开始: taskId={}", event.taskId().value());
         updateGroup(event.taskId().value(), "RUNNING");
     }
 
     @Subscribe
-    public void on(DiscMoveFailedEvent event) {
-        log.info("[ReadModel] 移盘失败: taskId={}", event.taskId().value());
-        updateSubTask(event.taskId().value(), "MOVE_IN", "FAILED", event.errorReason());
-        updateGroup(event.taskId().value(), "FAILED");
-    }
-
-    @Subscribe
-    public void on(BurnSucceededEvent event) {
-        log.info("[ReadModel] 刻录成功: taskId={}", event.taskId().value());
-        updateSubTask(event.taskId().value(), "BURN", "SUCCESS", null);
-    }
-
-    @Subscribe
-    public void on(BurnFailedEvent event) {
-        log.info("[ReadModel] 刻录失败: taskId={}", event.taskId().value());
-        updateSubTask(event.taskId().value(), "BURN", "FAILED", event.errorReason());
-        updateGroup(event.taskId().value(), "FAILED");
-    }
-
-    @Subscribe
-    public void on(MigrateSucceededEvent event) {
-        log.info("[ReadModel] 迁移成功: taskId={}", event.taskId().value());
-        // 回迁子任务标记为进行中（数据迁移完成，等待还盘）
-        updateSubTask(event.taskId().value(), "MIGRATE", "RUNNING", null);
-    }
-
-    @Subscribe
-    public void on(MigrateFailedEvent event) {
-        log.info("[ReadModel] 迁移失败: taskId={}", event.taskId().value());
-        updateSubTask(event.taskId().value(), "MIGRATE", "FAILED", event.errorReason());
-        updateGroup(event.taskId().value(), "FAILED");
-    }
-
-    @Subscribe
-    public void on(DiscReturnSucceededEvent event) {
-        log.info("[ReadModel] 还盘成功: taskId={}, type={}", event.taskId().value(), event.taskType());
-        if (event.taskType() == TaskType.MIGRATE) {
-            updateSubTask(event.taskId().value(), "MIGRATE", "SUCCESS", null);
-        } else {
-            updateSubTask(event.taskId().value(), "MOVE_OUT", "SUCCESS", null);
-        }
+    public void on(TaskCompletedEvent event) {
+        log.info("[ReadModel] 任务完成: taskId={}", event.taskId().value());
         updateGroup(event.taskId().value(), "COMPLETED");
     }
 
     @Subscribe
-    public void on(DiscReturnFailedEvent event) {
-        log.info("[ReadModel] 还盘失败: taskId={}", event.taskId().value());
-        if (event.taskType() == TaskType.MIGRATE) {
-            updateSubTask(event.taskId().value(), "MIGRATE", "FAILED", event.errorReason());
-        } else {
-            updateSubTask(event.taskId().value(), "MOVE_OUT", "FAILED", event.errorReason());
-        }
+    public void on(TaskFailedEvent event) {
+        log.info("[ReadModel] 任务失败: taskId={}", event.taskId().value());
         updateGroup(event.taskId().value(), "FAILED");
-    }
-
-    @Subscribe
-    public void on(CleanSucceededEvent event) {
-        log.info("[ReadModel] 清理完成: taskId={}", event.taskId().value());
-        updateSubTask(event.taskId().value(), "CLEAN", "SUCCESS", null);
-        updateGroup(event.taskId().value(), "COMPLETED");
-    }
-
-    @Subscribe
-    public void on(CleanFailedEvent event) {
-        log.info("[ReadModel] 清理失败: taskId={}", event.taskId().value());
-        updateSubTask(event.taskId().value(), "CLEAN", "FAILED", event.errorReason());
-        updateGroup(event.taskId().value(), "FAILED");
-    }
-
-    private void updateSubTask(long groupId, String stepCode, String status, String error) {
-        TaskReadPO node = taskReadService.findByGroupIdAndStepCode(groupId, stepCode);
-        if (node == null) {
-            log.warn("[ReadModel] 未找到子节点: groupId={}, stepCode={}", groupId, stepCode);
-            return;
-        }
-        node.setStatus(status);
-        node.setErrorMessage(error);
-        taskReadService.update(node);
     }
 
     private void updateGroup(long taskId, String status) {
@@ -183,14 +115,10 @@ public class TaskReadSyncListener {
         List<SubTemplate> list = new ArrayList<>();
         switch (taskType) {
             case BURN:
-                list.add(new SubTemplate("移盘", "MOVE_IN"));
-                list.add(new SubTemplate("刻录", "BURN"));
-                list.add(new SubTemplate("回迁", "MOVE_OUT"));
-                break;
             case MIGRATE:
                 list.add(new SubTemplate("移盘", "MOVE_IN"));
                 list.add(new SubTemplate("刻录", "BURN"));
-                list.add(new SubTemplate("回迁", "MIGRATE"));
+                list.add(new SubTemplate("回迁", "MOVE_OUT"));
                 break;
             case CLEANUP:
                 list.add(new SubTemplate("清理", "CLEAN"));

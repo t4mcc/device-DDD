@@ -43,27 +43,19 @@ public class DeviceTaskApplicationService {
                 .taskType(TaskType.DEVICE_CONFIG)
                 .build());
 
-        try {
-            DeviceId deviceId = DeviceId.of(idGenerator.generateId());
-            Device device = Device.register(deviceId, request.getDeviceName(), request.getHost(), request.getPort());
+        DeviceId deviceId = DeviceId.of(idGenerator.generateId());
+        Device device = Device.register(taskId, deviceId, request.getDeviceName(), request.getHost(), request.getPort());
 
-            task.completeDeviceConfig(deviceId);
-            taskRepository.save(task);
-            publish(task.pullEvents());
-            publish(device.pullEvents());
+        taskRepository.save(task);
+        publish(task.pullEvents());
+        publish(device.pullEvents());
 
-            return AddDeviceResult.builder()
-                    .taskId(taskId.value())
-                    .deviceId(deviceId.value())
-                    .deviceCode(request.getDeviceName())
-                    .deviceName(request.getDeviceName())
-                    .build();
-        } catch (RuntimeException e) {
-            task.failDeviceConfig("DEVICE_CONFIG_FAILED", e.getMessage());
-            taskRepository.save(task);
-            publish(task.pullEvents());
-            throw e;
-        }
+        return AddDeviceResult.builder()
+                .taskId(taskId.value())
+                .deviceId(deviceId.value())
+                .deviceCode(request.getDeviceName())
+                .deviceName(request.getDeviceName())
+                .build();
     }
 
     @Transactional

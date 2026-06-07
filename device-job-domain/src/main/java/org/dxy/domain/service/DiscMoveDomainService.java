@@ -2,16 +2,14 @@ package org.dxy.domain.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.command.burn.ResourcesAllocatedCommand;
-import org.dxy.domain.model.aggregate.*;
-import org.dxy.domain.port.repository.*;
+import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.vo.ResourceAllocation;
+import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DriveRepository;
 import org.springframework.stereotype.Component;
 
-/**
- * @ description: 光盘移动服务
- * @ author: dxy
- * @ createTime: 2026/3/12 21:02
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -19,49 +17,31 @@ public class DiscMoveDomainService {
 
     private final DiscRepository discRepository;
     private final DriveRepository driveRepository;
-    private final TaskRepository taskRepository;
 
-    public boolean tryAllocateResources(Task task) {
-
-        log.info("开始分配资源, taskId={}", task.getTaskId());
+    public ResourceAllocation allocate(TaskId taskId) {
+        log.info("开始分配资源, taskId={}", taskId);
 
         Disc disc = discRepository.findAndLockBlankDisc(
-                d -> d.allocateToTask(task.getTaskId()));
+                d -> d.allocateToTask(taskId));
 
         if (disc == null) {
-            log.info("无可用光盘, taskId={}", task.getTaskId());
-            return false;
+            log.info("无可用光盘, taskId={}", taskId);
+            return null;
         }
 
         Drive drive = driveRepository.findAndLockIdleDrive(
-                d -> d.allocateToTask(task.getTaskId()));
+                d -> d.allocateToTask(taskId));
 
         if (drive == null) {
-            log.info("无可用光驱, taskId={}", task.getTaskId());
-
+            log.info("无可用光驱, taskId={}", taskId);
             disc.release();
             discRepository.update(disc);
-
-            return false;
+            return null;
         }
 
-        ResourcesAllocatedCommand command = ResourcesAllocatedCommand.builder()
-                .driveId(drive.getDriveId())
-                .discId(disc.getDiscId())
-                .build();
-        task.handle(command);
-
-//        task.assignResources(
-//                disc.getDiscId(),
-//                drive.getDriveId());
-
-        taskRepository.update(task);
-
         log.info("资源分配成功, taskId={}, discId={}, driveId={}",
-                task.getTaskId(),
-                disc.getDiscId(),
-                drive.getDriveId());
+                taskId, disc.getDiscId(), drive.getDriveId());
 
-        return true;
+        return new ResourceAllocation(disc.getDiscId(), drive.getDriveId());
     }
 }
