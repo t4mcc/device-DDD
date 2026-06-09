@@ -4,6 +4,7 @@ import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
+import org.dxy.type.po.RobotPO;
 
 public interface DeviceResourceRepository {
 
@@ -14,6 +15,8 @@ public interface DeviceResourceRepository {
     UpsertResult upsertMagazine(MagazinePO magazine);
 
     UpsertResult upsertDisc(DiscPO disc);
+
+    UpsertResult upsertRobot(RobotPO robot);
 
     record UpsertResult(boolean created, Long resourceId) {}
 }

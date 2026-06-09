@@ -18,6 +18,7 @@ import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
+import org.dxy.type.po.RobotPO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -161,11 +162,21 @@ public class DeviceResourceSyncService {
         }
     }
 
-
     private void syncRobots(DeviceConfigSnapshot snapshot, String deviceCode, SyncContext context) {
         for (RobotConfig robot : safeList(snapshot.getRobots())) {
             if (robot.getResourceCode() == null || robot.getResourceCode().isBlank()) continue;
-            context.robotIds.add(0L);
+            RobotPO po = RobotPO.builder()
+                    .id(idGenerator.generateId())
+                    .deviceId(context.getDeviceId())
+                    .robotCode(robot.getResourceCode())
+                    .robotName(robot.getResourceCode())
+                    .status(normalizeStatus(robot.getStatus()).name())
+                    .build();
+            DeviceResourceRepository.UpsertResult result = deviceResourceRepository.upsertRobot(po);
+            context.robotIds.add(result.resourceId());
+            context.statusCounts.merge(po.getStatus(), 1L, Long::sum);
+            if (result.created()) context.created++;
+            else context.updated++;
         }
     }
 

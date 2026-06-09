@@ -1,0 +1,1 @@
+ALTER TABLE `task_read` ADD COLUMN `robot_id` BIGINT DEFAULT NULL COMMENT '机械手ID';

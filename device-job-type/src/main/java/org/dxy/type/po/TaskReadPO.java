@@ -37,6 +37,8 @@ public class TaskReadPO {
 
     private Long driveId;
 
+    private Long robotId;
+
     private Integer level;
 
     private Integer sortOrder;

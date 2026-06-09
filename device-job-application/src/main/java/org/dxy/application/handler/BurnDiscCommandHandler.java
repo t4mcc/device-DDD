@@ -51,7 +51,7 @@ public class BurnDiscCommandHandler implements CommandHandler<BurnDiscCommand> {
                 command.taskId(), command.taskType(), command.discId(), command.driveId());
 
         if (result.isSuccess()) {
-            drive.confirmCompleted(command.taskId(), command.taskType());
+            drive.confirmCompleted(command.discId(), command.taskId(), command.taskType());
 
             driveRepository.update(drive);
 

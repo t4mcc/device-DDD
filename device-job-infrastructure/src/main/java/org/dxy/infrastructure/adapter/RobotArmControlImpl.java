@@ -7,11 +7,6 @@ import org.dxy.type.constant.RobotArmStatus;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
-/**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/3/25 22:45
- */
 @Component
 public class RobotArmControlImpl implements RobotArmControl {
 

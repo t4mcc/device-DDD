@@ -4,6 +4,7 @@ import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.saga.event.ResourcesAllocatedEvent;
+import org.dxy.domain.event.disc.DiscLoadedToDriveEvent;
 import org.dxy.domain.event.task.TaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
@@ -78,6 +79,29 @@ public class TaskReadSyncListener {
             if (child.getParentId() != null) {
                 child.setDiscId(discId);
                 child.setDriveId(driveId);
+                taskReadService.update(child);
+            }
+        }
+    }
+
+    @Subscribe
+    public void on(DiscLoadedToDriveEvent event) {
+        log.info("[ReadModel] 光盘装载: discId={}, driveId={}, robotId={}",
+                event.discId().value(), event.driveId().value(), event.robotId());
+        Long taskId = event.taskId().value();
+        Long robotId = event.robotId() != null ? event.robotId().value() : null;
+
+        TaskReadPO group = taskReadService.findById(taskId);
+        if (group != null) {
+            group.setRobotId(robotId);
+            taskReadService.update(group);
+        }
+
+        List<TaskReadPO> children = taskReadService.findByGroupId(taskId);
+        for (TaskReadPO child : children) {
+            if (child.getParentId() != null && "MOVE_IN".equals(child.getStepCode())) {
+                child.setRobotId(robotId);
+                child.setStatus("COMPLETED");
                 taskReadService.update(child);
             }
         }

@@ -123,6 +123,43 @@
           </div>
         </div>
       </section>
+
+      <section class="section">
+        <div class="section-hd" @click="expandedId = expandedId === 'robots' ? null : 'robots'">
+          <span class="section-arr" :class="{ open: expandedId === 'robots' }">&#9654;</span>
+          <h3 class="section-tt">机械手</h3>
+          <span class="section-badge">{{ robots.length }}</span>
+        </div>
+        <div v-show="expandedId === 'robots'" class="section-body">
+          <div v-if="!robots.length" class="empty-hint">暂无机械手</div>
+          <div class="robot-grid">
+            <div v-for="r in robots" :key="r.id" class="robot-card">
+              <svg class="robot-svg" viewBox="0 0 80 100" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="25" y="70" width="30" height="20" rx="4" />
+                <rect x="20" y="62" width="40" height="10" rx="3" />
+                <line x1="40" y1="62" x2="40" y2="30" />
+                <line x1="40" y1="30" x2="55" y2="20" />
+                <line x1="40" y1="30" x2="55" y2="40" />
+                <line x1="24" y1="82" x2="18" y2="86" />
+                <line x1="24" y1="86" x2="18" y2="90" />
+                <line x1="56" y1="82" x2="62" y2="86" />
+                <line x1="56" y1="86" x2="62" y2="90" />
+                <g transform="translate(52, 0)">
+                  <path d="M3,20 L0,12 L3,4 L6,12 Z" fill="currentColor" stroke="none" opacity="0.6" />
+                  <circle cx="3" cy="4" r="1.5" fill="currentColor" stroke="none" />
+                  <circle cx="3" cy="14" r="1.5" fill="currentColor" stroke="none" />
+                  <line x1="3" y1="20" x2="3" y2="28" stroke-width="1.2" />
+                  <path d="M-2,28 L8,28 L6,34 L0,34 Z" fill="currentColor" stroke="none" opacity="0.5" />
+                </g>
+              </svg>
+              <span class="robot-status" :class="(r.status || 'idle').toLowerCase()" />
+              <span class="robot-name">{{ r.robotName || r.robotCode }}</span>
+              <span class="robot-sn">{{ r.robotCode }}</span>
+              <el-tag :type="statusTag(r.status)" size="small" effect="dark">{{ r.status || "空闲" }}</el-tag>
+            </div>
+          </div>
+        </div>
+      </section>
     </template>
 
     <el-dialog v-model="dialogVisible" title="添加设备" width="500px" :close-on-click-modal="false" @closed="resetForm">
@@ -180,7 +217,8 @@ import {
   getDeviceListApi,
   getDriveListApi,
   getMagazineListApi,
-  getDiscListApi
+  getDiscListApi,
+  getRobotListApi
 } from "@/api/modules/system";
 import type { System } from "@/api/interface";
 import type { FormRules } from "element-plus";
@@ -202,6 +240,7 @@ const devices = ref<any[]>([]);
 const drives = ref<any[]>([]);
 const magazines = ref<any[]>([]);
 const discs = ref<any[]>([]);
+const robots = ref<any[]>([]);
 
 const driveAllChecked = computed(() => drives.value.length > 0 && driveSelected.value.length === drives.value.length);
 const driveIndeterminate = computed(() => driveSelected.value.length > 0 && !driveAllChecked.value);
@@ -211,7 +250,8 @@ const stats = computed(() => [
   { val: devices.value.length, label: "设备" },
   { val: drives.value.length, label: "光驱" },
   { val: magazines.value.length, label: "盘匣" },
-  { val: discs.value.length, label: "光盘" }
+  { val: discs.value.length, label: "光盘" },
+  { val: robots.value.length, label: "机械手" }
 ]);
 
 const form = reactive<System.Device.AddRequest>({ deviceName: "", host: "", port: 8080 });
@@ -252,10 +292,16 @@ async function selectDevice(id: string) {
   driveSelected.value = [];
   loading.value = true;
   try {
-    const [dr, mr, di] = await Promise.all([getDriveListApi(id), getMagazineListApi(id), getDiscListApi(id)]);
+    const [dr, mr, di, ro] = await Promise.all([
+      getDriveListApi(id),
+      getMagazineListApi(id),
+      getDiscListApi(id),
+      getRobotListApi(id)
+    ]);
     drives.value = Array.isArray(dr) ? dr : dr.data || [];
     magazines.value = Array.isArray(mr) ? mr : mr.data || [];
     discs.value = Array.isArray(di) ? di : di.data || [];
+    robots.value = Array.isArray(ro) ? ro : ro.data || [];
   } finally {
     loading.value = false;
   }
@@ -363,7 +409,7 @@ onMounted(() => {
 }
 .stats-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 14px;
 }
 .stat-card {
@@ -626,6 +672,63 @@ onMounted(() => {
 }
 .result-card {
   margin-top: 8px;
+}
+.robot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.robot-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  background: var(--el-fill-color-lighter, #fafafa);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.robot-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+.robot-svg {
+  width: 60px;
+  height: 75px;
+  color: var(--el-color-primary, #409eff);
+  opacity: 0.75;
+}
+.robot-card .robot-status {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px currentColor;
+}
+.robot-card .robot-status.idle {
+  background: var(--el-color-warning, #e6a23c);
+  color: var(--el-color-warning, #e6a23c);
+}
+.robot-card .robot-status.busy,
+.robot-card .robot-status.online {
+  background: var(--el-color-success, #67c23a);
+  color: var(--el-color-success, #67c23a);
+}
+.robot-card .robot-status.fault,
+.robot-card .robot-status.failed {
+  background: var(--el-color-danger, #f56c6c);
+  color: var(--el-color-danger, #f56c6c);
+}
+.robot-card .robot-name {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.robot-card .robot-sn {
+  font-size: 11px;
+  color: var(--el-text-color-placeholder, #c0c4cc);
 }
 @media (max-width: 768px) {
   .stats-row {

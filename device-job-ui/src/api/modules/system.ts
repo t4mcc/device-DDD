@@ -269,6 +269,11 @@ export const getDiscListApi = (deviceId: number | string): Promise<any> => {
   return http.get(`/api/device/devices/${deviceId}/discs`, undefined, { baseURL: "" } as any) as any;
 };
 
+/** 获取设备下的机械手 */
+export const getRobotListApi = (deviceId: number | string): Promise<any> => {
+  return http.get(`/api/device/devices/${deviceId}/robots`, undefined, { baseURL: "" } as any) as any;
+};
+
 // ==================== 任务管理 ====================
 
 /** 任务列表 */

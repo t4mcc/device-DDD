@@ -7,40 +7,44 @@ import org.dxy.domain.event.drive.DriveUnloadedEvent;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.type.constant.DriveStatus;
 import org.dxy.type.constant.TaskType;
 
 @Getter
 public class Drive extends Aggregate {
 
     private DriveId driveId;
+    private DriveStatus status;
     private DiscId loadedDiscId;
-    private TaskId currentTaskId;
 
-    public Drive(DriveId driveId, DiscId loadedDiscId) {
+    public Drive(DriveId driveId, DriveStatus status, DiscId loadedDiscId) {
         this.driveId = driveId;
+        this.status = status;
         this.loadedDiscId = loadedDiscId;
     }
 
     public void checkIdle() {
-        if (loadedDiscId != null) {
-            throw new IllegalStateException("Drive is occupied, current disc: " + loadedDiscId);
+        if (status != DriveStatus.IDLE) {
+            throw new IllegalStateException("Drive is not idle, status: " + status);
         }
     }
 
     public void loadDisc(DiscId discId) {
         checkIdle();
+        this.status = DriveStatus.BUSY;
         this.loadedDiscId = discId;
     }
 
     public void removeDisc() {
-        if (loadedDiscId == null) {
-            throw new IllegalStateException("Drive is empty, no disc to remove");
+        if (status == DriveStatus.IDLE) {
+            throw new IllegalStateException("Drive is idle, no disc to remove");
         }
+        this.status = DriveStatus.IDLE;
         this.loadedDiscId = null;
     }
 
     public boolean isIdle() {
-        return loadedDiscId == null;
+        return status == DriveStatus.IDLE;
     }
 
     public DiscId currentDisc() {
@@ -48,15 +52,14 @@ public class Drive extends Aggregate {
     }
 
     public void allocateToTask(TaskId taskId) {
-        if (loadedDiscId != null) {
-            throw new IllegalStateException("Drive is occupied, cannot allocate to task");
+        if (status != DriveStatus.IDLE) {
+            throw new IllegalStateException("Drive is not idle, cannot allocate to task");
         }
-        this.currentTaskId = taskId;
     }
 
     public void confirmLoaded(DiscId discId, TaskId taskId, TaskType taskType) {
+        this.status = DriveStatus.BUSY;
         this.loadedDiscId = discId;
-        this.currentTaskId = taskId;
         addEvent(DriveLoadedEvent.builder()
                 .driveId(driveId)
                 .discId(discId)
@@ -65,10 +68,10 @@ public class Drive extends Aggregate {
                 .build());
     }
 
-    public void confirmCompleted(TaskId taskId, TaskType taskType) {
+    public void confirmCompleted(DiscId discId, TaskId taskId, TaskType taskType) {
         addEvent(DriveCompletedEvent.builder()
                 .driveId(driveId)
-                .discId(loadedDiscId)
+                .discId(discId)
                 .taskId(taskId)
                 .taskType(taskType)
                 .build());
@@ -79,7 +82,7 @@ public class Drive extends Aggregate {
                 .driveId(driveId)
                 .taskId(taskId)
                 .build());
+        this.status = DriveStatus.IDLE;
         this.loadedDiscId = null;
-        this.currentTaskId = null;
     }
 }

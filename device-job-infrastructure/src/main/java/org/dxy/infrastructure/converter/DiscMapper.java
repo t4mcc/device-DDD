@@ -15,7 +15,6 @@ public interface DiscMapper {
 
     @Mapping(target = "discId", source = "id", qualifiedByName = "toDiscId")
     @Mapping(target = "status", source = "status", qualifiedByName = "toDiscStatus")
-    @Mapping(target = "taskId", ignore = true)
     @Mapping(target = "deviceId", source = "deviceId", qualifiedByName = "toDeviceId")
     @Mapping(target = "magazineId", source = "magazineId", qualifiedByName = "toMagazineId")
     Disc toDomain(DiscPO po);

@@ -6,10 +6,12 @@ import org.dxy.infrastructure.dao.mapper.DeviceMapper;
 import org.dxy.infrastructure.dao.mapper.DriveMapper;
 import org.dxy.infrastructure.dao.mapper.MagazineMapper;
 import org.dxy.infrastructure.dao.mapper.DiscMapper;
+import org.dxy.infrastructure.dao.mapper.RobotMapper;
 import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
 import org.dxy.type.po.DiscPO;
+import org.dxy.type.po.RobotPO;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -22,6 +24,7 @@ public class DeviceQueryService {
     private final DriveMapper driveMapper;
     private final MagazineMapper magazineMapper;
     private final DiscMapper discMapper;
+    private final RobotMapper robotMapper;
 
     public List<DevicePO> listDevices() {
         return deviceMapper.selectList(null);
@@ -40,5 +43,10 @@ public class DeviceQueryService {
     public List<DiscPO> listDiscsByDeviceId(Long deviceId) {
         return discMapper.selectList(
                 new LambdaQueryWrapper<DiscPO>().eq(DiscPO::getDeviceId, deviceId));
+    }
+
+    public List<RobotPO> listRobotsByDeviceId(Long deviceId) {
+        return robotMapper.selectList(
+                new LambdaQueryWrapper<RobotPO>().eq(RobotPO::getDeviceId, deviceId));
     }
 }

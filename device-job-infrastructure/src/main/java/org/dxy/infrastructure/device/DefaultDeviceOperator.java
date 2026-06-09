@@ -13,6 +13,7 @@ import org.dxy.type.dto.device.SlotConfig;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -50,21 +51,49 @@ public class DefaultDeviceOperator implements DeviceOperator {
             deviceCode = connection.getHost() + ":" + connection.getPort();
         }
 
+        List<DriveConfig> drives = new ArrayList<>(10);
+        for (int i = 1; i <= 10; i++) {
+            drives.add(DriveConfig.builder()
+                    .resourceCode("DRIVE-" + i)
+                    .index(i)
+                    .status("IDLE")
+                    .build());
+        }
+
+        List<MagazineConfig> magazines = new ArrayList<>(3);
+        List<SlotConfig> slots = new ArrayList<>(30);
+        for (int m = 1; m <= 3; m++) {
+            String magCode = "MAGAZINE-" + m;
+            magazines.add(MagazineConfig.builder()
+                    .resourceCode(magCode)
+                    .index(m)
+                    .status("IDLE")
+                    .build());
+
+            for (int s = 1; s <= 10; s++) {
+                int slotIndex = (m - 1) * 10 + s;
+                String slotCode = "SLOT-" + slotIndex;
+                SlotConfig.SlotConfigBuilder slotBuilder = SlotConfig.builder()
+                        .resourceCode(slotCode)
+                        .magazineCode(magCode)
+                        .index(slotIndex);
+
+                if (slotIndex % 3 == 1) {
+                    slotBuilder.status("OCCUPIED").loadedDiscCode("DISC-" + slotIndex);
+                } else {
+                    slotBuilder.status("IDLE");
+                }
+
+                slots.add(slotBuilder.build());
+            }
+        }
+
         return DeviceConfigSnapshot.builder()
                 .deviceCode(deviceCode)
                 .deviceName(connection.getDeviceName())
-                .drives(List.of(
-                        DriveConfig.builder().resourceCode("DRIVE-1").index(1).status("IDLE").build(),
-                        DriveConfig.builder().resourceCode("DRIVE-2").index(2).status("IDLE").build()
-                ))
-                .magazines(List.of(
-                        MagazineConfig.builder().resourceCode("MAGAZINE-1").index(1).status("IDLE").build()
-                ))
-                .slots(List.of(
-                        SlotConfig.builder().resourceCode("SLOT-1").magazineCode("MAGAZINE-1").index(1).status("OCCUPIED").loadedDiscCode("DISC-1").build(),
-                        SlotConfig.builder().resourceCode("SLOT-2").magazineCode("MAGAZINE-1").index(2).status("IDLE").build(),
-                        SlotConfig.builder().resourceCode("SLOT-3").magazineCode("MAGAZINE-1").index(3).status("IDLE").build()
-                ))
+                .drives(drives)
+                .magazines(magazines)
+                .slots(slots)
                 .robots(List.of(
                         RobotConfig.builder().resourceCode("ROBOT-1").index(1).status("IDLE").build()
                 ))

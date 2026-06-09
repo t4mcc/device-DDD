@@ -7,16 +7,18 @@ import org.dxy.type.po.DrivePO;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.type.constant.DriveStatus;
 
 @Mapper(componentModel = "spring")
 public interface DriveMapper {
 
     @Mapping(target = "driveId", source = "id", qualifiedByName = "toDriveId")
+    @Mapping(target = "status", source = "status", qualifiedByName = "toDriveStatus")
     @Mapping(target = "loadedDiscId", ignore = true)
     Drive toDomain(DrivePO po);
 
     @Mapping(target = "id", source = "driveId", qualifiedByName = "fromDriveId")
-    @Mapping(target = "status", expression = "java(drive.isIdle() ? \"IDLE\" : \"BUSY\")")
+    @Mapping(target = "status", source = "status", qualifiedByName = "fromDriveStatus")
     @Mapping(target = "deviceId", ignore = true)
     @Mapping(target = "driveCode", ignore = true)
     @Mapping(target = "driveName", ignore = true)
@@ -35,5 +37,15 @@ public interface DriveMapper {
     @Named("fromDriveId")
     default Long fromDriveId(DriveId driveId) {
         return driveId == null ? null : driveId.value();
+    }
+
+    @Named("toDriveStatus")
+    default DriveStatus toDriveStatus(String status) {
+        return DriveStatus.valueOf(status);
+    }
+
+    @Named("fromDriveStatus")
+    default String fromDriveStatus(DriveStatus status) {
+        return status.name();
     }
 }
