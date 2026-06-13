@@ -1,5 +1,10 @@
 # Device-Job — Agent Guide
 
+## Language
+
+- 所有回复请使用中文
+- 代码注释、变量命名等保持英文
+
 ## Project
 
 Java 17 / Spring Boot 3.5 / Maven multi-module DDD + hexagonal architecture.

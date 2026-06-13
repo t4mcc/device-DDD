@@ -20,6 +20,7 @@ public class Disc extends Aggregate {
     private DeviceId deviceId;
     private MagazineId magazineId;
 
+
     public Disc(DiscId discId, DiscStatus status, DeviceId deviceId, MagazineId magazineId) {
         this.discId = discId;
         this.status = status;

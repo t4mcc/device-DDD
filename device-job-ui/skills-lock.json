@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "skills": {
+    "ck:frontend-design": {
+      "source": "binjuhor/shadcn-lar",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/frontend-design/SKILL.md",
+      "computedHash": "4c283628315e9a58a1bc5f62980780ed6d5881253ba963e811d7ee9c10dd06f9"
+    },
+    "frontend-design": {
+      "source": "anthropics/skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "93f53fd1c0352d3d7ec17b8f73d7351bf76f4821e55d123c9d2abc2c53ba48e4"
+    }
+  }
+}
