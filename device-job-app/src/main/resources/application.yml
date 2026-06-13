@@ -2,6 +2,8 @@ server:
   port: 8081
 
 spring:
+  application:
+    name: device-job
   profiles:
     active: dev
   datasource:
@@ -14,7 +16,7 @@ spring:
   mybatis-plus:
     configuration:
       map-underscore-to-camel-case: true
-      log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+      log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
     global-config:
       db-config:
         logic-delete-field: deleted
@@ -23,7 +25,16 @@ spring:
         id-type: assign_id
     mapper-locations: classpath*:/mapper/**/*.xml
 
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: http://localhost:4318/v1/traces
+
 logging:
   level:
-    org.dxy.infrastructure: DEBUG
-    com.baomidou.mybatisplus: DEBUG
+    org.dxy.infrastructure: INFO
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
