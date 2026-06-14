@@ -5,16 +5,19 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.saga.event.ResourcesAllocatedEvent;
 import org.dxy.domain.event.disc.DiscLoadedToDriveEvent;
-import org.dxy.domain.event.task.TaskCreatedEvent;
+import org.dxy.domain.event.disc.DiscReturnedToSlotEvent;
+import org.dxy.domain.event.drive.DriveCompletedEvent;
+import org.dxy.domain.event.drive.DriveLoadedEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
+import org.dxy.domain.event.task.TaskCreatedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.event.task.TaskStartedEvent;
+import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.infrastructure.service.TaskReadService;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.po.TaskReadPO;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -23,6 +26,7 @@ import java.util.List;
 public class TaskReadSyncListener {
 
     private final TaskReadService taskReadService;
+    private final IdGenerator idGenerator;
 
     @Subscribe
     public void on(TaskCreatedEvent event) {
@@ -40,23 +44,6 @@ public class TaskReadSyncListener {
                 .sortOrder(0)
                 .build();
         taskReadService.save(group);
-
-        List<SubTemplate> templates = subTemplates(event.taskType());
-        for (int i = 0; i < templates.size(); i++) {
-            SubTemplate t = templates.get(i);
-            TaskReadPO sub = TaskReadPO.builder()
-                    .id(taskId * 100 + (i + 1))
-                    .taskGroupId(taskId)
-                    .parentId(taskId)
-                    .taskName(t.name)
-                    .taskType(event.taskType().name())
-                    .stepCode(t.stepCode)
-                    .status("PENDING")
-                    .level(2)
-                    .sortOrder(i + 1)
-                    .build();
-            taskReadService.save(sub);
-        }
     }
 
     @Subscribe
@@ -74,21 +61,31 @@ public class TaskReadSyncListener {
             taskReadService.update(group);
         }
 
-        List<TaskReadPO> children = taskReadService.findByGroupId(taskId);
-        for (TaskReadPO child : children) {
-            if (child.getParentId() != null) {
-                child.setDiscId(discId);
-                child.setDriveId(driveId);
-                taskReadService.update(child);
-            }
+        if (event.taskType() == TaskType.CLEANUP) {
+            return;
         }
+
+        TaskReadPO moveSub = TaskReadPO.builder()
+                .id(idGenerator.generateId())
+                .taskGroupId(taskId)
+                .parentId(taskId)
+                .taskName("移盘")
+                .taskType(event.taskType().name())
+                .stepCode("MOVE_IN")
+                .status("RUNNING")
+                .discId(discId)
+                .driveId(driveId)
+                .level(2)
+                .sortOrder(1)
+                .build();
+        taskReadService.save(moveSub);
     }
 
     @Subscribe
     public void on(DiscLoadedToDriveEvent event) {
         log.info("[ReadModel] 光盘装载: discId={}, driveId={}, robotId={}",
                 event.discId().value(), event.driveId().value(), event.robotId());
-        Long taskId = event.taskId().value();
+        long taskId = event.taskId().value();
         Long robotId = event.robotId() != null ? event.robotId().value() : null;
 
         TaskReadPO group = taskReadService.findById(taskId);
@@ -108,7 +105,70 @@ public class TaskReadSyncListener {
     }
 
     @Subscribe
-    public void on(TaskStartedEvent event) {
+    public void on(DriveLoadedEvent event) {
+        long taskId = event.taskId().value();
+        log.info("[ReadModel] 光驱装载（刻录开始）: taskId={}", taskId);
+        Long discId = event.discId() != null ? event.discId().value() : null;
+        Long driveId = event.driveId() != null ? event.driveId().value() : null;
+
+        TaskReadPO sub = TaskReadPO.builder()
+                .id(idGenerator.generateId())
+                .taskGroupId(taskId)
+                .parentId(taskId)
+                .taskName("刻录")
+                .taskType(event.taskType().name())
+                .stepCode("BURN")
+                .status("RUNNING")
+                .discId(discId)
+                .driveId(driveId)
+                .level(2)
+                .sortOrder(2)
+                .build();
+        taskReadService.save(sub);
+    }
+
+    @Subscribe
+    public void on(DriveCompletedEvent event) {
+        long taskId = event.taskId().value();
+        log.info("[ReadModel] 刻录完成: taskId={}", taskId);
+
+        List<TaskReadPO> children = taskReadService.findByGroupId(taskId);
+        for (TaskReadPO child : children) {
+            if (child.getParentId() != null && "BURN".equals(child.getStepCode())) {
+                child.setStatus("COMPLETED");
+                taskReadService.update(child);
+            }
+        }
+    }
+
+    @Subscribe
+    public void on(DiscReturnedToSlotEvent event) {
+        long taskId = event.taskId().value();
+        log.info("[ReadModel] 还盘完成: taskId={}", taskId);
+
+        Long discId = event.discId() != null ? event.discId().value() : null;
+        TaskReadPO group = taskReadService.findById(taskId);
+        Long driveId = group != null ? group.getDriveId() : null;
+
+        TaskReadPO sub = TaskReadPO.builder()
+                .id(idGenerator.generateId())
+                .taskGroupId(taskId)
+                .parentId(taskId)
+                .taskName("还盘")
+                .taskType(event.taskType().name())
+                .stepCode("MOVE_OUT")
+                .status("COMPLETED")
+                .discId(discId)
+                .driveId(driveId)
+                .level(2)
+                .sortOrder(3)
+                .build();
+        taskReadService.save(sub);
+    }
+
+    @Subscribe
+    public void on(TaskStartedEvent
+                               event) {
         log.info("[ReadModel] 任务开始: taskId={}", event.taskId().value());
         updateGroup(event.taskId().value(), "RUNNING");
     }
@@ -134,24 +194,4 @@ public class TaskReadSyncListener {
         group.setStatus(status);
         taskReadService.update(group);
     }
-
-    private static List<SubTemplate> subTemplates(TaskType taskType) {
-        List<SubTemplate> list = new ArrayList<>();
-        switch (taskType) {
-            case BURN:
-            case MIGRATE:
-                list.add(new SubTemplate("移盘", "MOVE_IN"));
-                list.add(new SubTemplate("刻录", "BURN"));
-                list.add(new SubTemplate("回迁", "MOVE_OUT"));
-                break;
-            case CLEANUP:
-                list.add(new SubTemplate("清理", "CLEAN"));
-                break;
-            default:
-                break;
-        }
-        return list;
-    }
-
-    private record SubTemplate(String name, String stepCode) {}
 }
