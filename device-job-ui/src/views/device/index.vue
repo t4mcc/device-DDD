@@ -419,36 +419,8 @@
       </div>
     </template>
 
+    <DeviceForm ref="addRef" @saved="fetchDevices" />
     <Teleport to="body">
-      <div class="dv-ol" v-if="dialogVisible" @click.self="dialogVisible = false">
-        <div class="dv-mdl">
-          <div class="dv-mdl-h">
-            <span>添加设备</span
-            ><button class="dv-mdl-x" @click="dialogVisible = false">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          <div class="dv-mdl-b">
-            <label class="dv-fl"><span>设备名称</span><input v-model="form.deviceName" placeholder="请输入设备名称" /></label>
-            <label class="dv-fl"><span>主机地址</span><input v-model="form.host" placeholder="请输入主机地址" /></label>
-            <label class="dv-fl"><span>端口号</span><input type="number" v-model.number="form.port" placeholder="8080" /></label>
-          </div>
-          <div class="dv-mdl-f">
-            <button class="dv-btn dv-btn-gh" @click="dialogVisible = false">取消</button>
-            <button class="dv-btn dv-btn-gold" :disabled="saving" @click="handleSubmit">{{ saving ? "提交中…" : "提交" }}</button>
-          </div>
-        </div>
-      </div>
       <div class="dv-ol" v-if="syncVisible" @click.self="syncVisible = false">
         <div class="dv-mdl">
           <div class="dv-mdl-h">
@@ -484,41 +456,6 @@
         </div>
       </div>
     </Teleport>
-
-    <Transition name="dv-ttf">
-      <div v-if="addResult" class="dv-tt">
-        <div class="dv-tt-i">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.5"
-            stroke-linecap="round"
-          >
-            <path d="M20 6L9 17l-5-5" />
-          </svg>
-        </div>
-        <div class="dv-tt-b">
-          <span class="dv-tt-t">添加成功</span
-          ><span class="dv-tt-d">设备ID: {{ addResult.deviceId }} · 任务ID: {{ addResult.taskId }}</span>
-        </div>
-        <button class="dv-tt-x" @click="addResult = null">
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-          >
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-    </Transition>
   </div>
 </template>
 
@@ -526,7 +463,6 @@
 import { ref, reactive, computed, onMounted } from "vue";
 import { ElMessage } from "element-plus";
 import {
-  addDeviceApi,
   syncDeviceConfigApi,
   createTaskApi,
   getDeviceListApi,
@@ -536,13 +472,12 @@ import {
   getRobotListApi
 } from "@/api/modules/system";
 import type { System } from "@/api/interface";
+import DeviceForm from "./form.vue";
 
 const loading = ref(false);
-const dialogVisible = ref(false);
+const addRef = ref<InstanceType<typeof DeviceForm>>();
 const syncVisible = ref(false);
-const saving = ref(false);
 const syncSaving = ref(false);
-const addResult = ref<System.Device.AddResult | null>(null);
 const activeId = ref<string | null>(null);
 const selDr = ref<string[]>([]);
 const openMags = ref(new Set<string>());
@@ -565,7 +500,6 @@ const metrics = computed(() => [
   { val: discs.value.length, label: "光盘", pct: (discs.value.length / maxM.value) * 100 },
   { val: robots.value.length, label: "机械手", pct: (robots.value.length / maxM.value) * 100 }
 ]);
-const form = reactive<System.Device.AddRequest>({ deviceName: "", host: "", port: 8080 });
 const syncForm = reactive<System.Device.SyncRequest>({ deviceCode: "", deviceName: "", host: "", port: 8080 });
 
 async function fetchDevices() {
@@ -623,10 +557,7 @@ async function handleCreateTask(t: string) {
   } catch {}
 }
 function handleAdd() {
-  form.deviceName = "";
-  form.host = "";
-  form.port = 8080;
-  dialogVisible.value = true;
+  addRef.value?.openDialog();
 }
 function handleSync() {
   syncForm.deviceCode = "";
@@ -634,19 +565,6 @@ function handleSync() {
   syncForm.host = "";
   syncForm.port = 8080;
   syncVisible.value = true;
-}
-async function handleSubmit() {
-  saving.value = true;
-  try {
-    const res: any = await addDeviceApi(form);
-    addResult.value = res.data as System.Device.AddResult;
-    dialogVisible.value = false;
-    ElMessage.success("设备添加成功");
-    fetchDevices();
-  } catch {
-  } finally {
-    saving.value = false;
-  }
 }
 async function handleSyncSubmit() {
   syncSaving.value = true;
@@ -1482,69 +1400,6 @@ onMounted(() => {
 }
 .dv-fl input::placeholder {
   color: var(--c-t3);
-}
-
-.dv-tt {
-  position: fixed;
-  bottom: 28px;
-  right: 28px;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 12px 16px;
-  background: var(--c-s);
-  border: 1px solid var(--c-grn);
-  border-radius: var(--rad);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-  z-index: 2000;
-  max-width: 380px;
-}
-.dv-tt-i {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--c-gs2);
-  color: var(--c-grn);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.dv-tt-b {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.dv-tt-t {
-  font-size: 13px;
-  font-weight: 700;
-}
-.dv-tt-d {
-  font-size: 11px;
-  color: var(--c-t2);
-}
-.dv-tt-x {
-  margin-left: auto;
-  border: none;
-  background: none;
-  color: var(--c-t3);
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  display: flex;
-}
-.dv-tt-x:hover {
-  background: var(--c-m);
-  color: var(--c-t);
-}
-.dv-ttf-enter-active,
-.dv-ttf-leave-active {
-  transition: all 0.25s ease;
-}
-.dv-ttf-enter-from,
-.dv-ttf-leave-to {
-  opacity: 0;
-  transform: translateY(12px);
 }
 
 @keyframes dvFi {

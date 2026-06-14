@@ -32,7 +32,7 @@
           >状态
           <select v-model="filterStatus">
             <option value="">全部</option>
-            <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
+            <option v-for="s in statusOptions" :key="s" :value="s">{{ statusLabel(s) }}</option>
           </select>
         </label>
         <label class="dv-tsk-flt-l">
@@ -50,7 +50,7 @@
           >类型
           <select v-model="filterType">
             <option value="">全部</option>
-            <option v-for="t in typeOptions" :key="t" :value="t">{{ t }}</option>
+            <option v-for="t in typeOptions" :key="t" :value="t">{{ typeLabel(t) }}</option>
           </select>
         </label>
         <button class="dv-btn" @click="onFilterChange">
@@ -103,10 +103,10 @@
               </td>
               <td class="dv-tsk-td nm">{{ row.taskName }}</td>
               <td class="dv-tsk-td tp">
-                <span class="dv-tsk-bdg" :class="typeCls(row.taskType)">{{ row.taskType }}</span>
+                <span class="dv-tsk-bdg" :class="typeCls(row.taskType)">{{ typeLabel(row.taskType) }}</span>
               </td>
               <td class="dv-tsk-td st">
-                <span class="dv-tsk-bdg" :class="statusCls(row.status)">{{ row.status }}</span>
+                <span class="dv-tsk-bdg" :class="statusCls(row.status)">{{ statusLabel(row.status) }}</span>
               </td>
               <td class="dv-tsk-td mono">{{ row.deviceId ?? "-" }}</td>
               <td class="dv-tsk-td mono">{{ row.createTime }}</td>
@@ -147,7 +147,9 @@
                         <span class="dv-tsk-step">{{ sub.stepCode }}</span>
                       </td>
                       <td class="dv-tsk-td st">
-                        <span class="dv-tsk-bdg sm" :class="subCls(sub.status)">{{ sub.status || "PENDING" }}</span>
+                        <span class="dv-tsk-bdg sm" :class="subCls(sub.status)">{{
+                          sub.status ? statusLabel(sub.status) : "等待中"
+                        }}</span>
                       </td>
                       <td class="dv-tsk-td mono">{{ sub.discId ?? "-" }}</td>
                       <td class="dv-tsk-td mono">{{ sub.driveId ?? "-" }}</td>
@@ -200,15 +202,33 @@ const stats = computed(() => {
   });
   return [
     { val: tableData.value.length, label: "总计", cls: "all" },
-    { val: m["INIT"] || 0, label: "INIT", cls: "init" },
-    { val: m["READY"] || 0, label: "READY", cls: "ready" },
-    { val: m["RUNNING"] || 0, label: "RUNNING", cls: "running" },
-    { val: m["COMPLETED"] || 0, label: "COMPLETED", cls: "completed" },
-    { val: m["FAILED"] || 0, label: "FAILED", cls: "failed" }
+    { val: m["INIT"] || 0, label: "初始化", cls: "init" },
+    { val: m["READY"] || 0, label: "就绪", cls: "ready" },
+    { val: m["RUNNING"] || 0, label: "运行中", cls: "running" },
+    { val: m["COMPLETED"] || 0, label: "已完成", cls: "completed" },
+    { val: m["FAILED"] || 0, label: "失败", cls: "failed" }
   ];
 });
 
 const detailRef = ref<any>(null);
+
+function typeLabel(t: string) {
+  const m: Record<string, string> = { BURN: "刻录", MIGRATE: "回迁", CLEANUP: "清理", DEVICE_CONFIG: "设备配置" };
+  return m[t] || t;
+}
+
+function statusLabel(s: string) {
+  const m: Record<string, string> = {
+    INIT: "初始化",
+    READY: "就绪",
+    RUNNING: "运行中",
+    COMPLETED: "已完成",
+    FAILED: "失败",
+    PENDING: "等待中",
+    SUCCESS: "成功"
+  };
+  return m[s] || s;
+}
 
 function typeCls(t: string) {
   const m: Record<string, string> = { BURN: "gold", MIGRATE: "grn", CLEANUP: "gry", DEVICE_CONFIG: "gry" };
