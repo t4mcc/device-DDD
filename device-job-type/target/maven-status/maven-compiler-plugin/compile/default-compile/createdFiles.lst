@@ -1,5 +1,6 @@
 org\dxy\type\po\DomainEventPO$DomainEventPOBuilder.class
 org\dxy\type\dto\device\DeviceConnection.class
+org\dxy\type\po\BurnProcessPO$BurnProcessPOBuilder.class
 org\dxy\type\dto\AllocationResult.class
 org\dxy\type\constant\BurnStrategy.class
 org\dxy\type\dto\device\DeviceResourceSyncRequest.class
@@ -7,6 +8,7 @@ org\dxy\type\constant\ResourceStatus.class
 org\dxy\type\constant\DiscStatus.class
 org\dxy\type\po\DrivePO.class
 org\dxy\type\po\DomainEventPO.class
+org\dxy\type\po\BurnProcessPO.class
 org\dxy\type\constant\RobotArmStatus.class
 org\dxy\type\vo\SystemStatusVo$SystemStatusVoBuilder.class
 org\dxy\type\constant\FailType.class
@@ -28,7 +30,6 @@ org\dxy\type\po\DiscPO$DiscPOBuilder.class
 org\dxy\type\dto\task\FailTaskDto.class
 org\dxy\type\dto\device\RobotConfig$RobotConfigBuilder.class
 org\dxy\type\constant\TaskStatus.class
-org\dxy\type\constant\SagaType.class
 org\dxy\type\constant\JobType.class
 org\dxy\type\dto\device\CreateTaskResult$CreateTaskResultBuilder.class
 org\dxy\type\dto\task\AssignTaskDto.class
@@ -40,7 +41,6 @@ org\dxy\type\dto\device\DeviceResourceSyncResult.class
 org\dxy\type\po\DrivePO$DrivePOBuilder.class
 org\dxy\type\dto\device\DeviceConfigSnapshot$DeviceConfigSnapshotBuilder.class
 org\dxy\type\vo\SystemStatusVo.class
-org\dxy\type\constant\SagaStatus.class
 org\dxy\type\dto\device\SlotConfig$SlotConfigBuilder.class
 org\dxy\type\dto\device\SlotConfig.class
 org\dxy\type\dto\device\AddDeviceRequest.class
@@ -57,6 +57,7 @@ org\dxy\type\dto\DeviceResult.class
 org\dxy\type\po\MagazinePO.class
 org\dxy\type\constant\ResourceType.class
 org\dxy\type\dto\device\DriveConfig.class
+org\dxy\type\constant\ProcessStatus.class
 org\dxy\type\constant\DriveStatus.class
 org\dxy\type\constant\AllocationFailReason.class
 org\dxy\type\po\DevicePO$DevicePOBuilder.class

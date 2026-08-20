@@ -25,7 +25,6 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\MarkResourceFailedDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RobotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CancelTaskDto.java
-D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\SagaType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RetryTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\FailTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\SystemStatusVo.java
@@ -44,15 +43,16 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\R
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DriveStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotArmStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\RegisterResourceDto.java
-D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\SagaStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceConfigSnapshot.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\DeviceResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazinePO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateTaskResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DriveConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\AllocationResult.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ProcessStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\FinishTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnTaskStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ResourceEventType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\TaskReadVo.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\BurnProcessPO.java

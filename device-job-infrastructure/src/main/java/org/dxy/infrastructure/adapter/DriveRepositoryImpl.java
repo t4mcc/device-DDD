@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Repository
@@ -22,8 +22,8 @@ import java.util.function.Consumer;
 public class DriveRepositoryImpl implements DriveRepository {
 
     private final DriveService driveService;
-    private final RedissonClient redissonClient;
     private final DriveMapper driveMapper;
+    private final RedissonClient redissonClient;
 
     @Override
     public Drive getById(DriveId driveId) {
@@ -33,34 +33,33 @@ public class DriveRepositoryImpl implements DriveRepository {
     }
 
     @Override
-    public Drive findIdleDrive() {
+    public List<Drive> findAvailable() {
         List<DrivePO> idleDrives = driveService.findIdleDrives();
-        if (idleDrives.isEmpty()) return null;
-        return driveMapper.toDomain(idleDrives.get(0));
+        return idleDrives.stream()
+                .map(driveMapper::toDomain)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public Drive findAndLockIdleDrive(Consumer<Drive> allocateAction) {
-        List<DrivePO> idleDrives = driveService.findIdleDrives();
-        for (DrivePO po : idleDrives) {
-            Long driveId = po.getId();
-            RLock lock = redissonClient.getLock("drive-lock:" + driveId);
-            boolean locked = false;
-            try {
-                locked = lock.tryLock(100, 5000, TimeUnit.MILLISECONDS);
-                if (!locked) continue;
-                Drive drive = driveMapper.toDomain(po);
-                if (!drive.isIdle()) continue;
-                allocateAction.accept(drive);
-                this.update(drive);
-                return drive;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } finally {
-                if (locked && lock.isHeldByCurrentThread()) lock.unlock();
+    public void lock(DriveId driveId) {
+        RLock lock = redissonClient.getLock("drive-lock:" + driveId.value());
+        try {
+            boolean locked = lock.tryLock(100, 5000, TimeUnit.MILLISECONDS);
+            if (!locked) {
+                throw new RuntimeException("Failed to acquire lock for drive: " + driveId.value());
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Interrupted while locking drive: " + driveId.value(), e);
         }
-        throw new IllegalStateException("没有可用光驱");
+    }
+
+    @Override
+    public void unlock(DriveId driveId) {
+        RLock lock = redissonClient.getLock("drive-lock:" + driveId.value());
+        if (lock.isHeldByCurrentThread()) {
+            lock.unlock();
+        }
     }
 
     @Override

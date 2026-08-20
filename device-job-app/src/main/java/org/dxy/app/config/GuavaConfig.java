@@ -6,9 +6,8 @@ import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.listener.EventListener;
-import org.dxy.application.saga.TaskSaga;
+import org.dxy.application.process.BurnProcessManager;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.infrastructure.listener.TaskReadSyncListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -30,8 +29,7 @@ public class GuavaConfig {
     @Bean
     public EventBus eventBus(
             List<EventListener<? extends DomainEvent>> allListeners,
-            TaskSaga taskSaga,
-            TaskReadSyncListener taskReadSyncListener) {
+            BurnProcessManager burnProcessManager) {
 
         EventBus eventBus = new EventBus();
 
@@ -40,11 +38,8 @@ public class GuavaConfig {
             eventBus.register(listener);
         });
 
-        printSubscribers(taskSaga);
-        eventBus.register(taskSaga);
-
-        printSubscribers(taskReadSyncListener);
-        eventBus.register(taskReadSyncListener);
+        printSubscribers(burnProcessManager);
+        eventBus.register(burnProcessManager);
 
         return eventBus;
     }

@@ -4,11 +4,12 @@ import com.google.common.eventbus.EventBus;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.port.DeviceExecution;
 import org.dxy.domain.command.burn.MoveDiscCommand;
-import org.dxy.domain.command.task.TaskFailedCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.BurnProcess;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Robot;
+import org.dxy.domain.port.repository.BurnProcessRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.RobotRepository;
@@ -28,6 +29,7 @@ import java.util.List;
 @Component("MoveDiscCommand")
 public class MoveDiscCommandHandler implements CommandHandler<MoveDiscCommand> {
 
+    private final BurnProcessRepository burnProcessRepository;
     private final DiscRepository discRepository;
     private final DriveRepository driveRepository;
     private final RobotRepository robotRepository;
@@ -39,8 +41,10 @@ public class MoveDiscCommandHandler implements CommandHandler<MoveDiscCommand> {
     @Autowired @Lazy
     private EventBus eventBus;
 
-    public MoveDiscCommandHandler(DiscRepository discRepository, DriveRepository driveRepository,
+    public MoveDiscCommandHandler(BurnProcessRepository burnProcessRepository,
+                                   DiscRepository discRepository, DriveRepository driveRepository,
                                    RobotRepository robotRepository, DeviceExecution deviceExecution) {
+        this.burnProcessRepository = burnProcessRepository;
         this.discRepository = discRepository;
         this.driveRepository = driveRepository;
         this.robotRepository = robotRepository;
@@ -50,34 +54,40 @@ public class MoveDiscCommandHandler implements CommandHandler<MoveDiscCommand> {
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void handle(MoveDiscCommand command) {
-        log.info("[Handler] 移盘 | taskId={}, discId={}, driveId={}",
-                command.taskId(), command.discId(), command.driveId());
+        log.info("[Handler] 移盘 | processId={}, discId={}, driveId={}",
+                command.processId().value(), command.discId().value(), command.driveId().value());
+
+        BurnProcess process = burnProcessRepository.getById(command.processId());
+        if (process == null) {
+            log.warn("[Handler] 未找到 BurnProcess | processId={}", command.processId().value());
+            return;
+        }
 
         Disc disc = discRepository.getById(command.discId());
         Drive drive = driveRepository.getById(command.driveId());
 
         Robot robot = robotRepository.findAvailable();
         if (robot == null) {
-            log.warn("[Handler] 无可用机械手 | taskId={}", command.taskId());
-            dispatcher.dispatch(TaskFailedCommand.builder()
-                    .taskId(command.taskId()).taskType(command.taskType())
-                    .errorCode("NO_ROBOT").errorReason("no available robot")
-                    .build());
+            log.warn("[Handler] 无可用机械手 | processId={}", command.processId().value());
+            process.fail("NO_ROBOT", "no available robot");
+            burnProcessRepository.update(process);
             return;
         }
 
         robot.startMove();
         robotRepository.update(robot);
 
-        DeviceResult result = deviceExecution.moveDisc(
-                command.taskId(), command.taskType(), command.discId(), command.driveId());
+        DeviceResult result = deviceExecution.moveDisc(command.processId(), command.discId(), command.driveId());
 
         if (result.isSuccess()) {
-            disc.confirmMoved(command.driveId(), command.taskId(), command.taskType(), robot.getRobotId());
-            drive.confirmLoaded(command.discId(), command.taskId(), command.taskType());
+            disc.confirmMoved(command.driveId(), null, null, robot.getRobotId());
+            drive.confirmLoaded(command.discId(), null, null);
+
+            process.confirmMoved();
 
             discRepository.update(disc);
             driveRepository.update(drive);
+            burnProcessRepository.update(process);
 
             robot.completeMove();
             robotRepository.update(robot);
@@ -94,12 +104,11 @@ public class MoveDiscCommandHandler implements CommandHandler<MoveDiscCommand> {
                         }
                     });
         } else {
-            log.warn("[Handler] 移盘失败 | taskId={}, error={}", command.taskId(), result.getMessage());
+            log.warn("[Handler] 移盘失败 | processId={}, error={}", command.processId().value(), result.getMessage());
             robot.failMove();
             robotRepository.update(robot);
-            dispatcher.dispatch(TaskFailedCommand.builder()
-                    .taskId(command.taskId()).taskType(command.taskType())
-                    .errorCode(result.getErrorCode()).errorReason(result.getMessage()).build());
+            process.fail(result.getErrorCode(), result.getMessage());
+            burnProcessRepository.update(process);
         }
     }
 }

@@ -1,6 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
 import lombok.Getter;
+import org.dxy.domain.event.disc.DiscAllocatedEvent;
 import org.dxy.domain.event.disc.DiscLoadedToDriveEvent;
 import org.dxy.domain.event.disc.DiscReturnedToSlotEvent;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -20,7 +21,6 @@ public class Disc extends Aggregate {
     private DeviceId deviceId;
     private MagazineId magazineId;
 
-
     public Disc(DiscId discId, DiscStatus status, DeviceId deviceId, MagazineId magazineId) {
         this.discId = discId;
         this.status = status;
@@ -35,11 +35,14 @@ public class Disc extends Aggregate {
         this.status = DiscStatus.AVAILABLE;
     }
 
-    public void allocateToTask(TaskId taskId) {
+    public void allocate() {
         if (this.status != DiscStatus.AVAILABLE) {
             throw new IllegalStateException("Disc not available: " + this.status);
         }
         this.status = DiscStatus.ALLOCATED;
+        addEvent(DiscAllocatedEvent.builder()
+                .discId(discId)
+                .build());
     }
 
     public void confirmMoved(DriveId driveId, TaskId taskId, TaskType taskType, RobotId robotId) {

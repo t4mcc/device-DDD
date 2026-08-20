@@ -28,7 +28,7 @@ Device-Job 专为光盘刻录产线场景设计，通过 **领域驱动设计** 
 │   HTTP 控制器 · Guava EventBus 监听器 · 设备事件回调     │
 ├─────────────────────────────────────────────────────────┤
 │                   device-job-application                  │
-│   Saga 编排 · 命令调度 · 流程策略 · 应用端口定义          │
+│   Process Manager 编排 · 命令调度 · 应用端口定义          │
 ├─────────────────────────────────────────────────────────┤
 │                     device-job-domain                     │
 │   聚合(Task/Disc/Drive/Robot) · 命令 · 领域事件 · 端口    │
@@ -44,9 +44,9 @@ Device-Job 专为光盘刻录产线场景设计，通过 **领域驱动设计** 
 
 | 模块 | 职责 |
 |------|------|
-| `device-job-type` | 共享常量（`TaskType`/`TaskStep`/`TaskStatus`）、DTO、PO、设备事件 |
+| `device-job-type` | 共享常量（`TaskType`/`ProcessStep`/`ProcessStatus`）、DTO、PO、设备事件 |
 | `device-job-domain` | 领域核心：聚合根（`Task`）、命令（`*Command`）、领域事件（`*Event`）、端口定义 |
-| `device-job-application` | 应用编排：Saga（`TaskSaga`）、命令处理器（`CommandDispatcher`）、流程策略（`TaskFlowStrategy`） |
+| `device-job-application` | 应用编排：Process Manager（`TaskProcessManager`）、命令处理器（`CommandDispatcher`）、补偿注册表（`CompensationRegistry`） |
 | `device-job-infrastructure` | 适配器实现：Repository、`DeviceExecutionAdapter`、`TaskReadSyncListener`、`DeviceOperator` |
 | `device-job-trigger` | 外部入口：HTTP Controller（`TaskGroupController`/`TaskController`）、Guava 监听器 |
 | `device-job-app` | Spring Boot 启动类 + Guava EventBus 配置 |
@@ -71,14 +71,14 @@ Trigger → Application → Domain ← Infrastructure
 
 - **聚合根** `Task` 封装完整的业务状态机，校验每一步的合法性
 - 接收 `*Command` → 校验状态 → 变更聚合状态 → 发布 `*Event`
-- 事件驱动 Saga 进行下一步编排
+- 事件驱动 Process Manager 进行下一步编排
 - 使用 **Guava EventBus** 在领域层与应用层之间传递事件
 
 **典型命令流：**
 ```
 TaskCreatedCommand → Task.handle() → TaskCreatedEvent
                                                 ↓
-                                TaskSaga 监听到事件
+                        TaskProcessManager 监听到事件
                                                 ↓
                           ResourcesAllocatedCommand → Task.handle() → ...
 ```
@@ -134,44 +134,55 @@ BurnSucceededEvent → TaskReadSyncListener → UPDATE 子任务状态
 
 ---
 
-## 🧭 Saga 编排层
+## 🧭 Process Manager 编排层
 
-`TaskSaga` 是整个任务流转的 **编排中枢**，位于应用层（`device-job-application`），通过 Guava EventBus `@Subscribe` 订阅所有领域事件，驱动任务逐步推进。
+`TaskProcessManager` 是整个任务流转的 **流程编排中枢**，位于应用层（`device-job-application`），通过 Guava EventBus `@Subscribe` 订阅所有领域事件，驱动任务逐步推进。
 
-### Saga 职责
+> **为什么是 Process Manager 而不是 Saga？**
+> Burn/Scan/Migration 这类设备操作本质是**流程编排**（orchestration），不是长事务一致性协议。
+> Process Manager 显式维护每个任务的流程实例状态（`ProcessInstance`：当前步骤、已分配资源、状态），
+> 根据「事件 + 当前步骤」路由下一步命令；补偿只是注册在具体步骤上的**可选能力**，
+> 而不是像 Saga 那样为整个流程默认定义补偿链。
+
+### Process Manager 职责
 
 | 能力 | 说明 |
 |------|------|
-| **事件监听** | 订阅 17 个领域事件，覆盖任务全生命周期 |
+| **流程实例** | `ProcessInstance` 跟踪 taskId/taskType/当前步骤/资源/状态 |
+| **事件监听** | 订阅领域事件，覆盖任务全生命周期 |
 | **命令调度** | 通过 `CommandDispatcher` 将下一步命令发回领域层 |
-| **策略委托** | 调用 `BurnTaskFlowStrategy` 根据当前事件 + 任务类型决定下一步 |
-| **设备调用** | 通过 `DeviceExecution` 端口调用物理设备执行移盘/刻录/还盘 |
-| **错误处理** | 任一步骤失败，Saga 终止流程并标记任务 FAILED |
+| **步骤路由** | 按事件 + 当前步骤推进 `ProcessStep`（WAITING_MOVE → MOVING → BURNING → RETURNING → FINISHED） |
+| **设备调用** | 设备调用在命令处理器中通过 `DeviceExecution` 端口执行 |
+| **可选补偿** | `CompensationRegistry` 按步骤注册补偿动作，失败时仅对已注册步骤执行 |
 
 ### 编排示例 — BURN 类型
 
 ```
-TaskSaga 监听          → 派发命令             → 下一个事件
+TaskProcessManager 监听        → 派发命令             → 下一个事件
 ────────────────────────────────────────────────────────
 TaskCreatedEvent       → ResourcesAllocatedCommand   → ResourcesAllocatedEvent
-ResourcesAllocatedEvent  → DiscMoveStartedCommand    → DiscMoveStartedEvent
-DiscMoveStartedEvent   → [调用 DeviceExecution.moveDisc()]
-DiscMoveSucceededEvent → BurnStartedCommand          → BurnStartedEvent
-BurnStartedEvent       → [调用 DeviceExecution.burn()]
-BurnSucceededEvent     → DiscReturnStartedCommand    → DiscReturnStartedEvent
-DiscReturnStartedEvent → [调用 DeviceExecution.returnDisc()]
-DiscReturnSucceededEvent → 任务完成（COMPLETED）
+ResourcesAllocatedEvent  → TaskStartedCommand + MoveDiscCommand
+  (ProcessInstance.assignResources, step → MOVING)
+DriveLoadedEvent       → BurnDiscCommand              → DriveCompletedEvent
+  (step → BURNING)
+DriveCompletedEvent    → ReturnDiscCommand            → DiscReturnedToSlotEvent
+  (step → RETURNING)
+DiscReturnedToSlotEvent → TaskCompletedCommand        → 任务完成
+  (step → FINISHED, ProcessInstance.complete())
 ```
 
-### 分支决策 — `BurnTaskFlowStrategy`
+### 补偿（可选能力）
 
 ```java
-// 资源分配完成后，CLEANUP 走清理，其余走移盘
-afterResourcesAllocated → CLEANUP ? CleanStartedCommand : DiscMoveStartedCommand
-
-// 刻录完成后，MIGRATE 走迁移，其余走还盘
-afterBurnSucceeded → MIGRATE ? MigrateStartedCommand : DiscReturnStartedCommand
+// 仅 MOVING 步骤注册了补偿：移盘失败时释放已分配的光盘资源
+registry.register(ProcessStep.MOVING, instance -> {
+    Disc disc = discRepository.getById(instance.getDiscId());
+    disc.release();
+    discRepository.update(disc);
+});
 ```
+
+未注册补偿的步骤失败时仅标记流程失败，不执行任何回滚——这正是"补偿是可选能力"而非默认语义的体现。
 
 ---
 
@@ -221,58 +232,52 @@ spring:
 TaskCreatedEvent ──→ TaskReadSyncListener ──→ INSERT task_read (组+子任务)
      │
      ▼
-TaskSaga ──→ ResourcesAllocatedCommand
+TaskProcessManager ──→ ResourcesAllocatedCommand
      │
      ▼
 ResourcesAllocatedEvent ──→ TaskReadSyncListener ──→ UPDATE disc_id/drive_id
      │
      ▼
-TaskSaga ──→ DiscMoveStartedCommand
+TaskProcessManager ──→ TaskStartedCommand + MoveDiscCommand（ProcessInstance.assignResources）
      │
      ▼
-DiscMoveStartedEvent ──→ TaskSaga ──→ DeviceExecution.moveDisc()
-     │                                      │
-     │                                      ▼
-     │                              DeviceOperator.placeDisc() → DeviceResult
-     │                                      │
-     │                                      ▼
-     │                              eventBus.post(DiscMoveCompleted)
-     │                                      │
-     ▼                                      ▼
-DiscMoveSucceededEvent ◄────────── DiscMoveCommandListener
+MoveDiscCommandHandler ──→ DeviceExecution.moveDisc()
+     │                          │
+     │                          ▼
+     │                  DeviceOperator.placeDisc() → DeviceResult
+     │                          │
+     │                          ▼
+     │                  Drive.confirmLoaded() → DriveLoadedEvent
+     │                          │
+     ▼                          ▼
+TaskProcessManager ◄── DriveLoadedEvent（step → BURNING）
      │
-     ├──→ TaskReadSyncListener ──→ UPDATE MOVE_IN → SUCCESS
-     │
-     └──→ BurnTaskFlowStrategy ──→ BurnStartedCommand
-                                         │
-                                         ▼
-                                       ...（刻录 → 还盘）
+     └──→ BurnDiscCommand
+              │
+              ▼
+            ...（刻录 → 还盘 → 完成）
 ```
 
 ### 完整链路对照表
 
 ```
 用户触发 → TaskCreatedEvent
-  → Saga: 分配资源 → ResourcesAllocatedEvent
+  → ProcessManager: 建立 ProcessInstance → 分配资源 → ResourcesAllocatedEvent
     → SyncListener: 写入 discId/driveId
-    → Strategy: 下一步 = DiscMoveStartedCommand
-  → Saga: 通知设备移盘 → DeviceExecution.moveDisc()
+    → ProcessManager: 下一步 = TaskStarted + MoveDisc
+  → Handler: 通知设备移盘 → DeviceExecution.moveDisc()
     → Adapter: deviceOperator.placeDisc()
-    → 设备事件: DiscMoveCompleted → DiscMoveCommandListener
-  → Saga: 移盘成功 → DiscMoveSucceededEvent
-    → SyncListener: 更新 MOVE_IN 状态
-    → Strategy: 下一步 = BurnStartedCommand
-  → Saga: 通知设备刻录 → DeviceExecution.burn()
+    → 聚合事件: DriveLoadedEvent（step → BURNING）
+  → ProcessManager: 移盘完成 → 下一步 = BurnDiscCommand
+  → Handler: 通知设备刻录 → DeviceExecution.burn()
     → Adapter: deviceOperator.startBurn()
-    → 设备事件: BurnCompleted → listener
-  → Saga: 刻录成功 → BurnSucceededEvent
-    → SyncListener: 更新 BURN 状态
-    → Strategy: 下一步 = DiscReturnStartedCommand(或 MigrateStartedCommand)
-  → Saga: 通知设备还盘 → DeviceExecution.returnDisc()
+    → 聚合事件: DriveCompletedEvent（step → RETURNING）
+  → ProcessManager: 刻录完成 → 下一步 = ReturnDiscCommand
+  → Handler: 通知设备还盘 → DeviceExecution.returnDisc()
     → Adapter: deviceOperator.returnDisc()
-    → 设备事件: DiscReturnCompleted → listener
-  → Saga: 还盘成功 → DiscReturnSucceededEvent
-    → SyncListener: 更新 MOVE_OUT/MIGRATE 状态 + 组状态 = COMPLETED
+    → 聚合事件: DiscReturnedToSlotEvent（step → FINISHED，流程完成）
+  → ProcessManager: 还盘完成 → TaskCompletedCommand
+    → SyncListener: 更新 MOVE_OUT 状态 + 组状态 = COMPLETED
 ```
 
 ### 事件总线模型
@@ -284,10 +289,11 @@ DiscMoveSucceededEvent ◄────────── DiscMoveCommandListener
 │                   领域事件总线                        │
 │              (Guava EventBus)                       │
 │                                                      │
-│  TaskCreatedEvent → [TaskSaga, TaskReadSyncListener] │
+│  TaskCreatedEvent → [TaskProcessManager,            │
+│                      TaskReadSyncListener]          │
 │  ResourcesAllocatedEvent → [同上]                    │
-│  DiscMoveSucceededEvent → [同上]                     │
-│  BurnSucceededEvent → [同上]                         │
+│  DriveLoadedEvent → [同上]                          │
+│  DriveCompletedEvent → [同上]                       │
 │  ...                                                 │
 └────────────────────────────────────────────────────┘
                    ↕ 事件驱动
@@ -351,10 +357,11 @@ task_read (
 | 关注点 | 文件 |
 |--------|------|
 | 任务聚合状态机 | `device-job-domain/.../aggregate/Task.java` |
-| 领域事件定义 | `device-job-domain/.../event/burn/*.java` |
-| 命令定义 | `device-job-domain/.../command/burn/*.java` |
-| Saga 编排 | `device-job-application/.../saga/TaskSaga.java` |
-| 流程策略 | `device-job-application/.../strategy/impl/BurnTaskFlowStrategy.java` |
+| 领域事件定义 | `device-job-domain/.../event/task/*.java`、`event/drive/*.java`、`event/disc/*.java` |
+| 命令定义 | `device-job-domain/.../command/burn/*.java`、`command/task/*.java` |
+| Process Manager 编排 | `device-job-application/.../process/TaskProcessManager.java` |
+| 流程实例状态 | `device-job-application/.../process/ProcessInstance.java` |
+| 补偿能力 | `device-job-application/.../process/CompensationRegistry.java` + `ProcessCompensationConfig.java` |
 | CQRS 读模型同步 | `device-job-infrastructure/.../listener/TaskReadSyncListener.java` |
 | 设备执行适配器 | `device-job-infrastructure/.../adapter/DeviceExecutionAdapter.java` |
 | 设备驱动抽象 | `device-job-infrastructure/.../device/DeviceOperator.java` |
@@ -398,4 +405,4 @@ npm run dev
 2. **端口适配器** — 所有外部依赖通过端口接口反转
 3. **事件驱动** — 聚合状态变更通过事件通知下游，不直接调用
 4. **CQRS 读写分离** — 命令走 `Task` 聚合 + `task` 表，查询走 `task_read` 读模型
-5. **Saga 编排** — 跨步骤流程由 Saga 统一编排，保证最终一致性
+5. **Process Manager 编排** — 跨步骤流程由 `TaskProcessManager` 统一编排，显式维护流程实例状态；补偿作为可选能力按步骤注册，而非 Saga 式默认补偿链

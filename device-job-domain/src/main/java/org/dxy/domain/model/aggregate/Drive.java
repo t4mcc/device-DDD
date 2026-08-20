@@ -3,6 +3,7 @@ package org.dxy.domain.model.aggregate;
 import lombok.Getter;
 import org.dxy.domain.event.drive.DriveCompletedEvent;
 import org.dxy.domain.event.drive.DriveLoadedEvent;
+import org.dxy.domain.event.drive.DriveOccupiedEvent;
 import org.dxy.domain.event.drive.DriveUnloadedEvent;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -51,10 +52,13 @@ public class Drive extends Aggregate {
         return loadedDiscId;
     }
 
-    public void allocateToTask(TaskId taskId) {
+    public void occupy() {
         if (status != DriveStatus.IDLE) {
-            throw new IllegalStateException("Drive is not idle, cannot allocate to task");
+            throw new IllegalStateException("Drive is not idle, cannot occupy");
         }
+        addEvent(DriveOccupiedEvent.builder()
+                .driveId(driveId)
+                .build());
     }
 
     public void confirmLoaded(DiscId discId, TaskId taskId, TaskType taskType) {
