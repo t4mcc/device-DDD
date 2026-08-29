@@ -2,18 +2,9 @@ package org.dxy.application.handler;
 
 import com.google.common.eventbus.EventBus;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.DeviceExecution;
 import org.dxy.domain.command.burn.ReturnDiscCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.BurnProcess;
-import org.dxy.domain.model.aggregate.Disc;
-import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.model.aggregate.Robot;
-import org.dxy.domain.port.repository.BurnProcessRepository;
-import org.dxy.domain.port.repository.DiscRepository;
-import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.port.repository.RobotRepository;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.service.ReturnDiscDomainService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -29,86 +20,38 @@ import java.util.List;
 @Component("ReturnDiscCommand")
 public class ReturnDiscCommandHandler implements CommandHandler<ReturnDiscCommand> {
 
-    private final BurnProcessRepository burnProcessRepository;
-    private final DiscRepository discRepository;
-    private final DriveRepository driveRepository;
-    private final RobotRepository robotRepository;
-    private final DeviceExecution deviceExecution;
-
-    @Autowired @Lazy
-    private CommandDispatcher dispatcher;
+    private final ReturnDiscDomainService returnDiscDomainService;
 
     @Autowired @Lazy
     private EventBus eventBus;
 
-    public ReturnDiscCommandHandler(BurnProcessRepository burnProcessRepository,
-                                     DiscRepository discRepository, DriveRepository driveRepository,
-                                     RobotRepository robotRepository, DeviceExecution deviceExecution) {
-        this.burnProcessRepository = burnProcessRepository;
-        this.discRepository = discRepository;
-        this.driveRepository = driveRepository;
-        this.robotRepository = robotRepository;
-        this.deviceExecution = deviceExecution;
+    public ReturnDiscCommandHandler(ReturnDiscDomainService returnDiscDomainService) {
+        this.returnDiscDomainService = returnDiscDomainService;
     }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void handle(ReturnDiscCommand command) {
-        log.info("[Handler] 还盘 | processId={}, discId={}, driveId={}",
-                command.processId().value(), command.discId().value(), command.driveId().value());
+        log.info("[Handler] 还盘 | burnId={}, discId={}, driveId={}",
+                command.burnId().value(), command.discId().value(), command.driveId().value());
 
-        BurnProcess process = burnProcessRepository.getById(command.processId());
-        if (process == null) {
-            log.warn("[Handler] 未找到 BurnProcess | processId={}", command.processId().value());
-            return;
-        }
+        ReturnDiscDomainService.ReturnResult result = returnDiscDomainService.returnDisc(
+                command.burnId(), command.discId(), command.driveId());
 
-        Disc disc = discRepository.getById(command.discId());
-        Drive drive = driveRepository.getById(command.driveId());
-
-        Robot robot = robotRepository.findAvailable();
-        if (robot == null) {
-            log.warn("[Handler] 无可用机械手 | processId={}", command.processId().value());
-            process.fail("NO_ROBOT", "no available robot");
-            burnProcessRepository.update(process);
-            return;
-        }
-
-        robot.startMove();
-        robotRepository.update(robot);
-
-        DeviceResult result = deviceExecution.returnDisc(command.processId(), command.discId(), command.driveId());
-
-        if (result.isSuccess()) {
-            disc.confirmReturned(null, null);
-            drive.confirmUnloaded(null);
-
-            process.confirmReturned();
-
-            discRepository.update(disc);
-            driveRepository.update(drive);
-            burnProcessRepository.update(process);
-
-            robot.completeMove();
-            robotRepository.update(robot);
-
+        if (result.deviceResult().isSuccess()) {
             List<DomainEvent> events = new ArrayList<>();
-            events.addAll(disc.pullEvents());
-            events.addAll(drive.pullEvents());
+            events.addAll(result.process().pullEvents());
+            events.addAll(result.disc().pullEvents());
+            events.addAll(result.drive().pullEvents());
 
+            List<DomainEvent> eventsCopy = new ArrayList<>(events);
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            events.forEach(eventBus::post);
+                            eventsCopy.forEach(eventBus::post);
                         }
                     });
-        } else {
-            log.warn("[Handler] 还盘失败 | processId={}, error={}", command.processId().value(), result.getMessage());
-            robot.failMove();
-            robotRepository.update(robot);
-            process.fail(result.getErrorCode(), result.getMessage());
-            burnProcessRepository.update(process);
         }
     }
 }

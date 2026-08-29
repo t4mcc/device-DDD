@@ -2,15 +2,10 @@ package org.dxy.application.handler;
 
 import com.google.common.eventbus.EventBus;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.DeviceExecution;
 import org.dxy.domain.command.burn.BurnDiscCommand;
 import org.dxy.domain.command.burn.ReturnDiscCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.BurnProcess;
-import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.port.repository.BurnProcessRepository;
-import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.service.BurnDiscDomainService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -26,9 +21,7 @@ import java.util.List;
 @Component("BurnDiscCommand")
 public class BurnDiscCommandHandler implements CommandHandler<BurnDiscCommand> {
 
-    private final BurnProcessRepository burnProcessRepository;
-    private final DriveRepository driveRepository;
-    private final DeviceExecution deviceExecution;
+    private final BurnDiscDomainService burnDiscDomainService;
 
     @Autowired @Lazy
     private CommandDispatcher dispatcher;
@@ -36,52 +29,38 @@ public class BurnDiscCommandHandler implements CommandHandler<BurnDiscCommand> {
     @Autowired @Lazy
     private EventBus eventBus;
 
-    public BurnDiscCommandHandler(BurnProcessRepository burnProcessRepository,
-                                   DriveRepository driveRepository, DeviceExecution deviceExecution) {
-        this.burnProcessRepository = burnProcessRepository;
-        this.driveRepository = driveRepository;
-        this.deviceExecution = deviceExecution;
+    public BurnDiscCommandHandler(BurnDiscDomainService burnDiscDomainService) {
+        this.burnDiscDomainService = burnDiscDomainService;
     }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void handle(BurnDiscCommand command) {
-        log.info("[Handler] 刻录 | processId={}, discId={}, driveId={}",
-                command.processId().value(), command.discId().value(), command.driveId().value());
+        log.info("[Handler] 刻录 | burnId={}, discId={}, driveId={}",
+                command.burnId().value(), command.discId().value(), command.driveId().value());
 
-        BurnProcess process = burnProcessRepository.getById(command.processId());
-        if (process == null) {
-            log.warn("[Handler] 未找到 BurnProcess | processId={}", command.processId().value());
-            return;
-        }
+        BurnDiscDomainService.BurnResult result = burnDiscDomainService.burn(
+                command.burnId(), command.discId(), command.driveId());
 
-        Drive drive = driveRepository.getById(command.driveId());
+        if (result.deviceResult().isSuccess()) {
+            List<DomainEvent> events = new ArrayList<>();
+            events.addAll(result.process().pullEvents());
+            events.addAll(result.drive().pullEvents());
 
-        DeviceResult result = deviceExecution.burn(command.processId(), command.discId(), command.driveId());
-
-        if (result.isSuccess()) {
-            drive.confirmCompleted(command.discId(), null, null);
-            process.confirmBurned();
-
-            driveRepository.update(drive);
-            burnProcessRepository.update(process);
-
-            List<DomainEvent> events = new ArrayList<>(drive.pullEvents());
-
+            List<DomainEvent> eventsCopy = new ArrayList<>(events);
             TransactionSynchronizationManager.registerSynchronization(
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            events.forEach(eventBus::post);
+                            eventsCopy.forEach(eventBus::post);
                         }
                     });
         } else {
-            log.warn("[Handler] 刻录失败 | processId={}, error={}", command.processId().value(), result.getMessage());
+            log.warn("[Handler] 刻录失败 | burnId={}, error={}",
+                    command.burnId().value(), result.deviceResult().getMessage());
             dispatcher.dispatch(ReturnDiscCommand.builder()
-                    .processId(command.processId())
+                    .burnId(command.burnId())
                     .discId(command.discId()).driveId(command.driveId()).build());
-            process.fail(result.getErrorCode(), result.getMessage());
-            burnProcessRepository.update(process);
         }
     }
 }

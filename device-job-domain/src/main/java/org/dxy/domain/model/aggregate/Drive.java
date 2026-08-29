@@ -1,15 +1,12 @@
 package org.dxy.domain.model.aggregate;
 
 import lombok.Getter;
-import org.dxy.domain.event.drive.DriveCompletedEvent;
-import org.dxy.domain.event.drive.DriveLoadedEvent;
 import org.dxy.domain.event.drive.DriveOccupiedEvent;
-import org.dxy.domain.event.drive.DriveUnloadedEvent;
+import org.dxy.domain.event.drive.DriveReleasedEvent;
+import org.dxy.domain.model.vo.id.BurnId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DriveStatus;
-import org.dxy.type.constant.TaskType;
 
 @Getter
 public class Drive extends Aggregate {
@@ -24,26 +21,6 @@ public class Drive extends Aggregate {
         this.loadedDiscId = loadedDiscId;
     }
 
-    public void checkIdle() {
-        if (status != DriveStatus.IDLE) {
-            throw new IllegalStateException("Drive is not idle, status: " + status);
-        }
-    }
-
-    public void loadDisc(DiscId discId) {
-        checkIdle();
-        this.status = DriveStatus.BUSY;
-        this.loadedDiscId = discId;
-    }
-
-    public void removeDisc() {
-        if (status == DriveStatus.IDLE) {
-            throw new IllegalStateException("Drive is idle, no disc to remove");
-        }
-        this.status = DriveStatus.IDLE;
-        this.loadedDiscId = null;
-    }
-
     public boolean isIdle() {
         return status == DriveStatus.IDLE;
     }
@@ -52,41 +29,36 @@ public class Drive extends Aggregate {
         return loadedDiscId;
     }
 
+    /**
+     * 占用光驱（空闲数量 -1）。
+     */
     public void occupy() {
         if (status != DriveStatus.IDLE) {
             throw new IllegalStateException("Drive is not idle, cannot occupy");
         }
+        this.status = DriveStatus.BUSY;
         addEvent(DriveOccupiedEvent.builder()
                 .driveId(driveId)
                 .build());
     }
 
-    public void confirmLoaded(DiscId discId, TaskId taskId, TaskType taskType) {
+    /**
+     * 装入光盘（移盘完成），记录当前盘片。
+     */
+    public void loadDisc(DiscId discId) {
         this.status = DriveStatus.BUSY;
         this.loadedDiscId = discId;
-        addEvent(DriveLoadedEvent.builder()
-                .driveId(driveId)
-                .discId(discId)
-                .taskId(taskId)
-                .taskType(taskType)
-                .build());
     }
 
-    public void confirmCompleted(DiscId discId, TaskId taskId, TaskType taskType) {
-        addEvent(DriveCompletedEvent.builder()
-                .driveId(driveId)
-                .discId(discId)
-                .taskId(taskId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public void confirmUnloaded(TaskId taskId) {
-        addEvent(DriveUnloadedEvent.builder()
-                .driveId(driveId)
-                .taskId(taskId)
-                .build());
+    /**
+     * 释放光驱（空闲数量 +1）。
+     */
+    public void unload(BurnId burnId) {
         this.status = DriveStatus.IDLE;
         this.loadedDiscId = null;
+        addEvent(DriveReleasedEvent.builder()
+                .burnId(burnId)
+                .driveId(driveId)
+                .build());
     }
 }

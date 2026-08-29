@@ -2,16 +2,12 @@ package org.dxy.domain.model.aggregate;
 
 import lombok.Getter;
 import org.dxy.domain.event.disc.DiscAllocatedEvent;
-import org.dxy.domain.event.disc.DiscLoadedToDriveEvent;
-import org.dxy.domain.event.disc.DiscReturnedToSlotEvent;
+import org.dxy.domain.event.disc.DiscReturnedEvent;
+import org.dxy.domain.model.vo.id.BurnId;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
-import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DiscStatus;
-import org.dxy.type.constant.TaskType;
 
 @Getter
 public class Disc extends Aggregate {
@@ -28,13 +24,9 @@ public class Disc extends Aggregate {
         this.magazineId = magazineId;
     }
 
-    public void release() {
-        if (this.status == DiscStatus.AVAILABLE) {
-            return;
-        }
-        this.status = DiscStatus.AVAILABLE;
-    }
-
+    /**
+     * 分配光盘（可用数量 -1）。
+     */
     public void allocate() {
         if (this.status != DiscStatus.AVAILABLE) {
             throw new IllegalStateException("Disc not available: " + this.status);
@@ -45,23 +37,14 @@ public class Disc extends Aggregate {
                 .build());
     }
 
-    public void confirmMoved(DriveId driveId, TaskId taskId, TaskType taskType, RobotId robotId) {
-        addEvent(DiscLoadedToDriveEvent.builder()
-                .discId(discId)
-                .driveId(driveId)
-                .taskId(taskId)
-                .taskType(taskType)
-                .robotId(robotId)
-                .build());
-    }
-
-    public void confirmReturned(TaskId taskId, TaskType taskType) {
-        DiscId capturedDiscId = this.discId;
+    /**
+     * 归还光盘到槽位（可用数量 +1）。
+     */
+    public void returnToSlot(BurnId burnId) {
         this.status = DiscStatus.AVAILABLE;
-        addEvent(DiscReturnedToSlotEvent.builder()
-                .discId(capturedDiscId)
-                .taskId(taskId)
-                .taskType(taskType)
+        addEvent(DiscReturnedEvent.builder()
+                .burnId(burnId)
+                .discId(discId)
                 .build());
     }
 }

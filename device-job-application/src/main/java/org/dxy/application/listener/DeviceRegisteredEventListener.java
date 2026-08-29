@@ -1,24 +1,16 @@
 package org.dxy.application.listener;
 
-import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.dxy.application.port.TaskRecordPort;
 import org.dxy.application.service.DeviceResourceSyncService;
-import org.dxy.domain.command.task.CompleteDeviceConfigCommand;
-import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
-import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.dto.device.DeviceResourceSyncRequest;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Slf4j
 @Component
@@ -26,8 +18,7 @@ import java.util.List;
 public class DeviceRegisteredEventListener implements EventListener<DeviceRegisteredEvent> {
 
     private final DeviceResourceSyncService deviceResourceSyncService;
-    private final TaskRepository taskRepository;
-    @Lazy @Autowired private EventBus eventBus;
+    private final TaskRecordPort taskRecordPort;
 
     @Override
     @Subscribe
@@ -44,19 +35,8 @@ public class DeviceRegisteredEventListener implements EventListener<DeviceRegist
 
         TaskId taskId = event.taskId();
         if (taskId != null) {
-            Task task = taskRepository.load(taskId);
-            if (task != null) {
-                try {
-                    task.handle(CompleteDeviceConfigCommand.builder()
-                            .taskId(event.taskId())
-                            .build());
-                    taskRepository.update(task);
-                    List<DomainEvent> taskEvents = task.pullEvents();
-                    taskEvents.forEach(eventBus::post);
-                } catch (Exception e) {
-                    log.error("完成设备配置任务失败: taskId={}", taskId.value(), e);
-                }
-            }
+            taskRecordPort.updateStatus(taskId, "SUCCESS");
+            log.info("设备配置任务完成: taskId={}", taskId.value());
         }
     }
 }
