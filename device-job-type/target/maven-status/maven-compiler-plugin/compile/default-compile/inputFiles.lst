@@ -2,7 +2,6 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\Resou
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DiscStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\OccupyResourceDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\AssignTaskDto.java
-D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ProcessStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\R.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateTaskRequest.java
@@ -20,6 +19,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\FailT
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceResourceSyncRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DeviceType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DomainEventPO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\SlotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\MarkResourceFailedDto.java
@@ -27,6 +27,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Rob
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CancelTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RetryTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\FailTaskDto.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\BurnPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\SystemStatusVo.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStrategy.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\ScheduleTaskDto.java
@@ -49,10 +50,9 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazinePO.
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateTaskResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DriveConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\AllocationResult.java
-D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ProcessStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\FinishTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnTaskStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ResourceEventType.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\TaskReadVo.java
-D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\BurnProcessPO.java
