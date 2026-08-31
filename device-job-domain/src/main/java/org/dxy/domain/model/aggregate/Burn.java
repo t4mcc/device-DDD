@@ -6,8 +6,8 @@ import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.burn.BurnBurnedEvent;
 import org.dxy.domain.event.burn.BurnMovedEvent;
+import org.dxy.domain.event.burn.BurnResourcesAllocatedEvent;
 import org.dxy.domain.event.burn.BurnReturnedEvent;
-import org.dxy.domain.event.burn.BurnStartedEvent;
 import org.dxy.domain.model.vo.id.BurnId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -46,9 +46,9 @@ public class Burn extends Aggregate {
                 .discId(discId)
                 .driveId(driveId)
                 .currentStep(BurnStep.RESERVED)
-                .status(BurnStatus.RUNNING)
+                .status(BurnStatus.SUCCEEDED)
                 .build();
-        burn.addEvent(BurnStartedEvent.builder()
+        burn.addEvent(BurnResourcesAllocatedEvent.builder()
                 .burnId(burnId)
                 .discId(discId)
                 .driveId(driveId)
@@ -64,6 +64,7 @@ public class Burn extends Aggregate {
             throw new IllegalStateException("Cannot move at step: " + this.currentStep);
         }
         this.currentStep = BurnStep.MOVED;
+        this.status = BurnStatus.SUCCEEDED;
         addEvent(BurnMovedEvent.builder()
                 .burnId(burnId)
                 .discId(discId)
@@ -79,6 +80,7 @@ public class Burn extends Aggregate {
             throw new IllegalStateException("Cannot burn at step: " + this.currentStep);
         }
         this.currentStep = BurnStep.BURNED;
+        this.status = BurnStatus.SUCCEEDED;
         addEvent(BurnBurnedEvent.builder()
                 .burnId(burnId)
                 .discId(discId)

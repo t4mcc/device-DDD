@@ -47,7 +47,7 @@ public class BurnApplicationService {
      * 要么同时失败（主事务回滚，已分配的 disc 一并回滚），
      * 失败时在独立事务中记录 FAILED 流程。</p>
      *
-     * <p>启动成功后发布 {@code BurnStartedEvent}，由
+     * <p>启动成功后发布 {@code BurnResourcesAllocatedEvent}，由
      * {@code BurnManager} 监听该事件路由下一步（移盘 → 刻录 → 还盘）。</p>
      */
     public Burn startBurn() {

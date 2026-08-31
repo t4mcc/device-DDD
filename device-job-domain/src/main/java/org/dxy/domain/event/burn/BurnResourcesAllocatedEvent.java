@@ -7,10 +7,10 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 
 /**
- * 烧录流程启动事件（资源已分配完成）。
+ * 资源已分配事件（光盘 + 光驱绑定完成）。
  */
 @Builder
-public record BurnStartedEvent(
+public record BurnResourcesAllocatedEvent(
         BurnId burnId,
         DiscId discId,
         DriveId driveId

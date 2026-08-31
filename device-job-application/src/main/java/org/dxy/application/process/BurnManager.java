@@ -9,8 +9,8 @@ import org.dxy.domain.command.burn.MoveDiscCommand;
 import org.dxy.domain.command.burn.ReturnDiscCommand;
 import org.dxy.domain.event.burn.BurnBurnedEvent;
 import org.dxy.domain.event.burn.BurnMovedEvent;
+import org.dxy.domain.event.burn.BurnResourcesAllocatedEvent;
 import org.dxy.domain.event.burn.BurnReturnedEvent;
-import org.dxy.domain.event.burn.BurnStartedEvent;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  * 本管理器监听 Burn 聚合的四步流程事件，路由下一步命令：</p>
  *
  * <pre>
- * 流程启动 → 移盘 → 刻录 → 还盘 → 流程结束
+ * 资源已分配 → 移盘 → 刻录 → 还盘 → 流程结束
  * </pre>
  */
 @Slf4j
@@ -31,11 +31,11 @@ public class BurnManager {
     private final CommandDispatcher dispatcher;
 
     /**
-     * 分配资源完成（流程启动）→ 派发移盘
+     * 资源已分配 → 派发移盘
      */
     @Subscribe
-    public void on(BurnStartedEvent event) {
-        log.info("[BurnManager] 流程启动 | burnId={}, discId={}, driveId={}",
+    public void on(BurnResourcesAllocatedEvent event) {
+        log.info("[BurnManager] 资源已分配 | burnId={}, discId={}, driveId={}",
                 event.burnId().value(), event.discId().value(), event.driveId().value());
 
         dispatcher.dispatch(MoveDiscCommand.builder()
