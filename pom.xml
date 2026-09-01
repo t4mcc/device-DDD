@@ -9,7 +9,7 @@
 
     <modules>
         <module>device-job-app</module>
-        <module>device-job-application</module>
+        <module>device-job-case</module>
         <module>device-job-domain</module>
         <module>device-job-trigger</module>
         <module>device-job-infrastructure</module>
@@ -85,7 +85,7 @@
 
             <dependency>
                 <groupId>org.dxy</groupId>
-                <artifactId>device-job-application</artifactId>
+                <artifactId>device-job-case</artifactId>
                 <version>1.0-SNAPSHOT</version>
             </dependency>
 

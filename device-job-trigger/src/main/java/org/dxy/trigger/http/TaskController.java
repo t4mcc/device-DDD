@@ -2,7 +2,7 @@ package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.in.CreateTaskUseCase;
+import org.dxy.application.port.in.command.CreateTaskUseCase;
 import org.dxy.infrastructure.service.TaskQueryService;
 import org.dxy.type.dto.device.CreateTaskRequest;
 import org.dxy.type.dto.device.CreateTaskResult;

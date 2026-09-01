@@ -9,13 +9,13 @@
         <outputRelativeToContentRoot value="true" />
         <module name="device-job-domain" />
         <module name="device-job-trigger" />
-        <module name="ruoyi-framework" />
         <module name="device-job-app" />
         <module name="ruoyi-system" />
-        <module name="device-job-application" />
         <module name="device-job-type" />
-        <module name="ruoyi-common" />
         <module name="ruoyi-generator" />
+        <module name="device-job-case" />
+        <module name="ruoyi-framework" />
+        <module name="ruoyi-common" />
         <module name="device-job-infrastructure" />
         <module name="ruoyi-quartz" />
         <module name="ruoyi-admin" />
@@ -23,6 +23,7 @@
     </annotationProcessing>
     <bytecodeTargetLevel>
       <module name="device-job-api" target="17" />
+      <module name="device-job-application" target="17" />
       <module name="ruoyi" target="17" />
     </bytecodeTargetLevel>
   </component>
@@ -33,6 +34,7 @@
       <module name="device-job-api" options="-parameters" />
       <module name="device-job-app" options="-parameters" />
       <module name="device-job-application" options="-parameters" />
+      <module name="device-job-case" options="-parameters" />
       <module name="device-job-domain" options="-parameters" />
       <module name="device-job-infrastructure" options="-parameters" />
       <module name="device-job-trigger" options="-parameters" />

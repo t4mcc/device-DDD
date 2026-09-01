@@ -2,9 +2,9 @@ package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.in.AddDeviceUseCase;
-import org.dxy.application.port.in.CreateTaskUseCase;
-import org.dxy.application.port.in.SyncDeviceResourceUseCase;
+import org.dxy.application.port.in.command.AddDeviceUseCase;
+import org.dxy.application.port.in.command.CreateTaskUseCase;
+import org.dxy.application.port.in.command.SyncDeviceResourceUseCase;
 import org.dxy.infrastructure.service.DeviceQueryService;
 import org.dxy.type.dto.device.AddDeviceRequest;
 import org.dxy.type.dto.device.AddDeviceResult;

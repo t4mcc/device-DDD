@@ -26,6 +26,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Bur
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\MarkResourceFailedDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RobotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CancelTaskDto.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\MigrateStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RetryTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\FailTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\GetBurnStatusInput.java
@@ -46,6 +47,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\R
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DriveStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotArmStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\RegisterResourceDto.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\MigrateStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceConfigSnapshot.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\DeviceResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazinePO.java

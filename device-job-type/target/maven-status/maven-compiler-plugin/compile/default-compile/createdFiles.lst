@@ -1,3 +1,4 @@
+org\dxy\type\constant\MigrateStep.class
 org\dxy\type\po\DomainEventPO$DomainEventPOBuilder.class
 org\dxy\type\dto\device\DeviceConnection.class
 org\dxy\type\dto\AllocationResult.class
@@ -44,6 +45,7 @@ org\dxy\type\dto\resource\RegisterResourceDto.class
 org\dxy\type\dto\task\StartTaskDto.class
 org\dxy\type\dto\device\DeviceResourceSyncResult.class
 org\dxy\type\po\DrivePO$DrivePOBuilder.class
+org\dxy\type\constant\MigrateStatus.class
 org\dxy\type\dto\device\DeviceConfigSnapshot$DeviceConfigSnapshotBuilder.class
 org\dxy\type\vo\SystemStatusVo.class
 org\dxy\type\dto\device\SlotConfig$SlotConfigBuilder.class

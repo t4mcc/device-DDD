@@ -21,7 +21,7 @@
 
 <!--        <dependency>-->
 <!--            <groupId>org.dxy</groupId>-->
-<!--            <artifactId>device-job-application</artifactId>-->
+<!--            <artifactId>device-job-case</artifactId>-->
 <!--        </dependency>-->
 
         <dependency>
@@ -61,7 +61,7 @@
         </dependency>
         <dependency>
             <groupId>org.dxy</groupId>
-            <artifactId>device-job-application</artifactId>
+            <artifactId>device-job-case</artifactId>
         </dependency>
 
         <dependency>

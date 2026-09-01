@@ -16,7 +16,7 @@ Industrial device task scheduler: event-driven, no polling.
 |--------|------|
 | `device-job-type` | Shared constants, enums (`TaskType`, `ProcessStep`, `ProcessStatus`), DTOs, POs, VOs |
 | `device-job-domain` | Aggregates (`Task`, `Disc`, `Drive`, `Robot`, `Device`, `Magazine`), commands, events, ports |
-| `device-job-application` | Process Manager orchestration, command handlers, ports |
+| `device-job-case` | Use Case 层：Use Case 接口（incoming ports）、实现、Handler、Process Manager、Listener |
 | `device-job-infrastructure` | Adapters, repos, MyBatis mappers, `TaskReadSyncListener` (CQRS read model) |
 | `device-job-trigger` | HTTP controllers (`TaskController`, `TaskGroupController`, `DeviceController`) |
 | `device-job-app` | Spring Boot main + config (Redis, MyBatis-Plus, Guava EventBus, Flyway) |
@@ -27,7 +27,7 @@ Industrial device task scheduler: event-driven, no polling.
 ## Architecture
 
 ```
-Trigger → Application → Domain ← Infrastructure
+Trigger → Case → Domain ← Infrastructure
                           ↓
                      Port interfaces
                           ↓
@@ -35,9 +35,9 @@ Trigger → Application → Domain ← Infrastructure
 ```
 
 Single Guava `EventBus` (configured in `GuavaConfig`), registered subscribers:
-- `TaskProcessManager` (application/process) — Process Manager, routes next command
+- `BurnManager` (case/process) — Process Manager, routes next command
 - `TaskReadSyncListener` (infrastructure/listener) — CQRS read model sync to `TaskReadPO`
-- `EventListener<? extends DomainEvent>` implementations (application/listener)
+- `EventListener<? extends DomainEvent>` implementations (case/listener)
 
 ## Task Aggregate — Unified State Machine
 
@@ -50,13 +50,13 @@ Single Guava `EventBus` (configured in `GuavaConfig`), registered subscribers:
 | `CLEANUP` | INIT → RES_ALLOC → CLEAN |
 | `COMPOSITE` | Merged from `ComposeTask`; has `deviceId` + multiple `driveIds`/`discIds` |
 
-Step transitions are orchestrated by `TaskProcessManager` (application layer).
+Step transitions are orchestrated by `TaskProcessManager` (case layer).
 Physical device execution chain (no domain ports involved):
 
 ```
-TaskProcessManager (Process Manager, application/process)
-  → CommandDispatcher → CommandHandler (application/handler)
-    → DeviceExecution (application/port)
+TaskProcessManager (Process Manager, case/process)
+  → CommandDispatcher → CommandHandler (case/handler)
+    → DeviceExecution (case/port)
       → DeviceExecutionAdapter (infrastructure/adapter)
         → DeviceOperator (infrastructure/device — owns hardware abstraction)
           → DefaultDeviceOperator (stub, returns ok())
