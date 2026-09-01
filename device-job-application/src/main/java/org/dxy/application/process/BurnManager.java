@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 /**
  * 烧录流程管理器（Process Manager）。
  *
- * <p>流程由应用层 {@code BurnApplicationService.startBurn()} 显式启动，
+ * <p>流程由应用层 {@code StartBurnUseCase.execute()} 显式启动，
  * 本管理器监听 Burn 聚合的四步流程事件，路由下一步命令：</p>
  *
  * <pre>

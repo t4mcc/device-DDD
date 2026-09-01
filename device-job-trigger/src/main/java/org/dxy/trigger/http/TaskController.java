@@ -2,7 +2,7 @@ package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.service.DeviceTaskApplicationService;
+import org.dxy.application.port.in.CreateTaskUseCase;
 import org.dxy.infrastructure.service.TaskQueryService;
 import org.dxy.type.dto.device.CreateTaskRequest;
 import org.dxy.type.dto.device.CreateTaskResult;
@@ -25,7 +25,7 @@ import java.util.List;
 public class TaskController {
 
     private final TaskQueryService taskQueryService;
-    private final DeviceTaskApplicationService deviceTaskApplicationService;
+    private final CreateTaskUseCase createTaskUseCase;
 
     @GetMapping
     public R<List<TaskPO>> listTasks() {
@@ -50,7 +50,7 @@ public class TaskController {
     @PostMapping
     public R<CreateTaskResult> createTask(@RequestBody CreateTaskRequest request) {
         try {
-            return R.ok(deviceTaskApplicationService.createTask(request));
+            return R.ok(createTaskUseCase.execute(request));
         } catch (Exception e) {
             log.error("create task failed", e);
             return R.fail(e.getMessage());

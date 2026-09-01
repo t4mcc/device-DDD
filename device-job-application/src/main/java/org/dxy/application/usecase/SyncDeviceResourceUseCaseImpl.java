@@ -1,9 +1,10 @@
-package org.dxy.application.service;
+package org.dxy.application.usecase;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.DeviceConfigProvider;
-import org.dxy.application.port.DeviceResourceRepository;
+import org.dxy.application.port.out.DeviceConfigProvider;
+import org.dxy.application.port.out.DeviceResourceRepository;
+import org.dxy.application.port.in.SyncDeviceResourceUseCase;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.type.constant.ResourceStatus;
 import org.dxy.type.dto.device.DeviceConfigSnapshot;
@@ -19,7 +20,7 @@ import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
 import org.dxy.type.po.RobotPO;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
@@ -30,16 +31,17 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 @Slf4j
-@Service
+@Component
 @RequiredArgsConstructor
-public class DeviceResourceSyncService {
+public class SyncDeviceResourceUseCaseImpl implements SyncDeviceResourceUseCase {
 
     private final DeviceConfigProvider deviceConfigProvider;
     private final DeviceResourceRepository deviceResourceRepository;
     private final IdGenerator idGenerator;
 
     @Transactional
-    public DeviceResourceSyncResult sync(DeviceResourceSyncRequest request) {
+    @Override
+    public DeviceResourceSyncResult execute(DeviceResourceSyncRequest request) {
         SyncContext context = syncAndCollect(request);
         return DeviceResourceSyncResult.builder()
                 .deviceCode(context.deviceCode)

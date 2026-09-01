@@ -1,4 +1,4 @@
-package org.dxy.application.port;
+package org.dxy.application.port.out;
 
 public interface EventService {
     long count();

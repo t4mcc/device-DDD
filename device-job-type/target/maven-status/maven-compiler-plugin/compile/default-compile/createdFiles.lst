@@ -38,6 +38,7 @@ org\dxy\type\constant\JobType.class
 org\dxy\type\dto\device\CreateTaskResult$CreateTaskResultBuilder.class
 org\dxy\type\dto\task\AssignTaskDto.class
 org\dxy\type\dto\resource\MarkResourceFailedDto.class
+org\dxy\type\dto\device\BurnResult$BurnResultBuilder.class
 org\dxy\type\vo\R.class
 org\dxy\type\dto\resource\RegisterResourceDto.class
 org\dxy\type\dto\task\StartTaskDto.class
@@ -47,6 +48,7 @@ org\dxy\type\dto\device\DeviceConfigSnapshot$DeviceConfigSnapshotBuilder.class
 org\dxy\type\vo\SystemStatusVo.class
 org\dxy\type\dto\device\SlotConfig$SlotConfigBuilder.class
 org\dxy\type\dto\device\SlotConfig.class
+org\dxy\type\dto\device\GetBurnStatusInput$GetBurnStatusInputBuilder.class
 org\dxy\type\vo\TaskReadVo$TaskReadVoBuilder.class
 org\dxy\type\dto\device\AddDeviceRequest.class
 org\dxy\type\dto\device\DeviceResourceSyncRequest$DeviceResourceSyncRequestBuilder.class
@@ -59,6 +61,7 @@ org\dxy\type\dto\task\CreateTaskDto.class
 org\dxy\type\constant\Capability.class
 org\dxy\type\po\DiscPO.class
 org\dxy\type\dto\device\AddDeviceResult$AddDeviceResultBuilder.class
+org\dxy\type\dto\device\GetBurnStatusInput.class
 org\dxy\type\dto\DeviceResult.class
 org\dxy\type\po\MagazinePO.class
 org\dxy\type\constant\ResourceType.class
@@ -79,6 +82,7 @@ org\dxy\type\dto\task\FinishTaskDto.class
 org\dxy\type\dto\device\AddDeviceRequest$AddDeviceRequestBuilder.class
 org\dxy\type\dto\task\CancelTaskDto.class
 org\dxy\type\constant\RobotStatus.class
+org\dxy\type\dto\device\BurnResult.class
 org\dxy\type\dto\device\MagazineConfig$MagazineConfigBuilder.class
 org\dxy\type\vo\TaskReadVo$TaskReadVoBuilderImpl.class
 org\dxy\type\dto\resource\RecoverResourceDto.class

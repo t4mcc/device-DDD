@@ -2,8 +2,9 @@ package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.service.DeviceTaskApplicationService;
-import org.dxy.application.service.DeviceResourceSyncService;
+import org.dxy.application.port.in.AddDeviceUseCase;
+import org.dxy.application.port.in.CreateTaskUseCase;
+import org.dxy.application.port.in.SyncDeviceResourceUseCase;
 import org.dxy.infrastructure.service.DeviceQueryService;
 import org.dxy.type.dto.device.AddDeviceRequest;
 import org.dxy.type.dto.device.AddDeviceResult;
@@ -32,8 +33,9 @@ import java.util.List;
 @RequestMapping("/devices")
 public class DeviceController {
 
-    private final DeviceResourceSyncService deviceResourceSyncService;
-    private final DeviceTaskApplicationService deviceTaskApplicationService;
+    private final SyncDeviceResourceUseCase syncDeviceResourceUseCase;
+    private final AddDeviceUseCase addDeviceUseCase;
+    private final CreateTaskUseCase createTaskUseCase;
     private final DeviceQueryService deviceQueryService;
 
     @GetMapping
@@ -64,7 +66,7 @@ public class DeviceController {
     @PostMapping
     public R<AddDeviceResult> addDevice(@RequestBody AddDeviceRequest request) {
         try {
-            return R.ok(deviceTaskApplicationService.addDevice(request));
+            return R.ok(addDeviceUseCase.execute(request));
         } catch (Exception e) {
             log.error("add device failed", e);
             return R.fail(e.getMessage());
@@ -74,7 +76,7 @@ public class DeviceController {
     @PostMapping("/sync-config")
     public R<DeviceResourceSyncResult> syncConfig(@RequestBody DeviceResourceSyncRequest request) {
         try {
-            return R.ok(deviceResourceSyncService.sync(request));
+            return R.ok(syncDeviceResourceUseCase.execute(request));
         } catch (Exception e) {
             log.error("sync device config failed", e);
             return R.fail(e.getMessage());
@@ -84,7 +86,7 @@ public class DeviceController {
     @PostMapping("/tasks")
     public R<CreateTaskResult> createTask(@RequestBody CreateTaskRequest request) {
         try {
-            return R.ok(deviceTaskApplicationService.createTask(request));
+            return R.ok(createTaskUseCase.execute(request));
         } catch (Exception e) {
             log.error("create task failed", e);
             return R.fail(e.getMessage());

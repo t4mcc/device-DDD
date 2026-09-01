@@ -3,7 +3,7 @@ package org.dxy.application.listener;
 import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.ResourceCountPort;
+import org.dxy.application.port.out.ResourceCountPort;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.disc.DiscAllocatedEvent;
 import org.dxy.domain.event.disc.DiscReturnedEvent;

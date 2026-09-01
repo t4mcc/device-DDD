@@ -1,4 +1,4 @@
-package org.dxy.application.port;
+package org.dxy.application.port.out;
 
 import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;

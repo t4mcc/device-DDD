@@ -1,7 +1,7 @@
 package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.application.port.DeviceConfigProvider;
+import org.dxy.application.port.out.DeviceConfigProvider;
 import org.dxy.infrastructure.device.DeviceOperator;
 import org.dxy.type.dto.device.DeviceConfigSnapshot;
 import org.dxy.type.dto.device.DeviceConnection;

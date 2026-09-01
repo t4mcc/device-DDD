@@ -22,11 +22,13 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DomainEvent
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\SlotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscPO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\BurnResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\MarkResourceFailedDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RobotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CancelTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RetryTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\FailTaskDto.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\GetBurnStatusInput.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\BurnPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\SystemStatusVo.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStrategy.java

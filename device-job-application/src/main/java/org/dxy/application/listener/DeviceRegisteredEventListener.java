@@ -3,8 +3,8 @@ package org.dxy.application.listener;
 import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.TaskRecordPort;
-import org.dxy.application.service.DeviceResourceSyncService;
+import org.dxy.application.port.out.TaskRecordPort;
+import org.dxy.application.usecase.SyncDeviceResourceUseCaseImpl;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.dto.device.DeviceResourceSyncRequest;
@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DeviceRegisteredEventListener implements EventListener<DeviceRegisteredEvent> {
 
-    private final DeviceResourceSyncService deviceResourceSyncService;
+    private final SyncDeviceResourceUseCaseImpl syncDeviceResourceUseCase;
     private final TaskRecordPort taskRecordPort;
 
     @Override
@@ -26,7 +26,7 @@ public class DeviceRegisteredEventListener implements EventListener<DeviceRegist
     public void on(DeviceRegisteredEvent event) {
         log.info("设备注册成功: {}, 开始同步资源", event.deviceName());
 
-        deviceResourceSyncService.syncAndCollect(
+        syncDeviceResourceUseCase.syncAndCollect(
                 DeviceResourceSyncRequest.builder()
                         .deviceName(event.deviceName())
                         .host(event.host())

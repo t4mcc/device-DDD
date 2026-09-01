@@ -1,4 +1,4 @@
-package org.dxy.application.port;
+package org.dxy.application.port.out;
 
 /**
  * 资源数量端口（读模型/监控）。

@@ -1,4 +1,4 @@
-package org.dxy.application.port;
+package org.dxy.application.port.out;
 
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskType;

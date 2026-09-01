@@ -2,7 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import org.dxy.application.port.DeviceResourceRepository;
+import org.dxy.application.port.out.DeviceResourceRepository;
 import org.dxy.infrastructure.dao.mapper.DeviceMapper;
 import org.dxy.infrastructure.dao.mapper.DiscMapper;
 import org.dxy.infrastructure.dao.mapper.DriveMapper;
