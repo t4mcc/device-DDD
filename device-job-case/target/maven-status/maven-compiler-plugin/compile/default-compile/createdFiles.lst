@@ -4,7 +4,6 @@ org\dxy\application\usecase\GetBurnStatusUseCaseImpl.class
 org\dxy\application\handler\BurnDiscCommandHandler$1.class
 org\dxy\application\usecase\SyncDeviceResourceUseCaseImpl.class
 org\dxy\application\handler\MoveDiscCommandHandler$1.class
-org\dxy\application\service\query\package-info.class
 org\dxy\application\listener\EventListener.class
 org\dxy\application\handler\CommandDispatcher.class
 org\dxy\application\process\MigrateManager.class

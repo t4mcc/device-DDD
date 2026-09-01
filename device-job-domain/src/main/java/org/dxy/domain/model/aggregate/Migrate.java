@@ -11,6 +11,7 @@ import org.dxy.domain.event.migrate.MigrateReturnedEvent;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MigrateId;
+import org.dxy.domain.model.vo.id.PolicyId;
 import org.dxy.type.constant.MigrateStatus;
 import org.dxy.type.constant.MigrateStep;
 
@@ -30,6 +31,7 @@ import org.dxy.type.constant.MigrateStep;
 public class Migrate extends Aggregate {
 
     private MigrateId migrateId;
+    private PolicyId policyId;
     private MigrateStep currentStep;
     private MigrateStatus status;
     private DiscId discId;
@@ -40,9 +42,10 @@ public class Migrate extends Aggregate {
     /**
      * 分配资源：绑定一个可用光盘 + 一个空闲光驱，流程开始。
      */
-    public static Migrate allocateResources(MigrateId migrateId, DiscId discId, DriveId driveId) {
+    public static Migrate allocateResources(MigrateId migrateId, PolicyId policyId, DiscId discId, DriveId driveId) {
         Migrate migrate = Migrate.builder()
                 .migrateId(migrateId)
+                .policyId(policyId)
                 .discId(discId)
                 .driveId(driveId)
                 .currentStep(MigrateStep.RESERVED)

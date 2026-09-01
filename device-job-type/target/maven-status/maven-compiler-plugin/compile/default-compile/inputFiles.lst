@@ -10,6 +10,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\TaskReadPO.
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\MagazineConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DrivePO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DevicePO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DiscType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceResourceSyncResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TaskType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\StartTaskDto.java
@@ -22,6 +23,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DomainEvent
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\SlotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscPO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\PolicyPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\BurnResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\MarkResourceFailedDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RobotConfig.java
@@ -60,3 +62,4 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnT
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ResourceEventType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\TaskReadVo.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnMode.java

@@ -3,6 +3,7 @@ org\dxy\type\po\DomainEventPO$DomainEventPOBuilder.class
 org\dxy\type\dto\device\DeviceConnection.class
 org\dxy\type\dto\AllocationResult.class
 org\dxy\type\constant\BurnStrategy.class
+org\dxy\type\constant\BurnMode.class
 org\dxy\type\dto\device\DeviceResourceSyncRequest.class
 org\dxy\type\constant\ResourceStatus.class
 org\dxy\type\constant\DiscStatus.class
@@ -68,6 +69,8 @@ org\dxy\type\dto\DeviceResult.class
 org\dxy\type\po\MagazinePO.class
 org\dxy\type\constant\ResourceType.class
 org\dxy\type\dto\device\DriveConfig.class
+org\dxy\type\po\PolicyPO$PolicyPOBuilder.class
+org\dxy\type\constant\DiscType.class
 org\dxy\type\constant\DriveStatus.class
 org\dxy\type\constant\AllocationFailReason.class
 org\dxy\type\po\DevicePO$DevicePOBuilder.class
@@ -76,6 +79,7 @@ org\dxy\type\po\TaskPO$TaskPOBuilder.class
 org\dxy\type\constant\TaskType.class
 org\dxy\type\dto\resource\RemoveResourceDto.class
 org\dxy\type\vo\R$RBuilder.class
+org\dxy\type\po\PolicyPO.class
 org\dxy\type\constant\DeviceType.class
 org\dxy\type\po\MagazinePO$MagazinePOBuilder.class
 org\dxy\type\constant\BurnStep.class

@@ -12,8 +12,9 @@ import org.dxy.domain.event.migrate.MigrateMovedEvent;
 import org.dxy.domain.event.migrate.MigrateResourcesAllocatedEvent;
 import org.dxy.domain.event.migrate.MigrateReturnedEvent;
 import org.dxy.domain.model.aggregate.Migrate;
-import org.dxy.domain.model.strategy.MigrateReturnStrategy;
+import org.dxy.domain.model.entity.Policy;
 import org.dxy.domain.port.repository.MigrateRepository;
+import org.dxy.domain.port.repository.PolicyRepository;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,8 +32,8 @@ import org.springframework.stereotype.Component;
 public class MigrateManager {
 
     private final CommandDispatcher dispatcher;
-    private final MigrateReturnStrategy migrateReturnStrategy;
     private final MigrateRepository migrateRepository;
+    private final PolicyRepository policyRepository;
 
     /**
      * 资源已分配 → 派发移盘
@@ -71,7 +72,9 @@ public class MigrateManager {
         log.info("[MigrateManager] 回迁已成功 | migrateId={}", event.migrateId().value());
 
         Migrate migrate = migrateRepository.getById(event.migrateId());
-        if (migrateReturnStrategy.shouldReturn(migrate)) {
+        Policy policy = policyRepository.getById(migrate.getPolicyId());
+        
+        if (policy.isReturnAfterMigrate()) {
             log.info("[MigrateManager] 策略决定还盘 | migrateId={}", event.migrateId().value());
             dispatcher.dispatch(ReturnDiscCommand.builder()
                     .migrateId(event.migrateId())

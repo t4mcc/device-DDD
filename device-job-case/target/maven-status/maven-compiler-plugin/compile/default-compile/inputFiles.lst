@@ -6,7 +6,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\AddDeviceUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\MigrateManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\BurnDiscCommandHandler.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\service\query\package-info.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\StartBurnUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\EventService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\CommandDispatcher.java
