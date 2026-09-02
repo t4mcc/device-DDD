@@ -1,18 +1,18 @@
-package org.dxy.domain.command.move;
+package org.dxy.domain.command.transport;
 
 import lombok.Builder;
 import org.dxy.domain.command.Command;
+import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.MoveId;
+import org.dxy.domain.model.vo.id.JobId;
 
-/**
- * 移盘命令（移动操作）。
- */
 @Builder
-public record MoveDiscCommand(
-        MoveId moveId,
+public record MoveToDriveCommand(
+        JobId jobId,
+        String jobType,
         DiscId discId,
+        Location source,
         DriveId driveId
 ) implements Command {
 }

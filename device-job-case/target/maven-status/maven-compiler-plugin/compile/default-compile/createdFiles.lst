@@ -24,7 +24,6 @@ org\dxy\application\port\out\ResourceCountPort.class
 org\dxy\application\port\out\ResourceLockService.class
 org\dxy\application\usecase\AddDeviceUseCaseImpl.class
 org\dxy\application\usecase\StartBurnUseCaseImpl$1.class
-org\dxy\application\process\MoveManager.class
 org\dxy\application\port\in\command\AddDeviceUseCase.class
 org\dxy\application\port\out\DeviceConfigProvider.class
 org\dxy\application\usecase\CreateTaskUseCaseImpl.class
@@ -36,3 +35,4 @@ org\dxy\application\listener\DeviceRegisteredEventListener.class
 org\dxy\application\handler\ReturnDiscCommandHandler.class
 org\dxy\application\handler\CommandHandler.class
 org\dxy\application\port\out\DeviceResourceRepository.class
+org\dxy\application\process\TransportJobManager.class

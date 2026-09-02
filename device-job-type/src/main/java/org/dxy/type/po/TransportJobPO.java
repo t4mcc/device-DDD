@@ -12,22 +12,32 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@TableName("move")
-public class MovePO {
+@TableName("transport_job")
+public class TransportJobPO {
 
     private Long id;
 
-    private String currentStep;
+    private String jobType;
 
     private String status;
 
     private Long discId;
 
-    private Long driveId;
+    private String sourceType;
+
+    private Long sourceResourceId;
+
+    private String targetType;
+
+    private Long targetResourceId;
+
+    private Integer retryCount;
+
+    private Integer maxRetries;
 
     private String errorCode;
 
-    private String errorReason;
+    private String errorMessage;
 
     private LocalDateTime createTime;
 

@@ -4,6 +4,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\package-info.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\SyncDeviceResourceUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\AddDeviceUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\TransportJobManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\MigrateManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\BurnDiscCommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\StartBurnUseCaseImpl.java
@@ -11,7 +12,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\ou
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\CommandDispatcher.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\ResourceCountPort.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\GetBurnStatusUseCaseImpl.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\MoveManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\ScanManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\DeviceConfigProvider.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\StartBurnUseCase.java

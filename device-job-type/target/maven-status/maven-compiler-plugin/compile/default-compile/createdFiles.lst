@@ -7,18 +7,18 @@ org\dxy\type\po\BurnPO.class
 org\dxy\type\constant\RobotArmStatus.class
 org\dxy\type\vo\SystemStatusVo$SystemStatusVoBuilder.class
 org\dxy\type\constant\BurnTaskStatus.class
-org\dxy\type\po\MovePO.class
 org\dxy\type\dto\resource\ReleaseResourceDto.class
 org\dxy\type\dto\device\DeviceConnection$DeviceConnectionBuilder.class
 org\dxy\type\constant\RecordType.class
 org\dxy\type\po\DevicePO.class
 org\dxy\type\constant\FlowType.class
-org\dxy\type\constant\MoveStep.class
+org\dxy\type\po\TransportJobPO$TransportJobPOBuilder.class
 org\dxy\type\po\BurnPO$BurnPOBuilder.class
 org\dxy\type\po\TaskReadPO$TaskReadPOBuilder.class
 org\dxy\type\dto\device\MagazineConfig.class
 org\dxy\type\dto\device\CreateTaskResult.class
 org\dxy\type\dto\task\RetryTaskDto.class
+org\dxy\type\constant\JobStatus.class
 org\dxy\type\dto\task\FailTaskDto.class
 org\dxy\type\po\TaskReadPO$TaskReadPOBuilderImpl.class
 org\dxy\type\po\ScanPO$ScanPOBuilder.class
@@ -33,7 +33,6 @@ org\dxy\type\dto\device\DeviceConfigSnapshot$DeviceConfigSnapshotBuilder.class
 org\dxy\type\vo\SystemStatusVo.class
 org\dxy\type\vo\TaskReadVo$TaskReadVoBuilder.class
 org\dxy\type\dto\device\DeviceResourceSyncRequest$DeviceResourceSyncRequestBuilder.class
-org\dxy\type\po\MovePO$MovePOBuilder.class
 org\dxy\type\po\ScanPO.class
 org\dxy\type\constant\ResourceEventType.class
 org\dxy\type\dto\task\CreateTaskDto.class
@@ -57,6 +56,7 @@ org\dxy\type\dto\device\BurnResult.class
 org\dxy\type\dto\device\MagazineConfig$MagazineConfigBuilder.class
 org\dxy\type\constant\MigrateStep.class
 org\dxy\type\po\DomainEventPO$DomainEventPOBuilder.class
+org\dxy\type\po\TransportJobPO.class
 org\dxy\type\dto\AllocationResult.class
 org\dxy\type\constant\BurnStrategy.class
 org\dxy\type\dto\device\DeviceResourceSyncRequest.class
@@ -84,6 +84,7 @@ org\dxy\type\constant\MigrateStatus.class
 org\dxy\type\dto\device\SlotConfig$SlotConfigBuilder.class
 org\dxy\type\dto\device\SlotConfig.class
 org\dxy\type\dto\device\GetBurnStatusInput$GetBurnStatusInputBuilder.class
+org\dxy\type\constant\LocationType.class
 org\dxy\type\dto\device\AddDeviceRequest.class
 org\dxy\type\dto\device\DriveConfig$DriveConfigBuilder.class
 org\dxy\type\dto\device\DeviceResourceSyncResult$DeviceResourceSyncResultBuilder.class
@@ -96,7 +97,6 @@ org\dxy\type\constant\DiscType.class
 org\dxy\type\constant\AllocationFailReason.class
 org\dxy\type\po\DevicePO$DevicePOBuilder.class
 org\dxy\type\po\TaskReadPO.class
-org\dxy\type\constant\MoveStatus.class
 org\dxy\type\constant\TaskType.class
 org\dxy\type\po\MagazinePO$MagazinePOBuilder.class
 org\dxy\type\constant\BurnStep.class

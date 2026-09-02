@@ -17,8 +17,12 @@ import org.dxy.domain.event.scan.ScanMovedEvent;
 import org.dxy.domain.event.scan.ScanResourcesAllocatedEvent;
 import org.dxy.domain.event.scan.ScanReturnedEvent;
 import org.dxy.domain.event.scan.ScanScannedEvent;
-import org.dxy.domain.event.move.MoveMovedEvent;
-import org.dxy.domain.event.move.MoveResourcesAllocatedEvent;
+import org.dxy.domain.event.transport.TransportJobCompletedEvent;
+import org.dxy.domain.event.transport.TransportJobCreatedEvent;
+import org.dxy.domain.event.transport.TransportJobEjectEvent;
+import org.dxy.domain.event.transport.TransportJobFailedEvent;
+import org.dxy.domain.event.transport.TransportJobMoveToDriveEvent;
+import org.dxy.domain.event.transport.TransportJobReturnToSlotEvent;
 import org.dxy.type.constant.FlowType;
 import org.springframework.stereotype.Component;
 
@@ -139,22 +143,54 @@ public class ProcessRecordListener {
                 null, null);
     }
 
-    // ========== Move 流程事件 ==========
+    // ========== TransportJob 流程事件 ==========
 
     @Subscribe
-    public void on(MoveResourcesAllocatedEvent event) {
-        save(event.moveId().value(), FlowType.MOVE,
-                "RESERVED", "SUCCEEDED",
-                "MoveDiscCommand", "DISPATCHED", toJson(event),
+    public void on(TransportJobCreatedEvent event) {
+        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
+                "CREATED", "SUCCEEDED",
+                null, null, null,
                 null, null);
     }
 
     @Subscribe
-    public void on(MoveMovedEvent event) {
-        save(event.moveId().value(), FlowType.MOVE,
-                "MOVED", "SUCCEEDED",
+    public void on(TransportJobMoveToDriveEvent event) {
+        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
+                "MOVE_TO_DRIVE", "SUCCEEDED",
+                "MoveToDriveCommand", "DISPATCHED", toJson(event),
+                null, null);
+    }
+
+    @Subscribe
+    public void on(TransportJobReturnToSlotEvent event) {
+        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
+                "RETURN_TO_SLOT", "SUCCEEDED",
+                "ReturnToSlotCommand", "DISPATCHED", toJson(event),
+                null, null);
+    }
+
+    @Subscribe
+    public void on(TransportJobEjectEvent event) {
+        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
+                "EJECT", "SUCCEEDED",
+                "EjectCommand", "DISPATCHED", toJson(event),
+                null, null);
+    }
+
+    @Subscribe
+    public void on(TransportJobCompletedEvent event) {
+        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
+                "COMPLETED", "SUCCEEDED",
                 null, null, null,
                 null, null);
+    }
+
+    @Subscribe
+    public void on(TransportJobFailedEvent event) {
+        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
+                "FAILED", event.retryable() ? "SUCCEEDED" : "FAILED",
+                null, null, null,
+                event.errorCode(), event.errorMessage());
     }
 
     // ========== 工具方法 ==========
