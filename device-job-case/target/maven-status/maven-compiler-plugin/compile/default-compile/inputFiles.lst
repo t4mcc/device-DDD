@@ -11,6 +11,8 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\ou
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\CommandDispatcher.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\ResourceCountPort.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\GetBurnStatusUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\MoveManager.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\ScanManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\DeviceConfigProvider.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\StartBurnUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\CreateTaskUseCaseImpl.java
@@ -21,7 +23,9 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\listene
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\MoveDiscCommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\listener\EventListener.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\ReturnDiscCommandHandler.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\ProcessRecordRepository.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\ResourceLockService.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\listener\ProcessRecordListener.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\CommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\CreateTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\TaskRecordPort.java

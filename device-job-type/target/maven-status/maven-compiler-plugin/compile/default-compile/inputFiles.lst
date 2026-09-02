@@ -2,6 +2,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\Resou
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DiscStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\OccupyResourceDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\AssignTaskDto.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ScanStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\R.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateTaskRequest.java
@@ -9,6 +10,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\R
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\TaskReadPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\MagazineConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DrivePO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RecordType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DevicePO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DiscType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceResourceSyncResult.java
@@ -24,15 +26,21 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnS
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\SlotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\PolicyPO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\ScanPO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\MoveStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\BurnResult.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\ProcessRecordPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\resource\MarkResourceFailedDto.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\MoveStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RobotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CancelTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\MigrateStep.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ScanStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RetryTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\FailTaskDto.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\GetBurnStatusInput.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\BurnPO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MovePO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\SystemStatusVo.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\BurnStrategy.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\ScheduleTaskDto.java
@@ -42,6 +50,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\Creat
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\RobotPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\Capability.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\ResourceType.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\FlowType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\AllocationFailReason.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TaskStatus.java

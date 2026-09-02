@@ -8,6 +8,7 @@ org\dxy\application\listener\EventListener.class
 org\dxy\application\handler\CommandDispatcher.class
 org\dxy\application\process\MigrateManager.class
 org\dxy\application\process\BurnManager.class
+org\dxy\application\process\ScanManager.class
 org\dxy\application\port\out\DeviceResourceRepository$UpsertResult.class
 org\dxy\application\port\in\command\CreateTaskUseCase.class
 org\dxy\application\port\out\TaskRecordPort.class
@@ -15,12 +16,15 @@ org\dxy\application\port\package-info.class
 org\dxy\application\handler\ReturnDiscCommandHandler$1.class
 org\dxy\application\handler\MoveDiscCommandHandler.class
 org\dxy\application\handler\BurnDiscCommandHandler.class
+org\dxy\application\listener\ProcessRecordListener.class
 org\dxy\application\port\in\query\GetBurnStatusUseCase.class
+org\dxy\application\port\out\ProcessRecordRepository.class
 org\dxy\application\usecase\SyncDeviceResourceUseCaseImpl$SyncContext.class
 org\dxy\application\port\out\ResourceCountPort.class
 org\dxy\application\port\out\ResourceLockService.class
 org\dxy\application\usecase\AddDeviceUseCaseImpl.class
 org\dxy\application\usecase\StartBurnUseCaseImpl$1.class
+org\dxy\application\process\MoveManager.class
 org\dxy\application\port\in\command\AddDeviceUseCase.class
 org\dxy\application\port\out\DeviceConfigProvider.class
 org\dxy\application\usecase\CreateTaskUseCaseImpl.class
