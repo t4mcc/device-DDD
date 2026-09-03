@@ -25,10 +25,6 @@ public class ProcessRecordPO {
 
     private String stepStatus;
 
-    private String commandName;
-
-    private String commandStatus;
-
     private String commandParams;
 
     private String errorCode;

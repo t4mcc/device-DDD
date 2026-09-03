@@ -18,7 +18,7 @@ public class ProcessRecordRepositoryImpl implements ProcessRecordRepository {
     @Override
     public void save(Long flowId, FlowType flowType,
                      String step, String stepStatus,
-                     String commandName, String commandStatus, String commandParams,
+                     String commandParams,
                      String errorCode, String errorMessage,
                      LocalDateTime startTime, LocalDateTime endTime) {
         ProcessRecordPO po = ProcessRecordPO.builder()
@@ -26,8 +26,6 @@ public class ProcessRecordRepositoryImpl implements ProcessRecordRepository {
                 .flowType(flowType.name())
                 .step(step)
                 .stepStatus(stepStatus)
-                .commandName(commandName)
-                .commandStatus(commandStatus)
                 .commandParams(commandParams)
                 .errorCode(errorCode)
                 .errorMessage(errorMessage)

@@ -26,11 +26,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
-/**
- * 流程记录监听器（事件投影）。
- *
- * <p>监听所有流程相关事件，每步产生一条记录（含命令信息），自动写入流程记录表。</p>
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -39,152 +34,121 @@ public class ProcessRecordListener {
     private final ProcessRecordRepository processRecordRepository;
     private final ObjectMapper objectMapper;
 
-    // ========== Burn 流程事件 ==========
+    // ========== Burn ==========
 
     @Subscribe
     public void on(BurnResourcesAllocatedEvent event) {
         save(event.burnId().value(), FlowType.BURN,
-                "RESERVED", "SUCCEEDED",
-                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "RESERVED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(BurnMovedEvent event) {
         save(event.burnId().value(), FlowType.BURN,
-                "MOVED", "SUCCEEDED",
-                "BurnDiscCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "MOVED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(BurnBurnedEvent event) {
         save(event.burnId().value(), FlowType.BURN,
-                "BURNED", "SUCCEEDED",
-                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "BURNED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(BurnReturnedEvent event) {
         save(event.burnId().value(), FlowType.BURN,
-                "RETURNED", "SUCCEEDED",
-                null, null, null,
-                null, null);
+                "RETURNED", "SUCCEEDED", null, null, null);
     }
 
-    // ========== Migrate 流程事件 ==========
+    // ========== Migrate ==========
 
     @Subscribe
     public void on(MigrateResourcesAllocatedEvent event) {
         save(event.migrateId().value(), FlowType.MIGRATE,
-                "RESERVED", "SUCCEEDED",
-                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "RESERVED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(MigrateMovedEvent event) {
         save(event.migrateId().value(), FlowType.MIGRATE,
-                "MOVED", "SUCCEEDED",
-                "FetchDiscCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "MOVED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(MigrateFetchedEvent event) {
         save(event.migrateId().value(), FlowType.MIGRATE,
-                "FETCHED", "SUCCEEDED",
-                null, null, null,
-                null, null);
+                "FETCHED", "SUCCEEDED", null, null, null);
     }
 
     @Subscribe
     public void on(MigrateReturnedEvent event) {
         save(event.migrateId().value(), FlowType.MIGRATE,
-                "RETURNED", "SUCCEEDED",
-                null, null, null,
-                null, null);
+                "RETURNED", "SUCCEEDED", null, null, null);
     }
 
-    // ========== Scan 流程事件 ==========
+    // ========== Scan ==========
 
     @Subscribe
     public void on(ScanResourcesAllocatedEvent event) {
         save(event.scanId().value(), FlowType.SCAN,
-                "RESERVED", "SUCCEEDED",
-                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "RESERVED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(ScanMovedEvent event) {
         save(event.scanId().value(), FlowType.SCAN,
-                "MOVED", "SUCCEEDED",
-                "ScanDiscCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "MOVED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(ScanScannedEvent event) {
         save(event.scanId().value(), FlowType.SCAN,
-                "SCANNED", "SUCCEEDED",
-                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "SCANNED", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(ScanReturnedEvent event) {
         save(event.scanId().value(), FlowType.SCAN,
-                "RETURNED", "SUCCEEDED",
-                null, null, null,
-                null, null);
+                "RETURNED", "SUCCEEDED", null, null, null);
     }
 
-    // ========== TransportJob 流程事件 ==========
+    // ========== TransportJob ==========
 
     @Subscribe
     public void on(TransportJobCreatedEvent event) {
         save(event.jobId().value(), FlowType.TRANSPORT_JOB,
-                "CREATED", "SUCCEEDED",
-                null, null, null,
-                null, null);
+                "CREATED", "SUCCEEDED", null, null, null);
     }
 
     @Subscribe
     public void on(TransportJobStartedEvent event) {
         save(event.jobId().value(), FlowType.TRANSPORT_JOB,
-                "EXECUTING", "SUCCEEDED",
-                "ExecuteTransportCommand", "DISPATCHED", toJson(event),
-                null, null);
+                "EXECUTING", "SUCCEEDED", toJson(event), null, null);
     }
 
     @Subscribe
     public void on(TransportJobCompletedEvent event) {
         save(event.jobId().value(), FlowType.TRANSPORT_JOB,
-                "COMPLETED", "SUCCEEDED",
-                null, null, null,
-                null, null);
+                "COMPLETED", "SUCCEEDED", null, null, null);
     }
 
     @Subscribe
     public void on(TransportJobFailedEvent event) {
         save(event.jobId().value(), FlowType.TRANSPORT_JOB,
                 "FAILED", event.retryable() ? "SUCCEEDED" : "FAILED",
-                null, null, null,
-                event.errorCode(), event.errorMessage());
+                null, event.errorCode(), event.errorMessage());
     }
 
     // ========== 工具方法 ==========
 
     private void save(Long flowId, FlowType flowType,
                       String step, String stepStatus,
-                      String commandName, String commandStatus, String commandParams,
+                      String commandParams,
                       String errorCode, String errorMessage) {
         LocalDateTime now = LocalDateTime.now();
         processRecordRepository.save(flowId, flowType,
                 step, stepStatus,
-                commandName, commandStatus, commandParams,
+                commandParams,
                 errorCode, errorMessage,
                 now, now);
     }
