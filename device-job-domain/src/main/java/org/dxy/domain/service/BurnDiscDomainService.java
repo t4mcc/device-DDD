@@ -39,7 +39,7 @@ public class BurnDiscDomainService {
 
         Drive drive = driveRepository.getById(driveId);
 
-        DeviceResult result = deviceExecution.burn(burnId, discId, driveId);
+        DeviceResult result = deviceExecution.burn(driveId);
 
         if (result.isSuccess()) {
             process.burn();

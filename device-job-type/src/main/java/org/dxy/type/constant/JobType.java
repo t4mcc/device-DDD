@@ -1,18 +1,22 @@
 package org.dxy.type.constant;
 
 public enum JobType {
-    /** 放盘（从盘匣 -> 光驱） */
-    LOAD,
 
-    /** 刻录 */
-    BURN,
+    /** 烧录：盘匣 → 光驱 */
+    BURN_MOVE,
 
-    /** 翻盘 */
-    FLIP,
+    /** 烧录：光驱 → 盘匣 */
+    BURN_RETURN,
 
-    /** 出盘（从光驱 -> 弹出仓 / 盘匣） */
-    UNLOAD,
+    /** 回迁：盘匣 → 光驱 */
+    MIGRATE_MOVE,
 
-    /** 全流程（放盘 + 刻录 + 翻盘 + 再刻录 + 出盘） */
-    FULL_PROCESS
+    /** 回迁：光驱 → 盘匣 */
+    MIGRATE_RETURN,
+
+    /** 扫描：盘匣 → 光驱 */
+    SCAN_MOVE,
+
+    /** 扫描：光驱 → 盘匣 */
+    SCAN_RETURN
 }

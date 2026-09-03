@@ -3,9 +3,11 @@ package org.dxy.application.handler;
 import com.google.common.eventbus.EventBus;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.command.burn.BurnDiscCommand;
-import org.dxy.domain.command.burn.ReturnDiscCommand;
+import org.dxy.domain.command.transport.CreateTransportJobCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.service.BurnDiscDomainService;
+import org.dxy.type.constant.JobType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -58,9 +60,12 @@ public class BurnDiscCommandHandler implements CommandHandler<BurnDiscCommand> {
         } else {
             log.warn("[Handler] 刻录失败 | burnId={}, error={}",
                     command.burnId().value(), result.deviceResult().getMessage());
-            dispatcher.dispatch(ReturnDiscCommand.builder()
-                    .burnId(command.burnId())
-                    .discId(command.discId()).driveId(command.driveId()).build());
+            dispatcher.dispatch(CreateTransportJobCommand.builder()
+                    .source(Location.drive(command.driveId().value()))
+                    .target(Location.slot(0L))
+                    .jobType(JobType.BURN_RETURN)
+                    .correlationId(command.burnId().value())
+                    .build());
         }
     }
 }

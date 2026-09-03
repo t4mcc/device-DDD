@@ -39,6 +39,9 @@ public class DiscPO {
     /** 状态 */
     private String status;
 
+    /** 当前所在光驱ID */
+    private Long currentDriveId;
+
     /** 创建人 */
     @TableField(fill = FieldFill.INSERT)
     private String createBy;

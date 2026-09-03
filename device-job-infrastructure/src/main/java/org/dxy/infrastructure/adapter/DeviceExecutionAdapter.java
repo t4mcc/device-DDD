@@ -1,7 +1,7 @@
 package org.dxy.infrastructure.adapter;
 
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.model.vo.id.BurnId;
+import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.DeviceExecution;
@@ -20,20 +20,20 @@ public class DeviceExecutionAdapter implements DeviceExecution {
     }
 
     @Override
-    public DeviceResult moveDisc(BurnId burnId, DiscId discId, DriveId driveId) {
-        log.info("移盘: burnId={}, discId={}, driveId={}", burnId.value(), discId.value(), driveId.value());
-        return deviceOperator.placeDisc(discId, driveId);
+    public DeviceResult moveDisc(Location source, Location target, DiscId discId) {
+        log.info("移盘: source={}, target={}, discId={}", source.getType(), target.getType(), discId.value());
+        return deviceOperator.placeDisc(discId, new DriveId(target.getResourceId()));
     }
 
     @Override
-    public DeviceResult burn(BurnId burnId, DiscId discId, DriveId driveId) {
-        log.info("刻录: burnId={}, discId={}, driveId={}", burnId.value(), discId.value(), driveId.value());
+    public DeviceResult returnDisc(Location source, Location target, DiscId discId) {
+        log.info("还盘: source={}, target={}, discId={}", source.getType(), target.getType(), discId.value());
+        return deviceOperator.returnDisc(discId, new DriveId(source.getResourceId()));
+    }
+
+    @Override
+    public DeviceResult burn(DriveId driveId) {
+        log.info("刻录: driveId={}", driveId.value());
         return deviceOperator.startBurn(driveId);
-    }
-
-    @Override
-    public DeviceResult returnDisc(BurnId burnId, DiscId discId, DriveId driveId) {
-        log.info("还盘: burnId={}, discId={}, driveId={}", burnId.value(), discId.value(), driveId.value());
-        return deviceOperator.returnDisc(discId, driveId);
     }
 }

@@ -7,32 +7,36 @@ import org.dxy.type.po.DiscPO;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.type.constant.DiscStatus;
 
 @Mapper(componentModel = "spring")
 public interface DiscMapper {
 
-    @Mapping(target = "discId", source = "id", qualifiedByName = "toDiscId")
-    @Mapping(target = "status", source = "status", qualifiedByName = "toDiscStatus")
-    @Mapping(target = "deviceId", source = "deviceId", qualifiedByName = "toDeviceId")
-    @Mapping(target = "magazineId", source = "magazineId", qualifiedByName = "toMagazineId")
-    Disc toDomain(DiscPO po);
+    @Named("toDisc")
+    default Disc toDomain(DiscPO po) {
+        if (po == null) return null;
+        return Disc.builder()
+                .discId(po.getId() != null ? DiscId.of(po.getId()) : null)
+                .status(po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : null)
+                .deviceId(po.getDeviceId() != null ? DeviceId.of(po.getDeviceId()) : null)
+                .magazineId(po.getMagazineId() != null ? MagazineId.of(po.getMagazineId()) : null)
+                .currentDriveId(po.getCurrentDriveId() != null ? DriveId.of(po.getCurrentDriveId()) : null)
+                .build();
+    }
 
-    @Mapping(target = "id", source = "discId", qualifiedByName = "fromDiscId")
-    @Mapping(target = "status", source = "status", qualifiedByName = "fromDiscStatus")
-    @Mapping(target = "deviceId", source = "deviceId", qualifiedByName = "fromDeviceId")
-    @Mapping(target = "magazineId", source = "magazineId", qualifiedByName = "fromMagazineId")
-    @Mapping(target = "discNo", ignore = true)
-    @Mapping(target = "discType", ignore = true)
-    @Mapping(target = "capacity", ignore = true)
-    @Mapping(target = "writable", ignore = true)
-    @Mapping(target = "createBy", ignore = true)
-    @Mapping(target = "createTime", ignore = true)
-    @Mapping(target = "updateBy", ignore = true)
-    @Mapping(target = "updateTime", ignore = true)
-    @Mapping(target = "deleted", ignore = true)
-    DiscPO toPO(Disc disc);
+    @Named("toPO")
+    default DiscPO toPO(Disc disc) {
+        if (disc == null) return null;
+        return DiscPO.builder()
+                .id(disc.getDiscId() != null ? disc.getDiscId().value() : null)
+                .status(disc.getStatus() != null ? disc.getStatus().name() : null)
+                .deviceId(disc.getDeviceId() != null ? disc.getDeviceId().value() : null)
+                .magazineId(disc.getMagazineId() != null ? disc.getMagazineId().value() : null)
+                .currentDriveId(disc.getCurrentDriveId() != null ? disc.getCurrentDriveId().value() : null)
+                .build();
+    }
 
     @Named("toDiscId")
     default DiscId toDiscId(Long value) {
@@ -72,5 +76,15 @@ public interface DiscMapper {
     @Named("fromMagazineId")
     default Long fromMagazineId(MagazineId magazineId) {
         return magazineId == null ? null : magazineId.value();
+    }
+
+    @Named("toDriveId")
+    default DriveId toDriveId(Long value) {
+        return value == null ? null : DriveId.of(value);
+    }
+
+    @Named("fromDriveId")
+    default Long fromDriveId(DriveId driveId) {
+        return driveId == null ? null : driveId.value();
     }
 }

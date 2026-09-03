@@ -5,13 +5,15 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.JobId;
+import org.dxy.type.constant.JobType;
 
 @Builder
 public record TransportJobCompletedEvent(
         JobId jobId,
-        String jobType,
+        JobType jobType,
         DiscId discId,
         Location source,
-        Location target
+        Location target,
+        Long correlationId
 ) implements DomainEvent {
 }

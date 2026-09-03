@@ -19,10 +19,8 @@ import org.dxy.domain.event.scan.ScanReturnedEvent;
 import org.dxy.domain.event.scan.ScanScannedEvent;
 import org.dxy.domain.event.transport.TransportJobCompletedEvent;
 import org.dxy.domain.event.transport.TransportJobCreatedEvent;
-import org.dxy.domain.event.transport.TransportJobEjectEvent;
 import org.dxy.domain.event.transport.TransportJobFailedEvent;
-import org.dxy.domain.event.transport.TransportJobMoveToDriveEvent;
-import org.dxy.domain.event.transport.TransportJobReturnToSlotEvent;
+import org.dxy.domain.event.transport.TransportJobStartedEvent;
 import org.dxy.type.constant.FlowType;
 import org.springframework.stereotype.Component;
 
@@ -47,7 +45,7 @@ public class ProcessRecordListener {
     public void on(BurnResourcesAllocatedEvent event) {
         save(event.burnId().value(), FlowType.BURN,
                 "RESERVED", "SUCCEEDED",
-                "MoveDiscCommand", "DISPATCHED", toJson(event),
+                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
                 null, null);
     }
 
@@ -63,7 +61,7 @@ public class ProcessRecordListener {
     public void on(BurnBurnedEvent event) {
         save(event.burnId().value(), FlowType.BURN,
                 "BURNED", "SUCCEEDED",
-                "ReturnDiscCommand", "DISPATCHED", toJson(event),
+                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
                 null, null);
     }
 
@@ -81,7 +79,7 @@ public class ProcessRecordListener {
     public void on(MigrateResourcesAllocatedEvent event) {
         save(event.migrateId().value(), FlowType.MIGRATE,
                 "RESERVED", "SUCCEEDED",
-                "MoveDiscCommand", "DISPATCHED", toJson(event),
+                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
                 null, null);
     }
 
@@ -115,7 +113,7 @@ public class ProcessRecordListener {
     public void on(ScanResourcesAllocatedEvent event) {
         save(event.scanId().value(), FlowType.SCAN,
                 "RESERVED", "SUCCEEDED",
-                "MoveDiscCommand", "DISPATCHED", toJson(event),
+                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
                 null, null);
     }
 
@@ -131,7 +129,7 @@ public class ProcessRecordListener {
     public void on(ScanScannedEvent event) {
         save(event.scanId().value(), FlowType.SCAN,
                 "SCANNED", "SUCCEEDED",
-                "ReturnDiscCommand", "DISPATCHED", toJson(event),
+                "CreateTransportJobCommand", "DISPATCHED", toJson(event),
                 null, null);
     }
 
@@ -154,26 +152,10 @@ public class ProcessRecordListener {
     }
 
     @Subscribe
-    public void on(TransportJobMoveToDriveEvent event) {
+    public void on(TransportJobStartedEvent event) {
         save(event.jobId().value(), FlowType.TRANSPORT_JOB,
-                "MOVE_TO_DRIVE", "SUCCEEDED",
-                "MoveToDriveCommand", "DISPATCHED", toJson(event),
-                null, null);
-    }
-
-    @Subscribe
-    public void on(TransportJobReturnToSlotEvent event) {
-        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
-                "RETURN_TO_SLOT", "SUCCEEDED",
-                "ReturnToSlotCommand", "DISPATCHED", toJson(event),
-                null, null);
-    }
-
-    @Subscribe
-    public void on(TransportJobEjectEvent event) {
-        save(event.jobId().value(), FlowType.TRANSPORT_JOB,
-                "EJECT", "SUCCEEDED",
-                "EjectCommand", "DISPATCHED", toJson(event),
+                "EXECUTING", "SUCCEEDED",
+                "ExecuteTransportCommand", "DISPATCHED", toJson(event),
                 null, null);
     }
 

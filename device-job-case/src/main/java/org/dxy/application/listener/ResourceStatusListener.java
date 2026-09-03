@@ -7,6 +7,7 @@ import org.dxy.application.port.out.ResourceCountPort;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.disc.DiscAllocatedEvent;
 import org.dxy.domain.event.disc.DiscReturnedEvent;
+import org.dxy.domain.event.drive.DriveLoadedDiscEvent;
 import org.dxy.domain.event.drive.DriveOccupiedEvent;
 import org.dxy.domain.event.drive.DriveReleasedEvent;
 import org.springframework.stereotype.Component;
@@ -36,5 +37,6 @@ public class ResourceStatusListener implements EventListener<DomainEvent> {
         } else if (event instanceof DriveReleasedEvent) {
             resourceCountPort.incrementIdleDrive();
         }
+        // DriveLoadedDiscEvent 不影响资源计数，资源计数由 DriveOccupiedEvent 控制
     }
 }

@@ -35,6 +35,8 @@ public class TransportJobPO {
 
     private Integer maxRetries;
 
+    private Long correlationId;
+
     private String errorCode;
 
     private String errorMessage;

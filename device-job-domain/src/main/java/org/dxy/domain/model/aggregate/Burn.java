@@ -46,7 +46,7 @@ public class Burn extends Aggregate {
                 .discId(discId)
                 .driveId(driveId)
                 .currentStep(BurnStep.RESERVED)
-                .status(BurnStatus.SUCCEEDED)
+                .status(BurnStatus.RUNNING)
                 .build();
         burn.addEvent(BurnResourcesAllocatedEvent.builder()
                 .burnId(burnId)

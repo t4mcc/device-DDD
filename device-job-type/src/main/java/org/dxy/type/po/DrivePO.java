@@ -30,6 +30,9 @@ public class DrivePO {
     /** 状态 */
     private String status;
 
+    /** 当前装入的光盘ID */
+    private Long loadedDiscId;
+
     /** 创建人 */
     @TableField(fill = FieldFill.INSERT)
     private String createBy;

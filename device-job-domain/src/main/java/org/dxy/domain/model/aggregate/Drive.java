@@ -1,9 +1,9 @@
 package org.dxy.domain.model.aggregate;
 
 import lombok.Getter;
+import org.dxy.domain.event.drive.DriveLoadedDiscEvent;
 import org.dxy.domain.event.drive.DriveOccupiedEvent;
 import org.dxy.domain.event.drive.DriveReleasedEvent;
-import org.dxy.domain.model.vo.id.BurnId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.constant.DriveStatus;
@@ -29,6 +29,10 @@ public class Drive extends Aggregate {
         return loadedDiscId;
     }
 
+    public boolean canLoad(Disc disc) {
+        return this.status == DriveStatus.IDLE && this.loadedDiscId == null;
+    }
+
     /**
      * 占用光驱（空闲数量 -1）。
      */
@@ -44,20 +48,24 @@ public class Drive extends Aggregate {
 
     /**
      * 装入光盘（移盘完成），记录当前盘片。
+     * <p>注意：此方法仅设置 loadedDiscId，不改变 status。
+     * 调用方应通过 occupy() 或在 Domain Service 中管理 status。</p>
      */
     public void loadDisc(DiscId discId) {
-        this.status = DriveStatus.BUSY;
         this.loadedDiscId = discId;
+        addEvent(DriveLoadedDiscEvent.builder()
+                .driveId(driveId)
+                .discId(discId)
+                .build());
     }
 
     /**
      * 释放光驱（空闲数量 +1）。
      */
-    public void unload(BurnId burnId) {
+    public void unload() {
         this.status = DriveStatus.IDLE;
         this.loadedDiscId = null;
         addEvent(DriveReleasedEvent.builder()
-                .burnId(burnId)
                 .driveId(driveId)
                 .build());
     }

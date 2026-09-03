@@ -14,11 +14,12 @@ public interface DriveMapper {
 
     @Mapping(target = "driveId", source = "id", qualifiedByName = "toDriveId")
     @Mapping(target = "status", source = "status", qualifiedByName = "toDriveStatus")
-    @Mapping(target = "loadedDiscId", ignore = true)
+    @Mapping(target = "loadedDiscId", source = "loadedDiscId", qualifiedByName = "toDiscId")
     Drive toDomain(DrivePO po);
 
     @Mapping(target = "id", source = "driveId", qualifiedByName = "fromDriveId")
     @Mapping(target = "status", source = "status", qualifiedByName = "fromDriveStatus")
+    @Mapping(target = "loadedDiscId", source = "loadedDiscId", qualifiedByName = "fromDiscId")
     @Mapping(target = "deviceId", ignore = true)
     @Mapping(target = "driveCode", ignore = true)
     @Mapping(target = "driveName", ignore = true)
@@ -47,5 +48,15 @@ public interface DriveMapper {
     @Named("fromDriveStatus")
     default String fromDriveStatus(DriveStatus status) {
         return status.name();
+    }
+
+    @Named("toDiscId")
+    default DiscId toDiscId(Long value) {
+        return value == null ? null : DiscId.of(value);
+    }
+
+    @Named("fromDiscId")
+    default Long fromDiscId(DiscId discId) {
+        return discId == null ? null : discId.value();
     }
 }
