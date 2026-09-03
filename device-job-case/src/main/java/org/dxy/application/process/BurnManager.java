@@ -7,11 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandDispatcher;
 import org.dxy.domain.command.burn.BurnDiscCommand;
 import org.dxy.domain.command.transport.CreateTransportJobCommand;
-import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.burn.BurnBurnedEvent;
-import org.dxy.domain.event.burn.BurnMovedEvent;
 import org.dxy.domain.event.burn.BurnResourcesAllocatedEvent;
-import org.dxy.domain.event.burn.BurnReturnedEvent;
 import org.dxy.domain.event.transport.TransportJobCompletedEvent;
 import org.dxy.domain.model.aggregate.Burn;
 import org.dxy.domain.model.vo.Location;
@@ -21,9 +18,6 @@ import org.dxy.type.constant.JobType;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -31,7 +25,6 @@ public class BurnManager {
 
     private final CommandDispatcher dispatcher;
     private final BurnRepository burnRepository;
-    private final EventBus eventBus;
 
     @Subscribe
     public void on(BurnResourcesAllocatedEvent event) {
@@ -57,9 +50,7 @@ public class BurnManager {
 
         switch (event.jobType()) {
             case BURN_MOVE -> {
-                log.info("[BurnManager] 物理移盘完成 → 推进 Burn | burnId={}", correlationId);
-                burn.move();
-                burnRepository.update(burn);
+                log.info("[BurnManager] 物理移盘完成 → 派发刻录 | burnId={}", correlationId);
                 dispatcher.dispatch(BurnDiscCommand.builder()
                         .burnId(burn.getBurnId())
                         .discId(burn.getDiscId())
@@ -67,17 +58,10 @@ public class BurnManager {
                         .build());
             }
             case BURN_RETURN -> {
-                log.info("[BurnManager] 物理还盘完成 → 推进 Burn | burnId={}", correlationId);
-                burn.returnDisc();
-                burnRepository.update(burn);
+                log.info("[BurnManager] 物理还盘完成，流程结束 | burnId={}", correlationId);
             }
             default -> {}
         }
-    }
-
-    @Subscribe
-    public void on(BurnMovedEvent event) {
-        log.info("[BurnManager] Burn 已推进到 MOVED | burnId={}", event.burnId().value());
     }
 
     @Subscribe
@@ -90,10 +74,5 @@ public class BurnManager {
                 .jobType(JobType.BURN_RETURN)
                 .correlationId(event.burnId().value())
                 .build());
-    }
-
-    @Subscribe
-    public void on(BurnReturnedEvent event) {
-        log.info("[BurnManager] 流程结束 | burnId={}", event.burnId().value());
     }
 }

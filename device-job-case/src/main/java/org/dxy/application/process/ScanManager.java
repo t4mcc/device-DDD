@@ -7,10 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandDispatcher;
 import org.dxy.domain.command.scan.ScanDiscCommand;
 import org.dxy.domain.command.transport.CreateTransportJobCommand;
-import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.scan.ScanMovedEvent;
 import org.dxy.domain.event.scan.ScanResourcesAllocatedEvent;
-import org.dxy.domain.event.scan.ScanReturnedEvent;
 import org.dxy.domain.event.scan.ScanScannedEvent;
 import org.dxy.domain.event.transport.TransportJobCompletedEvent;
 import org.dxy.domain.model.aggregate.Scan;
@@ -21,9 +18,6 @@ import org.dxy.type.constant.JobType;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -31,7 +25,6 @@ public class ScanManager {
 
     private final CommandDispatcher dispatcher;
     private final ScanRepository scanRepository;
-    private final EventBus eventBus;
 
     @Subscribe
     public void on(ScanResourcesAllocatedEvent event) {
@@ -57,9 +50,7 @@ public class ScanManager {
 
         switch (event.jobType()) {
             case SCAN_MOVE -> {
-                log.info("[ScanManager] 物理移盘完成 → 推进 Scan | scanId={}", correlationId);
-                scan.move();
-                scanRepository.update(scan);
+                log.info("[ScanManager] 物理移盘完成 → 派发扫描 | scanId={}", correlationId);
                 dispatcher.dispatch(ScanDiscCommand.builder()
                         .scanId(scan.getScanId())
                         .discId(scan.getDiscId())
@@ -67,17 +58,10 @@ public class ScanManager {
                         .build());
             }
             case SCAN_RETURN -> {
-                log.info("[ScanManager] 物理还盘完成 → 推进 Scan | scanId={}", correlationId);
-                scan.returnDisc();
-                scanRepository.update(scan);
+                log.info("[ScanManager] 物理还盘完成，流程结束 | scanId={}", correlationId);
             }
             default -> {}
         }
-    }
-
-    @Subscribe
-    public void on(ScanMovedEvent event) {
-        log.info("[ScanManager] Scan 已推进到 MOVED | scanId={}", event.scanId().value());
     }
 
     @Subscribe
@@ -90,10 +74,5 @@ public class ScanManager {
                 .jobType(JobType.SCAN_RETURN)
                 .correlationId(event.scanId().value())
                 .build());
-    }
-
-    @Subscribe
-    public void on(ScanReturnedEvent event) {
-        log.info("[ScanManager] 流程结束 | scanId={}", event.scanId().value());
     }
 }

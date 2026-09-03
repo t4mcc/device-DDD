@@ -7,11 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.handler.CommandDispatcher;
 import org.dxy.domain.command.migrate.FetchDiscCommand;
 import org.dxy.domain.command.transport.CreateTransportJobCommand;
-import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.migrate.MigrateFetchedEvent;
-import org.dxy.domain.event.migrate.MigrateMovedEvent;
 import org.dxy.domain.event.migrate.MigrateResourcesAllocatedEvent;
-import org.dxy.domain.event.migrate.MigrateReturnedEvent;
 import org.dxy.domain.event.transport.TransportJobCompletedEvent;
 import org.dxy.domain.model.aggregate.Migrate;
 import org.dxy.domain.model.entity.Policy;
@@ -23,9 +20,6 @@ import org.dxy.type.constant.JobType;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -34,7 +28,6 @@ public class MigrateManager {
     private final CommandDispatcher dispatcher;
     private final MigrateRepository migrateRepository;
     private final PolicyRepository policyRepository;
-    private final EventBus eventBus;
 
     @Subscribe
     public void on(MigrateResourcesAllocatedEvent event) {
@@ -60,9 +53,7 @@ public class MigrateManager {
 
         switch (event.jobType()) {
             case MIGRATE_MOVE -> {
-                log.info("[MigrateManager] 物理移盘完成 → 推进 Migrate | migrateId={}", correlationId);
-                migrate.move();
-                migrateRepository.update(migrate);
+                log.info("[MigrateManager] 物理移盘完成 → 派发回迁 | migrateId={}", correlationId);
                 dispatcher.dispatch(FetchDiscCommand.builder()
                         .migrateId(migrate.getMigrateId())
                         .discId(migrate.getDiscId())
@@ -70,17 +61,10 @@ public class MigrateManager {
                         .build());
             }
             case MIGRATE_RETURN -> {
-                log.info("[MigrateManager] 物理还盘完成 → 推进 Migrate | migrateId={}", correlationId);
-                migrate.returnDisc();
-                migrateRepository.update(migrate);
+                log.info("[MigrateManager] 物理还盘完成，流程结束 | migrateId={}", correlationId);
             }
             default -> {}
         }
-    }
-
-    @Subscribe
-    public void on(MigrateMovedEvent event) {
-        log.info("[MigrateManager] Migrate 已推进到 MOVED | migrateId={}", event.migrateId().value());
     }
 
     @Subscribe
@@ -103,10 +87,5 @@ public class MigrateManager {
             migrate.finish();
             migrateRepository.update(migrate);
         }
-    }
-
-    @Subscribe
-    public void on(MigrateReturnedEvent event) {
-        log.info("[MigrateManager] 流程结束 | migrateId={}", event.migrateId().value());
     }
 }

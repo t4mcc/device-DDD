@@ -6,16 +6,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.application.port.out.ProcessRecordRepository;
 import org.dxy.domain.event.burn.BurnBurnedEvent;
-import org.dxy.domain.event.burn.BurnMovedEvent;
 import org.dxy.domain.event.burn.BurnResourcesAllocatedEvent;
-import org.dxy.domain.event.burn.BurnReturnedEvent;
 import org.dxy.domain.event.migrate.MigrateFetchedEvent;
-import org.dxy.domain.event.migrate.MigrateMovedEvent;
 import org.dxy.domain.event.migrate.MigrateResourcesAllocatedEvent;
-import org.dxy.domain.event.migrate.MigrateReturnedEvent;
-import org.dxy.domain.event.scan.ScanMovedEvent;
 import org.dxy.domain.event.scan.ScanResourcesAllocatedEvent;
-import org.dxy.domain.event.scan.ScanReturnedEvent;
 import org.dxy.domain.event.scan.ScanScannedEvent;
 import org.dxy.domain.event.transport.TransportJobCompletedEvent;
 import org.dxy.domain.event.transport.TransportJobCreatedEvent;
@@ -43,21 +37,9 @@ public class ProcessRecordListener {
     }
 
     @Subscribe
-    public void on(BurnMovedEvent event) {
-        save(event.burnId().value(), FlowType.BURN,
-                "MOVED", "SUCCEEDED", toJson(event), null, null);
-    }
-
-    @Subscribe
     public void on(BurnBurnedEvent event) {
         save(event.burnId().value(), FlowType.BURN,
                 "BURNED", "SUCCEEDED", toJson(event), null, null);
-    }
-
-    @Subscribe
-    public void on(BurnReturnedEvent event) {
-        save(event.burnId().value(), FlowType.BURN,
-                "RETURNED", "SUCCEEDED", null, null, null);
     }
 
     // ========== Migrate ==========
@@ -69,21 +51,9 @@ public class ProcessRecordListener {
     }
 
     @Subscribe
-    public void on(MigrateMovedEvent event) {
-        save(event.migrateId().value(), FlowType.MIGRATE,
-                "MOVED", "SUCCEEDED", toJson(event), null, null);
-    }
-
-    @Subscribe
     public void on(MigrateFetchedEvent event) {
         save(event.migrateId().value(), FlowType.MIGRATE,
                 "FETCHED", "SUCCEEDED", null, null, null);
-    }
-
-    @Subscribe
-    public void on(MigrateReturnedEvent event) {
-        save(event.migrateId().value(), FlowType.MIGRATE,
-                "RETURNED", "SUCCEEDED", null, null, null);
     }
 
     // ========== Scan ==========
@@ -95,21 +65,9 @@ public class ProcessRecordListener {
     }
 
     @Subscribe
-    public void on(ScanMovedEvent event) {
-        save(event.scanId().value(), FlowType.SCAN,
-                "MOVED", "SUCCEEDED", toJson(event), null, null);
-    }
-
-    @Subscribe
     public void on(ScanScannedEvent event) {
         save(event.scanId().value(), FlowType.SCAN,
                 "SCANNED", "SUCCEEDED", toJson(event), null, null);
-    }
-
-    @Subscribe
-    public void on(ScanReturnedEvent event) {
-        save(event.scanId().value(), FlowType.SCAN,
-                "RETURNED", "SUCCEEDED", null, null, null);
     }
 
     // ========== TransportJob ==========
