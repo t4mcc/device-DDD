@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.infrastructure.converter.DriveMapper;
+import org.dxy.infrastructure.converter.DriveConverter;
 import org.dxy.infrastructure.dao.service.DriveService;
 import org.dxy.type.po.DrivePO;
 import org.springframework.stereotype.Repository;
@@ -16,18 +16,18 @@ import org.springframework.stereotype.Repository;
 public class DriveRepositoryImpl implements DriveRepository {
 
     private final DriveService driveService;
-    private final DriveMapper driveMapper;
+    private final DriveConverter driveConverter;
 
     @Override
     public Drive getById(DriveId driveId) {
         DrivePO po = driveService.getById(driveId.value());
         if (po == null) return null;
-        return driveMapper.toDomain(po);
+        return driveConverter.toDomain(po);
     }
 
     @Override
     public void save(Drive drive) {
-        DrivePO po = driveMapper.toPO(drive);
+        DrivePO po = driveConverter.toPO(drive);
         driveService.updateById(po);
     }
 }

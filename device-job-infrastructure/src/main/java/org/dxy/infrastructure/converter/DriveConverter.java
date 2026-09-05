@@ -10,7 +10,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.type.constant.DriveStatus;
 
 @Mapper(componentModel = "spring")
-public interface DriveMapper {
+public interface DriveConverter {
 
     @Mapping(target = "driveId", source = "id", qualifiedByName = "toDriveId")
     @Mapping(target = "status", source = "status", qualifiedByName = "toDriveStatus")

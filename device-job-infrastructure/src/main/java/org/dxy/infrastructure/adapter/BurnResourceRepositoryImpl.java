@@ -6,8 +6,8 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.vo.AcquiredResources;
 import org.dxy.domain.port.repository.BurnResourceRepository;
-import org.dxy.infrastructure.converter.DiscMapper;
-import org.dxy.infrastructure.converter.DriveMapper;
+import org.dxy.infrastructure.converter.DiscConverter;
+import org.dxy.infrastructure.converter.DriveConverter;
 import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.infrastructure.dao.service.DriveService;
 import org.dxy.type.constant.DiscStatus;
@@ -29,8 +29,8 @@ public class BurnResourceRepositoryImpl implements BurnResourceRepository {
 
     private final DiscService discService;
     private final DriveService driveService;
-    private final DiscMapper discMapper;
-    private final DriveMapper driveMapper;
+    private final DiscConverter discConverter;
+    private final DriveConverter driveConverter;
     private final RedissonClient redissonClient;
 
     /**
@@ -123,11 +123,11 @@ public class BurnResourceRepositoryImpl implements BurnResourceRepository {
 
     private Disc loadDisc(Long id) {
         DiscPO po = discService.getById(id);
-        return po == null ? null : discMapper.toDomain(po);
+        return po == null ? null : discConverter.toDomain(po);
     }
 
     private Drive loadDrive(Long id) {
         DrivePO po = driveService.getById(id);
-        return po == null ? null : driveMapper.toDomain(po);
+        return po == null ? null : driveConverter.toDomain(po);
     }
 }

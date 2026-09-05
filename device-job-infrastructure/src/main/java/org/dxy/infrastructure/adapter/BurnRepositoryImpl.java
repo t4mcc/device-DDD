@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Burn;
 import org.dxy.domain.model.vo.id.BurnId;
 import org.dxy.domain.port.repository.BurnRepository;
-import org.dxy.infrastructure.converter.BurnMapper;
+import org.dxy.infrastructure.converter.BurnConverter;
 import org.dxy.type.po.BurnPO;
 import org.springframework.stereotype.Repository;
 
@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public class BurnRepositoryImpl implements BurnRepository {
 
     private final org.dxy.infrastructure.dao.mapper.BurnMapper burnMapper;
-    private final BurnMapper converter;
+    private final BurnConverter converter;
 
     @Override
     public Burn getById(BurnId burnId) {

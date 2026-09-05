@@ -12,7 +12,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
 @Mapper(componentModel = "spring")
-public interface BurnMapper {
+public interface BurnConverter {
 
     @Mapping(target = "id", source = "burnId", qualifiedByName = "fromBurnId")
     @Mapping(target = "currentStep", source = "currentStep", qualifiedByName = "fromProcessStep")

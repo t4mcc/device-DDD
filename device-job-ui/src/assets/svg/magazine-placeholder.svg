@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" fill="none">
+  <defs>
+    <linearGradient id="mag-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2a2622"/>
+      <stop offset="100%" stop-color="#1a1612"/>
+    </linearGradient>
+    <linearGradient id="slot-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3a3632"/>
+      <stop offset="50%" stop-color="#2a2622"/>
+      <stop offset="100%" stop-color="#1a1612"/>
+    </linearGradient>
+  </defs>
+  <!-- 主体 -->
+  <rect x="8" y="8" width="184" height="84" rx="4" fill="url(#mag-grad)" stroke="#3a3632" stroke-width="1"/>
+  <!-- 边框 -->
+  <rect x="12" y="12" width="176" height="76" rx="3" fill="none" stroke="#4a4642" stroke-width="0.5"/>
+  <!-- 槽位 1 -->
+  <rect x="20" y="20" width="160" height="8" rx="1" fill="url(#slot-grad)" stroke="#3a3632" stroke-width="0.3"/>
+  <rect x="24" y="22" width="152" height="4" rx="1" fill="#0f0d0b"/>
+  <!-- 槽位 2 -->
+  <rect x="20" y="34" width="160" height="8" rx="1" fill="url(#slot-grad)" stroke="#3a3632" stroke-width="0.3"/>
+  <rect x="24" y="36" width="152" height="4" rx="1" fill="#0f0d0b"/>
+  <!-- 槽位 3 -->
+  <rect x="20" y="48" width="160" height="8" rx="1" fill="url(#slot-grad)" stroke="#3a3632" stroke-width="0.3"/>
+  <rect x="24" y="50" width="152" height="4" rx="1" fill="#0f0d0b"/>
+  <!-- 槽位 4 -->
+  <rect x="20" y="62" width="160" height="8" rx="1" fill="url(#slot-grad)" stroke="#3a3632" stroke-width="0.3"/>
+  <rect x="24" y="64" width="152" height="4" rx="1" fill="#0f0d0b"/>
+  <!-- 槽位 5 -->
+  <rect x="20" y="76" width="160" height="4" rx="1" fill="url(#slot-grad)" stroke="#3a3632" stroke-width="0.3"/>
+  <!-- 标签 -->
+  <rect x="20" y="84" width="60" height="6" rx="1" fill="#1a1612"/>
+  <text x="50" y="89" font-family="monospace" font-size="5" fill="#5a5652" text-anchor="middle">MAGAZINE</text>
+</svg>

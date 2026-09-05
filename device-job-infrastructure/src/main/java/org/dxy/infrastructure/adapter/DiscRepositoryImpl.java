@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.port.repository.DiscRepository;
-import org.dxy.infrastructure.converter.DiscMapper;
+import org.dxy.infrastructure.converter.DiscConverter;
 import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.type.po.DiscPO;
 import org.springframework.stereotype.Repository;
@@ -16,18 +16,18 @@ import org.springframework.stereotype.Repository;
 public class DiscRepositoryImpl implements DiscRepository {
 
     private final DiscService discService;
-    private final DiscMapper discMapper;
+    private final DiscConverter discConverter;
 
     @Override
     public Disc getById(DiscId discId) {
         DiscPO po = discService.getById(discId.value());
         if (po == null) return null;
-        return discMapper.toDomain(po);
+        return discConverter.toDomain(po);
     }
 
     @Override
     public void save(Disc disc) {
-        DiscPO po = discMapper.toPO(disc);
+        DiscPO po = discConverter.toPO(disc);
         discService.updateById(po);
     }
 }

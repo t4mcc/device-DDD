@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" fill="none">
+  <defs>
+    <linearGradient id="metal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3a3632"/>
+      <stop offset="50%" stop-color="#2a2622"/>
+      <stop offset="100%" stop-color="#1a1612"/>
+    </linearGradient>
+    <linearGradient id="tray" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#25221e"/>
+      <stop offset="100%" stop-color="#1a1612"/>
+    </linearGradient>
+  </defs>
+  <!-- 面板 -->
+  <rect x="4" y="8" width="192" height="104" rx="6" fill="url(#metal)" stroke="#4a4642" stroke-width="1"/>
+  <!-- 托盘区域 -->
+  <rect x="16" y="24" width="70" height="72" rx="4" fill="url(#tray)" stroke="#3a3632" stroke-width="0.8"/>
+  <!-- 托盘槽 -->
+  <rect x="22" y="32" width="58" height="56" rx="3" fill="#0f0d0b" stroke="#2a2622" stroke-width="0.5"/>
+  <!-- 托盘把手 -->
+  <rect x="44" y="92" width="22" height="4" rx="2" fill="#3a3632"/>
+  <!-- 光盘托盘 -->
+  <rect x="26" y="36" width="50" height="48" rx="2" fill="#1a1612"/>
+  <circle cx="51" cy="60" r="16" fill="#0f0d0b" stroke="#2a2622" stroke-width="0.5"/>
+  <circle cx="51" cy="60" r="4" fill="#1a1612"/>
+  <!-- DVD 标识 -->
+  <rect x="100" y="30" width="80" height="28" rx="3" fill="#1a1612" stroke="#2a2622" stroke-width="0.5"/>
+  <text x="140" y="48" font-family="Arial" font-size="10" fill="#5a5652" text-anchor="middle" font-weight="bold">DVD</text>
+  <!-- 指示灯 -->
+  <circle cx="110" cy="76" r="4" fill="#5ab06a" opacity="0.9"/>
+  <circle cx="110" cy="76" r="6" fill="none" stroke="#5ab06a" stroke-width="0.5" opacity="0.4"/>
+  <!-- 按钮 -->
+  <rect x="130" y="72" width="30" height="10" rx="2" fill="#2a2622" stroke="#3a3632" stroke-width="0.5"/>
+  <rect x="170" y="72" width="16" height="10" rx="2" fill="#2a2622" stroke="#3a3632" stroke-width="0.5"/>
+  <!-- 底部标签 -->
+  <rect x="100" y="92" width="80" height="12" rx="2" fill="#1a1612"/>
+  <text x="140" y="101" font-family="monospace" font-size="7" fill="#4a4642" text-anchor="middle">SATA DVD-RW</text>
+</svg>

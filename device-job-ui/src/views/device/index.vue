@@ -20,8 +20,9 @@
               <path d="M1 4v6h6" />
               <path d="M23 20v-6h-6" />
               <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10" />
-              <path d="M22 14l-4.64 4.36A9 9 0 0 1 3.51 15" /></svg
-            >同步
+              <path d="M22 14l-4.64 4.36A9 9 0 0 1 3.51 15" />
+            </svg>
+            同步
           </button>
           <button class="dv-btn dv-btn-gold" @click="handleAdd">
             <svg
@@ -34,8 +35,9 @@
               stroke-linecap="round"
             >
               <path d="M12 5v14" />
-              <path d="M5 12h14" /></svg
-            >添加设备
+              <path d="M5 12h14" />
+            </svg>
+            添加设备
           </button>
         </div>
       </div>
@@ -85,6 +87,7 @@
 
     <template v-if="activeDev">
       <div class="dv-body">
+        <!-- 设备信息 -->
         <section class="dv-sec">
           <div class="dv-sec-h" style="cursor: default">
             <svg
@@ -121,8 +124,9 @@
                   <path d="M1 12h2" />
                   <path d="M21 12h2" />
                   <path d="M4.22 19.78l1.42-1.42" />
-                  <path d="M18.36 5.64l1.42-1.42" /></svg
-                >刻录
+                  <path d="M18.36 5.64l1.42-1.42" />
+                </svg>
+                刻录
               </button>
               <button class="dv-btn dv-btn-xs dv-btn-amb" @click="handleCreateTask('MIGRATE')">
                 <svg
@@ -135,8 +139,9 @@
                   stroke-linecap="round"
                 >
                   <polyline points="15 14 20 9 15 4" />
-                  <path d="M4 20v-7a4 4 0 0 1 4-4h12" /></svg
-                >回迁
+                  <path d="M4 20v-7a4 4 0 0 1 4-4h12" />
+                </svg>
+                回迁
               </button>
               <button class="dv-btn dv-btn-xs dv-btn-ros" @click="handleCreateTask('CLEANUP')">
                 <svg
@@ -150,8 +155,9 @@
                 >
                   <path d="M3 6h18" />
                   <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
-                  <path d="M19 6l-.867 12.142A2 2 0 0 1 16.138 20H7.862a2 2 0 0 1-1.995-1.858L5 6" /></svg
-                >清理
+                  <path d="M19 6l-.867 12.142A2 2 0 0 1 16.138 20H7.862a2 2 0 0 1-1.995-1.858L5 6" />
+                </svg>
+                清理
               </button>
             </div>
           </div>
@@ -173,15 +179,16 @@
                 <span class="dv-info-l">端口</span><span class="dv-info-v mono">{{ activeDev.port }}</span>
               </div>
               <div class="dv-info-c">
-                <span class="dv-info-l">状态</span
-                ><span class="dv-badge" :class="(activeDev.status || 'idle').toLowerCase()">{{
-                  activeDev.status || "空闲"
-                }}</span>
+                <span class="dv-info-l">状态</span>
+                <span class="dv-badge" :class="(activeDev.status || 'idle').toLowerCase()">
+                  {{ activeDev.status || "空闲" }}
+                </span>
               </div>
             </div>
           </div>
         </section>
 
+        <!-- 盘匣 -->
         <section class="dv-sec">
           <div class="dv-sec-h" @click="toggleSec('magazines')">
             <svg
@@ -216,60 +223,27 @@
           </div>
           <div v-show="secs.magazines" class="dv-sec-b">
             <div v-if="!magazines.length" class="dv-none">暂无盘匣</div>
-            <div v-for="mag in magazines" :key="mag.id" class="dv-mag">
-              <div class="dv-mag-h" @click="toggleMag(mag.id)">
-                <svg
-                  class="dv-ch sm"
-                  :class="{ on: openMags.has(mag.id) }"
-                  width="9"
-                  height="9"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                >
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-                <div class="dv-mag-pic">
-                  <svg
-                    width="28"
-                    height="22"
-                    viewBox="0 0 40 32"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                  >
-                    <rect x="2" y="4" width="36" height="24" rx="3" />
-                    <line x1="2" y1="13" x2="38" y2="13" />
-                  </svg>
-                </div>
-                <div class="dv-mag-b">
-                  <span class="dv-mag-n">{{ mag.magazineName || mag.magazineCode }}</span>
-                  <span class="dv-mag-m">{{ mag.magazineCode }} · {{ discsByMagazine(mag.id).length }} 张</span>
-                </div>
-              </div>
-              <div v-show="openMags.has(mag.id)" class="dv-ds">
-                <div v-if="!discsByMagazine(mag.id).length" class="dv-none cp">暂无光盘</div>
-                <div v-for="d in discsByMagazine(mag.id)" :key="d.id" class="dv-d" :class="{ rw: d.writable }">
-                  <div class="dv-d-pic">
-                    <svg width="24" height="24" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6">
-                      <circle cx="16" cy="16" r="14" />
-                      <circle cx="16" cy="16" r="3.5" fill="currentColor" opacity="0.3" />
-                    </svg>
-                  </div>
-                  <div class="dv-d-b">
-                    <span class="dv-d-no">{{ d.discNo }}</span>
-                    <span class="dv-d-ty">{{ d.discType || "-" }}</span>
-                  </div>
-                  <span class="dv-d-bg" :class="d.writable ? 'w' : 'r'">{{ d.writable ? "RW" : "ROM" }}</span>
-                </div>
-              </div>
+            <div class="dv-mag-list">
+              <MagazineCard
+                v-for="mag in magazines"
+                :key="mag.id"
+                :name="mag.magazineName || mag.magazineCode"
+                :code="mag.magazineCode"
+                :disc-count="discsByMagazine(mag.id).length"
+              >
+                <DiscCard
+                  v-for="d in discsByMagazine(mag.id)"
+                  :key="d.id"
+                  :disc-no="d.discNo"
+                  :disc-type="d.discType"
+                  :writable="d.writable"
+                />
+              </MagazineCard>
             </div>
           </div>
         </section>
 
+        <!-- 光驱 -->
         <section class="dv-sec">
           <div class="dv-sec-h" @click="toggleSec('drives')">
             <svg
@@ -302,11 +276,15 @@
             <span class="dv-pill">{{ drives.length }}</span>
             <div class="dv-sp"></div>
             <div class="dv-acts" v-if="secs.drives" @click.stop>
-              <label class="dv-cb"
-                ><input type="checkbox" :checked="allChk" :indeterminate="indet" @change="chkAll($event.target.checked)" /><span
-                  >全选</span
-                ></label
-              >
+              <label class="dv-cb">
+                <input
+                  type="checkbox"
+                  :checked="allChk"
+                  :indeterminate.prop="indet"
+                  @change="chkAll(!!($event.target as HTMLInputElement).checked)"
+                />
+                <span>全选</span>
+              </label>
               <button class="dv-btn dv-btn-xs dv-btn-gld" :disabled="!selDr.length" @click="handleCreateTask('BURN')">
                 刻录
               </button>
@@ -323,33 +301,22 @@
           <div v-show="secs.drives" class="dv-sec-b">
             <div v-if="!drives.length" class="dv-none">暂无光驱</div>
             <div class="dv-drv-g">
-              <div v-for="d in drives" :key="d.id" class="dv-drv" :class="{ sel: selDr.includes(d.id) }" @click="toggleDr(d.id)">
-                <div class="dv-drv-c"><input type="checkbox" :checked="selDr.includes(d.id)" @click.stop /></div>
-                <div class="dv-drv-photo">
-                  <svg
-                    width="64"
-                    height="40"
-                    viewBox="0 0 120 72"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.3"
-                    stroke-linecap="round"
-                  >
-                    <rect x="3" y="3" width="114" height="66" rx="4" />
-                    <rect x="14" y="18" width="26" height="36" rx="3" />
-                    <circle cx="85" cy="36" r="15" />
-                    <circle cx="85" cy="36" r="3.5" fill="currentColor" opacity="0.4" />
-                    <line x1="76" y1="7" x2="104" y2="7" stroke-width="0.8" opacity="0.5" />
-                  </svg>
-                </div>
-                <span class="dv-drv-n">{{ d.driveName || d.driveCode }}</span>
-                <span class="dv-drv-cd">{{ d.driveCode }}</span>
-                <span class="dv-drv-st" :class="(d.status || 'idle').toLowerCase()">{{ d.status || "空闲" }}</span>
-              </div>
+              <DriveCard
+                v-for="d in drives"
+                :key="d.id"
+                :name="d.driveName || d.driveCode"
+                :code="d.driveCode"
+                :status="d.status"
+                :selected="selDr.includes(d.id)"
+                @click="toggleDr(d.id)"
+              >
+                <input type="checkbox" :checked="selDr.includes(d.id)" @click.stop />
+              </DriveCard>
             </div>
           </div>
         </section>
 
+        <!-- 机械手 -->
         <section class="dv-sec">
           <div class="dv-sec-h" @click="toggleSec('robots')">
             <svg
@@ -388,31 +355,13 @@
           <div v-show="secs.robots" class="dv-sec-b">
             <div v-if="!robots.length" class="dv-none">暂无机械手</div>
             <div class="dv-rbt-g">
-              <div v-for="r in robots" :key="r.id" class="dv-rbt">
-                <div class="dv-rbt-photo">
-                  <svg
-                    width="40"
-                    height="40"
-                    viewBox="0 0 80 64"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                  >
-                    <rect x="28" y="22" width="24" height="30" rx="3" />
-                    <line x1="40" y1="22" x2="40" y2="8" />
-                    <circle cx="40" cy="6" r="4" />
-                    <line x1="30" y1="38" x2="14" y2="54" />
-                    <line x1="50" y1="38" x2="66" y2="54" />
-                    <rect x="8" y="48" width="14" height="12" rx="2" />
-                    <rect x="58" y="48" width="14" height="12" rx="2" />
-                  </svg>
-                </div>
-                <div class="dv-rbt-led" :class="(r.status || 'idle').toLowerCase()"></div>
-                <span class="dv-rbt-n">{{ r.robotName || r.robotCode }}</span>
-                <span class="dv-rbt-c">{{ r.robotCode }}</span>
-                <span class="dv-rbt-st" :class="(r.status || 'idle').toLowerCase()">{{ r.status || "空闲" }}</span>
-              </div>
+              <RobotCard
+                v-for="r in robots"
+                :key="r.id"
+                :name="r.robotName || r.robotCode"
+                :code="r.robotCode"
+                :status="r.status"
+              />
             </div>
           </div>
         </section>
@@ -424,8 +373,8 @@
       <div class="dv-ol" v-if="syncVisible" @click.self="syncVisible = false">
         <div class="dv-mdl">
           <div class="dv-mdl-h">
-            <span>同步配置</span
-            ><button class="dv-mdl-x" @click="syncVisible = false">
+            <span>同步配置</span>
+            <button class="dv-mdl-x" @click="syncVisible = false">
               <svg
                 width="16"
                 height="16"
@@ -473,6 +422,10 @@ import {
 } from "@/api/modules/system";
 import type { System } from "@/api/interface";
 import DeviceForm from "./form.vue";
+import DriveCard from "./components/DriveCard.vue";
+import DiscCard from "./components/DiscCard.vue";
+import MagazineCard from "./components/MagazineCard.vue";
+import RobotCard from "./components/RobotCard.vue";
 
 const loading = ref(false);
 const addRef = ref<InstanceType<typeof DeviceForm>>();
@@ -480,8 +433,7 @@ const syncVisible = ref(false);
 const syncSaving = ref(false);
 const activeId = ref<string | null>(null);
 const selDr = ref<string[]>([]);
-const openMags = ref(new Set<string>());
-const secs = reactive<Record<string, boolean>>({ magazines: true, drives: false, robots: false });
+const secs = reactive<Record<string, boolean>>({ magazines: true, drives: true, robots: false });
 const devices = ref<any[]>([]);
 const drives = ref<any[]>([]);
 const magazines = ref<any[]>([]);
@@ -540,11 +492,6 @@ function toggleDr(id: string) {
 }
 function chkAll(v: boolean) {
   selDr.value = v ? drives.value.map((d: any) => d.id) : [];
-}
-function toggleMag(id: string) {
-  const s = new Set(openMags.value);
-  s.has(id) ? s.delete(id) : s.add(id);
-  openMags.value = s;
 }
 function discsByMagazine(magId: string) {
   return discs.value.filter((d: any) => d.magazineId === magId);
@@ -639,6 +586,7 @@ onMounted(() => {
   z-index: 1;
 }
 
+/* Header */
 .dv-hdr {
   background: var(--c-s);
   border: 1px solid var(--c-b);
@@ -678,6 +626,7 @@ onMounted(() => {
   gap: 8px;
 }
 
+/* Buttons */
 .dv-btn {
   display: inline-flex;
   align-items: center;
@@ -757,6 +706,7 @@ onMounted(() => {
   background: rgba(201, 80, 106, 0.2);
 }
 
+/* Metrics */
 .dv-mtrs {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -800,6 +750,7 @@ onMounted(() => {
   transition: width 0.5s ease;
 }
 
+/* Rack / Device selector */
 .dv-rack {
   display: flex;
   flex-direction: column;
@@ -897,12 +848,14 @@ onMounted(() => {
   font-weight: 500;
 }
 
+/* Body */
 .dv-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
+/* Section */
 .dv-sec {
   background: var(--c-s);
   border: 1px solid var(--c-b);
@@ -938,9 +891,6 @@ onMounted(() => {
 .dv-ch.on {
   transform: rotate(90deg);
 }
-.dv-ch.sm {
-  color: var(--c-t3);
-}
 .dv-pill {
   font-size: 10px;
   font-weight: 600;
@@ -974,10 +924,8 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 500;
 }
-.dv-none.cp {
-  padding: 10px 6px;
-}
 
+/* Info grid */
 .dv-info-g {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1031,192 +979,28 @@ onMounted(() => {
   color: var(--c-rd);
 }
 
-.dv-mag + .dv-mag {
-  margin-top: 3px;
-}
-.dv-mag-h {
+/* Magazine list */
+.dv-mag-list {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  padding: 7px;
-  border-radius: var(--rad-s);
-  cursor: pointer;
-  transition: background 0.12s;
-}
-.dv-mag-h:hover {
-  background: var(--c-m);
-}
-.dv-mag-pic {
-  width: 36px;
-  height: 27px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: var(--c-s2);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: var(--c-gold);
-  opacity: 0.7;
-}
-.dv-mag-b {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.dv-mag-n {
-  font-size: 13px;
-  font-weight: 600;
-}
-.dv-mag-m {
-  font-size: 11px;
-  color: var(--c-t2);
 }
 
-.dv-ds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding: 5px 0 3px 20px;
-}
-.dv-d {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 10px 6px 6px;
-  border-radius: var(--rad-s);
-  background: var(--c-bg);
-  border: 1px solid var(--c-b);
-  transition: all 0.15s;
-}
-.dv-d:hover {
-  border-color: var(--c-b2);
-}
-.dv-d.rw {
-  border-left: 3px solid var(--c-gold);
-}
-.dv-d-pic {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: var(--c-s2);
-  color: var(--c-gold);
-  opacity: 0.75;
-}
-.dv-d-b {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.dv-d-no {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 11px;
-  font-weight: 600;
-}
-.dv-d-ty {
-  font-size: 10px;
-  color: var(--c-t2);
-}
-.dv-d-bg {
-  font-size: 8px;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: 2px;
-  letter-spacing: 0.3px;
-  margin-left: auto;
-}
-.dv-d-bg.w {
-  background: var(--c-gs);
-  color: var(--c-gold);
-}
-.dv-d-bg.r {
-  background: var(--c-m);
-  color: var(--c-t3);
-}
-
+/* Drive grid */
 .dv-drv-g {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 10px;
 }
-.dv-drv {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 12px 12px 12px;
-  border-radius: var(--rad);
-  border: 1px solid var(--c-b);
-  background: var(--c-bg);
-  cursor: pointer;
-  transition: all 0.15s;
-  position: relative;
+
+/* Robot grid */
+.dv-rbt-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 10px;
 }
-.dv-drv:hover {
-  border-color: var(--c-b2);
-  background: var(--c-s2);
-}
-.dv-drv.sel {
-  border-color: var(--c-gold);
-  background: var(--c-gs);
-}
-.dv-drv-c {
-  position: absolute;
-  top: 9px;
-  left: 9px;
-}
-.dv-drv-c input {
-  accent-color: var(--c-gold);
-}
-.dv-drv-photo {
-  width: 120px;
-  height: 68px;
-  border-radius: 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 2px 0 4px;
-  background: var(--c-s2);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  color: var(--c-gold);
-  opacity: 0.65;
-}
-.dv-drv-n {
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-}
-.dv-drv-cd {
-  font-size: 10px;
-  font-family: "JetBrains Mono", monospace;
-  color: var(--c-t2);
-}
-.dv-drv-st {
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 100px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
-.dv-drv-st.idle {
-  background: var(--c-as);
-  color: var(--c-amb);
-}
-.dv-drv-st.running {
-  background: var(--c-gs2);
-  color: var(--c-grn);
-}
-.dv-drv-st.fault {
-  background: var(--c-rs);
-  color: var(--c-rd);
-}
+
+/* Checkbox */
 .dv-cb {
   display: inline-flex;
   align-items: center;
@@ -1238,86 +1022,7 @@ onMounted(() => {
   border-radius: 100px;
 }
 
-.dv-rbt-g {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-  gap: 10px;
-}
-.dv-rbt {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 12px;
-  border-radius: var(--rad);
-  border: 1px solid var(--c-b);
-  background: var(--c-bg);
-  transition: all 0.15s;
-}
-.dv-rbt:hover {
-  border-color: var(--c-b2);
-  background: var(--c-s2);
-}
-.dv-rbt-photo {
-  width: 80px;
-  height: 60px;
-  border-radius: 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 2px;
-  background: var(--c-s2);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  color: var(--c-gold);
-  opacity: 0.65;
-}
-.dv-rbt-led {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.dv-rbt-led.idle {
-  background: var(--c-amb);
-}
-.dv-rbt-led.running {
-  background: var(--c-grn);
-  box-shadow: 0 0 6px var(--c-grn);
-}
-.dv-rbt-led.fault {
-  background: var(--c-rd);
-  box-shadow: 0 0 6px var(--c-rd);
-}
-.dv-rbt-n {
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-}
-.dv-rbt-c {
-  font-size: 10px;
-  font-family: "JetBrains Mono", monospace;
-  color: var(--c-t2);
-}
-.dv-rbt-st {
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 100px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
-.dv-rbt-st.idle {
-  background: var(--c-as);
-  color: var(--c-amb);
-}
-.dv-rbt-st.running {
-  background: var(--c-gs2);
-  color: var(--c-grn);
-}
-.dv-rbt-st.fault {
-  background: var(--c-rs);
-  color: var(--c-rd);
-}
-
+/* Modal */
 .dv-ol {
   position: fixed;
   inset: 0;

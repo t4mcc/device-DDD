@@ -8,7 +8,7 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.vo.id.DeviceId;
 
 @Mapper(componentModel = "spring")
-public interface DeviceMapper {
+public interface DeviceConverter {
 
     @Mapping(target = "id", source = "deviceId", qualifiedByName = "fromDeviceId")
     @Mapping(target = "deviceCode", source = "deviceName")

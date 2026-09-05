@@ -1,7 +1,6 @@
 package org.dxy.infrastructure.converter;
 
 import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 import org.dxy.type.po.DiscPO;
 import org.dxy.domain.model.aggregate.Disc;
@@ -12,7 +11,7 @@ import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.type.constant.DiscStatus;
 
 @Mapper(componentModel = "spring")
-public interface DiscMapper {
+public interface DiscConverter {
 
     @Named("toDisc")
     default Disc toDomain(DiscPO po) {

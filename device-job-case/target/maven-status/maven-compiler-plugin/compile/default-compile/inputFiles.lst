@@ -1,3 +1,4 @@
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\StartMigrateUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\listener\DeviceRegisteredEventListener.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\BurnManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\AddDeviceUseCase.java
@@ -6,13 +7,16 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\AddDeviceUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\CreateTransportJobCommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\TransportJobManager.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\query\GetScanStatusUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\MigrateManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\BurnDiscCommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\StartBurnUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\StartScanUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\EventService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\CommandDispatcher.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\ResourceCountPort.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\GetBurnStatusUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\query\GetMigrateStatusUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\ExecuteTransportCommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\process\ScanManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\DeviceConfigProvider.java
@@ -20,10 +24,13 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\CreateTaskUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\SyncDeviceResourceUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\query\GetBurnStatusUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\GetMigrateStatusUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\DeviceResourceRepository.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\listener\ResourceStatusListener.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\listener\EventListener.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\ScanDiscCommandHandler.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\StartScanUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\usecase\GetScanStatusUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\ProcessRecordRepository.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\ResourceLockService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\FetchDiscCommandHandler.java
@@ -31,3 +38,4 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\listene
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\handler\CommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\CreateTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\out\TaskRecordPort.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\application\port\in\command\StartMigrateUseCase.java
