@@ -36,19 +36,19 @@ export function useDriveScene(options: DriveSceneOptions) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.value.appendChild(renderer.domElement);
 
-    // Camera
+    // Camera - adjusted for taller cabinet model
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    camera.position.set(12, 8, 14);
+    camera.position.set(14, 10, 16);
     camera.lookAt(0, 0, 0);
 
     // Controls
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 8;
-    controls.maxDistance = 30;
+    controls.minDistance = 10;
+    controls.maxDistance = 35;
     controls.maxPolarAngle = Math.PI / 1.8;
-    controls.target.set(0, 0.5, 0);
+    controls.target.set(0, 0, 0);
 
     // Lights
     setupLights();
@@ -80,10 +80,10 @@ export function useDriveScene(options: DriveSceneOptions) {
     keyLight.shadow.mapSize.height = 2048;
     keyLight.shadow.camera.near = 0.5;
     keyLight.shadow.camera.far = 50;
-    keyLight.shadow.camera.left = -10;
-    keyLight.shadow.camera.right = 10;
-    keyLight.shadow.camera.top = 10;
-    keyLight.shadow.camera.bottom = -10;
+    keyLight.shadow.camera.left = -12;
+    keyLight.shadow.camera.right = 12;
+    keyLight.shadow.camera.top = 12;
+    keyLight.shadow.camera.bottom = -12;
     keyLight.shadow.bias = -0.001;
     scene.add(keyLight);
 
@@ -112,13 +112,13 @@ export function useDriveScene(options: DriveSceneOptions) {
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -2.2;
+    ground.position.y = -7.5;
     ground.receiveShadow = true;
     scene.add(ground);
 
     // Grid helper - visible lines
     const grid = new THREE.GridHelper(40, 40, 0x908880, 0x787068);
-    grid.position.y = -2.19;
+    grid.position.y = -7.49;
     scene.add(grid);
   }
 

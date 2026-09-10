@@ -6,12 +6,7 @@ spring:
     name: device-job
   profiles:
     active: dev
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/device_job?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
-    username: root
-    password: 123456
-  
+
   # MyBatis-Plus配置
   mybatis-plus:
     configuration:
@@ -36,5 +31,6 @@ management:
 logging:
   level:
     org.dxy.infrastructure: INFO
+    com.baomidou: DEBUG
   pattern:
     level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

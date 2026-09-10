@@ -2,8 +2,8 @@
   <div class="td">
     <header class="td-hdr">
       <div class="td-hdr-l">
-        <h1 class="td-title">3D 刻录机模拟器</h1>
-        <p class="td-sub">交互式光驱三维可视化</p>
+        <h1 class="td-title">3D 光盘复制机模拟器</h1>
+        <p class="td-sub">Netron HMS 2105 交互式可视化</p>
       </div>
       <div class="td-hdr-r">
         <button class="td-btn td-btn-gh" @click="resetAll">
@@ -35,15 +35,22 @@
       </div>
 
       <div class="td-panel">
-        <!-- Status -->
         <div class="td-status">
           <div class="td-status-row">
-            <span class="td-status-label">托盘</span>
-            <span class="td-status-val" :class="trayState">{{ trayLabel }}</span>
+            <span class="td-status-label">门</span>
+            <span class="td-status-val" :class="doorOpen ? 'open' : 'closed'">{{ doorOpen ? "已打开" : "已关闭" }}</span>
+          </div>
+          <div class="td-status-row">
+            <span class="td-status-label">机械臂</span>
+            <span class="td-status-val" :class="armState">{{ armLabel }}</span>
           </div>
           <div class="td-status-row">
             <span class="td-status-label">光盘</span>
-            <span class="td-status-val" :class="discState">{{ discLabel }}</span>
+            <span class="td-status-val" :class="discLocation">{{ discLabel }}</span>
+          </div>
+          <div class="td-status-row">
+            <span class="td-status-label">光驱</span>
+            <span class="td-status-val" :class="burnState">{{ driveLabel }}</span>
           </div>
           <div class="td-status-row">
             <span class="td-status-label">状态</span>
@@ -51,12 +58,11 @@
           </div>
         </div>
 
-        <!-- Controls -->
         <div class="td-ctrls">
           <div class="td-ctrl-group">
-            <span class="td-ctrl-title">托盘控制</span>
+            <span class="td-ctrl-title">机柜门</span>
             <div class="td-ctrl-btns">
-              <button class="td-btn td-btn-ctrl" :disabled="!canOpen()" @click="openTray">
+              <button class="td-btn td-btn-ctrl td-btn-door" :disabled="doorAnimating" @click="toggleDoor">
                 <svg
                   width="14"
                   height="14"
@@ -66,12 +72,19 @@
                   stroke-width="2"
                   stroke-linecap="round"
                 >
-                  <polyline points="7 13 12 18 17 13" />
-                  <line x1="12" y1="6" x2="12" y2="18" />
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <line x1="3" y1="9" x2="3" y2="21" />
+                  <path d="M9 3v18" />
                 </svg>
-                打开
+                {{ doorOpen ? "关门" : "开门" }}
               </button>
-              <button class="td-btn td-btn-ctrl" :disabled="!canClose()" @click="closeTray">
+            </div>
+          </div>
+
+          <div class="td-ctrl-group">
+            <span class="td-ctrl-title">机械臂控制</span>
+            <div class="td-ctrl-btns">
+              <button class="td-btn td-btn-ctrl" :disabled="!canMoveArm() || currentDrive >= 3" @click="moveArmUp">
                 <svg
                   width="14"
                   height="14"
@@ -84,7 +97,22 @@
                   <polyline points="17 11 12 6 7 11" />
                   <line x1="12" y1="18" x2="12" y2="6" />
                 </svg>
-                关闭
+                上移
+              </button>
+              <button class="td-btn td-btn-ctrl" :disabled="!canMoveArm() || currentDrive <= -1" @click="moveArmDown">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <polyline points="7 13 12 18 17 13" />
+                  <line x1="12" y1="6" x2="12" y2="18" />
+                </svg>
+                下移
               </button>
             </div>
           </div>
@@ -92,7 +120,7 @@
           <div class="td-ctrl-group">
             <span class="td-ctrl-title">光盘操作</span>
             <div class="td-ctrl-btns">
-              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canInsert()" @click="insertDisc">
+              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canGrabDisc()" @click="grabDisc">
                 <svg
                   width="14"
                   height="14"
@@ -105,9 +133,9 @@
                   <circle cx="12" cy="12" r="10" />
                   <circle cx="12" cy="12" r="3" />
                 </svg>
-                放入
+                抓取
               </button>
-              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canEject()" @click="ejectDisc">
+              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canReleaseDisc()" @click="releaseDisc">
                 <svg
                   width="14"
                   height="14"
@@ -121,7 +149,60 @@
                   <line x1="12" y1="18" x2="12" y2="6" />
                   <line x1="4" y1="20" x2="20" y2="20" />
                 </svg>
-                取出
+                释放
+              </button>
+            </div>
+          </div>
+
+          <div class="td-ctrl-group">
+            <span class="td-ctrl-title">光驱选择</span>
+            <div class="td-ctrl-btns">
+              <button
+                v-for="i in 4"
+                :key="i"
+                class="td-btn td-btn-ctrl td-btn-drive"
+                :class="{ 'td-btn-active': selectedDrive === i - 1 }"
+                @click="selectDrive(i - 1)"
+              >
+                Drive {{ i }}
+              </button>
+            </div>
+          </div>
+
+          <div class="td-ctrl-group">
+            <span class="td-ctrl-title">光驱操作</span>
+            <div class="td-ctrl-btns">
+              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canLoadToDrive()" @click="loadDiscToDrive">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <line x1="12" y1="10" x2="12" y2="14" />
+                  <polyline points="10 12 12 14 14 12" />
+                </svg>
+                装入光驱
+              </button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canUnloadFromDrive()" @click="unloadDiscFromDrive">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <line x1="12" y1="14" x2="12" y2="10" />
+                  <polyline points="10 12 12 10 14 12" />
+                </svg>
+                取出光驱
               </button>
             </div>
           </div>
@@ -152,14 +233,15 @@
             </div>
           </div>
 
-          <!-- Help -->
           <div class="td-help">
-            <span class="td-help-title">操作提示</span>
+            <span class="td-help-title">操作流程</span>
             <ul class="td-help-list">
               <li>鼠标拖拽旋转视角</li>
               <li>滚轮缩放</li>
-              <li>先打开托盘再放入光盘</li>
-              <li>关闭托盘后才能刻录</li>
+              <li>1. 选择目标光驱</li>
+              <li>2. 抓取光盘</li>
+              <li>3. 装入光驱</li>
+              <li>4. 开始刻录</li>
             </ul>
           </div>
         </div>
@@ -178,15 +260,12 @@ const viewportRef = ref<HTMLElement | null>(null);
 const sceneReady = ref(false);
 const driveModel = ref<DriveModel | null>(null);
 
-// Scene
 const { scene, isReady } = useDriveScene({ container: viewportRef });
 
-// Model
 const modelFactory = useDriveModel();
 const modelInstance = modelFactory.build();
 driveModel.value = modelFactory;
 
-// Add model to scene
 watch(isReady, ready => {
   if (ready) {
     scene.add(modelInstance);
@@ -194,37 +273,61 @@ watch(isReady, ready => {
   }
 });
 
-// Animation
 const {
-  trayState,
-  discState,
+  armState,
+  selectedDrive,
+  discLocation,
+  currentDrive,
   burnState,
-  openTray,
-  closeTray,
-  insertDisc,
-  ejectDisc,
+  doorOpen,
+  doorAnimating,
+  moveArmUp,
+  moveArmDown,
+  grabDisc,
+  releaseDisc,
+  loadDiscToDrive,
+  unloadDiscFromDrive,
   startBurn,
+  selectDrive,
+  toggleDoor,
   resetAll,
-  canOpen,
-  canClose,
-  canInsert,
-  canEject,
+  canMoveArm,
+  canGrabDisc,
+  canReleaseDisc,
+  canLoadToDrive,
+  canUnloadFromDrive,
   canBurn
 } = useDriveAnimation(driveModel);
 
-// Labels
-const trayLabel = computed(() => {
-  const map: Record<string, string> = { closed: "已关闭", opening: "打开中...", open: "已打开", closing: "关闭中..." };
-  return map[trayState.value] || trayState.value;
+const armLabel = computed(() => {
+  const map: Record<string, string> = {
+    idle: currentDrive.value >= 0 ? `Drive ${currentDrive.value + 1}` : "盘匣位",
+    moving: "移动中...",
+    grabbing: "抓取中...",
+    releasing: "释放中..."
+  };
+  return map[armState.value] || armState.value;
 });
 
 const discLabel = computed(() => {
-  const map: Record<string, string> = { none: "无", inserting: "放入中...", inside: "已放入", ejecting: "取出中..." };
-  return map[discState.value] || discState.value;
+  const map: Record<string, string> = {
+    magazine: "盘匣",
+    arm: "机械手",
+    drive: `Drive ${currentDrive.value + 1}`
+  };
+  return map[discLocation.value] || discLocation.value;
+});
+
+const driveLabel = computed(() => {
+  return `Drive ${selectedDrive.value + 1}`;
 });
 
 const burnLabel = computed(() => {
-  const map: Record<string, string> = { idle: "空闲", burning: "刻录中...", done: "完成" };
+  const map: Record<string, string> = {
+    idle: "空闲",
+    burning: "刻录中...",
+    done: "完成"
+  };
   return map[burnState.value] || burnState.value;
 });
 </script>
@@ -266,7 +369,6 @@ const burnLabel = computed(() => {
   gap: 16px;
 }
 
-/* Header */
 .td-hdr {
   display: flex;
   align-items: flex-end;
@@ -288,7 +390,6 @@ const burnLabel = computed(() => {
   margin: 4px 0 0;
 }
 
-/* Main layout */
 .td-main {
   display: grid;
   grid-template-columns: 1fr 280px;
@@ -297,7 +398,6 @@ const burnLabel = computed(() => {
   min-height: 0;
 }
 
-/* Viewport */
 .td-viewport {
   background: var(--c-s);
   border: 1px solid var(--c-b);
@@ -336,14 +436,12 @@ const burnLabel = computed(() => {
   }
 }
 
-/* Panel */
 .td-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-/* Status */
 .td-status {
   background: var(--c-s);
   border: 1px solid var(--c-b);
@@ -372,22 +470,23 @@ const burnLabel = computed(() => {
   padding: 2px 8px;
   border-radius: 4px;
 }
-.td-status-val.closed,
-.td-status-val.none,
-.td-status-val.idle {
+.td-status-val.idle,
+.td-status-val.magazine {
   background: var(--c-gs2);
   color: var(--c-grn);
 }
-.td-status-val.open,
-.td-status-val.inside,
+.td-status-val.drive,
 .td-status-val.done {
   background: var(--c-gs);
   color: var(--c-gold);
 }
-.td-status-val.opening,
-.td-status-val.closing,
-.td-status-val.inserting,
-.td-status-val.ejecting {
+.td-status-val.arm {
+  background: var(--c-as);
+  color: var(--c-amb);
+}
+.td-status-val.moving,
+.td-status-val.grabbing,
+.td-status-val.releasing {
   background: var(--c-as);
   color: var(--c-amb);
   animation: pulse 1s ease-in-out infinite;
@@ -407,7 +506,6 @@ const burnLabel = computed(() => {
   }
 }
 
-/* Controls */
 .td-ctrls {
   background: var(--c-s);
   border: 1px solid var(--c-b);
@@ -435,7 +533,6 @@ const burnLabel = computed(() => {
   gap: 8px;
 }
 
-/* Buttons */
 .td-btn {
   display: inline-flex;
   align-items: center;
@@ -489,6 +586,16 @@ const burnLabel = computed(() => {
 .td-btn-disc:hover:not(:disabled) {
   background: rgba(212, 184, 92, 0.25);
 }
+.td-btn-drive {
+  background: var(--c-s2);
+  font-size: 11px;
+  padding: 8px 6px;
+}
+.td-btn-drive.td-btn-active {
+  background: var(--c-gs);
+  color: var(--c-gold);
+  border-color: var(--c-gold);
+}
 .td-btn-burn {
   background: linear-gradient(135deg, var(--c-gs), rgba(229, 101, 90, 0.15));
   color: var(--c-gold);
@@ -498,8 +605,16 @@ const burnLabel = computed(() => {
   background: linear-gradient(135deg, rgba(212, 184, 92, 0.25), rgba(229, 101, 90, 0.25));
   box-shadow: 0 2px 12px rgba(212, 184, 92, 0.25);
 }
+.td-btn-door {
+  background: linear-gradient(135deg, rgba(100, 180, 255, 0.15), rgba(100, 180, 255, 0.08));
+  color: #88ccff;
+  border-color: transparent;
+}
+.td-btn-door:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(100, 180, 255, 0.25), rgba(100, 180, 255, 0.15));
+  box-shadow: 0 2px 12px rgba(100, 180, 255, 0.25);
+}
 
-/* Help */
 .td-help {
   margin-top: auto;
   padding: 12px;
@@ -529,7 +644,6 @@ const burnLabel = computed(() => {
   line-height: 1.4;
 }
 
-/* Responsive */
 @media (max-width: 900px) {
   .td-main {
     grid-template-columns: 1fr;
