@@ -36,8 +36,8 @@ public class DiscLocationViewListener implements EventListener<DiscMovedEvent> {
         DiscLocationViewPO po = DiscLocationViewPO.builder()
                 .discId(event.discId().value())
                 .currentDriveId(null)
-                .locationType(event.target() != null ? event.target().getType().name() : null)
-                .locationId(event.target() != null ? event.target().getResourceId() : null)
+                .locationType("MAGAZINE")
+                .locationId(event.target() != null ? (long) event.target().discIndex() : null)
                 .build();
         service.upsert(po);
         log.info("[DiscLocationView] 光盘归还投影 | discId={}", event.discId().value());

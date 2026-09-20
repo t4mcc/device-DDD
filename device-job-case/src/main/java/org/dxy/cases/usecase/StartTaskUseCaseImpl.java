@@ -43,10 +43,10 @@ public class StartTaskUseCaseImpl implements StartTaskUseCase {
 
     @Override
     public TaskResult execute(CreateTaskCommand command) {
-        TaskId taskId = command.taskId() != null ? command.taskId() : TaskId.of(idGenerator.generateId());
+        TaskId taskId = command.taskId() != null ? command.taskId() : TaskId.builder().value(idGenerator.generateId()).build();
 
         Task task = transactionTemplate.execute(status -> {
-            Task newTask = Task.create(taskId, command.taskType(), command.source(), command.target());
+            Task newTask = Task.create(taskId, command.taskType(), command.sourceDiscId(), command.targetDriveId());
             taskRepository.save(newTask);
 
             List<DomainEvent> events = new ArrayList<>(newTask.pullEvents());

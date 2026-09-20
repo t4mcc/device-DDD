@@ -5,7 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.disc.*;
-import org.dxy.domain.model.vo.Location;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -22,7 +22,7 @@ public class Disc extends Aggregate {
     private Long magazineId;
     private Long slotIndex;
     private DriveId currentDriveId;
-    private Location currentLocation;
+    private DiscPosition currentPosition;
 
     public void assign(DriveId driveId) {
         this.status = DiscStatus.ALLOCATED;
@@ -33,9 +33,9 @@ public class Disc extends Aggregate {
                 .build());
     }
 
-    public void bind(Location source) {
+    public void bind(DiscPosition source) {
         this.status = DiscStatus.ALLOCATED;
-        this.currentLocation = source;
+        this.currentPosition = source;
         addEvent(DiscBoundEvent.builder()
                 .discId(discId)
                 .source(source)
@@ -59,10 +59,10 @@ public class Disc extends Aggregate {
                 .build());
     }
 
-    public void returnTo(Location target) {
+    public void returnTo(DiscPosition target) {
         this.status = DiscStatus.AVAILABLE;
         this.currentDriveId = null;
-        this.currentLocation = target;
+        this.currentPosition = target;
         addEvent(DiscReturnedEvent.builder()
                 .discId(discId)
                 .target(target)

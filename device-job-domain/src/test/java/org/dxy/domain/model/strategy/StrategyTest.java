@@ -14,9 +14,9 @@ class StrategyTest {
 
     @Test
     void testAllocationCommand() {
-        TaskId taskId = TaskId.of(1L);
-        DiscId discId = DiscId.of(10L);
-        DriveId driveId = DriveId.of(20L);
+        TaskId taskId = TaskId.builder().value(1L).build();
+        DiscId discId = DiscId.builder().value(10L).build();
+        DriveId driveId = DriveId.builder().value(20L).build();
 
         // 测试显式分配
         AllocationCommand explicitCmd = AllocationCommand.withDiscAndDrive(taskId, discId, driveId);
@@ -37,8 +37,8 @@ class StrategyTest {
 
     @Test
     void testAllocationResult() {
-        DiscId discId = DiscId.of(10L);
-        DriveId driveId = DriveId.of(20L);
+        DiscId discId = DiscId.builder().value(10L).build();
+        DriveId driveId = DriveId.builder().value(20L).build();
 
         // 测试成功结果
         AllocationResult successResult = AllocationResult.success(discId, driveId);

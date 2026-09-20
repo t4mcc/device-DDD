@@ -1,7 +1,7 @@
 package org.dxy.infrastructure.device;
 
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.model.vo.Location;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.dto.DeviceResult;
@@ -45,8 +45,8 @@ public class DefaultDeviceOperator implements DeviceOperator {
     }
 
     @Override
-    public DeviceResult startMigrate(DriveId driveId, Location target) {
-        log.info("[device] start migrate: driveId={}, target={}", driveId, target.getType());
+    public DeviceResult startMigrate(DriveId driveId, DiscPosition target) {
+        log.info("[device] start migrate: driveId={}, target={}", driveId, target != null ? target.positionKey() : null);
         return DeviceResult.ok();
     }
 

@@ -13,7 +13,7 @@ class TaskTest {
 
     @Test
     void testCreateTask() {
-        TaskId taskId = TaskId.of(1L);
+        TaskId taskId = TaskId.builder().value(1L).build();
         Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
 
         assertNotNull(task);
@@ -27,12 +27,12 @@ class TaskTest {
 
     @Test
     void testAllocateResources() {
-        TaskId taskId = TaskId.of(1L);
+        TaskId taskId = TaskId.builder().value(1L).build();
         Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
 
         task.allocateResources(
-                org.dxy.domain.model.vo.id.DiscId.of(10L),
-                org.dxy.domain.model.vo.id.DriveId.of(20L)
+                org.dxy.domain.model.vo.id.DiscId.builder().value(10L).build(),
+                org.dxy.domain.model.vo.id.DriveId.builder().value(20L).build()
         );
 
         assertEquals(TaskState.PENDING, task.getState());
@@ -43,11 +43,11 @@ class TaskTest {
 
     @Test
     void testStartExecution() {
-        TaskId taskId = TaskId.of(1L);
+        TaskId taskId = TaskId.builder().value(1L).build();
         Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
         task.allocateResources(
-                org.dxy.domain.model.vo.id.DiscId.of(10L),
-                org.dxy.domain.model.vo.id.DriveId.of(20L)
+                org.dxy.domain.model.vo.id.DiscId.builder().value(10L).build(),
+                org.dxy.domain.model.vo.id.DriveId.builder().value(20L).build()
         );
 
         task.startExecution();
@@ -58,11 +58,11 @@ class TaskTest {
 
     @Test
     void testComplete() {
-        TaskId taskId = TaskId.of(1L);
+        TaskId taskId = TaskId.builder().value(1L).build();
         Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
         task.allocateResources(
-                org.dxy.domain.model.vo.id.DiscId.of(10L),
-                org.dxy.domain.model.vo.id.DriveId.of(20L)
+                org.dxy.domain.model.vo.id.DiscId.builder().value(10L).build(),
+                org.dxy.domain.model.vo.id.DriveId.builder().value(20L).build()
         );
         task.startExecution();
 
@@ -74,7 +74,7 @@ class TaskTest {
 
     @Test
     void testFail() {
-        TaskId taskId = TaskId.of(1L);
+        TaskId taskId = TaskId.builder().value(1L).build();
         Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
 
         task.fail("ERROR_001", "测试错误");
@@ -86,7 +86,7 @@ class TaskTest {
 
     @Test
     void testCanRetry() {
-        TaskId taskId = TaskId.of(1L);
+        TaskId taskId = TaskId.builder().value(1L).build();
         Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
 
         // 未失败时不能重试
@@ -105,7 +105,7 @@ class TaskTest {
 
     @Test
     void testCancel() {
-        TaskId taskId = TaskId.of(1L);
+        TaskId taskId = TaskId.builder().value(1L).build();
         Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
 
         task.cancel();

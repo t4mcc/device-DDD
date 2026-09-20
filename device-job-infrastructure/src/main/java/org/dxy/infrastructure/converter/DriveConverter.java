@@ -31,7 +31,7 @@ public interface DriveConverter {
 
     @Named("toDriveId")
     default DriveId toDriveId(Long value) {
-        return value == null ? null : DriveId.of(value);
+        return value == null ? null : DriveId.builder().value(value).build();
     }
 
     @Named("fromDriveId")
@@ -51,7 +51,7 @@ public interface DriveConverter {
 
     @Named("toDiscId")
     default DiscId toDiscId(Long value) {
-        return value == null ? null : DiscId.of(value);
+        return value == null ? null : DiscId.builder().value(value).build();
     }
 
     @Named("fromDiscId")

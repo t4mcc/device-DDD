@@ -1,6 +1,6 @@
 package org.dxy.infrastructure.device;
 
-import org.dxy.domain.model.vo.Location;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.dto.DeviceResult;
@@ -17,7 +17,7 @@ public interface DeviceOperator {
 
     DeviceResult startScan(DriveId driveId);
 
-    DeviceResult startMigrate(DriveId driveId, Location target);
+    DeviceResult startMigrate(DriveId driveId, DiscPosition target);
 
     DeviceConfigSnapshot getDeviceConfig(DeviceConnection connection);
 }

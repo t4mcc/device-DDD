@@ -1,7 +1,6 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -50,7 +49,7 @@ public interface TaskConverter {
     }
 
     default TaskId mapToTaskId(Long value) {
-        return value == null ? null : TaskId.of(value);
+        return value == null ? null : TaskId.builder().value(value).build();
     }
 
     @Named("fromTaskType")
@@ -74,7 +73,7 @@ public interface TaskConverter {
     }
 
     default DiscId mapToDiscId(Long value) {
-        return value == null ? null : DiscId.of(value);
+        return value == null ? null : DiscId.builder().value(value).build();
     }
 
     @Named("fromDriveId")
@@ -83,6 +82,6 @@ public interface TaskConverter {
     }
 
     default DriveId mapToDriveId(Long value) {
-        return value == null ? null : DriveId.of(value);
+        return value == null ? null : DriveId.builder().value(value).build();
     }
 }

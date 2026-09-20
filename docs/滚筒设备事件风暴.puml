@@ -19,21 +19,21 @@ package "角色与外部系统" {
 }
 
 package "命令 Commands" {
-    Command(RegisterDevice, "RegisterDevice\n--\n设备ID\nIP\n端口\n设备类型\n--\n1. IP/端口唯一\n2. 设备必须可达\n3. 成功后发布 DeviceRegistered")
-    Command(CreateBurnTask, "CreateBurnTask\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合刻录场景\n2. 任务可按两种方式执行\n3. 成功后发布 BurnTaskCreated")
-    Command(CreateScanTask, "CreateScanTask\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合扫描场景\n2. 任务可按两种方式执行\n3. 成功后发布 ScanTaskCreated")
-    Command(CreateMigrateTask, "CreateMigrateTask\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合回迁场景\n2. 任务可按两种方式执行\n3. 成功后发布 MigrateTaskCreated")
-    Command(AssignDiscAndDrive, "AssignDiscAndDrive\n--\n任务ID\n光盘ID\n目标光驱ID\n--\n1. 指定光盘存在\n2. 指定光驱空闲\n3. 成功后发布 DiscAndDriveAssigned")
-    Command(FindAvailableDiscAndDrive, "FindAvailableDiscAndDrive\n--\n任务ID\n设备ID\n--\n1. 任务在设备内扫描空白光盘\n2. 任务在设备内扫描空闲光驱\n3. 成功后发布 DiscAndDriveFound")
-    Command(BindDisc, "BindDisc\n--\n任务ID\n光盘ID\n源位置\n--\n1. 光盘真实存在\n2. 任务已创建\n3. 成功后发布 DiscBound")
-    Command(ReserveDrive, "ReserveDrive\n--\n任务ID\n设备ID\n光驱ID\n--\n1. 光驱空闲\n2. 操作员已现场确认\n3. 成功后发布 DriveReserved")
-    Command(MoveDisc, "MoveDisc\n--\n设备ID\n任务ID\n光盘ID\n源位置\n目标光驱ID\n--\n1. 目标光驱已预留或已分配\n2. 光盘已绑定\n3. 成功后发布 DiscMoved")
-    Command(StartBurn, "StartBurn\n--\n设备ID\n任务ID\n光盘ID\n光驱ID\n--\n1. 光盘已在目标光驱\n2. 光驱状态可用\n3. 成功后发布 BurnStarted")
-    Command(ReturnDisc, "ReturnDisc\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置\n--\n1. 当前动作已完成\n2. 目标位置可写入\n3. 成功后发布 DiscReturned")
-    Command(StartMigrate, "StartMigrate\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置\n--\n1. 光盘必须在光驱\n2. 回迁目标已配置且可写入\n3. 成功后发布 MigrationStarted")
-    Command(StartScan, "StartScan\n--\n设备ID\n任务ID\n光盘ID\n光驱ID\n--\n1. 光盘在光驱中\n2. 光驱可用\n3. 成功后发布 ScanStarted")
-    Command(CancelTask, "CancelTask\n--\n任务ID\n原因\n--\n1. 任务可取消\n2. 成功后发布 TaskCancelled")
-    Command(RetryTask, "RetryTask\n--\n任务ID\n重试次数\n--\n1. 失败任务可重试\n2. 成功后发布 TaskRetried")
+    Command(RegisterDevice, "RegisterDevice\n注册设备\n--\n设备ID\nIP\n端口\n设备类型\n--\n1. IP/端口唯一\n2. 设备必须可达\n3. 成功后发布 DeviceRegistered")
+    Command(CreateBurnTask, "CreateBurnTask\n创建刻录任务\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合刻录场景\n2. 任务可按两种方式执行\n3. 成功后发布 BurnTaskCreated")
+    Command(CreateScanTask, "CreateScanTask\n创建扫描任务\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合扫描场景\n2. 任务可按两种方式执行\n3. 成功后发布 ScanTaskCreated")
+    Command(CreateMigrateTask, "CreateMigrateTask\n创建回迁任务\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合回迁场景\n2. 任务可按两种方式执行\n3. 成功后发布 MigrateTaskCreated")
+    Command(AssignDiscAndDrive, "AssignDiscAndDrive\n指定光盘与光驱分配\n--\n任务ID\n光盘ID\n目标光驱ID\n--\n1. 指定光盘存在\n2. 指定光驱空闲\n3. 成功后发布 DiscAndDriveAssigned")
+    Command(FindAvailableDiscAndDrive, "FindAvailableDiscAndDrive\n自动发现可用光盘与光驱\n--\n任务ID\n设备ID\n--\n1. 任务在设备内扫描空白光盘\n2. 任务在设备内扫描空闲光驱\n3. 成功后发布 DiscAndDriveFound")
+    Command(BindDisc, "BindDisc\n绑定光盘到任务\n--\n任务ID\n光盘ID\n源位置\n--\n1. 光盘真实存在\n2. 任务已创建\n3. 成功后发布 DiscBound")
+    Command(ReserveDrive, "ReserveDrive\n预留光驱\n--\n任务ID\n设备ID\n光驱ID\n--\n1. 光驱空闲\n2. 操作员已现场确认\n3. 成功后发布 DriveReserved")
+    Command(MoveDisc, "MoveDisc\n搬运光盘到光驱\n--\n设备ID\n任务ID\n光盘ID\n源位置\n目标光驱ID\n--\n1. 目标光驱已预留或已分配\n2. 光盘已绑定\n3. 成功后发布 DiscMoved")
+    Command(StartBurn, "StartBurn\n开始刻录\n--\n设备ID\n任务ID\n光盘ID\n光驱ID\n--\n1. 光盘已在目标光驱\n2. 光驱状态可用\n3. 成功后发布 BurnStarted")
+    Command(ReturnDisc, "ReturnDisc\n归还光盘\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置\n--\n1. 当前动作已完成\n2. 目标位置可写入\n3. 成功后发布 DiscReturned")
+    Command(StartMigrate, "StartMigrate\n开始回迁\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置\n--\n1. 光盘必须在光驱\n2. 回迁目标已配置且可写入\n3. 成功后发布 MigrationStarted")
+    Command(StartScan, "StartScan\n开始扫描\n--\n设备ID\n任务ID\n光盘ID\n光驱ID\n--\n1. 光盘在光驱中\n2. 光驱可用\n3. 成功后发布 ScanStarted")
+    Command(CancelTask, "CancelTask\n取消任务\n--\n任务ID\n原因\n--\n1. 任务可取消\n2. 成功后发布 TaskCancelled")
+    Command(RetryTask, "RetryTask\n重试任务\n--\n任务ID\n重试次数\n--\n1. 失败任务可重试\n2. 成功后发布 TaskRetried")
 }
 
 package "领域事件 Domain Events" {

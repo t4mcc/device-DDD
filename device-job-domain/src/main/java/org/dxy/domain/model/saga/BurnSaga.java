@@ -3,18 +3,16 @@ package org.dxy.domain.model.saga;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.disc.DiscBoundEvent;
-import org.dxy.domain.event.disc.DiscMovedEvent;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.vo.Location;
+import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DrivePosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.type.constant.DiscStatus;
 import org.springframework.stereotype.Component;
 
 @Slf4j
@@ -41,7 +39,7 @@ public class BurnSaga implements Saga<Task> {
             return;
         }
 
-        disc.bind(task.getSource());
+        disc.bind(disc.getCurrentPosition());
         discRepository.save(disc);
 
         drive.reserve();
@@ -56,9 +54,12 @@ public class BurnSaga implements Saga<Task> {
 
         task.startExecution();
 
+        DiscPosition sourcePosition = disc.getCurrentPosition();
+        DrivePosition targetPosition = DrivePosition.builder().driveIndex(drive.getDriveId().value().intValue()).build();
+
         org.dxy.type.dto.DeviceResult result = deviceExecution.moveDisc(
-                task.getSource(),
-                Location.drive(drive.getDriveId().value()),
+                sourcePosition,
+                targetPosition,
                 disc.getDiscId());
 
         if (result.isSuccess()) {
@@ -91,14 +92,17 @@ public class BurnSaga implements Saga<Task> {
     private void returnDisc(Task task, Disc disc, Drive drive) {
         log.info("[BurnSaga] returnDisc | taskId={}", task.getTaskId().value());
 
+        DiscPosition targetPosition = disc.getCurrentPosition();
+        DrivePosition sourcePosition = DrivePosition.builder().driveIndex(drive.getDriveId().value().intValue()).build();
+
         org.dxy.type.dto.DeviceResult result = deviceExecution.returnDisc(
-                Location.drive(drive.getDriveId().value()),
-                task.getTarget(),
+                sourcePosition,
+                targetPosition,
                 disc.getDiscId());
 
         if (result.isSuccess()) {
             disc.unload();
-            disc.returnTo(task.getTarget());
+            disc.returnTo(targetPosition);
             discRepository.save(disc);
 
             drive.release();

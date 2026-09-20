@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
+import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DrivePosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.type.constant.DeviceStatus;
 
@@ -22,16 +24,8 @@ public class Device extends Aggregate {
     private String host;
     private Integer port;
     private DeviceStatus status;
-    private List<DriveSlot> driveSlots;
-
-    @Getter
-    @Builder
-    @AllArgsConstructor(access = AccessLevel.PRIVATE)
-    public static class DriveSlot {
-        private Long driveId;
-        private String driveCode;
-        private int index;
-    }
+    private List<DiscPosition> discPositions;
+    private List<DrivePosition> drivePositions;
 
     public static Device register(DeviceId deviceId, String deviceName, String host, Integer port) {
         Device device = Device.builder()
@@ -40,7 +34,8 @@ public class Device extends Aggregate {
                 .host(host)
                 .port(port)
                 .status(DeviceStatus.ONLINE)
-                .driveSlots(new ArrayList<>())
+                .discPositions(new ArrayList<>())
+                .drivePositions(new ArrayList<>())
                 .build();
         device.addEvent(DeviceRegisteredEvent.builder()
                 .deviceId(deviceId)
@@ -51,14 +46,16 @@ public class Device extends Aggregate {
         return device;
     }
 
-    public static Device load(DeviceId deviceId, String deviceName, String host, Integer port, DeviceStatus status) {
+    public static Device load(DeviceId deviceId, String deviceName, String host, Integer port,
+                              DeviceStatus status, List<DiscPosition> discPositions, List<DrivePosition> drivePositions) {
         return Device.builder()
                 .deviceId(deviceId)
                 .deviceName(deviceName)
                 .host(host)
                 .port(port)
                 .status(status)
-                .driveSlots(new ArrayList<>())
+                .discPositions(discPositions != null ? new ArrayList<>(discPositions) : new ArrayList<>())
+                .drivePositions(drivePositions != null ? new ArrayList<>(drivePositions) : new ArrayList<>())
                 .build();
     }
 
@@ -70,5 +67,13 @@ public class Device extends Aggregate {
                 .oldStatus(oldStatus)
                 .newStatus(newStatus)
                 .build());
+    }
+
+    public DiscPosition findDiscPosition(int column, int layer, int slot, int discIndex) {
+        return DiscPosition.findByCoordinate(discPositions, column, layer, slot, discIndex).orElse(null);
+    }
+
+    public DrivePosition findDrivePosition(int driveIndex) {
+        return DrivePosition.findByIndex(drivePositions, driveIndex).orElse(null);
     }
 }

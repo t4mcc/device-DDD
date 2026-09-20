@@ -8,7 +8,8 @@ import org.dxy.cases.port.in.command.StartTaskUseCase;
 import org.dxy.domain.command.task.CancelTaskCommand;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.command.task.RetryTaskCommand;
-import org.dxy.domain.model.vo.Location;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
@@ -29,10 +30,10 @@ public class TaskControllerV2 {
     public R<TaskResult> createTask(@RequestBody CreateTaskRequest request) {
         try {
             CreateTaskCommand command = CreateTaskCommand.builder()
-                    .taskId(request.getTaskId() != null ? TaskId.of(request.getTaskId()) : null)
+                    .taskId(request.getTaskId() != null ? TaskId.builder().value(request.getTaskId()).build() : null)
                     .taskType(TaskType.valueOf(request.getTaskType()))
-                    .source(Location.slot(request.getSourceSlotId()))
-                    .target(Location.slot(request.getTargetSlotId()))
+                    .sourceDiscId(request.getSourceDiscId() != null ? DiscId.builder().value(request.getSourceDiscId()).build() : null)
+                    .targetDriveId(request.getTargetDriveId() != null ? DriveId.builder().value(request.getTargetDriveId()).build() : null)
                     .build();
             return R.ok(startTaskUseCase.execute(command));
         } catch (Exception e) {
@@ -45,7 +46,7 @@ public class TaskControllerV2 {
     public R<TaskResult> cancelTask(@PathVariable Long taskId, @RequestParam(required = false) String reason) {
         try {
             CancelTaskCommand command = CancelTaskCommand.builder()
-                    .taskId(TaskId.of(taskId))
+                    .taskId(TaskId.builder().value(taskId).build())
                     .reason(reason)
                     .build();
             return R.ok(cancelTaskUseCase.execute(command));
@@ -59,7 +60,7 @@ public class TaskControllerV2 {
     public R<TaskResult> retryTask(@PathVariable Long taskId) {
         try {
             RetryTaskCommand command = RetryTaskCommand.builder()
-                    .taskId(TaskId.of(taskId))
+                    .taskId(TaskId.builder().value(taskId).build())
                     .build();
             return R.ok(retryTaskUseCase.execute(command));
         } catch (Exception e) {
@@ -72,7 +73,7 @@ public class TaskControllerV2 {
     public static class CreateTaskRequest {
         private Long taskId;
         private String taskType;
-        private Long sourceSlotId;
-        private Long targetSlotId;
+        private Long sourceDiscId;
+        private Long targetDriveId;
     }
 }

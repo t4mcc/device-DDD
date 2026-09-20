@@ -25,6 +25,6 @@ public interface PolicyConverter {
 
     @Named("toPolicyId")
     default PolicyId toPolicyId(Long value) {
-        return value == null ? null : PolicyId.of(value);
+        return value == null ? null : PolicyId.builder().value(value).build();
     }
 }

@@ -16,11 +16,11 @@ public interface DiscConverter {
     default Disc toDomain(DiscPO po) {
         if (po == null) return null;
         return Disc.builder()
-                .discId(po.getId() != null ? DiscId.of(po.getId()) : null)
+                .discId(po.getId() != null ? DiscId.builder().value(po.getId()).build() : null)
                 .status(po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : null)
-                .deviceId(po.getDeviceId() != null ? DeviceId.of(po.getDeviceId()) : null)
+                .deviceId(po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null)
                 .magazineId(po.getMagazineId())
-                .currentDriveId(po.getCurrentDriveId() != null ? DriveId.of(po.getCurrentDriveId()) : null)
+                .currentDriveId(po.getCurrentDriveId() != null ? DriveId.builder().value(po.getCurrentDriveId()).build() : null)
                 .build();
     }
 
@@ -38,7 +38,7 @@ public interface DiscConverter {
 
     @Named("toDiscId")
     default DiscId toDiscId(Long value) {
-        return value == null ? null : DiscId.of(value);
+        return value == null ? null : DiscId.builder().value(value).build();
     }
 
     @Named("fromDiscId")
@@ -58,7 +58,7 @@ public interface DiscConverter {
 
     @Named("toDeviceId")
     default DeviceId toDeviceId(Long value) {
-        return value == null ? null : DeviceId.of(value);
+        return value == null ? null : DeviceId.builder().value(value).build();
     }
 
     @Named("fromDeviceId")
@@ -68,7 +68,7 @@ public interface DiscConverter {
 
     @Named("toDriveId")
     default DriveId toDriveId(Long value) {
-        return value == null ? null : DriveId.of(value);
+        return value == null ? null : DriveId.builder().value(value).build();
     }
 
     @Named("fromDriveId")

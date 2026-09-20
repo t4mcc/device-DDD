@@ -30,8 +30,8 @@ public class TaskStatusViewListener implements EventListener<TaskCreatedEvent> {
         TaskStatusViewPO po = TaskStatusViewPO.builder()
                 .taskId(event.taskId().value())
                 .taskType(event.taskType().name())
-                .sourceLocation(event.source() != null ? event.source().getType().name() + ":" + event.source().getResourceId() : null)
-                .targetLocation(event.target() != null ? event.target().getType().name() + ":" + event.target().getResourceId() : null)
+                .source(event.sourceDiscId() != null ? "DISC:" + event.sourceDiscId().value() : null)
+                .target(event.targetDriveId() != null ? "DRIVE:" + event.targetDriveId().value() : null)
                 .status("CREATED")
                 .currentStep("INIT")
                 .retryCount(0)
@@ -87,7 +87,7 @@ public class TaskStatusViewListener implements EventListener<TaskCreatedEvent> {
     @Subscribe
     public void on(TaskFailedEvent event) {
         TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .status("FAILED").errorCode(event.errorCode()).errorReason(event.errorReason()).build();
+                .status("FAILED").build();
         service.updateByTaskId(po);
         log.info("[TaskStatusView] 任务失败投影 | taskId={}", event.taskId().value());
     }

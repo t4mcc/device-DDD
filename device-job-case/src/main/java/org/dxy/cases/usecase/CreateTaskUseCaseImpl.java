@@ -24,7 +24,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     @Override
     public CreateTaskResult execute(CreateTaskRequest request) {
         TaskType taskType = TaskType.valueOf(request.getTaskType().toUpperCase());
-        TaskId taskId = TaskId.of(idGenerator.generateId());
+        TaskId taskId = TaskId.builder().value(idGenerator.generateId()).build();
 
         taskRecordPort.saveTaskRecord(taskId, taskType, "NEW");
 

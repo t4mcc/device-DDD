@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.task.*;
-import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -24,29 +23,29 @@ public class Task extends Aggregate {
     private TaskStep currentStep;
     private DiscId discId;
     private DriveId driveId;
-    private Location source;
-    private Location target;
+    private DiscId sourceDiscId;
+    private DriveId targetDriveId;
     private String errorCode;
     private String errorReason;
     private int retryCount;
     private int maxRetries;
 
-    public static Task create(TaskId taskId, TaskType taskType, Location source, Location target) {
+    public static Task create(TaskId taskId, TaskType taskType, DiscId sourceDiscId, DriveId targetDriveId) {
         Task task = Task.builder()
                 .taskId(taskId)
                 .taskType(taskType)
                 .state(TaskState.CREATED)
                 .currentStep(TaskStep.INIT)
-                .source(source)
-                .target(target)
+                .sourceDiscId(sourceDiscId)
+                .targetDriveId(targetDriveId)
                 .retryCount(0)
                 .maxRetries(3)
                 .build();
         task.addEvent(TaskCreatedEvent.builder()
                 .taskId(taskId)
                 .taskType(taskType)
-                .source(source)
-                .target(target)
+                .sourceDiscId(sourceDiscId)
+                .targetDriveId(targetDriveId)
                 .build());
         return task;
     }

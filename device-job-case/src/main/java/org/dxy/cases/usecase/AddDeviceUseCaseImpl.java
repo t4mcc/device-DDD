@@ -32,7 +32,7 @@ public class AddDeviceUseCaseImpl implements AddDeviceUseCase {
     public AddDeviceResult execute(AddDeviceRequest request) {
         validate(request);
 
-        DeviceId deviceId = DeviceId.of(idGenerator.generateId());
+        DeviceId deviceId = DeviceId.builder().value(idGenerator.generateId()).build();
         Device device = Device.register(deviceId, request.getDeviceName(), request.getHost(), request.getPort());
 
         deviceRepository.save(device);

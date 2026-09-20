@@ -5,8 +5,12 @@ import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 import org.dxy.type.po.DevicePO;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DrivePosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.type.constant.DeviceStatus;
+
+import java.util.ArrayList;
 
 @Mapper(componentModel = "spring")
 public interface DeviceConverter {
@@ -32,11 +36,13 @@ public interface DeviceConverter {
             }
         }
         return Device.load(
-                DeviceId.of(po.getId()),
+                DeviceId.builder().value(po.getId()).build(),
                 po.getDeviceName(),
                 po.getHost(),
                 po.getPort(),
-                status
+                status,
+                new ArrayList<>(),
+                new ArrayList<>()
         );
     }
 
