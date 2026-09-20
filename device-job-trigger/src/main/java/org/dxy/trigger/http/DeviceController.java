@@ -2,9 +2,9 @@ package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.in.command.AddDeviceUseCase;
-import org.dxy.application.port.in.command.CreateTaskUseCase;
-import org.dxy.application.port.in.command.SyncDeviceResourceUseCase;
+import org.dxy.cases.port.in.command.AddDeviceUseCase;
+import org.dxy.cases.port.in.command.CreateTaskUseCase;
+import org.dxy.cases.port.in.command.SyncDeviceResourceUseCase;
 import org.dxy.infrastructure.service.DeviceQueryService;
 import org.dxy.type.dto.device.AddDeviceRequest;
 import org.dxy.type.dto.device.AddDeviceResult;
@@ -16,7 +16,6 @@ import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
 import org.dxy.type.po.DiscPO;
-import org.dxy.type.po.RobotPO;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,11 +55,6 @@ public class DeviceController {
     @GetMapping("/{deviceId}/discs")
     public R<List<DiscPO>> listDiscs(@PathVariable Long deviceId) {
         return R.ok(deviceQueryService.listDiscsByDeviceId(deviceId));
-    }
-
-    @GetMapping("/{deviceId}/robots")
-    public R<List<RobotPO>> listRobots(@PathVariable Long deviceId) {
-        return R.ok(deviceQueryService.listRobotsByDeviceId(deviceId));
     }
 
     @PostMapping

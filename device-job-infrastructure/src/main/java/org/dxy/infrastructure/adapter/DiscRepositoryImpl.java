@@ -10,6 +10,9 @@ import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.type.po.DiscPO;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -29,5 +32,13 @@ public class DiscRepositoryImpl implements DiscRepository {
     public void save(Disc disc) {
         DiscPO po = discConverter.toPO(disc);
         discService.updateById(po);
+    }
+
+    @Override
+    public List<Disc> findAvailable() {
+        return discService.list().stream()
+                .filter(po -> "AVAILABLE".equals(po.getStatus()))
+                .map(discConverter::toDomain)
+                .collect(Collectors.toList());
     }
 }

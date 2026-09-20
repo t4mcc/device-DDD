@@ -1,5 +1,6 @@
 package org.dxy.infrastructure.device;
 
+import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.dto.DeviceResult;
@@ -13,6 +14,10 @@ public interface DeviceOperator {
     DeviceResult startBurn(DriveId driveId);
 
     DeviceResult returnDisc(DiscId discId, DriveId driveId);
+
+    DeviceResult startScan(DriveId driveId);
+
+    DeviceResult startMigrate(DriveId driveId, Location target);
 
     DeviceConfigSnapshot getDeviceConfig(DeviceConnection connection);
 }

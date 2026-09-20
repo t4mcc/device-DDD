@@ -1,31 +1,49 @@
 package org.dxy.domain.model.aggregate;
 
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
+import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.type.constant.DeviceStatus;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Device extends Aggregate {
+
     private DeviceId deviceId;
     private String deviceName;
     private String host;
     private Integer port;
+    private DeviceStatus status;
+    private List<DriveSlot> driveSlots;
 
-    public static Device register(TaskId taskId, DeviceId deviceId, String deviceName, String host, Integer port) {
-        if (deviceId == null) throw new IllegalArgumentException("deviceId cannot be null");
-        if (deviceName == null || deviceName.isBlank()) throw new IllegalArgumentException("deviceName cannot be blank");
-        if (host == null || host.isBlank()) throw new IllegalArgumentException("host cannot be blank");
-        if (port == null || port <= 0) throw new IllegalArgumentException("port must be positive");
+    @Getter
+    @Builder
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class DriveSlot {
+        private Long driveId;
+        private String driveCode;
+        private int index;
+    }
 
-        Device device = new Device();
-        device.deviceId = deviceId;
-        device.deviceName = deviceName;
-        device.host = host;
-        device.port = port;
+    public static Device register(DeviceId deviceId, String deviceName, String host, Integer port) {
+        Device device = Device.builder()
+                .deviceId(deviceId)
+                .deviceName(deviceName)
+                .host(host)
+                .port(port)
+                .status(DeviceStatus.ONLINE)
+                .driveSlots(new ArrayList<>())
+                .build();
         device.addEvent(DeviceRegisteredEvent.builder()
                 .deviceId(deviceId)
-                .taskId(taskId)
                 .deviceName(deviceName)
                 .host(host)
                 .port(port)
@@ -33,12 +51,24 @@ public class Device extends Aggregate {
         return device;
     }
 
-    public static Device load(DeviceId deviceId, String deviceName, String host, Integer port) {
-        Device device = new Device();
-        device.deviceId = deviceId;
-        device.deviceName = deviceName;
-        device.host = host;
-        device.port = port;
-        return device;
+    public static Device load(DeviceId deviceId, String deviceName, String host, Integer port, DeviceStatus status) {
+        return Device.builder()
+                .deviceId(deviceId)
+                .deviceName(deviceName)
+                .host(host)
+                .port(port)
+                .status(status)
+                .driveSlots(new ArrayList<>())
+                .build();
+    }
+
+    public void changeStatus(DeviceStatus newStatus) {
+        DeviceStatus oldStatus = this.status;
+        this.status = newStatus;
+        addEvent(DeviceStatusChangedEvent.builder()
+                .deviceId(deviceId)
+                .oldStatus(oldStatus)
+                .newStatus(newStatus)
+                .build());
     }
 }

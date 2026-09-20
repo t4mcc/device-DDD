@@ -2,17 +2,15 @@ package org.dxy.infrastructure.adapter;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import org.dxy.application.port.out.DeviceResourceRepository;
+import org.dxy.cases.port.out.DeviceResourceRepository;
 import org.dxy.infrastructure.dao.mapper.DeviceMapper;
 import org.dxy.infrastructure.dao.mapper.DiscMapper;
 import org.dxy.infrastructure.dao.mapper.DriveMapper;
 import org.dxy.infrastructure.dao.mapper.MagazineMapper;
-import org.dxy.infrastructure.dao.mapper.RobotMapper;
 import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
-import org.dxy.type.po.RobotPO;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -23,7 +21,6 @@ public class DeviceResourceRepositoryImpl implements DeviceResourceRepository {
     private final DriveMapper driveMapper;
     private final MagazineMapper magazineMapper;
     private final DiscMapper discMapper;
-    private final RobotMapper robotMapper;
 
     @Override
     public UpsertResult upsertDevice(DevicePO device) {
@@ -89,22 +86,6 @@ public class DeviceResourceRepositoryImpl implements DeviceResourceRepository {
         existing.setWritable(disc.getWritable());
         existing.setStatus(disc.getStatus());
         discMapper.updateById(existing);
-        return new UpsertResult(false, existing.getId());
-    }
-
-    @Override
-    public UpsertResult upsertRobot(RobotPO robot) {
-        RobotPO existing = robotMapper.selectOne(new LambdaQueryWrapper<RobotPO>()
-                .eq(RobotPO::getDeviceId, robot.getDeviceId())
-                .eq(RobotPO::getRobotCode, robot.getRobotCode())
-                .last("LIMIT 1"));
-        if (existing == null) {
-            robotMapper.insert(robot);
-            return new UpsertResult(true, robot.getId());
-        }
-        existing.setRobotName(robot.getRobotName());
-        existing.setStatus(robot.getStatus());
-        robotMapper.updateById(existing);
         return new UpsertResult(false, existing.getId());
     }
 }

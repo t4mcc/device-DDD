@@ -1,0 +1,59 @@
+@startuml 回迁流程图
+
+!theme plain
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam wrapWidth 220
+skinparam defaultTextAlignment center
+
+actor 操作员 as Operator
+participant "TaskDispatcher\n任务分发器" as Dispatcher
+participant "Task\n任务聚合" as Task
+participant "Device\n设备聚合" as Device
+participant "Drive\n光驱聚合" as Drive
+participant "PLC/机械手" as PLC
+participant "AlarmService\n告警服务" as Alarm
+
+Operator -> Dispatcher: CreateTask(MIGRATE, discId, source, target)
+Dispatcher -> Task: TaskCreated
+Task --> Operator: 任务已创建
+
+Dispatcher -> Device: MoveDisc(discId, source, driveId)
+Device -> PLC: 执行移盘
+PLC --> Device: DiscMoved
+Device --> Dispatcher: DiscMoved
+
+Dispatcher -> Task: StartMigrate(taskId, driveId, target)
+Task -> Drive: 执行回迁
+Drive --> Dispatcher: MigrationCompleted
+Dispatcher -> Task: 记录 MigrationCompleted
+
+Dispatcher -> Device: ReturnDisc(taskId, discId, driveId, target)
+Device -> PLC: 执行还盘
+PLC --> Device: DiscReturned
+Device --> Dispatcher: DiscReturned
+Dispatcher -> Task: TaskCompleted
+Task --> Operator: 回迁任务完成
+
+alt 失败分支
+    Device --> Dispatcher: DiscMoveFailed
+    Dispatcher --> Alarm: DiscMoveFailed
+    Alarm --> Operator: 报警
+    Alarm -> Dispatcher: RetryPolicy / CancelTask
+
+    Drive --> Dispatcher: MigrationFailed
+    Dispatcher --> Alarm: MigrationFailed
+    Alarm --> Operator: 报警
+    Alarm -> Dispatcher: RetryPolicy / CancelTask
+
+    Device --> Dispatcher: ReturnFailed
+    Dispatcher --> Alarm: ReturnFailed
+    Alarm --> Operator: 报警
+    Alarm -> Dispatcher: RetryPolicy / CancelTask
+
+    Dispatcher -> Task: TaskTimeout
+    Dispatcher --> Alarm: TaskTimeout
+    Alarm --> Operator: 超时报警
+end alt
+
+@enduml

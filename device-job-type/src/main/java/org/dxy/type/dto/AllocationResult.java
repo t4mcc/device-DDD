@@ -2,13 +2,7 @@ package org.dxy.type.dto;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.dxy.type.constant.AllocationFailReason;
 
-/**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/3/20 22:39
- */
 @Getter
 @RequiredArgsConstructor
 public class AllocationResult {
@@ -16,16 +10,14 @@ public class AllocationResult {
     private final boolean success;
     private final Long discId;
     private final Long driveId;
-    private final AllocationFailReason reason;
+    private final String errorCode;
+    private final String errorMessage;
 
-    // ✅ 成功
     public static AllocationResult success(Long discId, Long driveId) {
-        return new AllocationResult(true, discId, driveId, null);
+        return new AllocationResult(true, discId, driveId, null, null);
     }
 
-    // ❌ 失败
-    public static AllocationResult fail(AllocationFailReason reason) {
-        return new AllocationResult(false, null, null, reason);
+    public static AllocationResult fail(String errorCode, String errorMessage) {
+        return new AllocationResult(false, null, null, errorCode, errorMessage);
     }
-
 }

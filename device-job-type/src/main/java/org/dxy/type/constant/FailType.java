@@ -1,7 +1,16 @@
 package org.dxy.type.constant;
 
 public enum FailType {
-    MOVE_DISC_FAILED,
+    DISC_NOT_FOUND,
+    DISC_NOT_AVAILABLE,
+    DRIVE_NOT_FOUND,
+    DRIVE_NOT_IDLE,
+    DEVICE_OFFLINE,
+    MOVE_FAILED,
     BURN_FAILED,
-    RETURN_DISC_FAILED
+    SCAN_FAILED,
+    MIGRATE_FAILED,
+    RETURN_FAILED,
+    TIMEOUT,
+    ALLOCATION_FAILED
 }

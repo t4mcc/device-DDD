@@ -1,0 +1,2 @@
+@startuml  
+package \" "x\ {  ; echo class DeviceLayout {  ; echo column  ; echo layer  ; echo }  ; echo }  ; echo @enduml  ; java -jar C:\Users\Administrator.SY-202408261506\AppData\Local\Temp\plantuml.jar -charset UTF-8 -tpng .tmp_test.puml ; dir /b .tmp_test.png

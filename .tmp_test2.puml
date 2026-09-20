@@ -1,0 +1,3 @@
+@startuml  
+!include lib_eventstorming.puml  
+package \" "x\ {  ; echo Aggregate(Device, \Device\\n--\\ndeviceId\\nip\\nport\\nstatus\\nlayout" : "DeviceLayout\)  ; echo class DeviceLayout {  ; echo column  ; echo layer  ; echo tray  ; echo }  ; echo }  ; echo @enduml  ; java -jar C:\Users\Administrator.SY-202408261506\AppData\Local\Temp\plantuml.jar -charset UTF-8 -tpng .tmp_test2.puml

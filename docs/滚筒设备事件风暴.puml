@@ -1,0 +1,274 @@
+@startuml 滚筒设备事件风暴 - 聚合收敛版
+
+!theme plain
+!include lib_eventstorming.puml
+
+title 滚筒型光盘设备 - 事件风暴（聚合边界 + Saga + 失败处理）
+
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam wrapWidth 220
+skinparam defaultTextAlignment center
+
+package "角色与外部系统" {
+    Person(Operator, "操作员")
+    System(PLC, "PLC / 机械手")
+    System(DriveController, "光驱控制器")
+    System(MonitorSystem, "监控系统")
+}
+
+package "命令 Commands" {
+    Command(RegisterDevice, "RegisterDevice\n--\n设备ID\nIP\n端口\n设备类型\n--\n1. IP/端口唯一\n2. 设备必须可达\n3. 成功后发布 DeviceRegistered")
+    Command(CreateBurnTask, "CreateBurnTask\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合刻录场景\n2. 任务可按两种方式执行\n3. 成功后发布 BurnTaskCreated")
+    Command(CreateScanTask, "CreateScanTask\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合扫描场景\n2. 任务可按两种方式执行\n3. 成功后发布 ScanTaskCreated")
+    Command(CreateMigrateTask, "CreateMigrateTask\n--\n任务ID\n业务来源\n目标位置\n--\n1. 任务必须符合回迁场景\n2. 任务可按两种方式执行\n3. 成功后发布 MigrateTaskCreated")
+    Command(AssignDiscAndDrive, "AssignDiscAndDrive\n--\n任务ID\n光盘ID\n目标光驱ID\n--\n1. 指定光盘存在\n2. 指定光驱空闲\n3. 成功后发布 DiscAndDriveAssigned")
+    Command(FindAvailableDiscAndDrive, "FindAvailableDiscAndDrive\n--\n任务ID\n设备ID\n--\n1. 任务在设备内扫描空白光盘\n2. 任务在设备内扫描空闲光驱\n3. 成功后发布 DiscAndDriveFound")
+    Command(BindDisc, "BindDisc\n--\n任务ID\n光盘ID\n源位置\n--\n1. 光盘真实存在\n2. 任务已创建\n3. 成功后发布 DiscBound")
+    Command(ReserveDrive, "ReserveDrive\n--\n任务ID\n设备ID\n光驱ID\n--\n1. 光驱空闲\n2. 操作员已现场确认\n3. 成功后发布 DriveReserved")
+    Command(MoveDisc, "MoveDisc\n--\n设备ID\n任务ID\n光盘ID\n源位置\n目标光驱ID\n--\n1. 目标光驱已预留或已分配\n2. 光盘已绑定\n3. 成功后发布 DiscMoved")
+    Command(StartBurn, "StartBurn\n--\n设备ID\n任务ID\n光盘ID\n光驱ID\n--\n1. 光盘已在目标光驱\n2. 光驱状态可用\n3. 成功后发布 BurnStarted")
+    Command(ReturnDisc, "ReturnDisc\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置\n--\n1. 当前动作已完成\n2. 目标位置可写入\n3. 成功后发布 DiscReturned")
+    Command(StartMigrate, "StartMigrate\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置\n--\n1. 光盘必须在光驱\n2. 回迁目标已配置且可写入\n3. 成功后发布 MigrationStarted")
+    Command(StartScan, "StartScan\n--\n设备ID\n任务ID\n光盘ID\n光驱ID\n--\n1. 光盘在光驱中\n2. 光驱可用\n3. 成功后发布 ScanStarted")
+    Command(CancelTask, "CancelTask\n--\n任务ID\n原因\n--\n1. 任务可取消\n2. 成功后发布 TaskCancelled")
+    Command(RetryTask, "RetryTask\n--\n任务ID\n重试次数\n--\n1. 失败任务可重试\n2. 成功后发布 TaskRetried")
+}
+
+package "领域事件 Domain Events" {
+    DomainEvent(DeviceRegistered, "DeviceRegistered\n设备注册成功\n--\n设备ID\nIP\n端口\n设备类型")
+    DomainEvent(DeviceRegistrationFailed, "DeviceRegistrationFailed\n设备注册失败\n--\n设备ID\n错误码\n错误信息")
+    DomainEvent(BurnTaskCreated, "BurnTaskCreated\n刻录任务已创建\n--\n任务ID\n业务来源\n目标位置")
+    DomainEvent(ScanTaskCreated, "ScanTaskCreated\n扫描任务已创建\n--\n任务ID\n业务来源\n目标位置")
+    DomainEvent(MigrateTaskCreated, "MigrateTaskCreated\n回迁任务已创建\n--\n任务ID\n业务来源\n目标位置")
+    DomainEvent(DiscAndDriveAssigned, "DiscAndDriveAssigned\n指定光盘与光驱已分配\n--\n任务ID\n光盘ID\n目标光驱ID\n指定资源方式")
+    DomainEvent(DiscAndDriveFound, "DiscAndDriveFound\n自动发现可用光盘与光驱\n--\n任务ID\n光盘ID\n目标光驱ID\n设备内资源发现")
+    DomainEvent(DiscBound, "DiscBound\n光盘已绑定到任务\n--\n任务ID\n光盘ID\n源位置\n绑定时间")
+    DomainEvent(DiscBindingFailed, "DiscBindingFailed\n光盘绑定失败\n--\n任务ID\n光盘ID\n错误码\n原因")
+    DomainEvent(DriveReserved, "DriveReserved\n光驱已预留\n--\n任务ID\n设备ID\n光驱ID\n预留时间")
+    DomainEvent(DriveReservationFailed, "DriveReservationFailed\n光驱预留失败\n--\n任务ID\n设备ID\n光驱ID\n错误码\n原因")
+    DomainEvent(DiscMoveStarted, "DiscMoveStarted\n光盘搬运已开始（PLC执行中）\n--\n设备ID\n任务ID\n光盘ID\n源位置\n目标光驱ID")
+    DomainEvent(DiscMoved, "DiscMoved\n光盘搬运完成\n--\n设备ID\n任务ID\n光盘ID\n源位置\n目标光驱ID")
+    DomainEvent(DiscMoveFailed, "DiscMoveFailed\n光盘搬运失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
+    DomainEvent(BurnStarted, "BurnStarted\n刻录已开始\n--\n设备ID\n任务ID\n光盘ID\n光驱ID")
+    DomainEvent(BurnCompleted, "BurnCompleted\n刻录完成\n--\n设备ID\n任务ID\n光盘ID\n结果")
+    DomainEvent(BurnFailed, "BurnFailed\n刻录失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
+    DomainEvent(ReturnStarted, "ReturnStarted\n光盘归还已开始\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置")
+    DomainEvent(DiscReturned, "DiscReturned\n光盘已归还到目标位置\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置")
+    DomainEvent(ReturnFailed, "ReturnFailed\n光盘归还失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
+    DomainEvent(MigrationStarted, "MigrationStarted\n回迁已开始\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n目标位置")
+    DomainEvent(MigrationCompleted, "MigrationCompleted\n回迁完成\n--\n设备ID\n任务ID\n光盘ID\n结果")
+    DomainEvent(MigrationFailed, "MigrationFailed\n回迁失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
+    DomainEvent(ScanStarted, "ScanStarted\n扫描已开始\n--\n设备ID\n任务ID\n光盘ID\n光驱ID")
+    DomainEvent(ScanCompleted, "ScanCompleted\n扫描完成\n--\n设备ID\n任务ID\n光盘ID\n扫描结果")
+    DomainEvent(ScanFailed, "ScanFailed\n扫描失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
+    DomainEvent(TaskCompleted, "TaskCompleted\n任务完成\n--\n任务ID\n任务类型\n结果")
+    DomainEvent(TaskFailed, "TaskFailed\n任务失败\n--\n任务ID\n任务类型\n失败原因")
+    DomainEvent(TaskCancelled, "TaskCancelled\n任务已取消\n--\n任务ID\n原因")
+    DomainEvent(TaskRetried, "TaskRetried\n任务已重试\n--\n任务ID\n重试次数")
+    DomainEvent(AlarmRaised, "AlarmRaised\n告警已触发\n--\n告警类型\n任务ID\n设备ID\n错误信息")
+    DomainEvent(DriveStatusChanged, "DriveStatusChanged\n光驱状态变更\n--\n设备ID\n光驱ID\n旧状态\n新状态")
+    DomainEvent(DeviceStatusChanged, "DeviceStatusChanged\n设备状态变更\n--\n设备ID\n旧状态\n新状态")
+    DomainEvent(TaskTimeout, "TaskTimeout\n任务超时\n--\n任务ID\n超时类型\n超时时长")
+}
+
+package "聚合根与值对象" {
+    Aggregate(Device, "Device\n--\ndeviceId\nip\nport\nstatus\nlayout : DeviceLayout")
+    Aggregate(Drive, "Drive\n--\ndriveId\ndeviceId\nstatus\ncurrentDiscId")
+    Aggregate(Disc, "Disc\n--\ndiscId\nstatus\ncurrentLocation")
+    Aggregate(Task, "Task\n--\ntaskId\ntaskType\ndiscId\nsource\ntarget\nstatus")
+}
+
+note right of Device
+  位置状态收敛原则：
+  column / layer / slot / tray
+  由 DeviceLayout / LocationState 表示
+  不是独立聚合根
+end note
+
+package "任务编排 / 策略" {
+    Service(TaskDispatcher, "TaskDispatcher\n根据任务类型启动 Saga")
+    Service(BurnSaga, "BurnSaga\n刻录流程编排")
+    Service(ScanSaga, "ScanSaga\n扫描流程编排")
+    Service(MigrateSaga, "MigrateSaga\n回迁流程编排")
+    Service(RetryPolicy, "RetryPolicy\n重试 / 补偿策略")
+    Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
+}
+
+package "策略 Policy" {
+    Policy(ExplicitResourcePolicy, "ExplicitResourcePolicy\n指定光盘 + 指定光驱策略")
+    Policy(ResourceDiscoveryPolicy, "ResourceDiscoveryPolicy\n任务自发现空白盘与空闲驱策略")
+}
+
+package "读模型 Read Models" {
+    ReadModel(TaskStatusView, "TaskStatusView\n任务状态视图\n--\ntaskId\n任务类型taskType\n光盘ID discId\n光驱ID driveId\n业务来源source\n目标位置target\n任务状态status\n当前步骤currentStep\n执行结果result\n重试次数retryCount\n创建时间createTime\n更新时间updateTime")
+    ReadModel(DevicePositionView, "DevicePositionView\n设备位置视图\n--\ndeviceId\n光驱ID driveId\n光驱编号driveCode\n旧状态oldStatus\n新状态newStatus\n变更时间changedTime")
+    ReadModel(DiscLocationView, "DiscLocationView\n光盘位置视图\n--\ndiscId\n光盘编号discCode\ndeviceId\n当前光驱ID currentDriveId\n位置类型locationType\n位置资源ID locationId\n更新时间updateTime")
+    ReadModel(AlarmView, "AlarmView\n告警视图\n--\n告警类型alarmType\n任务ID taskId\n任务类型taskType\n设备ID deviceId\n错误码errorCode\n错误信息errorMessage\n超时类型timeoutType\n超时时长timeoutDuration\n告警时间raisedTime\n是否已确认acknowledged")
+}
+
+' 角色发起的命令
+Operator --> RegisterDevice
+Operator --> CreateBurnTask
+Operator --> CreateScanTask
+Operator --> CreateMigrateTask
+Operator --> AssignDiscAndDrive
+Operator --> FindAvailableDiscAndDrive
+Operator --> BindDisc
+Operator --> ReserveDrive
+Operator --> MoveDisc
+Operator --> StartBurn
+Operator --> StartMigrate
+Operator --> StartScan
+Operator --> ReturnDisc
+Operator --> CancelTask
+Operator --> RetryTask
+
+' 命令进入聚合 / 任务编排器
+RegisterDevice --> Device
+CreateBurnTask --> Task
+CreateScanTask --> Task
+CreateMigrateTask --> Task
+AssignDiscAndDrive --> Disc
+AssignDiscAndDrive --> Drive
+FindAvailableDiscAndDrive --> Disc
+FindAvailableDiscAndDrive --> Drive
+BindDisc --> Disc
+ReserveDrive --> Drive
+MoveDisc --> Device
+MoveDisc --> Drive
+StartBurn --> Task
+ReturnDisc --> Device
+ReturnDisc --> Drive
+StartMigrate --> Task
+StartScan --> Task
+
+' 外部事实 -> 设备适配器 -> 领域事件
+PLC --> DiscMoveStarted
+PLC --> DiscMoved
+PLC --> DiscMoveFailed
+DriveController --> BurnStarted
+DriveController --> BurnCompleted
+DriveController --> BurnFailed
+DriveController --> ScanStarted
+DriveController --> ScanCompleted
+DriveController --> ScanFailed
+DriveController --> MigrationStarted
+DriveController --> MigrationCompleted
+DriveController --> MigrationFailed
+DriveController --> ReturnStarted
+DriveController --> DiscReturned
+DriveController --> ReturnFailed
+
+' 事件由聚合 / 实际现场绑定发出
+Device --> DeviceRegistered
+Device --> DeviceRegistrationFailed
+Device --> DeviceStatusChanged
+Task --> BurnTaskCreated
+Task --> ScanTaskCreated
+Task --> MigrateTaskCreated
+Disc --> DiscAndDriveAssigned
+Disc --> DiscAndDriveFound
+Disc --> DiscBound
+Disc --> DiscBindingFailed
+Drive --> DriveReserved
+Drive --> DriveReservationFailed
+Task --> BurnStarted
+Task --> BurnCompleted
+Task --> BurnFailed
+Task --> ReturnStarted
+Task --> MigrationStarted
+Task --> MigrationCompleted
+Task --> MigrationFailed
+Task --> ScanStarted
+Task --> ScanCompleted
+Task --> ScanFailed
+Task --> TaskCompleted
+Task --> TaskFailed
+Task --> TaskCancelled
+Task --> TaskRetried
+Task --> TaskTimeout
+Drive --> DriveStatusChanged
+Device --> AlarmRaised
+
+' Saga 编排：支持两种运行模式
+BurnTaskCreated --> TaskDispatcher
+ScanTaskCreated --> TaskDispatcher
+MigrateTaskCreated --> TaskDispatcher
+TaskDispatcher --> AssignDiscAndDrive
+TaskDispatcher --> FindAvailableDiscAndDrive
+DiscAndDriveAssigned --> ExplicitResourcePolicy
+DiscAndDriveFound --> ResourceDiscoveryPolicy
+ExplicitResourcePolicy --> BurnSaga
+ResourceDiscoveryPolicy --> BurnSaga
+ExplicitResourcePolicy --> ScanSaga
+ResourceDiscoveryPolicy --> ScanSaga
+ExplicitResourcePolicy --> MigrateSaga
+ResourceDiscoveryPolicy --> MigrateSaga
+BurnSaga --> BindDisc
+ScanSaga --> BindDisc
+MigrateSaga --> BindDisc
+BurnSaga --> ReserveDrive
+ScanSaga --> ReserveDrive
+MigrateSaga --> ReserveDrive
+BurnSaga --> MoveDisc
+ScanSaga --> MoveDisc
+MigrateSaga --> MoveDisc
+DiscMoved --> BurnSaga
+DiscMoved --> ScanSaga
+DiscMoved --> MigrateSaga
+BurnSaga --> StartBurn
+ScanSaga --> StartScan
+MigrateSaga --> StartMigrate
+BurnCompleted --> BurnSaga
+ScanCompleted --> ScanSaga
+MigrationCompleted --> MigrateSaga
+BurnSaga --> ReturnDisc
+ScanSaga --> ReturnDisc
+MigrateSaga --> ReturnDisc
+DiscReturned --> TaskDispatcher
+TaskDispatcher --> TaskCompleted
+BurnFailed --> AlarmService
+ScanFailed --> AlarmService
+MigrationFailed --> AlarmService
+ReturnFailed --> AlarmService
+DiscMoveFailed --> AlarmService
+TaskFailed --> RetryPolicy
+RetryPolicy --> RetryTask
+TaskFailed --> AlarmService
+TaskTimeout --> AlarmService
+AlarmService --> AlarmRaised
+
+' 读模型投影
+DiscMoved --> TaskStatusView : 更新任务步骤
+DiscMoved --> DiscLocationView : 光盘所在光驱
+BurnStarted --> TaskStatusView : 任务执行中
+BurnCompleted --> TaskStatusView : 任务成功
+BurnFailed --> AlarmView : 生成告警
+ScanStarted --> TaskStatusView
+ScanCompleted --> TaskStatusView
+MigrationStarted --> TaskStatusView
+MigrationCompleted --> TaskStatusView
+DiscReturned --> DiscLocationView : 更新最终位置
+DiscReturned --> TaskStatusView : 任务返回
+DriveStatusChanged --> DevicePositionView : 更新光驱状态
+AlarmRaised --> AlarmView
+TaskTimeout --> AlarmView
+
+MonitorSystem --> TaskStatusView
+MonitorSystem --> DevicePositionView
+MonitorSystem --> DiscLocationView
+MonitorSystem --> AlarmView
+
+note bottom of Task
+  关键修正：
+  1. 操作员现场挑选空白光盘和空闲光驱，系统随后绑定 Disc / ReserveDrive，而不是一开始就收到具体盘号和驱号。
+  2. 位置状态收敛到 Device / DeviceLayout，不再把 Position 当聚合根。
+  3. Task 只保留任务生命周期与结果，流程推进由 Saga / Dispatcher 负责。
+  4. 设备/PLC/光驱的硬件事实统一转成领域事件，而不是直接发命令。
+  5. 每个动作都保留 Started / Completed / Failed，并由 AlarmService 消费失败事件。
+  6. 读模型只做最终一致性投影，要求幂等和乱序容忍。
+end note
+
+@enduml

@@ -18,4 +18,8 @@ public interface DeviceExecution {
     DeviceResult returnDisc(Location source, Location target, DiscId discId);
 
     DeviceResult burn(DriveId driveId);
+
+    DeviceResult scan(DriveId driveId);
+
+    DeviceResult migrate(DriveId driveId, Location target);
 }

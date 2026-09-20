@@ -7,7 +7,6 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.type.constant.DiscStatus;
 
 @Mapper(componentModel = "spring")
@@ -20,7 +19,7 @@ public interface DiscConverter {
                 .discId(po.getId() != null ? DiscId.of(po.getId()) : null)
                 .status(po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : null)
                 .deviceId(po.getDeviceId() != null ? DeviceId.of(po.getDeviceId()) : null)
-                .magazineId(po.getMagazineId() != null ? MagazineId.of(po.getMagazineId()) : null)
+                .magazineId(po.getMagazineId())
                 .currentDriveId(po.getCurrentDriveId() != null ? DriveId.of(po.getCurrentDriveId()) : null)
                 .build();
     }
@@ -32,7 +31,7 @@ public interface DiscConverter {
                 .id(disc.getDiscId() != null ? disc.getDiscId().value() : null)
                 .status(disc.getStatus() != null ? disc.getStatus().name() : null)
                 .deviceId(disc.getDeviceId() != null ? disc.getDeviceId().value() : null)
-                .magazineId(disc.getMagazineId() != null ? disc.getMagazineId().value() : null)
+                .magazineId(disc.getMagazineId())
                 .currentDriveId(disc.getCurrentDriveId() != null ? disc.getCurrentDriveId().value() : null)
                 .build();
     }
@@ -65,16 +64,6 @@ public interface DiscConverter {
     @Named("fromDeviceId")
     default Long fromDeviceId(DeviceId deviceId) {
         return deviceId == null ? null : deviceId.value();
-    }
-
-    @Named("toMagazineId")
-    default MagazineId toMagazineId(Long value) {
-        return value == null ? null : MagazineId.of(value);
-    }
-
-    @Named("fromMagazineId")
-    default Long fromMagazineId(MagazineId magazineId) {
-        return magazineId == null ? null : magazineId.value();
     }
 
     @Named("toDriveId")

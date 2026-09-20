@@ -4,14 +4,11 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import org.dxy.domain.event.disc.DiscAllocatedEvent;
-import org.dxy.domain.event.disc.DiscLoadedEvent;
-import org.dxy.domain.event.disc.DiscReturnedEvent;
-import org.dxy.domain.event.disc.DiscUnloadedEvent;
+import org.dxy.domain.event.disc.*;
+import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.type.constant.DiscStatus;
 
 @Getter
@@ -22,29 +19,30 @@ public class Disc extends Aggregate {
     private DiscId discId;
     private DiscStatus status;
     private DeviceId deviceId;
-    private MagazineId magazineId;
+    private Long magazineId;
+    private Long slotIndex;
     private DriveId currentDriveId;
+    private Location currentLocation;
 
-    /**
-     * 分配光盘（可用数量 -1）。
-     */
-    public void allocate() {
-        if (this.status != DiscStatus.AVAILABLE) {
-            throw new IllegalStateException("Disc not available: " + this.status);
-        }
+    public void assign(DriveId driveId) {
         this.status = DiscStatus.ALLOCATED;
-        addEvent(DiscAllocatedEvent.builder()
+        this.currentDriveId = driveId;
+        addEvent(DiscAssignedEvent.builder()
                 .discId(discId)
+                .driveId(driveId)
                 .build());
     }
 
-    /**
-     * 装入光盘到光驱。
-     */
+    public void bind(Location source) {
+        this.status = DiscStatus.ALLOCATED;
+        this.currentLocation = source;
+        addEvent(DiscBoundEvent.builder()
+                .discId(discId)
+                .source(source)
+                .build());
+    }
+
     public void loadTo(DriveId driveId) {
-        if (this.status != DiscStatus.AVAILABLE && this.status != DiscStatus.ALLOCATED) {
-            throw new IllegalStateException("Disc not available for loading: " + this.status);
-        }
         this.status = DiscStatus.IN_DRIVE;
         this.currentDriveId = driveId;
         addEvent(DiscLoadedEvent.builder()
@@ -53,13 +51,7 @@ public class Disc extends Aggregate {
                 .build());
     }
 
-    /**
-     * 从光驱卸出。
-     */
     public void unload() {
-        if (this.status != DiscStatus.IN_DRIVE) {
-            throw new IllegalStateException("Disc not in drive, cannot unload: " + this.status);
-        }
         this.status = DiscStatus.AVAILABLE;
         this.currentDriveId = null;
         addEvent(DiscUnloadedEvent.builder()
@@ -67,21 +59,17 @@ public class Disc extends Aggregate {
                 .build());
     }
 
-    /**
-     * 归还光盘到槽位（可用数量 +1）。
-     */
-    public void returnToSlot() {
+    public void returnTo(Location target) {
         this.status = DiscStatus.AVAILABLE;
         this.currentDriveId = null;
+        this.currentLocation = target;
         addEvent(DiscReturnedEvent.builder()
                 .discId(discId)
+                .target(target)
                 .build());
     }
 
-    /**
-     * 业务校验：能否搬到目标光驱。
-     */
-    public boolean canMoveTo(Drive target) {
+    public boolean canMoveTo() {
         return this.status == DiscStatus.AVAILABLE || this.status == DiscStatus.ALLOCATED;
     }
 }

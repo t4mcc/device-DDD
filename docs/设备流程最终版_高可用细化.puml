@@ -1,0 +1,106 @@
+@startuml 设备任务流程最终版（高可用细化）
+
+!theme plain
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam wrapWidth 220
+skinparam defaultTextAlignment center
+
+actor 操作员 as Operator
+participant "TaskDispatcher\n任务分发器" as Dispatcher
+participant "Task\n任务聚合" as Task
+participant "Device\n设备聚合" as Device
+participant "Drive\n光驱聚合" as Drive
+participant "PLC/机械手\n硬件适配层" as PLC
+participant "AlarmService\n告警服务" as Alarm
+participant "RetryPolicy\n重试策略" as Retry
+
+== 正常主流程 ==
+Operator -> Dispatcher: CreateTask(BURN | SCAN | MIGRATE)
+Dispatcher -> Task: TaskCreated
+Task --> Operator: 任务已创建
+
+Dispatcher -> Device: MoveDisc(taskId, discId, source, driveId)
+Device -> PLC: 执行移盘
+PLC --> Device: DiscMoved / DiscMoveFailed
+alt 移盘失败
+    Device --> Dispatcher: DiscMoveFailed
+    Dispatcher -> Task: TaskFailed
+    Task --> Dispatcher: TaskFailed
+    Dispatcher -> Alarm: TaskFailed
+    Alarm --> Operator: 报警
+    Dispatcher -> Device: DeviceReset / ManualIntervention
+    Device -> PLC: 设备复位或人工清障
+    PLC --> Device: DeviceResetCompleted
+    Device --> Dispatcher: HardwareRecovered
+    Dispatcher -> Retry: EvaluateRetry
+else 移盘成功
+    Device --> Dispatcher: DiscMoved
+    Dispatcher -> Task: TaskStepUpdated
+    Dispatcher -> Task: StartBurn / StartScan / StartMigrate
+    Task -> Drive: 执行动作
+    Drive --> Dispatcher: BurnCompleted / ScanCompleted / MigrationCompleted
+    Dispatcher -> Task: TaskStepUpdated
+    Dispatcher -> Device: ReturnDisc(taskId, discId, driveId, target)
+    Device -> PLC: 执行还盘
+    PLC --> Device: DiscReturned / ReturnFailed
+    alt 还盘失败
+        Device --> Dispatcher: ReturnFailed
+        Dispatcher -> Task: TaskFailed
+        Dispatcher -> Alarm: ReturnFailed
+        Alarm --> Operator: 报警
+        Dispatcher -> Device: DeviceReset / ManualIntervention
+    else 还盘成功
+        Device --> Dispatcher: DiscReturned
+        Dispatcher -> Task: TaskCompleted
+        Task --> Operator: 任务完成
+    end alt
+end alt
+
+== 动作级超时 ==
+Dispatcher -> Dispatcher: 启动 MoveTimeout
+Dispatcher -> Dispatcher: 启动 BurnTimeout / ScanTimeout / MigrateTimeout / ReturnTimeout
+
+alt MoveTimeout
+    Dispatcher -> Alarm: MoveTimeout
+    Alarm --> Operator: 移盘超时警报
+    Dispatcher -> Device: DeviceReset / ManualIntervention
+else BurnTimeout / ScanTimeout / MigrateTimeout
+    Dispatcher -> Alarm: ActionTimeout
+    Alarm --> Operator: 动作超时警报
+    Dispatcher -> Task: TaskFailed
+    Dispatcher -> Device: DeviceReset / ManualIntervention
+else ReturnTimeout
+    Dispatcher -> Alarm: ReturnTimeout
+    Alarm --> Operator: 还盘超时警报
+    Dispatcher -> Device: DeviceReset / ManualIntervention
+end alt
+
+== 失败重试与补偿 ==
+Dispatcher -> Retry: EvaluateRetry(taskId, failureType)
+alt 可重试
+    Retry --> Dispatcher: RetryAllowed
+    Dispatcher -> Task: TaskPendingRetry
+    Task --> Dispatcher: 任务待重试
+else 不可重试
+    Retry --> Dispatcher: RetryBlocked
+    Dispatcher -> Task: TaskFailed
+    Task --> Operator: 任务失败
+    Dispatcher -> Device: CancelTask(taskId)
+    Device -> PLC: 取消 / 补偿 / 回退
+    PLC --> Device: CompensationDone
+    Device --> Task: TaskCancelled
+end alt
+
+== 资源锁 / 并发保护 ==
+Drive --> Drive: check driveId lock
+alt drive busy
+    Drive --> Dispatcher: DriveBusy / DriveOccupied
+    Dispatcher -> Alarm: DriveBusy
+    Alarm --> Operator: 光驱占用告警
+else drive free
+    Drive --> Dispatcher: DriveAvailable
+    Dispatcher -> Device: MoveDisc
+end alt
+
+@enduml

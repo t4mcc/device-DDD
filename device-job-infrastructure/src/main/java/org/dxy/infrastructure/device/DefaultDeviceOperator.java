@@ -1,6 +1,7 @@
 package org.dxy.infrastructure.device;
 
 import lombok.extern.slf4j.Slf4j;
+import org.dxy.domain.model.vo.Location;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.dto.DeviceResult;
@@ -8,7 +9,6 @@ import org.dxy.type.dto.device.DeviceConfigSnapshot;
 import org.dxy.type.dto.device.DeviceConnection;
 import org.dxy.type.dto.device.DriveConfig;
 import org.dxy.type.dto.device.MagazineConfig;
-import org.dxy.type.dto.device.RobotConfig;
 import org.dxy.type.dto.device.SlotConfig;
 import org.springframework.stereotype.Component;
 
@@ -23,21 +23,30 @@ public class DefaultDeviceOperator implements DeviceOperator {
     @Override
     public DeviceResult placeDisc(DiscId discId, DriveId driveId) {
         log.info("[device] place disc: discId={}, driveId={}", discId, driveId);
-        // TODO: call real device SDK/API.
         return DeviceResult.ok();
     }
 
     @Override
     public DeviceResult startBurn(DriveId driveId) {
         log.info("[device] start burn: driveId={}", driveId);
-        // TODO: call real device SDK/API.
         return DeviceResult.ok();
     }
 
     @Override
     public DeviceResult returnDisc(DiscId discId, DriveId driveId) {
         log.info("[device] return disc: discId={}, driveId={}", discId, driveId);
-        // TODO: call real device SDK/API.
+        return DeviceResult.ok();
+    }
+
+    @Override
+    public DeviceResult startScan(DriveId driveId) {
+        log.info("[device] start scan: driveId={}", driveId);
+        return DeviceResult.ok();
+    }
+
+    @Override
+    public DeviceResult startMigrate(DriveId driveId, Location target) {
+        log.info("[device] start migrate: driveId={}, target={}", driveId, target.getType());
         return DeviceResult.ok();
     }
 
@@ -94,9 +103,6 @@ public class DefaultDeviceOperator implements DeviceOperator {
                 .drives(drives)
                 .magazines(magazines)
                 .slots(slots)
-                .robots(List.of(
-                        RobotConfig.builder().resourceCode("ROBOT-1").index(1).status("IDLE").build()
-                ))
                 .collectedAt(LocalDateTime.now())
                 .build();
     }

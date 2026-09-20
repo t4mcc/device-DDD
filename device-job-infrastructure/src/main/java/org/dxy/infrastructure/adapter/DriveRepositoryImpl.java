@@ -10,6 +10,9 @@ import org.dxy.infrastructure.dao.service.DriveService;
 import org.dxy.type.po.DrivePO;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -29,5 +32,13 @@ public class DriveRepositoryImpl implements DriveRepository {
     public void save(Drive drive) {
         DrivePO po = driveConverter.toPO(drive);
         driveService.updateById(po);
+    }
+
+    @Override
+    public List<Drive> findIdle() {
+        return driveService.list().stream()
+                .filter(po -> "IDLE".equals(po.getStatus()))
+                .map(driveConverter::toDomain)
+                .collect(Collectors.toList());
     }
 }

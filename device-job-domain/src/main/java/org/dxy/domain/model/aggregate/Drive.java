@@ -1,56 +1,59 @@
 package org.dxy.domain.model.aggregate;
 
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
-import org.dxy.domain.event.drive.DriveLoadedDiscEvent;
-import org.dxy.domain.event.drive.DriveOccupiedEvent;
-import org.dxy.domain.event.drive.DriveReleasedEvent;
+import org.dxy.domain.event.drive.*;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.constant.DriveStatus;
 
 @Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Drive extends Aggregate {
 
     private DriveId driveId;
+    private Long deviceId;
     private DriveStatus status;
     private DiscId loadedDiscId;
 
-    public Drive(DriveId driveId, DriveStatus status, DiscId loadedDiscId) {
-        this.driveId = driveId;
-        this.status = status;
-        this.loadedDiscId = loadedDiscId;
+    public static Drive create(DriveId driveId, Long deviceId) {
+        return Drive.builder()
+                .driveId(driveId)
+                .deviceId(deviceId)
+                .status(DriveStatus.IDLE)
+                .build();
+    }
+
+    public static Drive load(DriveId driveId, Long deviceId, DriveStatus status, DiscId loadedDiscId) {
+        return Drive.builder()
+                .driveId(driveId)
+                .deviceId(deviceId)
+                .status(status)
+                .loadedDiscId(loadedDiscId)
+                .build();
     }
 
     public boolean isIdle() {
         return status == DriveStatus.IDLE;
     }
 
-    public DiscId currentDisc() {
-        return loadedDiscId;
-    }
-
-    public boolean canLoad(Disc disc) {
+    public boolean canLoad() {
         return this.status == DriveStatus.IDLE && this.loadedDiscId == null;
     }
 
-    /**
-     * 占用光驱（空闲数量 -1）。
-     */
-    public void occupy() {
+    public void reserve() {
         if (status != DriveStatus.IDLE) {
-            throw new IllegalStateException("Drive is not idle, cannot occupy");
+            throw new IllegalStateException("Drive is not idle, cannot reserve");
         }
         this.status = DriveStatus.BUSY;
-        addEvent(DriveOccupiedEvent.builder()
+        addEvent(DriveReservedEvent.builder()
                 .driveId(driveId)
                 .build());
     }
 
-    /**
-     * 装入光盘（移盘完成），记录当前盘片。
-     * <p>注意：此方法仅设置 loadedDiscId，不改变 status。
-     * 调用方应通过 occupy() 或在 Domain Service 中管理 status。</p>
-     */
     public void loadDisc(DiscId discId) {
         this.loadedDiscId = discId;
         addEvent(DriveLoadedDiscEvent.builder()
@@ -59,14 +62,21 @@ public class Drive extends Aggregate {
                 .build());
     }
 
-    /**
-     * 释放光驱（空闲数量 +1）。
-     */
-    public void unload() {
+    public void release() {
         this.status = DriveStatus.IDLE;
         this.loadedDiscId = null;
         addEvent(DriveReleasedEvent.builder()
                 .driveId(driveId)
+                .build());
+    }
+
+    public void changeStatus(DriveStatus newStatus) {
+        DriveStatus oldStatus = this.status;
+        this.status = newStatus;
+        addEvent(DriveStatusChangedEvent.builder()
+                .driveId(driveId)
+                .oldStatus(oldStatus)
+                .newStatus(newStatus)
                 .build());
     }
 }

@@ -1,0 +1,17 @@
+package org.dxy.domain.event.disc;
+
+import lombok.Builder;
+import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.vo.Location;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.TaskId;
+
+@Builder
+public record DiscMovedEvent(
+        TaskId taskId,
+        DiscId discId,
+        Location source,
+        DriveId targetDriveId
+) implements DomainEvent {
+}

@@ -20,7 +20,6 @@ public interface DriveConverter {
     @Mapping(target = "id", source = "driveId", qualifiedByName = "fromDriveId")
     @Mapping(target = "status", source = "status", qualifiedByName = "fromDriveStatus")
     @Mapping(target = "loadedDiscId", source = "loadedDiscId", qualifiedByName = "fromDiscId")
-    @Mapping(target = "deviceId", ignore = true)
     @Mapping(target = "driveCode", ignore = true)
     @Mapping(target = "driveName", ignore = true)
     @Mapping(target = "createBy", ignore = true)

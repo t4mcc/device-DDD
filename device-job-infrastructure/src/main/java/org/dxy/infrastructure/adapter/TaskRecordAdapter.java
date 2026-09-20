@@ -2,7 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.application.port.out.TaskRecordPort;
+import org.dxy.cases.port.out.TaskRecordPort;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.infrastructure.dao.service.TaskService;
 import org.dxy.type.constant.TaskType;
