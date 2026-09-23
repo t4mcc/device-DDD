@@ -1,107 +1,52 @@
 package org.dxy.domain.model.saga;
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Disc;
-import org.dxy.domain.model.aggregate.Drive;
+import com.google.common.eventbus.EventBus;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.DrivePosition;
+import org.dxy.domain.model.policy.CompensationPolicy;
+import org.dxy.domain.model.policy.StateSyncPolicy;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
+import org.dxy.domain.port.repository.MagazineRepository;
+import org.dxy.domain.port.repository.RobotArmRepository;
+import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
-@Slf4j
 @Component
-@RequiredArgsConstructor
-public class MigrateSaga implements Saga<Task> {
+public class MigrateSaga extends AbstractTransferSaga {
 
-    private final DiscRepository discRepository;
-    private final DriveRepository driveRepository;
-    private final DeviceExecution deviceExecution;
+    public MigrateSaga(DeviceRepository deviceRepository,
+                       RobotArmRepository robotArmRepository,
+                       MagazineRepository magazineRepository,
+                       DriveRepository driveRepository,
+                       DiscRepository discRepository,
+                       TaskRepository taskRepository,
+                       DeviceExecution deviceExecution,
+                       EventBus eventBus,
+                       StateSyncPolicy stateSyncPolicy,
+                       CompensationPolicy compensationPolicy) {
+        super(deviceRepository, robotArmRepository, magazineRepository, driveRepository,
+                discRepository, taskRepository, deviceExecution, eventBus, stateSyncPolicy, compensationPolicy);
+    }
 
-    @Override
     public void start(Task task) {
-        log.info("[MigrateSaga] start | taskId={}", task.getTaskId().value());
-
-        DiscId discId = task.getDiscId();
-        DriveId driveId = task.getDriveId();
-
-        Disc disc = discRepository.getById(discId);
-        Drive drive = driveRepository.getById(driveId);
-
-        if (disc == null || drive == null) {
-            task.fail("RESOURCE_NOT_FOUND", "光盘或光驱不存在");
-            return;
-        }
-
-        disc.bind(disc.getCurrentPosition());
-        discRepository.save(disc);
-
-        drive.reserve();
-        driveRepository.save(drive);
-
-        moveDisc(task, disc, drive);
-    }
-
-    private void moveDisc(Task task, Disc disc, Drive drive) {
-        log.info("[MigrateSaga] moveDisc | taskId={}", task.getTaskId().value());
-
-        task.startExecution();
-
-        DiscPosition sourcePosition = disc.getCurrentPosition();
-        DrivePosition targetPosition = DrivePosition.builder().driveIndex(drive.getDriveId().value().intValue()).build();
-
-        org.dxy.type.dto.DeviceResult result = deviceExecution.moveDisc(
-                sourcePosition,
-                targetPosition,
-                disc.getDiscId());
-
-        if (result.isSuccess()) {
-            disc.loadTo(drive.getDriveId());
-            discRepository.save(disc);
-
-            drive.loadDisc(disc.getDiscId());
-            driveRepository.save(drive);
-
-            task.startMigrate();
-            startMigrate(task, disc, drive);
-        } else {
-            task.fail("MOVE_FAILED", result.getMessage());
-        }
-    }
-
-    private void startMigrate(Task task, Disc disc, Drive drive) {
-        log.info("[MigrateSaga] startMigrate | taskId={}", task.getTaskId().value());
-
-        DiscPosition targetPosition = disc.getCurrentPosition();
-
-        org.dxy.type.dto.DeviceResult result = deviceExecution.migrate(drive.getDriveId(), targetPosition);
-
-        if (result.isSuccess()) {
-            task.complete();
-            disc.returnTo(targetPosition);
-            discRepository.save(disc);
-
-            drive.release();
-            driveRepository.save(drive);
-        } else {
-            task.fail("MIGRATE_FAILED", result.getMessage());
-        }
+        run(task);
     }
 
     @Override
-    public void handleEvent(DomainEvent event, Task task) {
-        log.info("[MigrateSaga] handleEvent | taskId={}, event={}",
-                task.getTaskId().value(), event.getClass().getSimpleName());
-    }
-
-    @Override
-    public void compensate(Task task) {
-        log.warn("[MigrateSaga] compensate | taskId={}", task.getTaskId().value());
+    protected void executeOnDrive(TaskId taskId, DiscId discId, DriveId driveId) {
+        DeviceResult result = deviceExecution.startMigrate(driveId);
+        postMigrationStarted(taskId, discId, driveId);
+        if (result.isSuccess()) {
+            postMigrationCompleted(taskId, discId, "SUCCESS");
+        } else {
+            postMigrationFailed(taskId, discId, result.getErrorCode(), result.getMessage());
+            throw new IllegalStateException("migrate failed: " + result.getMessage());
+        }
     }
 }

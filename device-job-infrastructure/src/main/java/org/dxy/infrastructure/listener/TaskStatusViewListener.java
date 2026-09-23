@@ -1,110 +1,197 @@
 package org.dxy.infrastructure.listener;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
-import org.dxy.domain.event.task.TaskBurnStartedEvent;
+import org.dxy.domain.event.exec.BurnCompletedEvent;
+import org.dxy.domain.event.exec.BurnStartedEvent;
+import org.dxy.domain.event.exec.MigrationCompletedEvent;
+import org.dxy.domain.event.exec.MigrationStartedEvent;
+import org.dxy.domain.event.exec.ScanCompletedEvent;
+import org.dxy.domain.event.exec.ScanStartedEvent;
+import org.dxy.domain.event.robot.DiscPickedEvent;
+import org.dxy.domain.event.robot.ReturnStartedEvent;
+import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
+import org.dxy.domain.event.task.MoveTaskCreatedEvent;
+import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
-import org.dxy.domain.event.task.TaskCreatedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
-import org.dxy.domain.event.task.TaskMigrateStartedEvent;
-import org.dxy.domain.event.task.TaskResourcesAllocatedEvent;
-import org.dxy.domain.event.task.TaskRetriedEvent;
-import org.dxy.domain.event.task.TaskScanStartedEvent;
-import org.dxy.infrastructure.service.TaskStatusViewService;
+import org.dxy.infrastructure.dao.mapper.TaskStatusViewMapper;
 import org.dxy.type.po.TaskStatusViewPO;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+
+/**
+ * 任务台账读模型投影（TaskStatusView）。
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TaskStatusViewListener implements EventListener<TaskCreatedEvent> {
+public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEvent> {
 
-    private final TaskStatusViewService service;
+    private final TaskStatusViewMapper mapper;
 
     @Subscribe
     @Override
-    public void on(TaskCreatedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder()
-                .taskId(event.taskId().value())
-                .taskType(event.taskType().name())
-                .source(event.sourceDiscId() != null ? "DISC:" + event.sourceDiscId().value() : null)
-                .target(event.targetDriveId() != null ? "DRIVE:" + event.targetDriveId().value() : null)
-                .status("CREATED")
-                .currentStep("INIT")
-                .retryCount(0)
-                .build();
-        service.insert(po);
-        log.info("[TaskStatusView] 任务创建投影 | taskId={}", event.taskId().value());
+    public void on(BurnTaskCreatedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setTaskType("BURN");
+            po.setBusinessSource(event.businessSource());
+            po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
+            po.setStatus("RUNNING");
+            po.setCurrentStep("PREPARE");
+        });
     }
 
     @Subscribe
-    public void on(TaskResourcesAllocatedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .discId(event.discId().value()).driveId(event.driveId().value())
-                .status("PENDING").currentStep("ALLOCATING").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 资源分配投影 | taskId={}", event.taskId().value());
+    public void on(ScanTaskCreatedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setTaskType("SCAN");
+            po.setBusinessSource(event.businessSource());
+            po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
+            po.setStatus("RUNNING");
+            po.setCurrentStep("PREPARE");
+        });
     }
 
     @Subscribe
-    public void on(TaskBurnStartedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .discId(event.discId().value()).driveId(event.driveId().value())
-                .status("EXECUTING").currentStep("BURNING").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 刻录开始投影 | taskId={}", event.taskId().value());
+    public void on(MigrateTaskCreatedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setTaskType("MIGRATE");
+            po.setBusinessSource(event.businessSource());
+            po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
+            po.setStatus("RUNNING");
+            po.setCurrentStep("PREPARE");
+        });
     }
 
     @Subscribe
-    public void on(TaskScanStartedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .discId(event.discId().value()).driveId(event.driveId().value())
-                .status("EXECUTING").currentStep("SCANNING").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 扫描开始投影 | taskId={}", event.taskId().value());
+    public void on(MoveTaskCreatedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setTaskType("MOVE");
+            po.setBusinessSource(event.businessSource());
+            po.setStatus("RUNNING");
+            po.setCurrentStep("PREPARE");
+        });
     }
 
     @Subscribe
-    public void on(TaskMigrateStartedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .discId(event.discId().value()).driveId(event.driveId().value())
-                .status("EXECUTING").currentStep("MIGRATING").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 回迁开始投影 | taskId={}", event.taskId().value());
+    public void on(DiscPickedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setDiscId(event.discId().value());
+            po.setCurrentStep("LOAD");
+            po.setRobotActions(appendAction(po.getRobotActions(), "PICK:" + event.discId().value()));
+        });
+    }
+
+    @Subscribe
+    public void on(BurnStartedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setDiscId(event.discId().value());
+            po.setDriveId(event.driveId().value());
+            po.setCurrentStep("EXECUTE");
+            po.setStatus("RUNNING");
+        });
+    }
+
+    @Subscribe
+    public void on(ScanStartedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setDiscId(event.discId().value());
+            po.setDriveId(event.driveId().value());
+            po.setCurrentStep("EXECUTE");
+            po.setStatus("RUNNING");
+        });
+    }
+
+    @Subscribe
+    public void on(MigrationStartedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setDiscId(event.discId().value());
+            po.setDriveId(event.driveId().value());
+            po.setCurrentStep("EXECUTE");
+            po.setStatus("RUNNING");
+        });
+    }
+
+    @Subscribe
+    public void on(ReturnStartedEvent event) {
+        upsert(event.taskId().value(), po -> po.setCurrentStep("RETURN"));
+    }
+
+    @Subscribe
+    public void on(BurnCompletedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setCurrentStep("RETURN");
+            po.setResult(event.result());
+        });
+    }
+
+    @Subscribe
+    public void on(ScanCompletedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setCurrentStep("RETURN");
+            po.setResult(event.result());
+        });
+    }
+
+    @Subscribe
+    public void on(MigrationCompletedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setCurrentStep("RETURN");
+            po.setResult(event.result());
+        });
     }
 
     @Subscribe
     public void on(TaskCompletedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .status("COMPLETED").currentStep("COMPLETED").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 任务完成投影 | taskId={}", event.taskId().value());
+        upsert(event.taskId().value(), po -> {
+            po.setStatus("SUCCESS");
+            po.setCurrentStep("CLOSED");
+            if (event.result() != null) {
+                po.setResult(event.result());
+            }
+        });
     }
 
     @Subscribe
     public void on(TaskFailedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .status("FAILED").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 任务失败投影 | taskId={}", event.taskId().value());
+        upsert(event.taskId().value(), po -> {
+            po.setStatus("FAILED");
+            po.setResult(event.errorCode() + ": " + event.errorReason());
+        });
     }
 
     @Subscribe
     public void on(TaskCancelledEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .status("CANCELLED").currentStep("CANCELLED").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 任务取消投影 | taskId={}", event.taskId().value());
+        upsert(event.taskId().value(), po -> {
+            po.setStatus("CANCELLED");
+            po.setCurrentStep("CLOSED");
+        });
     }
 
-    @Subscribe
-    public void on(TaskRetriedEvent event) {
-        TaskStatusViewPO po = TaskStatusViewPO.builder().taskId(event.taskId().value())
-                .retryCount(event.retryCount()).status("EXECUTING").currentStep("INIT").build();
-        service.updateByTaskId(po);
-        log.info("[TaskStatusView] 任务重试投影 | taskId={}, retry={}", event.taskId().value(), event.retryCount());
+    private String appendAction(String existing, String action) {
+        return existing == null || existing.isBlank() ? action : existing + "|" + action;
+    }
+
+    private void upsert(Long taskId, java.util.function.Consumer<TaskStatusViewPO> mutator) {
+        QueryWrapper<TaskStatusViewPO> wrapper = new QueryWrapper<>();
+        wrapper.eq("task_id", taskId);
+        TaskStatusViewPO existing = mapper.selectOne(wrapper);
+        TaskStatusViewPO po = existing != null ? existing : TaskStatusViewPO.builder().taskId(taskId).build();
+        mutator.accept(po);
+        po.setUpdateTime(LocalDateTime.now());
+        if (existing == null) {
+            po.setCreateTime(LocalDateTime.now());
+            mapper.insert(po);
+        } else {
+            mapper.updateById(po);
+        }
+        log.info("[TaskStatusView] 投影更新 | taskId={}, status={}, step={}", taskId, po.getStatus(), po.getCurrentStep());
     }
 }

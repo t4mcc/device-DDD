@@ -1,31 +1,30 @@
 package org.dxy.domain.model.compensation;
 
+import com.google.common.eventbus.EventBus;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.alarm.AlarmRaisedEvent;
-import org.dxy.domain.event.task.TaskFailedEvent;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.springframework.stereotype.Component;
 
+/**
+ * 告警服务：消费失败事件并发出告警（单一发布者 AlarmRaised）。
+ */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AlarmService {
 
-    public void handleFailure(DomainEvent event) {
-        if (event instanceof TaskFailedEvent failedEvent) {
-            log.warn("[AlarmService] task failed alarm | taskId={}, errorCode={}, errorReason={}",
-                    failedEvent.taskId().value(),
-                    failedEvent.errorCode(),
-                    failedEvent.errorReason());
-        }
-    }
+    private final EventBus eventBus;
 
-    public void handleTimeout(String taskId, String timeoutType) {
-        log.warn("[AlarmService] task timeout alarm | taskId={}, timeoutType={}",
-                taskId, timeoutType);
-    }
-
-    public void raiseAlarm(String alarmType, String taskId, String deviceId, String errorMessage) {
+    public void raiseAlarm(String alarmType, TaskId taskId, Long deviceId, String errorMessage) {
         log.warn("[AlarmService] alarm raised | type={}, taskId={}, deviceId={}, message={}",
-                alarmType, taskId, deviceId, errorMessage);
+                alarmType, taskId != null ? taskId.value() : null, deviceId, errorMessage);
+        eventBus.post(AlarmRaisedEvent.builder()
+                .alarmType(alarmType)
+                .taskId(taskId)
+                .deviceId(deviceId)
+                .errorMessage(errorMessage)
+                .build());
     }
 }

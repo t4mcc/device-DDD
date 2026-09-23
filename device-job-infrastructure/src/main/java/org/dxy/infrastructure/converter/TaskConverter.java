@@ -1,87 +1,51 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.TaskState;
-import org.dxy.type.constant.TaskStep;
+import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.po.TaskPO;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.Named;
+import org.springframework.stereotype.Component;
 
-@Mapper(componentModel = "spring")
-public interface TaskConverter {
+@Component
+public class TaskConverter {
 
-    @Mapping(target = "id", source = "taskId", qualifiedByName = "fromTaskId")
-    @Mapping(target = "taskType", source = "taskType", qualifiedByName = "fromTaskType")
-    @Mapping(target = "status", source = "state", qualifiedByName = "fromTaskState")
-    @Mapping(target = "step", source = "currentStep", qualifiedByName = "fromTaskStep")
-    @Mapping(target = "discId", source = "discId", qualifiedByName = "fromDiscId")
-    @Mapping(target = "driveId", source = "driveId", qualifiedByName = "fromDriveId")
-    @Mapping(target = "retryCount", source = "retryCount")
-    @Mapping(target = "maxRetryCount", source = "maxRetries")
-    @Mapping(target = "createTime", ignore = true)
-    @Mapping(target = "updateTime", ignore = true)
-    TaskPO toPO(Task task);
-
-    default Task toDomain(TaskPO po) {
-        if (po == null) return null;
-        return Task.builder()
-                .taskId(mapToTaskId(po.getId()))
-                .taskType(po.getTaskType() != null ? TaskType.valueOf(po.getTaskType()) : null)
-                .state(po.getStatus() != null ? TaskState.valueOf(po.getStatus()) : null)
-                .currentStep(po.getStep() != null ? TaskStep.valueOf(po.getStep()) : null)
-                .discId(mapToDiscId(po.getDiscId()))
-                .driveId(mapToDriveId(po.getDriveId()))
-                .errorCode(po.getErrorCode())
-                .errorReason(po.getErrorMessage())
-                .retryCount(po.getRetryCount() != null ? po.getRetryCount() : 0)
-                .maxRetries(po.getMaxRetryCount() != null ? po.getMaxRetryCount() : 3)
+    public TaskPO toPO(Task task) {
+        DiscPosition target = task.getTargetLocation();
+        return TaskPO.builder()
+                .id(task.getTaskId().value())
+                .taskType(task.getTaskType() != null ? task.getTaskType().name() : null)
+                .discId(task.getDiscId() != null ? task.getDiscId().value() : null)
+                .driveId(task.getDriveId() != null ? task.getDriveId().value() : null)
+                .targetColumn(target != null ? target.column() : null)
+                .targetLayer(target != null ? target.layer() : null)
+                .targetSlot(target != null ? target.slot() : null)
+                .targetDiscIndex(target != null ? target.discIndex() : null)
+                .status(task.getStatus() != null ? task.getStatus().name() : null)
+                .errorCode(task.getErrorCode())
+                .errorReason(task.getErrorReason())
                 .build();
     }
 
-    @Named("fromTaskId")
-    default Long fromTaskId(TaskId taskId) {
-        return taskId == null ? null : taskId.value();
-    }
-
-    default TaskId mapToTaskId(Long value) {
-        return value == null ? null : TaskId.builder().value(value).build();
-    }
-
-    @Named("fromTaskType")
-    default String fromTaskType(TaskType taskType) {
-        return taskType == null ? null : taskType.name();
-    }
-
-    @Named("fromTaskState")
-    default String fromTaskState(TaskState state) {
-        return state == null ? null : state.name();
-    }
-
-    @Named("fromTaskStep")
-    default String fromTaskStep(TaskStep step) {
-        return step == null ? null : step.name();
-    }
-
-    @Named("fromDiscId")
-    default Long fromDiscId(DiscId discId) {
-        return discId == null ? null : discId.value();
-    }
-
-    default DiscId mapToDiscId(Long value) {
-        return value == null ? null : DiscId.builder().value(value).build();
-    }
-
-    @Named("fromDriveId")
-    default Long fromDriveId(DriveId driveId) {
-        return driveId == null ? null : driveId.value();
-    }
-
-    default DriveId mapToDriveId(Long value) {
-        return value == null ? null : DriveId.builder().value(value).build();
+    public Task toDomain(TaskPO po) {
+        if (po == null) {
+            return null;
+        }
+        DiscPosition target = po.getTargetColumn() == null ? null
+                : DiscPosition.builder().column(po.getTargetColumn()).layer(po.getTargetLayer())
+                .slot(po.getTargetSlot()).discIndex(po.getTargetDiscIndex()).build();
+        return Task.builder()
+                .taskId(TaskId.builder().value(po.getId()).build())
+                .taskType(po.getTaskType() != null ? TaskType.valueOf(po.getTaskType()) : null)
+                .discId(po.getDiscId() != null ? DiscId.builder().value(po.getDiscId()).build() : null)
+                .driveId(po.getDriveId() != null ? DriveId.builder().value(po.getDriveId()).build() : null)
+                .targetLocation(target)
+                .status(po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : null)
+                .errorCode(po.getErrorCode())
+                .errorReason(po.getErrorReason())
+                .build();
     }
 }

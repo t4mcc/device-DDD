@@ -1,0 +1,46 @@
+package org.dxy.infrastructure.adapter;
+
+import lombok.RequiredArgsConstructor;
+import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.id.MagazineId;
+import org.dxy.domain.port.repository.MagazineRepository;
+import org.dxy.infrastructure.converter.MagazineConverter;
+import org.dxy.infrastructure.dao.mapper.MagazineMapper;
+import org.dxy.type.po.MagazinePO;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+@RequiredArgsConstructor
+public class MagazineRepositoryImpl implements MagazineRepository {
+
+    private final MagazineMapper magazineMapper;
+    private final MagazineConverter magazineConverter;
+
+    @Override
+    public Magazine getById(MagazineId magazineId) {
+        MagazinePO po = magazineMapper.selectById(magazineId.value());
+        if (po == null) {
+            Magazine created = Magazine.create(magazineId, null, null, magazineId.value().intValue());
+            magazineMapper.insert(magazineConverter.toPO(created));
+            return created;
+        }
+        return magazineConverter.toDomain(po);
+    }
+
+    @Override
+    public void save(Magazine magazine) {
+        MagazinePO po = magazineConverter.toPO(magazine);
+        if (magazineMapper.selectById(po.getId()) == null) {
+            magazineMapper.insert(po);
+        } else {
+            magazineMapper.updateById(po);
+        }
+    }
+
+    @Override
+    public List<Magazine> findAll() {
+        return magazineMapper.selectList(null).stream().map(magazineConverter::toDomain).toList();
+    }
+}

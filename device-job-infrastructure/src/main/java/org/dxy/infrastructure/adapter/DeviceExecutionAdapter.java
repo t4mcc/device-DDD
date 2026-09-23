@@ -1,52 +1,67 @@
 package org.dxy.infrastructure.adapter;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.DrivePosition;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.infrastructure.device.DeviceOperator;
+import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class DeviceExecutionAdapter implements DeviceExecution {
 
     private final DeviceOperator deviceOperator;
 
-    public DeviceExecutionAdapter(DeviceOperator deviceOperator) {
-        this.deviceOperator = deviceOperator;
+    @Override
+    public DeviceResult rotateDrum(DeviceId deviceId, Integer column) {
+        return deviceOperator.rotateDrum(deviceId, column);
     }
 
     @Override
-    public DeviceResult moveDisc(DiscPosition source, DrivePosition target, DiscId discId) {
-        log.info("moveDisc: source={}, target={}, discId={}", source != null ? source.positionKey() : null, target != null ? target.driveIndex() : null, discId.value());
-        return deviceOperator.placeDisc(discId, DriveId.builder().value((long) target.driveIndex()).build());
+    public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) {
+        return deviceOperator.pickDisc(robotId, discId, source);
     }
 
     @Override
-    public DeviceResult returnDisc(DrivePosition source, DiscPosition target, DiscId discId) {
-        log.info("returnDisc: source={}, target={}, discId={}", source != null ? source.driveIndex() : null, target != null ? target.positionKey() : null, discId.value());
-        return deviceOperator.returnDisc(discId, DriveId.builder().value((long) source.driveIndex()).build());
+    public DeviceResult carryMove(RobotId robotId, Integer targetZ) {
+        return deviceOperator.carryMove(robotId, targetZ);
     }
 
     @Override
-    public DeviceResult burn(DriveId driveId) {
-        log.info("burn: driveId={}", driveId.value());
+    public DeviceResult placeDisc(RobotId robotId, DiscId discId, LocationType targetType, Long targetRef) {
+        return deviceOperator.placeDisc(robotId, discId, targetType, targetRef);
+    }
+
+    @Override
+    public DeviceResult ejectTray(DriveId driveId) {
+        return deviceOperator.ejectTray(driveId);
+    }
+
+    @Override
+    public DeviceResult retractTray(DriveId driveId) {
+        return deviceOperator.retractTray(driveId);
+    }
+
+    @Override
+    public DeviceResult startBurn(DriveId driveId) {
         return deviceOperator.startBurn(driveId);
     }
 
     @Override
-    public DeviceResult scan(DriveId driveId) {
-        log.info("scan: driveId={}", driveId.value());
+    public DeviceResult startScan(DriveId driveId) {
         return deviceOperator.startScan(driveId);
     }
 
     @Override
-    public DeviceResult migrate(DriveId driveId, DiscPosition target) {
-        log.info("migrate: driveId={}, target={}", driveId.value(), target != null ? target.positionKey() : null);
-        return deviceOperator.startMigrate(driveId, target);
+    public DeviceResult startMigrate(DriveId driveId) {
+        return deviceOperator.startMigrate(driveId);
     }
 }

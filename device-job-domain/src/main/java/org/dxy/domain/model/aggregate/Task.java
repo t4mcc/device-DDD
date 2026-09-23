@@ -4,14 +4,26 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import org.dxy.domain.event.task.*;
+import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.DiscAndDriveAssignedEvent;
+import org.dxy.domain.event.task.DiscAndDriveFoundEvent;
+import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
+import org.dxy.domain.event.task.MoveTaskCreatedEvent;
+import org.dxy.domain.event.task.ScanTaskCreatedEvent;
+import org.dxy.domain.event.task.TaskCancelledEvent;
+import org.dxy.domain.event.task.TaskCompletedEvent;
+import org.dxy.domain.event.task.TaskFailedEvent;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.TaskState;
-import org.dxy.type.constant.TaskStep;
+import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
 
+/**
+ * 任务单聚合（VIP 字段：discId + driveId + targetLocation(仅移动) + status）。
+ * 源槽位 / 归还原位均由 discId 从 Disc 台账解析，不冗余存储。
+ */
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -19,154 +31,91 @@ public class Task extends Aggregate {
 
     private TaskId taskId;
     private TaskType taskType;
-    private TaskState state;
-    private TaskStep currentStep;
     private DiscId discId;
     private DriveId driveId;
-    private DiscId sourceDiscId;
-    private DriveId targetDriveId;
+    private DiscPosition targetLocation;
+    private TaskStatus status;
     private String errorCode;
     private String errorReason;
-    private int retryCount;
-    private int maxRetries;
 
-    public static Task create(TaskId taskId, TaskType taskType, DiscId sourceDiscId, DriveId targetDriveId) {
-        Task task = Task.builder()
-                .taskId(taskId)
-                .taskType(taskType)
-                .state(TaskState.CREATED)
-                .currentStep(TaskStep.INIT)
-                .sourceDiscId(sourceDiscId)
-                .targetDriveId(targetDriveId)
-                .retryCount(0)
-                .maxRetries(3)
-                .build();
-        task.addEvent(TaskCreatedEvent.builder()
-                .taskId(taskId)
-                .taskType(taskType)
-                .sourceDiscId(sourceDiscId)
-                .targetDriveId(targetDriveId)
-                .build());
+    public static Task createBurn(TaskId taskId, String businessSource, DriveId targetDriveId) {
+        Task task = base(taskId, TaskType.BURN, targetDriveId, null);
+        task.addEvent(BurnTaskCreatedEvent.builder()
+                .taskId(taskId).businessSource(businessSource).targetDriveId(targetDriveId).build());
         return task;
     }
 
-    public void allocateResources(DiscId discId, DriveId driveId) {
-        if (this.state != TaskState.CREATED) {
-            throw new IllegalStateException("Cannot allocate resources at state: " + this.state);
-        }
-        this.discId = discId;
-        this.driveId = driveId;
-        this.state = TaskState.PENDING;
-        this.currentStep = TaskStep.ALLOCATING;
-        addEvent(TaskResourcesAllocatedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .build());
+    public static Task createScan(TaskId taskId, String businessSource, DriveId targetDriveId) {
+        Task task = base(taskId, TaskType.SCAN, targetDriveId, null);
+        task.addEvent(ScanTaskCreatedEvent.builder()
+                .taskId(taskId).businessSource(businessSource).targetDriveId(targetDriveId).build());
+        return task;
     }
 
-    public void startExecution() {
-        if (this.state != TaskState.PENDING) {
-            throw new IllegalStateException("Cannot start execution at state: " + this.state);
-        }
-        this.state = TaskState.EXECUTING;
-        this.currentStep = TaskStep.MOVING;
+    public static Task createMigrate(TaskId taskId, String businessSource, DriveId targetDriveId) {
+        Task task = base(taskId, TaskType.MIGRATE, targetDriveId, null);
+        task.addEvent(MigrateTaskCreatedEvent.builder()
+                .taskId(taskId).businessSource(businessSource).targetDriveId(targetDriveId).build());
+        return task;
     }
 
-    public void startBurn() {
-        if (this.state != TaskState.EXECUTING) {
-            throw new IllegalStateException("Cannot start burn at state: " + this.state);
-        }
-        this.currentStep = TaskStep.BURNING;
-        addEvent(TaskBurnStartedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .build());
+    public static Task createMove(TaskId taskId, String businessSource, DiscPosition sourceLocation, DiscPosition targetLocation) {
+        Task task = base(taskId, TaskType.MOVE, null, targetLocation);
+        task.addEvent(MoveTaskCreatedEvent.builder()
+                .taskId(taskId).businessSource(businessSource)
+                .sourceLocation(sourceLocation).targetLocation(targetLocation).build());
+        return task;
     }
 
-    public void startScan() {
-        if (this.state != TaskState.EXECUTING) {
-            throw new IllegalStateException("Cannot start scan at state: " + this.state);
-        }
-        this.currentStep = TaskStep.SCANNING;
-        addEvent(TaskScanStartedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .build());
-    }
-
-    public void startMigrate() {
-        if (this.state != TaskState.EXECUTING) {
-            throw new IllegalStateException("Cannot start migrate at state: " + this.state);
-        }
-        this.currentStep = TaskStep.MIGRATING;
-        addEvent(TaskMigrateStartedEvent.builder()
-                .taskId(taskId)
-                .discId(discId)
-                .driveId(driveId)
-                .build());
-    }
-
-    public void startReturn() {
-        if (this.state != TaskState.EXECUTING) {
-            throw new IllegalStateException("Cannot start return at state: " + this.state);
-        }
-        this.currentStep = TaskStep.RETURNING;
-    }
-
-    public void complete() {
-        if (this.state != TaskState.EXECUTING) {
-            throw new IllegalStateException("Cannot complete at state: " + this.state);
-        }
-        this.state = TaskState.COMPLETED;
-        this.currentStep = TaskStep.COMPLETED;
-        addEvent(TaskCompletedEvent.builder()
+    private static Task base(TaskId taskId, TaskType taskType, DriveId driveId, DiscPosition targetLocation) {
+        return Task.builder()
                 .taskId(taskId)
                 .taskType(taskType)
-                .build());
+                .driveId(driveId)
+                .targetLocation(targetLocation)
+                .status(TaskStatus.RUNNING)
+                .build();
+    }
+
+    public void assignDiscAndDrive(DiscId discId, DriveId driveId) {
+        this.discId = discId;
+        if (driveId != null) {
+            this.driveId = driveId;
+        }
+        addEvent(DiscAndDriveAssignedEvent.builder()
+                .taskId(taskId).taskType(taskType).discId(discId).driveId(driveId).build());
+    }
+
+    public void foundDiscAndDrive(DiscId discId, DriveId driveId) {
+        this.discId = discId;
+        if (driveId != null) {
+            this.driveId = driveId;
+        }
+        addEvent(DiscAndDriveFoundEvent.builder()
+                .taskId(taskId).taskType(taskType).discId(discId).driveId(driveId).build());
+    }
+
+    public void complete(String result) {
+        this.status = TaskStatus.SUCCESS;
+        addEvent(TaskCompletedEvent.builder()
+                .taskId(taskId).taskType(taskType).result(result).build());
     }
 
     public void fail(String errorCode, String errorReason) {
-        this.state = TaskState.FAILED;
+        this.status = TaskStatus.FAILED;
         this.errorCode = errorCode;
         this.errorReason = errorReason;
         addEvent(TaskFailedEvent.builder()
-                .taskId(taskId)
-                .taskType(taskType)
-                .errorCode(errorCode)
-                .errorReason(errorReason)
-                .build());
+                .taskId(taskId).taskType(taskType)
+                .errorCode(errorCode).errorReason(errorReason).build());
     }
 
-    public void cancel() {
-        if (this.state == TaskState.COMPLETED || this.state == TaskState.CANCELLED) {
-            throw new IllegalStateException("Cannot cancel at state: " + this.state);
+    public void cancel(String reason) {
+        if (status == TaskStatus.SUCCESS || status == TaskStatus.CANCELLED) {
+            throw new IllegalStateException("Cannot cancel task at status: " + status);
         }
-        this.state = TaskState.CANCELLED;
+        this.status = TaskStatus.CANCELLED;
         addEvent(TaskCancelledEvent.builder()
-                .taskId(taskId)
-                .taskType(taskType)
-                .build());
-    }
-
-    public boolean canRetry() {
-        return this.state == TaskState.FAILED && this.retryCount < this.maxRetries;
-    }
-
-    public void retry() {
-        if (!canRetry()) {
-            throw new IllegalStateException("Cannot retry at state: " + this.state);
-        }
-        this.retryCount++;
-        this.state = TaskState.PENDING;
-        this.currentStep = TaskStep.INIT;
-        this.errorCode = null;
-        this.errorReason = null;
-        addEvent(TaskRetriedEvent.builder()
-                .taskId(taskId)
-                .retryCount(this.retryCount)
-                .build());
+                .taskId(taskId).reason(reason).build());
     }
 }

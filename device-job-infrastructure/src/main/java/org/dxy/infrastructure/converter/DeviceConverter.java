@@ -1,58 +1,50 @@
 package org.dxy.infrastructure.converter;
 
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.Named;
-import org.dxy.type.po.DevicePO;
 import org.dxy.domain.model.aggregate.Device;
-import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.DrivePosition;
+import org.dxy.domain.model.vo.DeviceLayout;
 import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DeviceStatus;
+import org.dxy.type.constant.DrumStatus;
+import org.dxy.type.po.DevicePO;
+import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
+@Component
+public class DeviceConverter {
 
-@Mapper(componentModel = "spring")
-public interface DeviceConverter {
+    public DevicePO toPO(Device device) {
+        return DevicePO.builder()
+                .id(device.getDeviceId().value())
+                .ip(device.getIp())
+                .port(device.getPort())
+                .status(device.getStatus() != null ? device.getStatus().name() : null)
+                .drumStatus(device.getDrumStatus() != null ? device.getDrumStatus().name() : null)
+                .lockOwnerTaskId(device.getLockOwnerTaskId() != null ? device.getLockOwnerTaskId().value() : null)
+                .columns(device.getLayout() != null ? device.getLayout().columns() : null)
+                .layers(device.getLayout() != null ? device.getLayout().layers() : null)
+                .magazines(device.getLayout() != null ? device.getLayout().magazines() : null)
+                .slotsPerMagazine(device.getLayout() != null ? device.getLayout().slotsPerMagazine() : null)
+                .build();
+    }
 
-    @Mapping(target = "id", source = "deviceId", qualifiedByName = "fromDeviceId")
-    @Mapping(target = "deviceCode", source = "deviceName")
-    @Mapping(target = "status", source = "status", qualifiedByName = "fromDeviceStatus")
-    @Mapping(target = "createBy", ignore = true)
-    @Mapping(target = "createTime", ignore = true)
-    @Mapping(target = "updateBy", ignore = true)
-    @Mapping(target = "updateTime", ignore = true)
-    @Mapping(target = "deleted", ignore = true)
-    DevicePO toPO(Device device);
-
-    default Device toDomain(DevicePO po) {
-        if (po == null) return null;
-        DeviceStatus status = null;
-        if (po.getStatus() != null) {
-            try {
-                status = DeviceStatus.valueOf(po.getStatus());
-            } catch (IllegalArgumentException e) {
-                status = DeviceStatus.ONLINE;
-            }
+    public Device toDomain(DevicePO po) {
+        if (po == null) {
+            return null;
         }
+        DeviceLayout layout = DeviceLayout.builder()
+                .columns(po.getColumns() != null ? po.getColumns() : 6)
+                .layers(po.getLayers() != null ? po.getLayers() : 15)
+                .magazines(po.getMagazines() != null ? po.getMagazines() : 5)
+                .slotsPerMagazine(po.getSlotsPerMagazine() != null ? po.getSlotsPerMagazine() : 12)
+                .build();
         return Device.load(
                 DeviceId.builder().value(po.getId()).build(),
-                po.getDeviceName(),
-                po.getHost(),
+                po.getIp(),
                 po.getPort(),
-                status,
-                new ArrayList<>(),
-                new ArrayList<>()
+                po.getStatus() != null ? DeviceStatus.valueOf(po.getStatus()) : DeviceStatus.ONLINE,
+                po.getDrumStatus() != null ? DrumStatus.valueOf(po.getDrumStatus()) : DrumStatus.LOCKED,
+                po.getLockOwnerTaskId() != null ? TaskId.builder().value(po.getLockOwnerTaskId()).build() : null,
+                layout
         );
-    }
-
-    @Named("fromDeviceId")
-    default Long fromDeviceId(DeviceId deviceId) {
-        return deviceId == null ? null : deviceId.value();
-    }
-
-    @Named("fromDeviceStatus")
-    default String fromDeviceStatus(DeviceStatus status) {
-        return status == null ? null : status.name();
     }
 }

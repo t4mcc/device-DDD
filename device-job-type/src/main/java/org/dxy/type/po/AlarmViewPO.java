@@ -34,5 +34,5 @@ public class AlarmViewPO {
 
     private LocalDateTime raisedTime;
 
-    private Boolean acknowledged;
+    private Integer acknowledged;
 }

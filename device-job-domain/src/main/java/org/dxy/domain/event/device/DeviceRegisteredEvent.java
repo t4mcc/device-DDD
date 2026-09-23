@@ -7,8 +7,7 @@ import org.dxy.domain.model.vo.id.DeviceId;
 @Builder
 public record DeviceRegisteredEvent(
         DeviceId deviceId,
-        String deviceName,
-        String host,
+        String ip,
         Integer port
 ) implements DomainEvent {
 }

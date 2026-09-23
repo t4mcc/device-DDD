@@ -1,61 +1,36 @@
 package org.dxy.infrastructure.converter;
 
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.Named;
-import org.dxy.type.po.DrivePO;
 import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.constant.DriveStatus;
+import org.dxy.type.constant.TrayState;
+import org.dxy.type.po.DrivePO;
+import org.springframework.stereotype.Component;
 
-@Mapper(componentModel = "spring")
-public interface DriveConverter {
+@Component
+public class DriveConverter {
 
-    @Mapping(target = "driveId", source = "id", qualifiedByName = "toDriveId")
-    @Mapping(target = "status", source = "status", qualifiedByName = "toDriveStatus")
-    @Mapping(target = "loadedDiscId", source = "loadedDiscId", qualifiedByName = "toDiscId")
-    Drive toDomain(DrivePO po);
-
-    @Mapping(target = "id", source = "driveId", qualifiedByName = "fromDriveId")
-    @Mapping(target = "status", source = "status", qualifiedByName = "fromDriveStatus")
-    @Mapping(target = "loadedDiscId", source = "loadedDiscId", qualifiedByName = "fromDiscId")
-    @Mapping(target = "driveCode", ignore = true)
-    @Mapping(target = "driveName", ignore = true)
-    @Mapping(target = "createBy", ignore = true)
-    @Mapping(target = "createTime", ignore = true)
-    @Mapping(target = "updateBy", ignore = true)
-    @Mapping(target = "updateTime", ignore = true)
-    @Mapping(target = "deleted", ignore = true)
-    DrivePO toPO(Drive drive);
-
-    @Named("toDriveId")
-    default DriveId toDriveId(Long value) {
-        return value == null ? null : DriveId.builder().value(value).build();
+    public DrivePO toPO(Drive drive) {
+        return DrivePO.builder()
+                .id(drive.getDriveId().value())
+                .deviceId(drive.getDeviceId())
+                .status(drive.getStatus() != null ? drive.getStatus().name() : null)
+                .currentDiscId(drive.getCurrentDiscId() != null ? drive.getCurrentDiscId().value() : null)
+                .trayState(drive.getTrayState() != null ? drive.getTrayState().name() : null)
+                .build();
     }
 
-    @Named("fromDriveId")
-    default Long fromDriveId(DriveId driveId) {
-        return driveId == null ? null : driveId.value();
-    }
-
-    @Named("toDriveStatus")
-    default DriveStatus toDriveStatus(String status) {
-        return DriveStatus.valueOf(status);
-    }
-
-    @Named("fromDriveStatus")
-    default String fromDriveStatus(DriveStatus status) {
-        return status.name();
-    }
-
-    @Named("toDiscId")
-    default DiscId toDiscId(Long value) {
-        return value == null ? null : DiscId.builder().value(value).build();
-    }
-
-    @Named("fromDiscId")
-    default Long fromDiscId(DiscId discId) {
-        return discId == null ? null : discId.value();
+    public Drive toDomain(DrivePO po) {
+        if (po == null) {
+            return null;
+        }
+        return Drive.load(
+                DriveId.builder().value(po.getId()).build(),
+                po.getDeviceId(),
+                po.getStatus() != null ? DriveStatus.valueOf(po.getStatus()) : DriveStatus.IDLE,
+                po.getCurrentDiscId() != null ? DiscId.builder().value(po.getCurrentDiscId()).build() : null,
+                po.getTrayState() != null ? TrayState.valueOf(po.getTrayState()) : TrayState.RETRACTED
+        );
     }
 }

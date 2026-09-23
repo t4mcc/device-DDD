@@ -8,7 +8,6 @@ import org.dxy.domain.model.vo.id.TaskId;
 @Builder
 public record BindDiscCommand(
         TaskId taskId,
-        DiscId discId,
-        DiscId sourceDiscId
+        DiscId discId
 ) implements Command {
 }

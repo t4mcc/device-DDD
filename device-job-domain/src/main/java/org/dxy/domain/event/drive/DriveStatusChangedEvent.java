@@ -7,6 +7,7 @@ import org.dxy.type.constant.DriveStatus;
 
 @Builder
 public record DriveStatusChangedEvent(
+        Long deviceId,
         DriveId driveId,
         DriveStatus oldStatus,
         DriveStatus newStatus

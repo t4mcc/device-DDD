@@ -1,26 +1,34 @@
 package org.dxy.domain.port;
 
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.DrivePosition;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.RobotId;
+import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 
 /**
  * 设备执行端口（领域层定义，基础设施层实现）。
- *
- * <p>领域服务通过本端口驱动真实设备完成移盘/刻录/还盘动作，
- * 返回设备执行结果。使用物理位置语义，由 Device 聚合提供坐标转换。</p>
+ * 对应 PLC / 机械手控制器 / 光驱控制器等外部系统的硬件动作。
  */
 public interface DeviceExecution {
 
-    DeviceResult moveDisc(DiscPosition source, DrivePosition target, DiscId discId);
+    DeviceResult rotateDrum(DeviceId deviceId, Integer column);
 
-    DeviceResult returnDisc(DrivePosition source, DiscPosition target, DiscId discId);
+    DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source);
 
-    DeviceResult burn(DriveId driveId);
+    DeviceResult carryMove(RobotId robotId, Integer targetZ);
 
-    DeviceResult scan(DriveId driveId);
+    DeviceResult placeDisc(RobotId robotId, DiscId discId, LocationType targetType, Long targetRef);
 
-    DeviceResult migrate(DriveId driveId, DiscPosition target);
+    DeviceResult ejectTray(DriveId driveId);
+
+    DeviceResult retractTray(DriveId driveId);
+
+    DeviceResult startBurn(DriveId driveId);
+
+    DeviceResult startScan(DriveId driveId);
+
+    DeviceResult startMigrate(DriveId driveId);
 }

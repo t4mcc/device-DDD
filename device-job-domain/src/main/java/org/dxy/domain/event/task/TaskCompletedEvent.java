@@ -8,6 +8,7 @@ import org.dxy.type.constant.TaskType;
 @Builder
 public record TaskCompletedEvent(
         TaskId taskId,
-        TaskType taskType
+        TaskType taskType,
+        String result
 ) implements DomainEvent {
 }

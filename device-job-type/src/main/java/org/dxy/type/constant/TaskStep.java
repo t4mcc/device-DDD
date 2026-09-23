@@ -1,12 +1,12 @@
 package org.dxy.type.constant;
 
+/**
+ * 任务业务里程碑（事件风暴 Saga 层粒度）。
+ */
 public enum TaskStep {
-    INIT,
-    ALLOCATING,
-    MOVING,
-    BURNING,
-    SCANNING,
-    MIGRATING,
-    RETURNING,
-    COMPLETED
+    PREPARE,
+    LOAD,
+    EXECUTE,
+    RETURN,
+    CLOSED
 }

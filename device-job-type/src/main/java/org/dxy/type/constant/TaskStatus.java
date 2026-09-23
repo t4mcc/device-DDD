@@ -1,10 +1,11 @@
 package org.dxy.type.constant;
 
+/**
+ * 任务生命周期状态（事件风暴 Task.status）。
+ */
 public enum TaskStatus {
-    CREATED,
-    PENDING,
-    EXECUTING,
-    COMPLETED,
+    RUNNING,
+    SUCCESS,
     FAILED,
     CANCELLED
 }

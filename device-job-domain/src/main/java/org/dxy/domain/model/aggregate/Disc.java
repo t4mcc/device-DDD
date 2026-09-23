@@ -4,12 +4,15 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import org.dxy.domain.event.disc.*;
+import org.dxy.domain.event.disc.DiscBoundEvent;
+import org.dxy.domain.event.disc.DiscBindingFailedEvent;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DiscStatus;
+
+import java.time.LocalDateTime;
 
 @Getter
 @Builder
@@ -17,59 +20,75 @@ import org.dxy.type.constant.DiscStatus;
 public class Disc extends Aggregate {
 
     private DiscId discId;
+    private String discCode;
+    private DiscPosition homeLocation;
     private DiscStatus status;
-    private DeviceId deviceId;
-    private Long magazineId;
-    private Long slotIndex;
+    private DiscPosition currentLocation;
     private DriveId currentDriveId;
-    private DiscPosition currentPosition;
+    private Long deviceId;
 
-    public void assign(DriveId driveId) {
-        this.status = DiscStatus.ALLOCATED;
-        this.currentDriveId = driveId;
-        addEvent(DiscAssignedEvent.builder()
+    public static Disc create(DiscId discId, String discCode, DiscPosition homeLocation) {
+        return Disc.builder()
                 .discId(discId)
-                .driveId(driveId)
-                .build());
+                .discCode(discCode)
+                .homeLocation(homeLocation)
+                .status(DiscStatus.IN_LIBRARY)
+                .currentLocation(homeLocation)
+                .build();
     }
 
-    public void bind(DiscPosition source) {
-        this.status = DiscStatus.ALLOCATED;
-        this.currentPosition = source;
+    public static Disc load(DiscId discId, String discCode, DiscPosition homeLocation, DiscStatus status,
+                            DiscPosition currentLocation, DriveId currentDriveId, Long deviceId) {
+        return Disc.builder()
+                .discId(discId)
+                .discCode(discCode)
+                .homeLocation(homeLocation)
+                .status(status)
+                .currentLocation(currentLocation)
+                .currentDriveId(currentDriveId)
+                .deviceId(deviceId)
+                .build();
+    }
+
+    public void bind(TaskId taskId) {
         addEvent(DiscBoundEvent.builder()
+                .taskId(taskId)
                 .discId(discId)
-                .source(source)
+                .sourceLocation(currentLocation)
+                .boundTime(LocalDateTime.now())
                 .build());
     }
 
-    public void loadTo(DriveId driveId) {
-        this.status = DiscStatus.IN_DRIVE;
-        this.currentDriveId = driveId;
-        addEvent(DiscLoadedEvent.builder()
+    public void bindFailed(TaskId taskId, String errorCode, String reason) {
+        addEvent(DiscBindingFailedEvent.builder()
+                .taskId(taskId)
                 .discId(discId)
-                .driveId(driveId)
+                .errorCode(errorCode)
+                .reason(reason)
                 .build());
     }
 
-    public void unload() {
-        this.status = DiscStatus.AVAILABLE;
+    public void updateLocation(TaskId taskId, DiscStatus newStatus, DiscPosition newLocation, DriveId currentDriveId) {
+        this.status = newStatus;
+        if (newLocation != null) {
+            this.currentLocation = newLocation;
+        }
+        this.currentDriveId = currentDriveId;
+    }
+
+    public void markAbnormal() {
+        this.status = DiscStatus.ABNORMAL;
+    }
+
+    public void recover(DiscPosition newLocation, String handler) {
+        this.status = DiscStatus.IN_LIBRARY;
+        if (newLocation != null) {
+            this.currentLocation = newLocation;
+        }
         this.currentDriveId = null;
-        addEvent(DiscUnloadedEvent.builder()
-                .discId(discId)
-                .build());
     }
 
-    public void returnTo(DiscPosition target) {
-        this.status = DiscStatus.AVAILABLE;
-        this.currentDriveId = null;
-        this.currentPosition = target;
-        addEvent(DiscReturnedEvent.builder()
-                .discId(discId)
-                .target(target)
-                .build());
-    }
-
-    public boolean canMoveTo() {
-        return this.status == DiscStatus.AVAILABLE || this.status == DiscStatus.ALLOCATED;
+    public boolean isInLibrary() {
+        return status == DiscStatus.IN_LIBRARY;
     }
 }

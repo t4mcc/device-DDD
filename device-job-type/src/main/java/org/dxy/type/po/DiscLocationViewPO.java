@@ -24,13 +24,13 @@ public class DiscLocationViewPO {
 
     private String discCode;
 
+    private String status;
+
     private Long deviceId;
 
+    private String currentLocation;
+
     private Long currentDriveId;
-
-    private String locationType;
-
-    private Long locationId;
 
     private LocalDateTime updateTime;
 }

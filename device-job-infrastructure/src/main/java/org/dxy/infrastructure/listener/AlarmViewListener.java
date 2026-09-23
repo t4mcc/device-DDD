@@ -5,53 +5,47 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.domain.event.alarm.AlarmRaisedEvent;
-import org.dxy.domain.event.alarm.TaskTimeoutEvent;
-import org.dxy.domain.event.task.TaskFailedEvent;
-import org.dxy.infrastructure.service.AlarmViewService;
+import org.dxy.domain.event.robot.DiscDropAbnormalEvent;
+import org.dxy.infrastructure.dao.mapper.AlarmViewMapper;
 import org.dxy.type.po.AlarmViewPO;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+
+/**
+ * 告警视图读模型投影（AlarmView）。
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class AlarmViewListener implements EventListener<AlarmRaisedEvent> {
 
-    private final AlarmViewService service;
+    private final AlarmViewMapper mapper;
 
     @Subscribe
     @Override
     public void on(AlarmRaisedEvent event) {
-        AlarmViewPO po = AlarmViewPO.builder()
-                .alarmType(event.alarmType())
-                .taskId(event.taskId() != null ? event.taskId().value() : null)
-                .deviceId(event.deviceId() != null ? event.deviceId().value() : null)
-                .errorMessage(event.errorMessage())
-                .build();
-        service.insert(po);
-        log.info("[AlarmView] 告警投影 | type={}, taskId={}", event.alarmType(), event.taskId() != null ? event.taskId().value() : null);
+        insert(event.alarmType(), event.taskId() != null ? event.taskId().value() : null,
+                event.deviceId(), null, event.errorMessage());
     }
 
     @Subscribe
-    public void on(TaskFailedEvent event) {
-        AlarmViewPO po = AlarmViewPO.builder()
-                .alarmType("TASK_FAILED")
-                .taskId(event.taskId().value())
-                .taskType(event.taskType() != null ? event.taskType().name() : null)
-                .errorCode(event.errorCode())
-                .errorMessage(event.errorReason())
-                .build();
-        service.insert(po);
-        log.info("[AlarmView] 任务失败告警投影 | taskId={}", event.taskId().value());
+    public void on(DiscDropAbnormalEvent event) {
+        insert("DISC_DROP_ABNORMAL", event.taskId().value(), null, event.errorCode(),
+                "掉盘/卡盘异常暂态: " + event.abnormalPosition());
     }
 
-    @Subscribe
-    public void on(TaskTimeoutEvent event) {
+    private void insert(String alarmType, Long taskId, Long deviceId, String errorCode, String errorMessage) {
         AlarmViewPO po = AlarmViewPO.builder()
-                .alarmType("TASK_TIMEOUT")
-                .taskId(event.taskId().value())
-                .errorMessage("超时类型: " + event.timeoutType() + ", 超时时长: " + event.timeoutDuration() + "ms")
+                .alarmType(alarmType)
+                .taskId(taskId)
+                .deviceId(deviceId)
+                .errorCode(errorCode)
+                .errorMessage(errorMessage)
+                .raisedTime(LocalDateTime.now())
+                .acknowledged(0)
                 .build();
-        service.insert(po);
-        log.info("[AlarmView] 任务超时告警投影 | taskId={}", event.taskId().value());
+        mapper.insert(po);
+        log.info("[AlarmView] 告警投影 | type={}, taskId={}, message={}", alarmType, taskId, errorMessage);
     }
 }

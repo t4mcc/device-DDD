@@ -1,0 +1,99 @@
+package org.dxy.domain.model.policy;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DriveRepository;
+import org.dxy.domain.port.repository.MagazineRepository;
+import org.dxy.type.constant.DiscStatus;
+import org.springframework.stereotype.Component;
+
+/**
+ * 跨聚合状态同步桥梁：按事实的来源/目标分流，
+ * 保证 Disc / Magazine / Drive 三处台账写侧一致（读模型投影不能替代聚合状态更新）。
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class StateSyncPolicy {
+
+    private final DiscRepository discRepository;
+    private final MagazineRepository magazineRepository;
+    private final DriveRepository driveRepository;
+
+    /** 抓自槽位：释放槽位 + 光盘→机械手携带 */
+    public void onDiscPicked(TaskId taskId, DiscId discId, Magazine magazine, Integer slotIndex) {
+        magazine.releaseSlot(taskId, slotIndex);
+        magazineRepository.save(magazine);
+        flush(magazine);
+
+        Disc disc = discRepository.getById(discId);
+        if (disc != null) {
+            disc.updateLocation(taskId, DiscStatus.CARRIED, null, null);
+            discRepository.save(disc);
+        }
+    }
+
+    /** 抓自光驱抽片：释放光驱 + 光盘→机械手携带 */
+    public void onDiscPickedFromDrive(TaskId taskId, DiscId discId, DriveId driveId) {
+        Drive drive = driveRepository.getById(driveId);
+        if (drive != null) {
+            drive.release(taskId);
+            driveRepository.save(drive);
+            flush(drive);
+        }
+        Disc disc = discRepository.getById(discId);
+        if (disc != null) {
+            disc.updateLocation(taskId, DiscStatus.CARRIED, null, null);
+            discRepository.save(disc);
+        }
+    }
+
+    /** 放入光驱抽片：光驱装载登记 + 光盘→在光驱 */
+    public void onDiscPlacedToDrive(TaskId taskId, DiscId discId, DriveId driveId) {
+        Drive drive = driveRepository.getById(driveId);
+        if (drive != null) {
+            drive.loadDisc(taskId, discId);
+            driveRepository.save(drive);
+            flush(drive);
+        }
+        Disc disc = discRepository.getById(discId);
+        if (disc != null) {
+            disc.updateLocation(taskId, DiscStatus.IN_DRIVE, null, driveId);
+            discRepository.save(disc);
+        }
+    }
+
+    /** 放入槽位：槽位占用登记 + 光盘→在库 */
+    public void onDiscPlacedToSlot(TaskId taskId, DiscId discId, Magazine magazine, DiscPosition slot) {
+        magazine.occupySlot(taskId, slot.discIndex(), discId);
+        magazineRepository.save(magazine);
+        flush(magazine);
+
+        Disc disc = discRepository.getById(discId);
+        if (disc != null) {
+            disc.updateLocation(taskId, DiscStatus.IN_LIBRARY, slot, null);
+            discRepository.save(disc);
+        }
+    }
+
+    /** 归还原位：槽位占用 + 光盘→在库（原位） */
+    public void onDiscReturned(TaskId taskId, DiscId discId, Magazine magazine, DiscPosition home) {
+        onDiscPlacedToSlot(taskId, discId, magazine, home);
+    }
+
+    private void flush(org.dxy.domain.model.aggregate.Aggregate aggregate) {
+        for (DomainEvent event : aggregate.pullEvents()) {
+            // 状态同步命令自身不发布领域事件；此处仅记录日志
+            log.debug("[StateSyncPolicy] sync event suppressed: {}", event.getClass().getSimpleName());
+        }
+    }
+}

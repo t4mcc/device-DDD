@@ -1,6 +1,8 @@
 package org.dxy.type.po;
 
-import com.baomidou.mybatisplus.annotation.*;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,29 +20,25 @@ public class DevicePO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    private String deviceCode;
-
-    private String deviceName;
-
-    private String host;
+    private String ip;
 
     private Integer port;
 
     private String status;
 
-    @TableField(fill = FieldFill.INSERT)
-    private String createBy;
+    private String drumStatus;
 
-    @TableField(fill = FieldFill.INSERT)
+    private Long lockOwnerTaskId;
+
+    private Integer columns;
+
+    private Integer layers;
+
+    private Integer magazines;
+
+    private Integer slotsPerMagazine;
+
     private LocalDateTime createTime;
 
-    @TableField(fill = FieldFill.INSERT_UPDATE)
-    private String updateBy;
-
-    @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
-
-    @TableLogic
-    @TableField(fill = FieldFill.INSERT)
-    private Integer deleted;
 }

@@ -1,45 +1,98 @@
 package org.dxy.infrastructure.listener;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
-import org.dxy.domain.event.disc.DiscMovedEvent;
-import org.dxy.domain.event.disc.DiscReturnedEvent;
-import org.dxy.infrastructure.service.DiscLocationViewService;
+import org.dxy.domain.event.robot.DiscDropAbnormalEvent;
+import org.dxy.domain.event.robot.DiscMoveStartedEvent;
+import org.dxy.domain.event.robot.DiscMovedEvent;
+import org.dxy.domain.event.robot.DiscPickedEvent;
+import org.dxy.domain.event.robot.DiscPlacedEvent;
+import org.dxy.domain.event.robot.DiscReturnedEvent;
+import org.dxy.infrastructure.dao.mapper.DiscLocationViewMapper;
+import org.dxy.type.constant.LocationType;
 import org.dxy.type.po.DiscLocationViewPO;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+
+/**
+ * 光盘台账读模型投影（DiscLocationView）。
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class DiscLocationViewListener implements EventListener<DiscMovedEvent> {
+public class DiscLocationViewListener implements EventListener<DiscPickedEvent> {
 
-    private final DiscLocationViewService service;
+    private final DiscLocationViewMapper mapper;
 
     @Subscribe
     @Override
+    public void on(DiscPickedEvent event) {
+        upsert(event.discId().value(), po -> {
+            po.setStatus("CARRIED");
+            if (event.sourceLocation() != null) {
+                po.setCurrentLocation(event.sourceLocation().positionKey());
+            }
+            po.setCurrentDriveId(null);
+        });
+    }
+
+    @Subscribe
+    public void on(DiscMoveStartedEvent event) {
+        upsert(event.discId().value(), po -> po.setStatus("CARRIED"));
+    }
+
+    @Subscribe
     public void on(DiscMovedEvent event) {
-        DiscLocationViewPO po = DiscLocationViewPO.builder()
-                .discId(event.discId().value())
-                .deviceId(null)
-                .currentDriveId(event.targetDriveId().value())
-                .locationType("DRIVE")
-                .locationId(event.targetDriveId().value())
-                .build();
-        service.upsert(po);
-        log.info("[DiscLocationView] 光盘移动投影 | discId={}, targetDrive={}", event.discId().value(), event.targetDriveId().value());
+        upsert(event.discId().value(), po -> po.setStatus("CARRIED"));
+    }
+
+    @Subscribe
+    public void on(DiscPlacedEvent event) {
+        upsert(event.discId().value(), po -> {
+            if (event.targetType() == LocationType.DRIVE) {
+                po.setStatus("IN_DRIVE");
+                po.setCurrentDriveId(event.targetRef());
+                po.setCurrentLocation("DRIVE:" + event.targetRef());
+            } else {
+                po.setStatus("IN_LIBRARY");
+                po.setCurrentDriveId(null);
+                po.setCurrentLocation("SLOT:" + event.targetRef());
+            }
+        });
     }
 
     @Subscribe
     public void on(DiscReturnedEvent event) {
-        DiscLocationViewPO po = DiscLocationViewPO.builder()
-                .discId(event.discId().value())
-                .currentDriveId(null)
-                .locationType("MAGAZINE")
-                .locationId(event.target() != null ? (long) event.target().discIndex() : null)
-                .build();
-        service.upsert(po);
-        log.info("[DiscLocationView] 光盘归还投影 | discId={}", event.discId().value());
+        upsert(event.discId().value(), po -> {
+            po.setStatus("IN_LIBRARY");
+            po.setCurrentDriveId(null);
+            if (event.homeLocation() != null) {
+                po.setCurrentLocation(event.homeLocation().positionKey());
+            }
+        });
+    }
+
+    @Subscribe
+    public void on(DiscDropAbnormalEvent event) {
+        upsert(event.discId().value(), po -> po.setStatus("ABNORMAL"));
+    }
+
+    private void upsert(Long discId, java.util.function.Consumer<DiscLocationViewPO> mutator) {
+        QueryWrapper<DiscLocationViewPO> wrapper = new QueryWrapper<>();
+        wrapper.eq("disc_id", discId);
+        DiscLocationViewPO existing = mapper.selectOne(wrapper);
+        DiscLocationViewPO po = existing != null ? existing : DiscLocationViewPO.builder().discId(discId).build();
+        mutator.accept(po);
+        po.setUpdateTime(LocalDateTime.now());
+        if (existing == null) {
+            mapper.insert(po);
+        } else {
+            mapper.updateById(po);
+        }
+        log.info("[DiscLocationView] 投影更新 | discId={}, status={}, location={}", discId, po.getStatus(), po.getCurrentLocation());
     }
 }

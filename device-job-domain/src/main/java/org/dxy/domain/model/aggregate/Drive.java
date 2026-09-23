@@ -4,10 +4,18 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import org.dxy.domain.event.drive.*;
+import org.dxy.domain.event.drive.DriveReservationFailedEvent;
+import org.dxy.domain.event.drive.DriveReservedEvent;
+import org.dxy.domain.event.drive.DriveStatusChangedEvent;
+import org.dxy.domain.event.drive.TrayEjectedEvent;
+import org.dxy.domain.event.drive.TrayRetractedEvent;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DriveStatus;
+import org.dxy.type.constant.TrayState;
+
+import java.time.LocalDateTime;
 
 @Getter
 @Builder
@@ -17,22 +25,25 @@ public class Drive extends Aggregate {
     private DriveId driveId;
     private Long deviceId;
     private DriveStatus status;
-    private DiscId loadedDiscId;
+    private DiscId currentDiscId;
+    private TrayState trayState;
 
     public static Drive create(DriveId driveId, Long deviceId) {
         return Drive.builder()
                 .driveId(driveId)
                 .deviceId(deviceId)
                 .status(DriveStatus.IDLE)
+                .trayState(TrayState.RETRACTED)
                 .build();
     }
 
-    public static Drive load(DriveId driveId, Long deviceId, DriveStatus status, DiscId loadedDiscId) {
+    public static Drive load(DriveId driveId, Long deviceId, DriveStatus status, DiscId currentDiscId, TrayState trayState) {
         return Drive.builder()
                 .driveId(driveId)
                 .deviceId(deviceId)
                 .status(status)
-                .loadedDiscId(loadedDiscId)
+                .currentDiscId(currentDiscId)
+                .trayState(trayState != null ? trayState : TrayState.RETRACTED)
                 .build();
     }
 
@@ -40,33 +51,64 @@ public class Drive extends Aggregate {
         return status == DriveStatus.IDLE;
     }
 
-    public boolean canLoad() {
-        return this.status == DriveStatus.IDLE && this.loadedDiscId == null;
-    }
-
-    public void reserve() {
+    public void reserve(TaskId taskId) {
         if (status != DriveStatus.IDLE) {
-            throw new IllegalStateException("Drive is not idle, cannot reserve");
+            addEvent(DriveReservationFailedEvent.builder()
+                    .taskId(taskId)
+                    .deviceId(deviceId)
+                    .driveId(driveId)
+                    .errorCode("DRIVE_NOT_IDLE")
+                    .reason("光驱不空闲")
+                    .build());
+            throw new IllegalStateException("Drive is not idle, cannot reserve: " + driveId.value());
         }
         this.status = DriveStatus.BUSY;
         addEvent(DriveReservedEvent.builder()
+                .taskId(taskId)
+                .deviceId(deviceId)
                 .driveId(driveId)
+                .reservedTime(LocalDateTime.now())
                 .build());
     }
 
-    public void loadDisc(DiscId discId) {
-        this.loadedDiscId = discId;
-        addEvent(DriveLoadedDiscEvent.builder()
-                .driveId(driveId)
-                .discId(discId)
-                .build());
+    public void loadDisc(TaskId taskId, DiscId discId) {
+        this.currentDiscId = discId;
     }
 
-    public void release() {
+    public void release(TaskId taskId) {
         this.status = DriveStatus.IDLE;
-        this.loadedDiscId = null;
-        addEvent(DriveReleasedEvent.builder()
+        this.currentDiscId = null;
+        this.trayState = TrayState.RETRACTED;
+    }
+
+    public void forceRelease(TaskId taskId) {
+        DriveStatus oldStatus = this.status;
+        this.status = DriveStatus.IDLE;
+        this.currentDiscId = null;
+        this.trayState = TrayState.RETRACTED;
+        addEvent(DriveStatusChangedEvent.builder()
+                .deviceId(deviceId)
                 .driveId(driveId)
+                .oldStatus(oldStatus)
+                .newStatus(DriveStatus.IDLE)
+                .build());
+    }
+
+    public void ejectTray(TaskId taskId) {
+        this.trayState = TrayState.EJECTED;
+        addEvent(TrayEjectedEvent.builder()
+                .taskId(taskId)
+                .driveId(driveId)
+                .ejectedTime(LocalDateTime.now())
+                .build());
+    }
+
+    public void retractTray(TaskId taskId) {
+        this.trayState = TrayState.RETRACTED;
+        addEvent(TrayRetractedEvent.builder()
+                .taskId(taskId)
+                .driveId(driveId)
+                .retractedTime(LocalDateTime.now())
                 .build());
     }
 
@@ -74,6 +116,7 @@ public class Drive extends Aggregate {
         DriveStatus oldStatus = this.status;
         this.status = newStatus;
         addEvent(DriveStatusChangedEvent.builder()
+                .deviceId(deviceId)
                 .driveId(driveId)
                 .oldStatus(oldStatus)
                 .newStatus(newStatus)

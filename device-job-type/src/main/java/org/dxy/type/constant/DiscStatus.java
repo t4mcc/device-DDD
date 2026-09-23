@@ -1,8 +1,13 @@
 package org.dxy.type.constant;
 
+/**
+ * 光盘物理状态（事件风暴 Disc.status）。
+ */
 public enum DiscStatus {
-    AVAILABLE,
-    ALLOCATED,
+    IN_LIBRARY,
+    CARRIED,
     IN_DRIVE,
-    UNAVAILABLE
+    ABNORMAL,
+    OUT_LIBRARY,
+    BROKEN
 }

@@ -1,78 +1,54 @@
 package org.dxy.infrastructure.converter;
 
-import org.mapstruct.Mapper;
-import org.mapstruct.Named;
-import org.dxy.type.po.DiscPO;
 import org.dxy.domain.model.aggregate.Disc;
-import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.type.constant.DiscStatus;
+import org.dxy.type.po.DiscPO;
+import org.springframework.stereotype.Component;
 
-@Mapper(componentModel = "spring")
-public interface DiscConverter {
+@Component
+public class DiscConverter {
 
-    @Named("toDisc")
-    default Disc toDomain(DiscPO po) {
-        if (po == null) return null;
-        return Disc.builder()
-                .discId(po.getId() != null ? DiscId.builder().value(po.getId()).build() : null)
-                .status(po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : null)
-                .deviceId(po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null)
-                .magazineId(po.getMagazineId())
-                .currentDriveId(po.getCurrentDriveId() != null ? DriveId.builder().value(po.getCurrentDriveId()).build() : null)
-                .build();
-    }
-
-    @Named("toPO")
-    default DiscPO toPO(Disc disc) {
-        if (disc == null) return null;
+    public DiscPO toPO(Disc disc) {
+        DiscPosition home = disc.getHomeLocation();
+        DiscPosition cur = disc.getCurrentLocation();
         return DiscPO.builder()
-                .id(disc.getDiscId() != null ? disc.getDiscId().value() : null)
+                .id(disc.getDiscId().value())
+                .discCode(disc.getDiscCode())
+                .homeColumn(home != null ? home.column() : null)
+                .homeLayer(home != null ? home.layer() : null)
+                .homeSlot(home != null ? home.slot() : null)
+                .homeDiscIndex(home != null ? home.discIndex() : null)
                 .status(disc.getStatus() != null ? disc.getStatus().name() : null)
-                .deviceId(disc.getDeviceId() != null ? disc.getDeviceId().value() : null)
-                .magazineId(disc.getMagazineId())
+                .curColumn(cur != null ? cur.column() : null)
+                .curLayer(cur != null ? cur.layer() : null)
+                .curSlot(cur != null ? cur.slot() : null)
+                .curDiscIndex(cur != null ? cur.discIndex() : null)
                 .currentDriveId(disc.getCurrentDriveId() != null ? disc.getCurrentDriveId().value() : null)
+                .deviceId(disc.getDeviceId())
                 .build();
     }
 
-    @Named("toDiscId")
-    default DiscId toDiscId(Long value) {
-        return value == null ? null : DiscId.builder().value(value).build();
-    }
-
-    @Named("fromDiscId")
-    default Long fromDiscId(DiscId discId) {
-        return discId == null ? null : discId.value();
-    }
-
-    @Named("toDiscStatus")
-    default DiscStatus toDiscStatus(String status) {
-        return DiscStatus.valueOf(status);
-    }
-
-    @Named("fromDiscStatus")
-    default String fromDiscStatus(DiscStatus status) {
-        return status.name();
-    }
-
-    @Named("toDeviceId")
-    default DeviceId toDeviceId(Long value) {
-        return value == null ? null : DeviceId.builder().value(value).build();
-    }
-
-    @Named("fromDeviceId")
-    default Long fromDeviceId(DeviceId deviceId) {
-        return deviceId == null ? null : deviceId.value();
-    }
-
-    @Named("toDriveId")
-    default DriveId toDriveId(Long value) {
-        return value == null ? null : DriveId.builder().value(value).build();
-    }
-
-    @Named("fromDriveId")
-    default Long fromDriveId(DriveId driveId) {
-        return driveId == null ? null : driveId.value();
+    public Disc toDomain(DiscPO po) {
+        if (po == null) {
+            return null;
+        }
+        DiscPosition home = po.getHomeColumn() == null ? null
+                : DiscPosition.builder().column(po.getHomeColumn()).layer(po.getHomeLayer())
+                .slot(po.getHomeSlot()).discIndex(po.getHomeDiscIndex()).build();
+        DiscPosition cur = po.getCurColumn() == null ? null
+                : DiscPosition.builder().column(po.getCurColumn()).layer(po.getCurLayer())
+                .slot(po.getCurSlot()).discIndex(po.getCurDiscIndex()).build();
+        return Disc.load(
+                DiscId.builder().value(po.getId()).build(),
+                po.getDiscCode(),
+                home,
+                po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.IN_LIBRARY,
+                cur,
+                po.getCurrentDriveId() != null ? DriveId.builder().value(po.getCurrentDriveId()).build() : null,
+                po.getDeviceId()
+        );
     }
 }

@@ -1,0 +1,57 @@
+@startuml Disc状态机
+!theme plain
+title Disc 光盘状态机
+
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+
+state "在库" as InLib
+state "机械手携带" as Carried
+state "在光驱" as InDrive
+state "异常暂态" as Abnormal
+state "出库离线" as Offline
+state "故障损坏" as Broken
+
+[*] --> InLib : 入库登记
+
+InLib --> Carried : DiscPicked（来源=槽位）
+Carried --> InLib : DiscPlaced（目标=槽位） / OccupySlot
+Carried --> InDrive : DiscPlaced（目标=光驱抽片） / LoadDrive
+Carried --> Abnormal : DiscDropAbnormal
+
+InDrive --> Carried : DiscPicked（来源=光驱抽片） / ReleaseDrive
+InDrive --> Carried : ReturnDisc
+
+Carried --> InLib : DiscReturned（目标=homeLocation） / OccupySlot
+
+InLib --> Offline : 出库
+Offline --> InLib : 重新入库
+InLib --> Broken : 人工判定
+InDrive --> Broken : 读盘失败
+Abnormal --> InLib : RecoverDisc（新位置=槽位）
+Abnormal --> InDrive : RecoverDisc（新位置=光驱）
+Abnormal --> Broken : RecoverDisc（判定损坏）
+
+InLib --> [*] : 报废
+Broken --> [*] : 报废
+
+note right of InLib
+  currentLocation = 列/层/盘匣/槽位
+  homeLocation 不变
+end note
+
+note right of Carried
+  carryingDiscId 在 RobotArm
+  Disc.currentLocation = 机械手ID
+  homeLocation 不变
+end note
+
+note bottom of Abnormal
+  规则5：位置不丢失
+  异常暂态只能由操作员
+  RecoverDisc 恢复；
+  自动流程不触碰此状态
+end note
+
+@enduml

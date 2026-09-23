@@ -4,15 +4,20 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
+import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
+import org.dxy.domain.event.device.DeviceLockRejectedEvent;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
-import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.DrivePosition;
+import org.dxy.domain.event.device.DrumRotatedEvent;
+import org.dxy.domain.model.vo.DeviceLayout;
 import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DeviceStatus;
+import org.dxy.type.constant.DrumStatus;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 @Getter
 @Builder
@@ -20,42 +25,43 @@ import java.util.List;
 public class Device extends Aggregate {
 
     private DeviceId deviceId;
-    private String deviceName;
-    private String host;
+    private String ip;
     private Integer port;
     private DeviceStatus status;
-    private List<DiscPosition> discPositions;
-    private List<DrivePosition> drivePositions;
+    private DrumStatus drumStatus;
+    private TaskId lockOwnerTaskId;
+    private DeviceLayout layout;
+    private Map<Integer, Integer> axisMap;
 
-    public static Device register(DeviceId deviceId, String deviceName, String host, Integer port) {
+    public static Device register(DeviceId deviceId, String ip, Integer port) {
         Device device = Device.builder()
                 .deviceId(deviceId)
-                .deviceName(deviceName)
-                .host(host)
+                .ip(ip)
                 .port(port)
                 .status(DeviceStatus.ONLINE)
-                .discPositions(new ArrayList<>())
-                .drivePositions(new ArrayList<>())
+                .drumStatus(DrumStatus.LOCKED)
+                .layout(DeviceLayout.standard())
+                .axisMap(new HashMap<>())
                 .build();
         device.addEvent(DeviceRegisteredEvent.builder()
                 .deviceId(deviceId)
-                .deviceName(deviceName)
-                .host(host)
+                .ip(ip)
                 .port(port)
                 .build());
         return device;
     }
 
-    public static Device load(DeviceId deviceId, String deviceName, String host, Integer port,
-                              DeviceStatus status, List<DiscPosition> discPositions, List<DrivePosition> drivePositions) {
+    public static Device load(DeviceId deviceId, String ip, Integer port, DeviceStatus status,
+                              DrumStatus drumStatus, TaskId lockOwnerTaskId, DeviceLayout layout) {
         return Device.builder()
                 .deviceId(deviceId)
-                .deviceName(deviceName)
-                .host(host)
+                .ip(ip)
                 .port(port)
                 .status(status)
-                .discPositions(discPositions != null ? new ArrayList<>(discPositions) : new ArrayList<>())
-                .drivePositions(drivePositions != null ? new ArrayList<>(drivePositions) : new ArrayList<>())
+                .drumStatus(drumStatus)
+                .lockOwnerTaskId(lockOwnerTaskId)
+                .layout(layout != null ? layout : DeviceLayout.standard())
+                .axisMap(new HashMap<>())
                 .build();
     }
 
@@ -69,11 +75,42 @@ public class Device extends Aggregate {
                 .build());
     }
 
-    public DiscPosition findDiscPosition(int column, int layer, int slot, int discIndex) {
-        return DiscPosition.findByCoordinate(discPositions, column, layer, slot, discIndex).orElse(null);
+    public void rotateDrum(TaskId taskId, Integer column) {
+        this.drumStatus = DrumStatus.ROTATING;
+        addEvent(DrumRotatedEvent.builder()
+                .taskId(taskId)
+                .deviceId(deviceId)
+                .column(column)
+                .rotatedTime(LocalDateTime.now())
+                .build());
     }
 
-    public DrivePosition findDrivePosition(int driveIndex) {
-        return DrivePosition.findByIndex(drivePositions, driveIndex).orElse(null);
+    public void lockDrum() {
+        this.drumStatus = DrumStatus.LOCKED;
+    }
+
+    public void acquireLock(TaskId taskId) {
+        if (lockOwnerTaskId == null || lockOwnerTaskId.equals(taskId)) {
+            this.lockOwnerTaskId = taskId;
+            addEvent(DeviceLockAcquiredEvent.builder()
+                    .taskId(taskId)
+                    .acquiredTime(LocalDateTime.now())
+                    .build());
+        } else {
+            addEvent(DeviceLockRejectedEvent.builder()
+                    .taskId(taskId)
+                    .currentOwner(lockOwnerTaskId)
+                    .build());
+        }
+    }
+
+    public void releaseLock(TaskId taskId) {
+        if (lockOwnerTaskId != null && lockOwnerTaskId.equals(taskId)) {
+            this.lockOwnerTaskId = null;
+        }
+    }
+
+    public boolean isLockedBy(TaskId taskId) {
+        return taskId != null && taskId.equals(lockOwnerTaskId);
     }
 }

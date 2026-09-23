@@ -1,115 +1,98 @@
 package org.dxy.domain.model.aggregate;
 
-import org.dxy.domain.model.vo.Location;
+import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.TaskCancelledEvent;
+import org.dxy.domain.event.task.TaskCompletedEvent;
+import org.dxy.domain.event.task.TaskFailedEvent;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.TaskState;
-import org.dxy.type.constant.TaskStep;
+import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TaskTest {
 
-    @Test
-    void testCreateTask() {
-        TaskId taskId = TaskId.builder().value(1L).build();
-        Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
+    private TaskId taskId() {
+        return TaskId.builder().value(1L).build();
+    }
 
-        assertNotNull(task);
-        assertEquals(taskId, task.getTaskId());
+    private DriveId driveId() {
+        return DriveId.builder().value(20L).build();
+    }
+
+    @Test
+    void createBurnEmitsCreatedEvent() {
+        Task task = Task.createBurn(taskId(), "ORDER-1", driveId());
+
         assertEquals(TaskType.BURN, task.getTaskType());
-        assertEquals(TaskState.CREATED, task.getState());
-        assertEquals(TaskStep.INIT, task.getCurrentStep());
-        assertEquals(0, task.getRetryCount());
-        assertEquals(3, task.getMaxRetries());
+        assertEquals(TaskStatus.RUNNING, task.getStatus());
+        assertEquals(driveId(), task.getDriveId());
+
+        List<DomainEvent> events = task.pullEvents();
+        assertEquals(1, events.size());
+        assertInstanceOf(BurnTaskCreatedEvent.class, events.get(0));
+        BurnTaskCreatedEvent created = (BurnTaskCreatedEvent) events.get(0);
+        assertEquals("ORDER-1", created.businessSource());
     }
 
     @Test
-    void testAllocateResources() {
-        TaskId taskId = TaskId.builder().value(1L).build();
-        Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
+    void assignDiscAndDriveSetsResources() {
+        Task task = Task.createBurn(taskId(), "ORDER-1", driveId());
+        task.pullEvents();
 
-        task.allocateResources(
-                org.dxy.domain.model.vo.id.DiscId.builder().value(10L).build(),
-                org.dxy.domain.model.vo.id.DriveId.builder().value(20L).build()
-        );
+        DiscId discId = DiscId.builder().value(10L).build();
+        task.assignDiscAndDrive(discId, driveId());
 
-        assertEquals(TaskState.PENDING, task.getState());
-        assertEquals(TaskStep.ALLOCATING, task.getCurrentStep());
-        assertNotNull(task.getDiscId());
-        assertNotNull(task.getDriveId());
+        assertEquals(discId, task.getDiscId());
+        assertEquals(driveId(), task.getDriveId());
+        assertEquals(1, task.pullEvents().size());
     }
 
     @Test
-    void testStartExecution() {
-        TaskId taskId = TaskId.builder().value(1L).build();
-        Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
-        task.allocateResources(
-                org.dxy.domain.model.vo.id.DiscId.builder().value(10L).build(),
-                org.dxy.domain.model.vo.id.DriveId.builder().value(20L).build()
-        );
+    void completeMarksSuccess() {
+        Task task = Task.createBurn(taskId(), "ORDER-1", driveId());
+        task.pullEvents();
 
-        task.startExecution();
+        task.complete("SUCCESS");
 
-        assertEquals(TaskState.EXECUTING, task.getState());
-        assertEquals(TaskStep.MOVING, task.getCurrentStep());
+        assertEquals(TaskStatus.SUCCESS, task.getStatus());
+        assertInstanceOf(TaskCompletedEvent.class, task.pullEvents().get(0));
     }
 
     @Test
-    void testComplete() {
-        TaskId taskId = TaskId.builder().value(1L).build();
-        Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
-        task.allocateResources(
-                org.dxy.domain.model.vo.id.DiscId.builder().value(10L).build(),
-                org.dxy.domain.model.vo.id.DriveId.builder().value(20L).build()
-        );
-        task.startExecution();
+    void failMarksFailed() {
+        Task task = Task.createBurn(taskId(), "ORDER-1", driveId());
+        task.pullEvents();
 
-        task.complete();
+        task.fail("BURN_FAILED", "刻录失败");
 
-        assertEquals(TaskState.COMPLETED, task.getState());
-        assertEquals(TaskStep.COMPLETED, task.getCurrentStep());
+        assertEquals(TaskStatus.FAILED, task.getStatus());
+        assertEquals("BURN_FAILED", task.getErrorCode());
+        assertInstanceOf(TaskFailedEvent.class, task.pullEvents().get(0));
     }
 
     @Test
-    void testFail() {
-        TaskId taskId = TaskId.builder().value(1L).build();
-        Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
+    void cancelMarksCancelled() {
+        Task task = Task.createBurn(taskId(), "ORDER-1", driveId());
+        task.pullEvents();
 
-        task.fail("ERROR_001", "测试错误");
+        task.cancel("操作员取消");
 
-        assertEquals(TaskState.FAILED, task.getState());
-        assertEquals("ERROR_001", task.getErrorCode());
-        assertEquals("测试错误", task.getErrorReason());
+        assertEquals(TaskStatus.CANCELLED, task.getStatus());
+        assertInstanceOf(TaskCancelledEvent.class, task.pullEvents().get(0));
     }
 
     @Test
-    void testCanRetry() {
-        TaskId taskId = TaskId.builder().value(1L).build();
-        Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
+    void cannotCancelCompletedTask() {
+        Task task = Task.createBurn(taskId(), "ORDER-1", driveId());
+        task.complete("SUCCESS");
 
-        // 未失败时不能重试
-        assertFalse(task.canRetry());
-
-        // 失败后可以重试
-        task.fail("ERROR_001", "测试错误");
-        assertTrue(task.canRetry());
-
-        // 超过最大重试次数后不能重试
-        task.retry();
-        task.retry();
-        task.retry();
-        assertFalse(task.canRetry());
-    }
-
-    @Test
-    void testCancel() {
-        TaskId taskId = TaskId.builder().value(1L).build();
-        Task task = Task.create(taskId, TaskType.BURN, Location.slot(1L), Location.slot(2L));
-
-        task.cancel();
-
-        assertEquals(TaskState.CANCELLED, task.getState());
+        assertThrows(IllegalStateException.class, () -> task.cancel("too late"));
     }
 }
