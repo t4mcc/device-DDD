@@ -3,7 +3,7 @@
 !theme plain
 !include lib_eventstorming.puml
 
-title 滚筒型光盘设备 - 事件风暴（6聚合 + 机械手 + 失败处理）
+title 滚筒型光盘设备 - 事件风暴（6聚合 + 机械手 + 执行权锁 + 状态同步 + 失败补偿）
 
 skinparam backgroundColor #FEFEFE
 skinparam defaultFontName "Microsoft YaHei"
@@ -23,54 +23,72 @@ package "命令 Commands" {
     Command(CreateBurnTask, "CreateBurnTask\n创建刻录任务\n--\n任务ID\n业务来源\n目标光驱ID(可空)\n--\n1. 任务必须符合刻录场景\n2. 盘/驱可显式指定或自发现\n3. 成功后发布 BurnTaskCreated")
     Command(CreateScanTask, "CreateScanTask\n创建扫描任务\n--\n任务ID\n业务来源\n目标光驱ID(可空)\n--\n1. 任务必须符合扫描场景\n2. 盘/驱可显式指定或自发现\n3. 成功后发布 ScanTaskCreated")
     Command(CreateMigrateTask, "CreateMigrateTask\n创建回迁任务\n--\n任务ID\n业务来源\n目标光驱ID(可空)\n--\n1. 任务必须符合回迁场景\n2. 盘/驱可显式指定或自发现\n3. 成功后发布 MigrateTaskCreated")
-    Command(CreateMoveTask, "CreateMoveTask\n创建单纯移动任务\n--\n任务ID\n业务来源\n源位置\n目标位置\n--\n场景由源/目标元数据判定：\n目标=光驱→入光驱\n源=光驱→出光驱\n否则→库内移库\n成功后发布 MoveTaskCreated")
+    Command(CreateMoveTask, "CreateMoveTask\n创建单纯移动任务\n--\n任务ID\n业务来源\n源位置\n目标位置\n--\n目标位置存入 Task.targetLocation\n场景由源/目标元数据判定\n成功后发布 MoveTaskCreated")
+    Command(AcquireDeviceLock, "AcquireDeviceLock\n申请设备执行权\n--\n任务ID\n--\n1. Saga 第一步，设备级软件互斥\n2. 锁空闲才授予，失败发 DeviceLockRejected\n3. 成功后 Device 发布 DeviceLockAcquired")
+    Command(ReleaseDeviceLock, "ReleaseDeviceLock\n释放设备执行权\n--\n任务ID\n--\n随任务终态（完成/失败/取消）触发，\n清空 lockOwnerTaskId")
     Command(AssignDiscAndDrive, "AssignDiscAndDrive\n指定光盘与光驱分配\n--\n任务ID\n光盘ID\n目标光驱ID\n--\n1. 指定光盘存在且在库\n2. 指定光驱空闲\n3. 成功后由Task发布 DiscAndDriveAssigned")
     Command(FindAvailableDiscAndDrive, "FindAvailableDiscAndDrive\n自动发现可用光盘与光驱\n--\n任务ID\n设备ID\n--\n1. 设备内扫描空白光盘\n2. 设备内扫描空闲光驱\n3. 成功后由Task发布 DiscAndDriveFound")
-    Command(BindDisc, "BindDisc\n绑定光盘到任务\n--\n任务ID\n光盘ID\n--\n1. 光盘真实存在且在库\n2. 任务已分配资源\n3. 成功后发布 DiscBound（源位置由Disc解析）")
+    Command(BindDisc, "BindDisc\n绑定光盘到任务\n--\n任务ID\n光盘ID\n--\n1. 光盘真实存在且在库\n2. 任务已分配资源\n3. 成功后发布 DiscBound（源位置快照）")
     Command(ReserveDrive, "ReserveDrive\n预留光驱\n--\n任务ID\n光驱ID\n--\n1. 光驱空闲且无盘（设备由光驱解析）\n2. 成功后发布 DriveReserved")
-    Command(RotateDrum, "RotateDrum\n滚筒旋转对准目标列\n--\n设备ID\n目标列\n--\n1. 机械手处于安全高度\n2. 滚筒静止\n3. 成功后发布 DrumRotated")
-    Command(PickDisc, "PickDisc\n机械手抓盘\n--\n任务ID\n机械手ID\n光盘ID\n--\n1. 机械手空闲且无携带盘\n2. 滚筒静止锁定\n3. 盘匣已拉开或抽片已弹出\n4. 抓取来源由Disc状态解析（盘匣槽位或光驱抽片）\n5. 成功后发布 DiscPicked")
+    Command(RotateDrum, "RotateDrum\n滚筒旋转对准目标列\n--\n任务ID\n设备ID\n目标列\n--\n1. 机械手处于安全高度\n2. 持有设备执行权\n3. 成功后发布 DrumRotated")
+    Command(PhysicalMotionStep, "物理前置动作（流程设计层）\nOpenMagazine / CloseMagazine\nEjectTray / RetractTray\n--\n任务ID + 目标资源ID\n--\n不属于事件风暴图职责：\n由机械手动作链按 Saga 状态图\n调度（详见流程状态图），\n事实以 MagazineOpened/Closed、\nTrayEjected/TrayRetracted 记录")
+    Command(PickDisc, "PickDisc\n机械手抓盘\n--\n任务ID\n机械手ID\n光盘ID\n--\n1. 机械手空闲且无携带盘\n2. 滚筒静止锁定\n3. 盘匣已拉开或抽片已弹出\n4. 抓取来源由Disc状态解析\n5. 成功后发布 DiscPicked")
     Command(CarryMove, "CarryMove\n机械手携带移动\n--\n任务ID\n机械手ID\n目标Z轴高度\n--\n1. 机械手已携带光盘\n2. 滚筒可旋转配合\n3. 移动事实由PLC转 DiscMoveStarted/Moved/Failed")
     Command(PlaceDisc, "PlaceDisc\n机械手放盘\n--\n任务ID\n机械手ID\n光盘ID\n目标=盘匣槽位或光驱抽片\n--\n1. 机械手携带该光盘\n2. 槽位为空或抽片已弹出\n3. 成功后发布 DiscPlaced")
     Command(StartBurn, "StartBurn\n开始刻录\n--\n任务ID\n光驱ID\n--\n1. 光盘已在目标光驱（由光驱解析）\n2. 光驱状态可用\n3. 硬件事实由光驱控制器发 BurnStarted")
     Command(StartScan, "StartScan\n开始扫描\n--\n任务ID\n光驱ID\n--\n1. 光盘在光驱中（由光驱解析）\n2. 光驱可用\n3. 硬件事实由光驱控制器发 ScanStarted")
     Command(StartMigrate, "StartMigrate\n开始回迁\n--\n任务ID\n光驱ID\n--\n1. 光盘必须在光驱（由光驱解析）\n2. 硬件事实由光驱控制器发 MigrationStarted")
-    Command(ReturnDisc, "ReturnDisc\n归还光盘\n--\n任务ID\n光盘ID\n--\n1. 当前读写动作已完成\n2. 目标=光盘原位（由discId解析）\n3. 源光驱ID由Disc状态解析\n4. 机械手抓盘→携带→放盘入槽位")
-    Command(CancelTask, "CancelTask\n取消任务\n--\n任务ID\n原因\n--\n1. 未闭环任务可取消\n2. 成功后发布 TaskCancelled")
+    Command(ReturnDisc, "ReturnDisc\n归还光盘\n--\n任务ID\n光盘ID\n--\n1. 当前读写动作已完成\n2. 目标=Disc.homeLocation原位\n3. 源光驱ID由Disc状态解析\n4. 机械手抓盘→携带→放盘入原槽位")
+    Command(CompleteTask, "CompleteTask\n完成任务\n--\n任务ID\n结果\n--\n由 Saga 在闭环后发起，\n成功后由 Task 发布 TaskCompleted")
+    Command(FailTask, "FailTask\n任务失败登记\n--\n任务ID\n错误码\n原因\n--\n由 CompensationPolicy 发起，\n成功后由 Task 发布 TaskFailed")
+    Command(CancelTask, "CancelTask\n取消任务\n--\n任务ID\n原因\n--\n1. 未闭环任务可取消\n2. 已占资源与执行权由\n   CompensationPolicy 释放\n3. 成功后发布 TaskCancelled")
+    Command(RecoverDisc, "RecoverDisc\n异常暂态恢复\n--\n光盘ID\n新位置\n处理人\n--\n仅由操作员发起：人工处置\n掉盘/卡盘后恢复光盘状态")
+    Command(UpdateDiscLocation, "UpdateDiscLocation\n光盘位置/状态登记\n--\n任务ID\n光盘ID\n新状态\n新位置\n--\n由抓盘/放盘/移动/归还事实触发，\n保证 Disc 台账与物理事实一致")
+    Command(OccupySlot, "OccupySlot\n盘匣槽位占用登记\n--\n任务ID\n盘匣ID\n槽位\n光盘ID\n--\n规则6槽位唯一校验，\n由 DiscPlaced(入槽位)/DiscReturned 触发")
+    Command(ReleaseSlot, "ReleaseSlot\n盘匣槽位释放登记\n--\n任务ID\n盘匣ID\n槽位\n--\n由 DiscPicked(来源=槽位) 触发")
+    Command(LoadDrive, "LoadDrive\n光驱装载登记\n--\n任务ID\n光驱ID\n光盘ID\n--\n由 DiscPlaced(入抽片) 触发")
+    Command(ReleaseDrive, "ReleaseDrive\n光驱释放登记\n--\n任务ID\n光驱ID\n--\n由 DiscPicked(来源=光驱) 触发，\n清理 currentDiscId")
+    Command(AcknowledgeAlarm, "AcknowledgeAlarm\n确认告警\n--\n告警ID\n操作员ID\n--\n人工处置闭环，更新 AlarmView;\n属读模型操作，不产生领域事件")
 }
 
 package "领域事件 Domain Events" {
     DomainEvent(DeviceRegistered, "DeviceRegistered\n设备注册成功\n--\n设备ID\nIP\n端口")
     DomainEvent(DeviceRegistrationFailed, "DeviceRegistrationFailed\n设备注册失败\n--\n设备ID\n错误码\n错误信息")
     DomainEvent(DeviceStatusChanged, "DeviceStatusChanged\n设备状态变更\n--\n设备ID\n旧状态\n新状态")
-    DomainEvent(DrumRotated, "DrumRotated\n滚筒已旋转对准目标列\n--\n设备ID\n目标列\n对准时间")
+    DomainEvent(DeviceLockAcquired, "DeviceLockAcquired\n设备执行权已授予\n--\n任务ID\n授予时间")
+    DomainEvent(DeviceLockRejected, "DeviceLockRejected\n设备执行权被拒（已被持有）\n--\n任务ID\n当前持有者")
+    DomainEvent(DrumRotated, "DrumRotated\n滚筒已旋转对准目标列\n--\n任务ID\n设备ID\n目标列\n对准时间")
     DomainEvent(BurnTaskCreated, "BurnTaskCreated\n刻录任务已创建\n--\n任务ID\n业务来源\n目标光驱ID(可空)")
     DomainEvent(ScanTaskCreated, "ScanTaskCreated\n扫描任务已创建\n--\n任务ID\n业务来源\n目标光驱ID(可空)")
     DomainEvent(MigrateTaskCreated, "MigrateTaskCreated\n回迁任务已创建\n--\n任务ID\n业务来源\n目标光驱ID(可空)")
     DomainEvent(MoveTaskCreated, "MoveTaskCreated\n移动任务已创建\n--\n任务ID\n业务来源\n源位置\n目标位置")
-    DomainEvent(DiscAndDriveAssigned, "DiscAndDriveAssigned\n指定光盘与光驱已分配\n--\n任务ID\n光盘ID\n目标光驱ID\n指定资源方式")
-    DomainEvent(DiscAndDriveFound, "DiscAndDriveFound\n自动发现可用光盘与光驱\n--\n任务ID\n光盘ID\n目标光驱ID\n设备内资源发现")
-    DomainEvent(DiscBound, "DiscBound\n光盘已绑定到任务\n--\n任务ID\n光盘ID\n源位置\n绑定时间")
+    DomainEvent(DiscAndDriveAssigned, "DiscAndDriveAssigned\n指定光盘与光驱已分配\n--\n任务ID\n任务类型\n光盘ID\n目标光驱ID\n指定资源方式")
+    DomainEvent(DiscAndDriveFound, "DiscAndDriveFound\n自动发现可用光盘与光驱\n--\n任务ID\n任务类型\n光盘ID\n目标光驱ID\n设备内资源发现")
+    DomainEvent(DiscBound, "DiscBound\n光盘已绑定到任务\n--\n任务ID\n光盘ID\n源位置(=homeLocation快照)\n绑定时间")
     DomainEvent(DiscBindingFailed, "DiscBindingFailed\n光盘绑定失败\n--\n任务ID\n光盘ID\n错误码\n原因")
     DomainEvent(DriveReserved, "DriveReserved\n光驱已预留\n--\n任务ID\n设备ID\n光驱ID\n预留时间")
     DomainEvent(DriveReservationFailed, "DriveReservationFailed\n光驱预留失败\n--\n任务ID\n设备ID\n光驱ID\n错误码\n原因")
     DomainEvent(DriveStatusChanged, "DriveStatusChanged\n光驱状态变更\n--\n设备ID\n光驱ID\n旧状态\n新状态")
-    DomainEvent(MagazineOpened, "MagazineOpened\n盘匣已拉开\n--\n盘匣ID\n列\n层\n拉开时间")
-    DomainEvent(MagazineClosed, "MagazineClosed\n盘匣已关闭\n--\n盘匣ID\n列\n层\n关闭时间")
+    DomainEvent(MagazineOpened, "MagazineOpened\n盘匣已拉开\n--\n任务ID\n盘匣ID\n拉开时间")
+    DomainEvent(MagazineClosed, "MagazineClosed\n盘匣已关闭\n--\n任务ID\n盘匣ID\n关闭时间")
+    DomainEvent(TrayEjected, "TrayEjected\n抽片已弹出\n--\n任务ID\n光驱ID\n弹出时间")
+    DomainEvent(TrayRetracted, "TrayRetracted\n抽片已收回\n--\n任务ID\n光驱ID\n收回时间")
+    DomainEvent(SlotOccupied, "SlotOccupied\n盘匣槽位已被占用\n--\n任务ID\n盘匣ID\n槽位\n光盘ID")
+    DomainEvent(SlotReleased, "SlotReleased\n盘匣槽位已释放\n--\n任务ID\n盘匣ID\n槽位")
     DomainEvent(RobotStateChanged, "RobotStateChanged\n机械手状态变更\n--\n机械手ID\n旧状态\n新状态")
-    DomainEvent(DiscPicked, "DiscPicked\n机械手已抓盘\n--\n任务ID\n机械手ID\n光盘ID\n来源位置\n抓盘时间")
+    DomainEvent(DiscPicked, "DiscPicked\n机械手已抓盘\n--\n任务ID\n机械手ID\n光盘ID\n来源位置(槽位或抽片)\n抓盘时间")
     DomainEvent(DiscMoveStarted, "DiscMoveStarted\n携带移动已开始（PLC执行中）\n--\n设备ID\n任务ID\n光盘ID\n目标Z轴高度")
     DomainEvent(DiscMoved, "DiscMoved\n携带移动完成\n--\n设备ID\n任务ID\n光盘ID\n目标Z轴高度")
     DomainEvent(DiscMoveFailed, "DiscMoveFailed\n携带移动失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
-    DomainEvent(DiscPlaced, "DiscPlaced\n机械手已放盘\n--\n任务ID\n机械手ID\n光盘ID\n目标位置\n放盘时间")
+    DomainEvent(DiscPlaced, "DiscPlaced\n机械手已放盘\n--\n任务ID\n机械手ID\n光盘ID\n目标位置(槽位或抽片)\n放盘时间")
     DomainEvent(DiscDropAbnormal, "DiscDropAbnormal\n掉盘/卡盘异常暂态\n--\n任务ID\n机械手ID\n光盘ID\n异常位置\n错误码")
     DomainEvent(BurnStarted, "BurnStarted\n刻录已开始\n--\n设备ID\n任务ID\n光盘ID\n光驱ID")
     DomainEvent(BurnCompleted, "BurnCompleted\n刻录完成\n--\n设备ID\n任务ID\n光盘ID\n结果")
     DomainEvent(BurnFailed, "BurnFailed\n刻录失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
-    DomainEvent(ReturnStarted, "ReturnStarted\n光盘归还已开始\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n归还位置")
-    DomainEvent(DiscReturned, "DiscReturned\n光盘已归还到目标位置\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n归还位置")
+    DomainEvent(ReturnStarted, "ReturnStarted\n光盘归还已开始\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n归还原位=Disc.homeLocation")
+    DomainEvent(DiscReturned, "DiscReturned\n光盘已归还到原位\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n归还原位")
     DomainEvent(ReturnFailed, "ReturnFailed\n光盘归还失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
-    DomainEvent(MigrationStarted, "MigrationStarted\n回迁已开始\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID\n归还位置")
+    DomainEvent(MigrationStarted, "MigrationStarted\n回迁已开始\n--\n设备ID\n任务ID\n光盘ID\n源光驱ID")
     DomainEvent(MigrationCompleted, "MigrationCompleted\n回迁完成\n--\n设备ID\n任务ID\n光盘ID\n结果")
     DomainEvent(MigrationFailed, "MigrationFailed\n回迁失败\n--\n设备ID\n任务ID\n光盘ID\n错误码\n原因")
     DomainEvent(ScanStarted, "ScanStarted\n扫描已开始\n--\n设备ID\n任务ID\n光盘ID\n光驱ID")
@@ -83,55 +101,66 @@ package "领域事件 Domain Events" {
 }
 
 package "聚合根与值对象" {
-    Aggregate(Device, "Device 滚筒设备\n--\ndeviceId\nip\nport\nstatus\ndrumStatus: 旋转中/静止锁定\nlayout: 空间定义 6列×15层×5盘匣×12槽\naxisMap: 逻辑坐标→Z轴标定")
+    Aggregate(Device, "Device 滚筒设备\n--\ndeviceId\nip\nport\nstatus\ndrumStatus: 旋转中/静止锁定\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\naxisMap: 逻辑坐标→Z轴标定")
     Aggregate(RobotArm, "RobotArm 机械手\n--\nrobotId\nstatus: 空闲/移动中/抓盘中\n/放盘中/携带移动中/故障\ncarryingDiscId (单盘限制)\nzPosition : 当前Z轴高度")
     Aggregate(Magazine, "Magazine 盘匣\n--\nmagazineId\ncolumn / layer / magazineNo\nopenState: 关闭/拉开\nslots: 12槽位→光盘ID占用")
     Aggregate(Drive, "Drive 光驱\n--\ndriveId\ndeviceId\nstatus: 空闲/忙碌/故障/离线\ncurrentDiscId\ntrayState: 抽片收回/弹出")
-    Aggregate(Disc, "Disc 光盘\n--\ndiscId\ndiscCode\nstatus: 在库/机械手携带\n/在光驱/异常暂态\n/出库离线/故障损坏\ncurrentLocation")
-    Aggregate(Task, "Task 任务单\n--\ntaskId\ntaskType: 刻录/回迁/扫描/移动\ndiscId\ndriveId\nstatus: 执行中/成功\n/失败/已取消")
+    Aggregate(Disc, "Disc 光盘\n--\ndiscId\ndiscCode\nhomeLocation: 归还原位(登记后不变)\nstatus: 在库/机械手携带\n/在光驱/异常暂态\n/出库离线/故障损坏\ncurrentLocation: 当前实时位置")
+    Aggregate(Task, "Task 任务单\n--\ntaskId\ntaskType: 刻录/回迁/扫描/移动\ndiscId\ndriveId\ntargetLocation: 仅移动任务\nstatus: 执行中/成功\n/失败/已取消")
 }
 
 note right of Device
   Device 不记录任何光盘占用：
   盘位全在 Disc.currentLocation +
   Magazine.slots。
-  layout 只是空间几何定义
-  （几列/几层/几个盘匣，放盘
-  合法性判断用）；axisMap 是
-  坐标→Z轴标定，供 CarryMove
-  生成 PLC 指令。
-  互锁：机械手抓/放盘时滚筒
-  必须静止锁定（drumStatus）。
+  layout 仅是空间几何定义；
+  axisMap 是坐标→Z轴标定。
+  lockOwnerTaskId 是规则3的软件互斥：
+  Saga 首步 AcquireDeviceLock 抢执行权，
+  未持有者动作全部失败，
+  任务终态必释放。
 end note
 
 note right of RobotArm
-  物理串行约束：设备同一时间
-  只能执行一个物理动作（规则3），
-  机械手单盘限制（规则1）。
+  机械手单盘限制（规则1）+ 状态机。
+  物理互锁（滚筒/抽片）是规则3的
+  硬件最后防线；软件层由
+  Device.lockOwnerTaskId 先行互斥。
   掉盘/卡盘 → DiscDropAbnormal，
-  光盘进入「异常暂态」，
-  位置信息不允许丢失（规则5）。
+  光盘进入「异常暂态」，只能由
+  操作员 RecoverDisc 人工恢复（规则5）。
 end note
 
 note right of Magazine
   槽位唯一规则：一个槽位
   同一时间只能容纳一张
   光盘（规则6）。
-  开合动作是抓/放盘前置条件。
+  开合是抓/放盘前置硬件事实，
+  由 MagazineOpened/Closed 事件记录。
+end note
+
+note right of Disc
+  homeLocation 与 currentLocation 分离：
+  原位在入库登记时固化，永不变化；
+  currentLocation 随物理事实实时更新
+  （在光驱/机械手携带时不覆盖 home）。
+  归还/回迁的目标 = homeLocation。
 end note
 
 package "任务编排 / 策略" {
-    Service(TaskDispatcher, "TaskDispatcher\n根据任务类型启动 Saga")
-    Saga(BurnSaga, "BurnSaga\n刻录流程编排\nRotateDrum→PickDisc→CarryMove\n→PlaceDisc→StartBurn→还盘")
-    Saga(ScanSaga, "ScanSaga\n扫描流程编排\nRotateDrum→PickDisc→CarryMove\n→PlaceDisc→StartScan→还盘")
-    Saga(MigrateSaga, "MigrateSaga\n回迁流程编排\nRotateDrum→PickDisc→CarryMove\n→PlaceDisc→StartMigrate→还盘")
-    Saga(MoveSaga, "MoveSaga\n单纯移动编排\n场景A入驱/场景B出驱\n/场景C库内移库")
+    Service(TaskDispatcher, "TaskDispatcher\n任务创建后按类型启动 Saga，\n只发命令，不代发任务终态事件")
+    Saga(BurnSaga, "BurnSaga\n刻录任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock\n      + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartBurn\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：CompleteTask\n      + ReleaseDeviceLock\n硬件动作顺序详见流程状态图")
+    Saga(ScanSaga, "ScanSaga\n扫描任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock\n      + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartScan\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：CompleteTask\n      + ReleaseDeviceLock")
+    Saga(MigrateSaga, "MigrateSaga\n回迁任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock\n      + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartMigrate\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：CompleteTask\n      + ReleaseDeviceLock")
+    Saga(MoveSaga, "MoveSaga\n单纯移动闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc\n2. 移动：场景A入驱/B出驱/C库内移库\n3. 闭环：CompleteTask + ReleaseDeviceLock")
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
 }
 
 package "策略 Policy" {
     Policy(ExplicitResourcePolicy, "ExplicitResourcePolicy\n指定光盘 + 指定光驱策略")
     Policy(ResourceDiscoveryPolicy, "ResourceDiscoveryPolicy\n任务自发现空白盘与空闲驱策略")
+    Policy(StateSyncPolicy, "StateSyncPolicy\n跨聚合状态同步桥梁（按事实分流）\n--\nDiscPicked.来源=槽位 → ReleaseSlot + UpdateDiscLocation\nDiscPicked.来源=光驱抽片 → ReleaseDrive + UpdateDiscLocation\nDiscPlaced.目标=槽位 → OccupySlot + UpdateDiscLocation\nDiscPlaced.目标=光驱抽片 → LoadDrive + UpdateDiscLocation\nDiscMoved → UpdateDiscLocation(携带中)\nDiscReturned → OccupySlot(原位) + UpdateDiscLocation\n保证三处台账写侧一致，\n读模型投影不能替代聚合状态更新")
+    Policy(CompensationPolicy, "CompensationPolicy\n失败/取消/完成 扫尾\n--\n*Failed → FailTask + ReleaseDrive + ReleaseDeviceLock\nTaskCancelled → 释放已占资源 + ReleaseDeviceLock\nTaskCompleted → ReleaseDeviceLock(兜底)\nDiscDropAbnormal → 告警后等待操作员人工处理，\n不自动发起 RecoverDisc")
 }
 
 package "读模型 Read Models" {
@@ -152,8 +181,18 @@ Operator --> CreateMoveTask
 Operator --> AssignDiscAndDrive
 Operator --> FindAvailableDiscAndDrive
 Operator --> CancelTask
+Operator --> RecoverDisc
+Operator --> AcknowledgeAlarm
 
 ' ── Saga 下发的执行命令 ──
+BurnSaga --> AcquireDeviceLock
+ScanSaga --> AcquireDeviceLock
+MigrateSaga --> AcquireDeviceLock
+MoveSaga --> AcquireDeviceLock
+BurnSaga --> ReleaseDeviceLock
+ScanSaga --> ReleaseDeviceLock
+MigrateSaga --> ReleaseDeviceLock
+MoveSaga --> ReleaseDeviceLock
 BurnSaga --> BindDisc
 ScanSaga --> BindDisc
 MigrateSaga --> BindDisc
@@ -184,9 +223,15 @@ MigrateSaga --> StartMigrate
 BurnSaga --> ReturnDisc
 ScanSaga --> ReturnDisc
 MigrateSaga --> ReturnDisc
+BurnSaga --> CompleteTask
+ScanSaga --> CompleteTask
+MigrateSaga --> CompleteTask
+MoveSaga --> CompleteTask
 
-' ── 命令进入聚合 ──
+' ── 命令进入聚合 / 读模型 ──
 RegisterDevice --> Device
+AcquireDeviceLock --> Device
+ReleaseDeviceLock --> Device
 CreateBurnTask --> Task
 CreateScanTask --> Task
 CreateMigrateTask --> Task
@@ -198,10 +243,10 @@ BindDisc --> Disc
 ReserveDrive --> Drive
 RotateDrum --> Device
 PickDisc --> RobotArm
-PickDisc --> Magazine
-PickDisc --> Drive
 CarryMove --> RobotArm
 PlaceDisc --> RobotArm
+PickDisc --> Magazine
+PickDisc --> Drive
 PlaceDisc --> Magazine
 PlaceDisc --> Drive
 StartBurn --> Drive
@@ -210,7 +255,16 @@ StartMigrate --> Drive
 ReturnDisc --> RobotArm
 ReturnDisc --> Drive
 ReturnDisc --> Magazine
+CompleteTask --> Task
+FailTask --> Task
+UpdateDiscLocation --> Disc
+OccupySlot --> Magazine
+ReleaseSlot --> Magazine
+LoadDrive --> Drive
+ReleaseDrive --> Drive
+RecoverDisc --> Disc
 CancelTask --> Task
+AcknowledgeAlarm --> AlarmView
 
 ' ── 硬件事实 → 领域事件（单一发布者：外部系统适配器）──
 PLC --> DiscMoveStarted
@@ -226,10 +280,12 @@ DriveController --> MigrationStarted
 DriveController --> MigrationCompleted
 DriveController --> MigrationFailed
 
-' ── 聚合发布事件（单一发布者原则）──
+' ── 聚合 / 服务发布事件（单一发布者原则）──
 Device --> DeviceRegistered
 Device --> DeviceRegistrationFailed
 Device --> DeviceStatusChanged
+Device --> DeviceLockAcquired
+Device --> DeviceLockRejected
 Device --> DrumRotated
 RobotArm --> RobotStateChanged
 RobotArm --> DiscPicked
@@ -240,11 +296,15 @@ RobotArm --> DiscReturned
 RobotArm --> ReturnFailed
 Magazine --> MagazineOpened
 Magazine --> MagazineClosed
-Disc --> DiscBound
-Disc --> DiscBindingFailed
+Magazine --> SlotOccupied
+Magazine --> SlotReleased
+Drive --> TrayEjected
+Drive --> TrayRetracted
 Drive --> DriveReserved
 Drive --> DriveReservationFailed
 Drive --> DriveStatusChanged
+Disc --> DiscBound
+Disc --> DiscBindingFailed
 Task --> BurnTaskCreated
 Task --> ScanTaskCreated
 Task --> MigrateTaskCreated
@@ -254,6 +314,7 @@ Task --> DiscAndDriveFound
 Task --> TaskCompleted
 Task --> TaskFailed
 Task --> TaskCancelled
+AlarmService --> AlarmRaised
 
 ' ── 任务创建 → 直接派发 ──
 BurnTaskCreated --> TaskDispatcher
@@ -263,7 +324,7 @@ MoveTaskCreated --> TaskDispatcher
 TaskDispatcher --> AssignDiscAndDrive
 TaskDispatcher --> FindAvailableDiscAndDrive
 
-' ── 资源分配策略 → 启动 Saga ──
+' ── 资源分配 → 启动 Saga ──
 DiscAndDriveAssigned --> ExplicitResourcePolicy
 DiscAndDriveFound --> ResourceDiscoveryPolicy
 ExplicitResourcePolicy --> BurnSaga
@@ -276,6 +337,14 @@ ExplicitResourcePolicy --> MoveSaga
 ResourceDiscoveryPolicy --> MoveSaga
 
 ' ── Saga 消费事实推进流程 ──
+DeviceLockAcquired --> BurnSaga
+DeviceLockAcquired --> ScanSaga
+DeviceLockAcquired --> MigrateSaga
+DeviceLockAcquired --> MoveSaga
+DeviceLockRejected --> BurnSaga
+DeviceLockRejected --> ScanSaga
+DeviceLockRejected --> MigrateSaga
+DeviceLockRejected --> MoveSaga
 DiscBound --> BurnSaga
 DiscBound --> ScanSaga
 DiscBound --> MigrateSaga
@@ -284,6 +353,7 @@ DriveReserved --> BurnSaga
 DriveReserved --> ScanSaga
 DriveReserved --> MigrateSaga
 DriveReserved --> MoveSaga
+DeviceLockRejected --> AlarmService
 DrumRotated --> BurnSaga
 DrumRotated --> ScanSaga
 DrumRotated --> MigrateSaga
@@ -306,18 +376,37 @@ MigrationCompleted --> MigrateSaga
 ReturnStarted --> BurnSaga
 ReturnStarted --> ScanSaga
 ReturnStarted --> MigrateSaga
-DiscReturned --> TaskDispatcher
-TaskDispatcher --> TaskCompleted
+DiscReturned --> BurnSaga
+DiscReturned --> ScanSaga
+DiscReturned --> MigrateSaga
+DiscReturned --> MoveSaga
 
-' ── 失败 → 告警 ──
+' ── 跨聚合状态同步（事实 → 聚合状态登记命令，按来源/目标分流）──
+DiscPicked --> StateSyncPolicy
+DiscMoved --> StateSyncPolicy
+DiscPlaced --> StateSyncPolicy
+DiscReturned --> StateSyncPolicy
+StateSyncPolicy --> ReleaseSlot
+StateSyncPolicy --> OccupySlot
+StateSyncPolicy --> LoadDrive
+StateSyncPolicy --> ReleaseDrive
+StateSyncPolicy --> UpdateDiscLocation
+
+' ── 失败 → 补偿（含锁释放与告警）──
 DiscBindingFailed --> AlarmService
 DriveReservationFailed --> AlarmService
-DiscMoveFailed --> AlarmService
-DiscDropAbnormal --> AlarmService
-BurnFailed --> AlarmService
-ScanFailed --> AlarmService
-MigrationFailed --> AlarmService
-ReturnFailed --> AlarmService
+DeviceLockRejected --> AlarmService : 等待人工或稍后重派
+DiscMoveFailed --> CompensationPolicy
+DiscDropAbnormal --> CompensationPolicy
+BurnFailed --> CompensationPolicy
+ScanFailed --> CompensationPolicy
+MigrationFailed --> CompensationPolicy
+ReturnFailed --> CompensationPolicy
+TaskCompleted --> CompensationPolicy : 扫尾释放执行权
+TaskCancelled --> CompensationPolicy : 释放已占资源
+CompensationPolicy --> FailTask
+CompensationPolicy --> ReleaseDrive
+CompensationPolicy --> AlarmService
 TaskFailed --> AlarmService
 AlarmService --> AlarmRaised
 
@@ -338,21 +427,25 @@ TaskFailed --> TaskStatusView : 失败
 TaskCancelled --> TaskStatusView : 取消
 DriveReserved --> DevicePositionView : 预留
 DriveStatusChanged --> DevicePositionView : 状态变更
-DiscPlaced --> DevicePositionView : 装载光驱
+LoadDrive --> DevicePositionView : 装载登记
+ReleaseDrive --> DevicePositionView : 释放登记
 RobotStateChanged --> RobotArmView
 DiscPicked --> RobotArmView : 携带中
 DiscPlaced --> RobotArmView : 释放
 MagazineOpened --> MagazineView : 开合状态
 MagazineClosed --> MagazineView : 开合状态
-DiscPicked --> MagazineView : 槽位释放
-DiscPlaced --> MagazineView : 槽位占用
+TrayEjected --> DevicePositionView : 抽片弹出
+TrayRetracted --> DevicePositionView : 抽片收回
+SlotOccupied --> MagazineView : 槽位占用
+SlotReleased --> MagazineView : 槽位释放
 DiscPicked --> DiscLocationView : 机械手携带
 DiscMoved --> DiscLocationView : 位置变更
 DiscPlaced --> DiscLocationView : 入光驱/入槽位
-DiscReturned --> DiscLocationView : 归还最终位置
+DiscReturned --> DiscLocationView : 归还原位
 DiscDropAbnormal --> DiscLocationView : 异常暂态
 DiscDropAbnormal --> AlarmView : 掉盘告警
 AlarmRaised --> AlarmView
+AcknowledgeAlarm --> AlarmView : acknowledged置位
 
 MonitorSystem --> TaskStatusView
 MonitorSystem --> DevicePositionView
@@ -363,24 +456,31 @@ MonitorSystem --> AlarmView
 
 note bottom of Task
   关键说明（对照机械手业务需求）：
-  1. Task 只存 VIP 字段：discId + driveId（+taskType/status）。
-     源盘匣槽位 / 归还原位均通过 discId 从 Disc 台账解析，
-     不在任务聚合中冗余存储；移动任务的目标位置由创建命令传入。
+  1. Task VIP 字段：discId + driveId + targetLocation(仅移动) + status。
+     源槽位 = DiscBound 事件快照；归还原位 = Disc.homeLocation。
   2. 事件单一发布者原则：硬件事实按执行者归口发布 ——
      Burn/Scan/Migrate 系列由光驱控制器、DiscMove 系列由 PLC、
-     Return 系列（归还=机械手动作）由 RobotArm 发布；
-     Task 只发布任务生命周期事件；
-     DiscAndDriveAssigned/Found 由 Task 发布（分配结果记在任务上）。
-  3. 机械手 RobotArm 为独立聚合根：单盘限制、状态机、携带物、Z轴；
-     设备串行独占由物理互锁保证（机械手单盘 + 滚筒/抽片互锁，规则3）。
-  4. 盘匣 Magazine 为独立聚合根：12槽位占用映射 + 开合状态（规则6）。
-  5. 物理动作闭环：抓盘→携带→放盘必须成对完成；
-     失败时 DiscDropAbnormal 使光盘进入「机械手异常暂态」，位置不丢失（规则5）。
-  6. 位置占用状态只收敛在 Disc（currentLocation）+ Magazine（slots）两处；
-     Device 不记录任何盘位，只保留几何定义与 Z 轴标定。
-  7. 读模型 = 五本台账：任务、光驱、机械手、盘匣、光盘 + 告警视图，
-     只做最终一致性投影，要求幂等和乱序容忍。
-  8. 演示范围不含：任务重试、串行队列、任务超时（后续可按需扩展）。
+     Return 系列由 RobotArm 发布；Task 只发布任务生命周期事件；
+     AlarmView 的 acknowledged 由 AcknowledgeAlarm 命令直更（读模型操作，
+     不产生领域事件），不违反单一发布者。
+  3. 并发互斥双层：软件层 Device.lockOwnerTaskId（Saga 首步
+     AcquireDeviceLock，未持有者动作必败，终态必释放）；
+     硬件层物理互锁兜底（规则3）。
+  4. Saga 表达业务里程碑（预备→取盘装载→执行→归还→闭环）；
+     具体硬件指令顺序（OpenMagazine/EjectTray等）属流程设计层，
+     由 Saga 状态图/时序图表达，事件风暴图不背实现细节。
+  5. 跨聚合状态同步：StateSyncPolicy 按事实的来源/目标分流 ——
+     抓自槽位→ReleaseSlot；抓自抽片→ReleaseDrive；
+     放入槽位→OccupySlot；放入抽片→LoadDrive；
+     移动/归还→UpdateDiscLocation。
+  6. 补偿闭环：CompensationPolicy 消费 *Failed / TaskCancelled /
+     TaskCompleted → FailTask + 释放资源 + ReleaseDeviceLock；
+     DiscDropAbnormal 只告警并等待操作员 RecoverDisc。
+  7. Disc.homeLocation 与 currentLocation 分离，归还不丢原位（规则5）。
+  8. 读模型 = 五本台账 + 告警视图，最终一致性投影，幂等 + 乱序容忍。
+  9. 关联性：所有参与 Saga 编排的命令/事件均携带任务ID。
+  10. 演示范围不含：任务重试、任务排队队列、任务超时；
+      并发正确性由 Device 执行权锁保证（未获锁直接失败，行为明确）。
 end note
 
 @enduml

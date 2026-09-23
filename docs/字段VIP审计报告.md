@@ -54,8 +54,9 @@
 |------|------|-----------|
 | `discId` | ✅ VIP | 聚合标识，**一切位置信息的解析入口** |
 | `discCode` | ✅ VIP | 条码/RFID 是业务文档规定的**物理资产唯一标识**，与系统内 discId 是两套标识（人扫的是条码） |
+| `homeLocation` | ✅ VIP | **原位固化（登记后不变）**：currentLocation 变为「在光驱/机械手携带」时不覆盖它；归还/回迁目标由它解析，原位永不丢失（规则5）。此前依赖 currentLocation 解析原位存在致命漏洞，已修正 |
 | `status` | ✅ VIP | **规则5**：在库/机械手携带/在光驱/异常暂态/出库离线/故障损坏 —— 闭环规则要求任何时刻都知道盘的物理态，「机械手携带」「异常暂态」不可由其他信息推断 |
-| `currentLocation` | ✅ VIP | **规则5（位置不丢失）**：光盘台账要求「当前位置（列、层、盘匣、槽位）」 |
+| `currentLocation` | ✅ VIP | **规则5（位置不丢失）**：光盘台账要求「当前位置（列、层、盘匣、槽位）」，随物理事实实时更新 |
 
 ### 6. Task（任务单）
 
@@ -126,7 +127,27 @@
 
 ---
 
-## 五、结论
+## 五、终版补充（状态同步 + 补偿闭环，落地模型收敛）
+
+在 VIP 审计后，对照「可落地可实现」标准补齐了三件事：
+
+1. **Disc 拆分 homeLocation / currentLocation**：原位是登记后不变的字段；归还/回迁以 homeLocation 为准。解决「currentLocation 被覆盖后原位丢失」的硬伤。
+2. **跨聚合状态同步**：新增 `StateSyncPolicy`（事件→命令桥梁）与新命令
+   `UpdateDiscLocation / OccupySlot / ReleaseSlot / LoadDrive / ReleaseDrive`。
+   读模型投影不更新聚合写侧状态；三处台账（Disc/Magazine/Drive）的一致性由该策略维持。
+3. **补偿闭环**：新增 `CompensationPolicy` 与 `FailTask / RecoverDisc` 命令。
+   `*Failed → FailTask + ReleaseDrive`；掉盘走告警 + 人工 `RecoverDisc`；取消任务释放已占资源。
+   Saga 只发 `CompleteTask`，终态事件由 Task 聚合发布，TaskDispatcher 不代发。
+
+新增的显式物理前置命令：`OpenMagazine / CloseMagazine / EjectTray / RetractTray`
+（事件 `MagazineOpened/Closed/TrayEjected/TrayRetracted` 均携带任务ID用于 Saga 关联），
+刻录完整动作链：RotateDrum→OpenMagazine→PickDisc→CloseMagazine→CarryMove→EjectTray→PlaceDisc→RetractTray→StartBurn。
+
+关联标识：所有参与 Saga 编排的命令/事件统一携带 `任务ID`（DrumRotated、MagazineOpened/Closed、TrayEjected/TrayRetracted 已补齐）。
+
+---
+
+## 六、审计结论
 
 1. **聚合字段全部通过 VIP 校验**：每个字段要么是身份/不可派生的硬件状态，要么是业务规则（规则1~6）的 enforcement 依据
 2. **Task 达到最小化**：`taskId + taskType + discId + driveId + status`，位置全部派生
@@ -135,3 +156,20 @@
 5. 事件作为「已发生事实」允许携带 witness 数据（时间、位置快照），服务于投影与审计
 
 一处需知晓的权衡：`Magazine.slots` 与 `Disc.currentLocation` 是同一物理事实的两面，靠 `DiscPicked/DiscPlaced` 事件保持同步（投影级最终一致）；若后续发现漂移，可加对账事件。
+
+---
+
+## 七、评审修复记录（终版遗留矛盾闭合）
+
+| # | 矛盾 | 修复 |
+|---|------|------|
+| 1 | `AlarmService → AlarmAcknowledged` 违反单一发布者 | 删除该事件。告警确认是**读模型操作**：`AcknowledgeAlarm` 命令直接置位 `AlarmView.acknowledged`，不产生领域事件 |
+| 2 | 自动策略发人工命令 | `CompensationPolicy` 不再发 `RecoverDisc`；掉盘只告警等待。`RecoverDisc` 改由 **Operator** 发起 |
+| 3 | StateSyncPolicy 分流不明 | Policy 描述显式按「来源/目标」分流：抓自槽位→ReleaseSlot；抓自抽片→ReleaseDrive；放入槽位→OccupySlot；放入抽片→LoadDrive |
+| 4 | DiscMoved/DiscReturned 未进同步 | 两者均接入 StateSyncPolicy：移动→UpdateDiscLocation；归还原位→OccupySlot + UpdateDiscLocation |
+| 5 | MoveTask 目标无落点 | Task 新增 **`targetLocation`（仅 taskType=移动时有效）**，CreateMoveTask 命令写入 |
+| 6 | CancelTask 补偿链未接 | `TaskCancelled → CompensationPolicy → 释放已占资源 + ReleaseDeviceLock`；同时 `TaskCompleted → CompensationPolicy` 兜底释放执行锁 |
+
+并发互斥：新增 **`Device.lockOwnerTaskId`** 执行权锁 + `AcquireDeviceLock / ReleaseDeviceLock` 命令 + `DeviceLockAcquired / DeviceLockRejected` 事件。Saga 首步抢锁，未获锁动作必败（DeviceLockRejected → 告警），任务终态必释放 —— 规则3由「软件互斥 + 物理互锁」双层保证。
+
+Saga 分层（评审核心意见）：事件风暴图中的 Saga 只表达**业务里程碑**（预备→取盘装载→执行→归还→闭环）；具体硬件指令序列（OpenMagazine/EjectTray 等）标注为「流程设计层」，归 Saga 状态图/时序图表达（见 `docs/刻录流程图.puml` 等），事件风暴图不再连线。
