@@ -1,0 +1,148 @@
+@startuml 刻录时序图
+!theme plain
+title BurnSaga 刻录时序图 - Saga 与聚合/外部系统事件流
+
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam maxMessageSize 150
+
+actor "操作员" as Op
+participant "TaskDispatcher" as TD
+participant "Task\n聚合" as Task
+participant "BurnSaga" as Saga #LightBlue
+participant "Device\n聚合" as Dev
+participant "Disc\n聚合" as Disc
+participant "Drive\n聚合" as Drive
+participant "RobotArm\n聚合" as Robot
+participant "Magazine\n聚合" as Mag
+participant "StateSync\nPolicy" as Sync #LightGreen
+participant "Compensation\nPolicy" as Comp #LightYellow
+participant "PLC\n(外部系统)" as PLC
+participant "DriveController\n(外部系统)" as DC
+
+== 任务创建与派发 ==
+Op -> TD : CreateBurnTask
+TD -> Task : CreateBurnTask
+Task --> TD : BurnTaskCreated
+TD -> Saga : 启动 BurnSaga
+
+== 资源预备 ==
+Saga -> Dev : AcquireDeviceLock(taskId)
+Dev --> Saga : DeviceLockAcquired
+
+Saga -> Disc : BindDisc(taskId, discId)
+Disc --> Saga : DiscBound(源位置快照)
+
+Saga -> Drive : ReserveDrive(taskId, driveId)
+Drive --> Saga : DriveReserved
+
+== 取盘装载 ==
+Saga -> Dev : RotateDrum(taskId, 源列)
+Dev --> Saga : DrumRotated
+
+Saga -> Mag : OpenMagazine(taskId, magazineId)
+Mag --> Saga : MagazineOpened
+
+Saga -> Robot : PickDisc(taskId, robotId, discId)
+Robot -> PLC : 执行抓盘
+PLC --> Robot : 抓盘完成
+Robot --> Saga : DiscPicked
+
+Saga -> Mag : CloseMagazine(taskId, magazineId)
+Mag --> Saga : MagazineClosed
+
+Saga -> Robot : CarryMove(taskId, robotId, 目标Z轴)
+Robot -> PLC : 执行携带移动
+PLC --> Saga : DiscMoveStarted
+PLC --> Saga : DiscMoved
+
+Saga -> Drive : EjectTray(taskId, driveId)
+Drive --> Saga : TrayEjected
+
+Saga -> Robot : PlaceDisc(taskId, robotId, discId)
+Robot -> PLC : 执行放盘
+PLC --> Robot : 放盘完成
+Robot --> Saga : DiscPlaced
+
+Saga -> Drive : RetractTray(taskId, driveId)
+Drive --> Saga : TrayRetracted
+
+== 跨聚合状态同步（StateSyncPolicy 消费事实）==
+DiscPicked -> Sync : 来源=槽位
+Sync -> Mag : ReleaseSlot
+Sync -> Disc : UpdateDiscLocation
+
+DiscPlaced -> Sync : 目标=抽片
+Sync -> Drive : LoadDrive
+Sync -> Disc : UpdateDiscLocation
+
+== 执行业务 ==
+Saga -> Drive : StartBurn(taskId, driveId)
+Drive -> DC : 执行刻录
+DC --> Saga : BurnStarted
+DC --> Saga : BurnCompleted
+
+== 归还 ==
+Saga -> Robot : ReturnDisc(taskId, discId)
+Robot --> Saga : ReturnStarted
+
+Saga -> Drive : EjectTray(taskId, driveId)
+Drive --> Saga : TrayEjected
+
+Saga -> Robot : PickDisc(taskId, robotId, discId)
+Robot -> PLC : 执行抓盘
+PLC --> Robot : 抓盘完成
+Robot --> Saga : DiscPicked
+
+Saga -> Drive : RetractTray(taskId, driveId)
+Drive --> Saga : TrayRetracted
+
+Saga -> Dev : RotateDrum(taskId, 目标列)
+Dev --> Saga : DrumRotated
+
+Saga -> Mag : OpenMagazine(taskId, magazineId)
+Mag --> Saga : MagazineOpened
+
+Saga -> Robot : CarryMove(taskId, robotId, 目标Z轴)
+Robot -> PLC : 执行携带移动
+PLC --> Saga : DiscMoved
+
+Saga -> Robot : PlaceDisc(taskId, robotId, discId)
+Robot -> PLC : 执行放盘
+PLC --> Robot : 放盘完成
+Robot --> Saga : DiscPlaced
+
+Saga -> Mag : CloseMagazine(taskId, magazineId)
+Mag --> Saga : MagazineClosed
+
+Robot --> Saga : DiscReturned
+
+== 状态同步（归还）==
+DiscPicked -> Sync
+Sync -> Drive : ReleaseDrive
+Sync -> Disc : UpdateDiscLocation
+
+DiscReturned -> Sync
+Sync -> Mag : OccupySlot(原位)
+Sync -> Disc : UpdateDiscLocation
+
+== 闭环与执行权释放 ==
+Saga -> Task : CompleteTask(taskId)
+Task --> Op : TaskCompleted
+
+TaskCompleted -> Comp : 扫尾
+Comp -> Dev : ReleaseDeviceLock
+
+== 失败路径（示例：刻录失败）==
+note over DC, Comp #LightYellow
+  替代路径：
+  DC -> Saga : BurnFailed
+  Saga -> Comp : BurnFailed
+  Comp -> Task : FailTask
+  Comp -> Drive : ForceReleaseDrive
+  Comp -> Dev : ReleaseDeviceLock
+  Comp -> 告警 : AlarmRaised
+end note
+
+@enduml

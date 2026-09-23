@@ -173,3 +173,30 @@
 并发互斥：新增 **`Device.lockOwnerTaskId`** 执行权锁 + `AcquireDeviceLock / ReleaseDeviceLock` 命令 + `DeviceLockAcquired / DeviceLockRejected` 事件。Saga 首步抢锁，未获锁动作必败（DeviceLockRejected → 告警），任务终态必释放 —— 规则3由「软件互斥 + 物理互锁」双层保证。
 
 Saga 分层（评审核心意见）：事件风暴图中的 Saga 只表达**业务里程碑**（预备→取盘装载→执行→归还→闭环）；具体硬件指令序列（OpenMagazine/EjectTray 等）标注为「流程设计层」，归 Saga 状态图/时序图表达（见 `docs/刻录流程图.puml` 等），事件风暴图不再连线。
+
+---
+
+## 八、定稿收尾（P0 归属 + 双触发/冗余边清理）
+
+| # | 问题 | 修复 |
+|---|------|------|
+| P0 | PickDisc/PlaceDisc/ReturnDisc 多聚合箭头 | 全部只触达 **RobotArm**；Magazine/Drive 状态仅由 StateSyncPolicy 经 ReleaseSlot/OccupySlot/LoadDrive/ReleaseDrive 登记；归还前置校验由 Saga 发命令前查读模型完成 |
+| 1 | ReleaseDeviceLock 双入口 | Saga 不再直发；**CompensationPolicy 是唯一发布者**（TaskCompleted/TaskFailed/TaskCancelled 扫尾），Receipt 闭环幂等 |
+| 2 | ReleaseDrive 双语义 | 补偿路径改名 **`ForceReleaseDrive`**（失败兜底），正常离驱仍为 `ReleaseDrive` |
+| 3 | MoveSaga 消费 DiscReturned 冗余边 | 已删除（MoveSaga 不产生归还） |
+| 4 | DeviceLockRejected 两次进 AlarmService | 删除无标注那条，只保留「等待人工或稍后重派」一处 |
+| 5 | 命令作为投影输入 | LoadDrive/ReleaseDrive → 读模型的两条边改为事实事件：DiscPlaced→装载登记、DiscPicked→释放登记 |
+| 6 | PhysicalMotionStep 混在命令包 | 移出，改为 `PhysicalMotionNote` 注释：物理前置动作属流程设计层，事实由 MagazineOpened/Closed、TrayEjected/TrayRetracted 记录 |
+
+至此本图定稿：**命令归属单一聚合、每个动作单一发布者、读模型只吃事件** —— 可作为"事件风暴 + 落地指导"基线。
+
+---
+
+## 九、终版同步（报告与模型口径对齐）
+
+| 差异点 | 终版口径 |
+|--------|----------|
+| 物理前置命令 | `OpenMagazine / CloseMagazine / EjectTray / RetractTray` **已移出事件风暴命令包**，只在流程设计层（Saga 状态图/时序图）表达；其事实由 `MagazineOpened/Closed`、`TrayEjected/TrayRetracted` 事件记录。第五节"新增显式物理前置命令"以本节为准 |
+| Task 字段 | `taskId + taskType + discId + driveId + targetLocation(仅移动) + status` —— 第六节"Task 最小化"漏了 `targetLocation`，以本节为准 |
+| 命令统计口径 | 第六节"删了 8 个可派生参数"之后又新增 3 个命令：`AcquireDeviceLock / ReleaseDeviceLock（执行权锁，唯一入口=CompensationPolicy）`、`ForceReleaseDrive（失败兜底释放，区别于正常 ReleaseDrive）`；`ReturnDisc` 语义改为「启动还盘流程」，本身只触发 ReturnStarted，动作链由 Saga 归还阶段编排 |
+| OptionalNote | `PhysicalMotionNote` 注释已删除（与底部 note 第 4 条重复） |
