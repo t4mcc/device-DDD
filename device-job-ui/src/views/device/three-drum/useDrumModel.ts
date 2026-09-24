@@ -15,12 +15,13 @@ export const DRUM = {
 };
 
 const LAYER_SPACING = 0.84;
-const DRUM_CENTER_Z = 3.2;
+const DRUM_CENTER_Z = 3.0;
 const DRUM_RADIUS = 2.55;
+const DRUM_SHELL_RADIUS = DRUM_RADIUS + 0.3;
 const COLUMN_ANGLE = (Math.PI * 2) / DRUM.COLUMNS;
 const MAGAZINE_SPREAD = (8 * Math.PI) / 180;
 
-const DRIVE_Z = -3.2;
+const DRIVE_Z = -3.4;
 
 export function layerY(layer: number): number {
   return (layer - (DRUM.LAYERS - 1) / 2) * LAYER_SPACING;
@@ -125,7 +126,7 @@ export function useDrumModel(): DrumModel {
   function buildCabinet() {
     const w = 10;
     const h = 15;
-    const d = 10;
+    const d = 12;
     const t = 0.3; // 框架厚度
 
     // 玻璃面板（透明，可见内部）
@@ -192,7 +193,7 @@ export function useDrumModel(): DrumModel {
 
     // 滚筒外壳（半透明）
     const shell = new THREE.Mesh(
-      new THREE.CylinderGeometry(DRUM_RADIUS + 0.35, DRUM_RADIUS + 0.35, DRUM.LAYERS * LAYER_SPACING + 0.6, 64, 1, true),
+      new THREE.CylinderGeometry(DRUM_SHELL_RADIUS, DRUM_SHELL_RADIUS, DRUM.LAYERS * LAYER_SPACING + 0.6, 64, 1, true),
       shellMat
     );
     drumGroup.add(shell);
@@ -201,7 +202,7 @@ export function useDrumModel(): DrumModel {
     const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, DRUM.LAYERS * LAYER_SPACING + 1.2, 24), metalMat);
     drumGroup.add(axis);
 
-    const topRing = new THREE.Mesh(new THREE.TorusGeometry(DRUM_RADIUS + 0.35, 0.08, 8, 64), metalMat);
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(DRUM_SHELL_RADIUS, 0.08, 8, 64), metalMat);
     topRing.rotation.x = Math.PI / 2;
     topRing.position.y = (DRUM.LAYERS * LAYER_SPACING) / 2 + 0.3;
     drumGroup.add(topRing);
@@ -368,10 +369,10 @@ export function useDrumModel(): DrumModel {
   function buildCasters() {
     const casterMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9, metalness: 0.1 });
     const positions = [
-      [-4.2, -3.8],
-      [4.2, -3.8],
-      [-4.2, 3.8],
-      [4.2, 3.8]
+      [-4.2, -4.6],
+      [4.2, -4.6],
+      [-4.2, 4.6],
+      [4.2, 4.6]
     ];
     for (const [x, z] of positions) {
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.28, 16), casterMat);

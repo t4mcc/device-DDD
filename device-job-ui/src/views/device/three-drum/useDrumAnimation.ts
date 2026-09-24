@@ -8,7 +8,7 @@ export type DiscLocation = "magazine" | "arm" | "drive";
 export type BurnState = "idle" | "burning" | "done";
 
 const DRUM_REACH = 0.7;
-const DRIVE_REACH = -1.7;
+const DRIVE_REACH = -2.0;
 const DISC_ON_ARM_Z = 0.2;
 
 export function useDrumAnimation(model: Ref<DrumModel | null>) {
