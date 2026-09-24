@@ -16,10 +16,6 @@ spring:
             idle-timeout: 60000
             max-lifetime: 1800000
             connection-timeout: 30000
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
 
   flyway:
     enabled: true

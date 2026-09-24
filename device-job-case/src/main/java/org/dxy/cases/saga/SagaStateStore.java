@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 /**
- * 流程实例状态存储（内存实现，演示用；生产可落库/Redis）。
+ * 流程实例状态存储（内存实现，演示用；生产可落库）。
  */
 @Component
 public class SagaStateStore {
