@@ -7,7 +7,7 @@ import org.dxy.cases.port.in.command.CancelTaskUseCase;
 import org.dxy.domain.command.task.CancelTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.policy.CompensationPolicy;
+import org.dxy.cases.policy.CompensationPolicy;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 

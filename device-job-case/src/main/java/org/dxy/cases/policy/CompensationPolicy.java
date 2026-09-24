@@ -1,4 +1,4 @@
-package org.dxy.domain.model.policy;
+package org.dxy.cases.policy;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.model.compensation.AlarmService;
+import org.dxy.cases.alarm.AlarmService;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;

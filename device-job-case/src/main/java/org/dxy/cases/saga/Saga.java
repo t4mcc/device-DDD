@@ -1,4 +1,4 @@
-package org.dxy.domain.model.saga;
+package org.dxy.cases.saga;
 
 import org.dxy.domain.event.DomainEvent;
 

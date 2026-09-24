@@ -1,4 +1,4 @@
-package org.dxy.domain.model.policy;
+package org.dxy.cases.policy;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -1,9 +1,9 @@
-package org.dxy.domain.model.saga;
+package org.dxy.cases.saga;
 
 import com.google.common.eventbus.EventBus;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.policy.CompensationPolicy;
-import org.dxy.domain.model.policy.StateSyncPolicy;
+import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -18,9 +18,9 @@ import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Component
-public class BurnSaga extends AbstractTransferSaga {
+public class ScanSaga extends AbstractTransferSaga {
 
-    public BurnSaga(DeviceRepository deviceRepository,
+    public ScanSaga(DeviceRepository deviceRepository,
                     RobotArmRepository robotArmRepository,
                     MagazineRepository magazineRepository,
                     DriveRepository driveRepository,
@@ -40,13 +40,13 @@ public class BurnSaga extends AbstractTransferSaga {
 
     @Override
     protected void executeOnDrive(TaskId taskId, DiscId discId, DriveId driveId) {
-        DeviceResult result = deviceExecution.startBurn(driveId);
-        publishExecStarted(taskId, discId, driveId);
+        DeviceResult result = deviceExecution.startScan(driveId);
+        postScanStarted(taskId, discId, driveId);
         if (result.isSuccess()) {
-            publishExecCompleted(taskId, discId, "SUCCESS");
+            postScanCompleted(taskId, discId, "SUCCESS");
         } else {
-            publishExecFailed(taskId, discId, result.getErrorCode(), result.getMessage());
-            throw new IllegalStateException("burn failed: " + result.getMessage());
+            postScanFailed(taskId, discId, result.getErrorCode(), result.getMessage());
+            throw new IllegalStateException("scan failed: " + result.getMessage());
         }
     }
 }

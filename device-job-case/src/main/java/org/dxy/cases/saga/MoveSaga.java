@@ -1,4 +1,4 @@
-package org.dxy.domain.model.saga;
+package org.dxy.cases.saga;
 
 import com.google.common.eventbus.EventBus;
 import lombok.extern.slf4j.Slf4j;
@@ -8,8 +8,8 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.policy.CompensationPolicy;
-import org.dxy.domain.model.policy.StateSyncPolicy;
+import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.MagazineId;

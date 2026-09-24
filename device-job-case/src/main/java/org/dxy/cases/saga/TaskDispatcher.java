@@ -1,4 +1,4 @@
-package org.dxy.domain.model.saga;
+package org.dxy.cases.saga;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

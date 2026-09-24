@@ -1,9 +1,9 @@
-package org.dxy.domain.model.saga;
+package org.dxy.cases.saga;
 
 import com.google.common.eventbus.EventBus;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.policy.CompensationPolicy;
-import org.dxy.domain.model.policy.StateSyncPolicy;
+import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;

@@ -11,14 +11,14 @@ skinparam shadowing false
 skinparam wrapWidth 220
 skinparam defaultTextAlignment center
 
-package "角色与外部系统" {
+package "【接口 / 适配器层】角色与外部系统" {
     Person(Operator, "操作员")
     System(PLC, "PLC / 机械手控制器")
     System(DriveController, "光驱控制器")
     System(MonitorSystem, "监控系统")
 }
 
-package "命令 Commands" {
+package "【领域层】命令 Commands" {
     Command(RegisterDevice, "RegisterDevice\n注册设备\n--\n设备ID\nIP\n端口\n--\n1. IP/端口唯一\n2. 设备必须可达\n3. 成功后发布 DeviceRegistered")
     Command(CreateBurnTask, "CreateBurnTask\n创建刻录任务\n--\n任务ID\n业务来源\n目标光驱ID(可空)\n--\n1. 任务必须符合刻录场景\n2. 盘/驱可显式指定或自发现\n3. 成功后发布 BurnTaskCreated")
     Command(CreateScanTask, "CreateScanTask\n创建扫描任务\n--\n任务ID\n业务来源\n目标光驱ID(可空)\n--\n1. 任务必须符合扫描场景\n2. 盘/驱可显式指定或自发现\n3. 成功后发布 ScanTaskCreated")
@@ -51,7 +51,7 @@ package "命令 Commands" {
     Command(AcknowledgeAlarm, "AcknowledgeAlarm\n确认告警\n--\n告警ID\n操作员ID\n--\n人工处置闭环，更新 AlarmView;\n属读模型操作，不产生领域事件")
 }
 
-package "领域事件 Domain Events" {
+package "【领域层】领域事件 Domain Events" {
     DomainEvent(DeviceRegistered, "DeviceRegistered\n设备注册成功\n--\n设备ID\nIP\n端口")
     DomainEvent(DeviceRegistrationFailed, "DeviceRegistrationFailed\n设备注册失败\n--\n设备ID\n错误码\n错误信息")
     DomainEvent(DeviceStatusChanged, "DeviceStatusChanged\n设备状态变更\n--\n设备ID\n旧状态\n新状态")
@@ -100,7 +100,7 @@ package "领域事件 Domain Events" {
     DomainEvent(AlarmRaised, "AlarmRaised\n告警已触发\n--\n告警类型\n任务ID\n设备ID\n错误信息")
 }
 
-package "聚合根与值对象" {
+package "【领域层】聚合根与值对象" {
     Aggregate(Device, "Device 滚筒设备\n--\ndeviceId\nip\nport\nstatus\ndrumStatus: 旋转中/静止锁定\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\naxisMap: 逻辑坐标→Z轴标定")
     Aggregate(RobotArm, "RobotArm 机械手\n--\nrobotId\nstatus: 空闲/移动中/抓盘中\n/放盘中/携带移动中/故障\ncarryingDiscId (单盘限制)\nzPosition : 当前Z轴高度")
     Aggregate(Magazine, "Magazine 盘匣\n--\nmagazineId\ncolumn / layer / magazineNo\nopenState: 关闭/拉开\nslots: 12槽位→光盘ID占用")
@@ -147,7 +147,7 @@ note right of Disc
   归还/回迁的目标 = homeLocation。
 end note
 
-package "任务编排 / 策略" {
+package "【应用层】任务编排 Saga / Dispatcher" {
     Service(TaskDispatcher, "TaskDispatcher\n任务创建后按类型启动 Saga，\n只发命令，不代发任务终态事件")
     Saga(BurnSaga, "BurnSaga\n刻录任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock\n      + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartBurn\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：CompleteTask\n      （执行权由 CompensationPolicy 扫尾释放）\n硬件动作顺序详见流程状态图")
     Saga(ScanSaga, "ScanSaga\n扫描任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock\n      + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartScan\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：CompleteTask\n      （执行权由 CompensationPolicy 扫尾释放）")
@@ -156,14 +156,14 @@ package "任务编排 / 策略" {
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
 }
 
-package "策略 Policy" {
+package "【应用层】策略 Policy" {
     Policy(ExplicitResourcePolicy, "ExplicitResourcePolicy\n指定光盘 + 指定光驱策略")
     Policy(ResourceDiscoveryPolicy, "ResourceDiscoveryPolicy\n任务自发现空白盘与空闲驱策略")
     Policy(StateSyncPolicy, "StateSyncPolicy\n跨聚合状态同步桥梁（按事实分流）\n--\nDiscPicked.来源=槽位 → ReleaseSlot + UpdateDiscLocation\nDiscPicked.来源=光驱抽片 → ReleaseDrive + UpdateDiscLocation\nDiscPlaced.目标=槽位 → OccupySlot + UpdateDiscLocation\nDiscPlaced.目标=光驱抽片 → LoadDrive + UpdateDiscLocation\nDiscMoved → UpdateDiscLocation(携带中)\nDiscReturned → OccupySlot(原位) + UpdateDiscLocation\n保证三处台账写侧一致，\n读模型投影不能替代聚合状态更新")
     Policy(CompensationPolicy, "CompensationPolicy\n失败/取消/完成 扫尾\n--\n*Failed → FailTask + ForceReleaseDrive + ReleaseDeviceLock\nTaskCancelled → 释放已占资源 + ReleaseDeviceLock\nTaskCompleted → ReleaseDeviceLock(兜底)\nDiscDropAbnormal → 告警后等待操作员人工处理，\n不自动发起 RecoverDisc")
 }
 
-package "读模型 Read Models" {
+package "【读模型层】Read Models" {
     ReadModel(TaskStatusView, "TaskStatusView 任务台账\n--\ntaskId\ntaskType\ndiscId\ndriveId\n业务来源source\nstatus\ncurrentStep\nresult\n机械手动作记录\ncreateTime / updateTime")
     ReadModel(DevicePositionView, "DriveLedgerView 光驱台账\n--\ndeviceId\ndriveId\nstatus\ncurrentDiscId\ntrayState\nupdateTime")
     ReadModel(RobotArmView, "RobotArmView 机械手台账\n--\nrobotId\nstatus\ncarryingDiscId\nzPosition\nupdateTime")
@@ -475,6 +475,14 @@ note bottom of Task
   9. 关联性：所有参与 Saga 编排的命令/事件均携带任务ID。
   10. 演示范围不含：任务重试、任务排队队列、任务超时；
       并发正确性由 Device 执行权锁保证（未获锁直接失败，行为明确）。
+  11. 分层边界（本图已按 package 标注）：
+      · 领域层 = 聚合 / 值对象 / 领域事件 / 领域不变量（规则1~6）；
+        命令是领域语言的一部分，随聚合边界归属领域层。
+      · 应用层 = Saga / TaskDispatcher / Policy（StateSync、Compensation、
+        显式与自发现分配）/ AlarmService 编排 / 锁释放 —— 负责“怎么协调”。
+      · 读模型层 = 六本台账投影（TaskStatusView 等）。
+      · 接口/适配器层 = 操作员、PLC、光驱控制器、监控系统。
+      Saga 不是领域概念，聚合不依赖 Saga —— 先有聚合不变量，才有流程编排。
 end note
 
 @enduml

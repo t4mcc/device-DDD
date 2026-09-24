@@ -1,4 +1,4 @@
-package org.dxy.domain.model.compensation;
+package org.dxy.cases.alarm;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;

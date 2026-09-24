@@ -10,7 +10,7 @@ import org.dxy.domain.command.task.CreateMoveTaskCommand;
 import org.dxy.domain.command.task.CreateScanTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.saga.TaskDispatcher;
+import org.dxy.cases.saga.TaskDispatcher;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
