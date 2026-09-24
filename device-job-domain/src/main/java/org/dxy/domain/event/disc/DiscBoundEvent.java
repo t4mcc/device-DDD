@@ -8,6 +8,9 @@ import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
+/**
+ * 领域事件：光盘已绑定到任务（源位置快照）
+ */
 @Builder
 public record DiscBoundEvent(
         TaskId taskId,

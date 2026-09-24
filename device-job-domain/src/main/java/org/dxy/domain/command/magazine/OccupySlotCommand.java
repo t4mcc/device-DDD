@@ -6,6 +6,9 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
 
+/**
+ * 命令：盘匣槽位占用登记
+ */
 @Builder
 public record OccupySlotCommand(
         TaskId taskId,

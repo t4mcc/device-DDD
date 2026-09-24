@@ -9,6 +9,9 @@ import org.dxy.infrastructure.dao.mapper.RobotArmMapper;
 import org.dxy.type.po.RobotArmPO;
 import org.springframework.stereotype.Repository;
 
+/**
+ * 仓储实现：机械手聚合
+ */
 @Repository
 @RequiredArgsConstructor
 public class RobotArmRepositoryImpl implements RobotArmRepository {

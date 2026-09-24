@@ -11,6 +11,9 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * 仓储实现：盘匣聚合
+ */
 @Repository
 @RequiredArgsConstructor
 public class MagazineRepositoryImpl implements MagazineRepository {

@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
+/**
+ * 领域事件：光驱抽片已弹出
+ */
 @Builder
 public record TrayEjectedEvent(
         TaskId taskId,

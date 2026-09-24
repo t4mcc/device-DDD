@@ -8,6 +8,9 @@ import org.dxy.type.constant.TrayState;
 import org.dxy.type.po.DrivePO;
 import org.springframework.stereotype.Component;
 
+/**
+ * 转换器：Drive 聚合 ↔ DrivePO
+ */
 @Component
 public class DriveConverter {
 

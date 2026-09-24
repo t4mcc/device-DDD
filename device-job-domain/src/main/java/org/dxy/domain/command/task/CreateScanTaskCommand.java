@@ -5,6 +5,9 @@ import org.dxy.domain.command.Command;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
+/**
+ * 命令：创建扫描任务
+ */
 @Builder
 public record CreateScanTaskCommand(
         TaskId taskId,

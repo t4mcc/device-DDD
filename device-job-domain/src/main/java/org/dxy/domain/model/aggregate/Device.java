@@ -19,6 +19,9 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * 聚合根：滚筒设备（执行权锁、滚筒状态、空间布局）
+ */
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -94,11 +97,13 @@ public class Device extends Aggregate {
             this.lockOwnerTaskId = taskId;
             addEvent(DeviceLockAcquiredEvent.builder()
                     .taskId(taskId)
+                    .deviceId(deviceId)
                     .acquiredTime(LocalDateTime.now())
                     .build());
         } else {
             addEvent(DeviceLockRejectedEvent.builder()
                     .taskId(taskId)
+                    .deviceId(deviceId)
                     .currentOwner(lockOwnerTaskId)
                     .build());
         }
@@ -107,6 +112,11 @@ public class Device extends Aggregate {
     public void releaseLock(TaskId taskId) {
         if (lockOwnerTaskId != null && lockOwnerTaskId.equals(taskId)) {
             this.lockOwnerTaskId = null;
+            addEvent(org.dxy.domain.event.device.DeviceLockReleasedEvent.builder()
+                    .taskId(taskId)
+                    .deviceId(deviceId)
+                    .releasedTime(LocalDateTime.now())
+                    .build());
         }
     }
 

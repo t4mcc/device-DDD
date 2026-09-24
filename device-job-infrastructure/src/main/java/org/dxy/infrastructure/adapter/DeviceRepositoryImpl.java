@@ -9,6 +9,9 @@ import org.dxy.infrastructure.dao.mapper.DeviceMapper;
 import org.dxy.type.po.DevicePO;
 import org.springframework.stereotype.Repository;
 
+/**
+ * 仓储实现：设备聚合
+ */
 @Repository
 @RequiredArgsConstructor
 public class DeviceRepositoryImpl implements DeviceRepository {

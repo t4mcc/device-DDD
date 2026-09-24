@@ -5,6 +5,9 @@ import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
+import org.dxy.domain.event.drive.DriveForceReleasedEvent;
+import org.dxy.domain.event.drive.DriveLoadedEvent;
+import org.dxy.domain.event.drive.DriveReleasedEvent;
 import org.dxy.domain.event.drive.DriveReservedEvent;
 import org.dxy.domain.event.drive.DriveStatusChangedEvent;
 import org.dxy.domain.event.drive.TrayEjectedEvent;
@@ -42,6 +45,30 @@ public class DriveLedgerViewListener implements EventListener<DriveReservedEvent
         upsert(event.driveId().value(), po -> {
             po.setDeviceId(event.deviceId());
             po.setStatus(event.newStatus().name());
+        });
+    }
+
+    @Subscribe
+    public void on(DriveLoadedEvent event) {
+        upsert(event.driveId().value(), po -> {
+            po.setCurrentDiscId(event.discId().value());
+            po.setStatus("BUSY");
+        });
+    }
+
+    @Subscribe
+    public void on(DriveReleasedEvent event) {
+        upsert(event.driveId().value(), po -> {
+            po.setCurrentDiscId(null);
+            po.setStatus("IDLE");
+        });
+    }
+
+    @Subscribe
+    public void on(DriveForceReleasedEvent event) {
+        upsert(event.driveId().value(), po -> {
+            po.setCurrentDiscId(null);
+            po.setStatus("IDLE");
         });
     }
 

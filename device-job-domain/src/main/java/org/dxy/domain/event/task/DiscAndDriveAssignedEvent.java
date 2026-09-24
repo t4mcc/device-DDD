@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskType;
 
+/**
+ * 领域事件：显式指定的光盘与光驱已分配
+ */
 @Builder
 public record DiscAndDriveAssignedEvent(
         TaskId taskId,

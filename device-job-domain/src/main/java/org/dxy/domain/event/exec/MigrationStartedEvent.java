@@ -6,6 +6,9 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
+/**
+ * 领域事件：回迁已开始（外部硬件事实）
+ */
 @Builder
 public record MigrationStartedEvent(
         Long deviceId,

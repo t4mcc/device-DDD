@@ -10,6 +10,9 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.springframework.stereotype.Component;
 
+/**
+ * 用例实现：注册设备
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

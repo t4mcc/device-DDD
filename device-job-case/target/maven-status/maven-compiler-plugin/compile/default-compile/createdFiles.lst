@@ -1,5 +1,9 @@
+org\dxy\cases\saga\TransferStep.class
 org\dxy\cases\listener\EventListener.class
+org\dxy\cases\saga\SagaStateStore.class
 org\dxy\cases\saga\MoveSaga.class
+org\dxy\cases\saga\SagaState$SagaStateBuilder.class
+org\dxy\cases\handler\DeviceStateCommandHandler.class
 org\dxy\cases\policy\StateSyncPolicy.class
 org\dxy\cases\saga\MigrateSaga.class
 org\dxy\cases\saga\AbstractTransferSaga.class
@@ -17,7 +21,9 @@ org\dxy\cases\usecase\RecoverDiscUseCaseImpl.class
 org\dxy\cases\policy\ResourceDiscoveryPolicy.class
 org\dxy\cases\port\in\command\CreateTaskUseCase.class
 org\dxy\cases\usecase\CancelTaskUseCaseImpl.class
+org\dxy\cases\policy\HardwareFactPolicy.class
 org\dxy\cases\saga\TaskDispatcher.class
+org\dxy\cases\saga\SagaState.class
 org\dxy\cases\saga\ScanSaga.class
 org\dxy\cases\usecase\AcknowledgeAlarmUseCaseImpl.class
 org\dxy\cases\policy\ExplicitResourcePolicy.class

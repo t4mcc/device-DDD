@@ -7,6 +7,9 @@ import org.dxy.type.constant.RobotStatus;
 import org.dxy.type.po.RobotArmPO;
 import org.springframework.stereotype.Component;
 
+/**
+ * 转换器：RobotArm 聚合 ↔ RobotArmPO
+ */
 @Component
 public class RobotArmConverter {
 

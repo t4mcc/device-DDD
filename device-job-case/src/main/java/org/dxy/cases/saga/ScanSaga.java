@@ -1,12 +1,11 @@
 package org.dxy.cases.saga;
 
 import com.google.common.eventbus.EventBus;
-import org.dxy.domain.model.aggregate.Task;
 import org.dxy.cases.policy.CompensationPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
-import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.event.exec.ScanCompletedEvent;
+import org.dxy.domain.event.exec.ScanFailedEvent;
+import org.dxy.domain.event.exec.ScanStartedEvent;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
@@ -14,9 +13,13 @@ import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
+/**
+ * 应用层：扫描任务事件驱动编排
+ */
 @Component
 public class ScanSaga extends AbstractTransferSaga {
 
@@ -29,24 +32,31 @@ public class ScanSaga extends AbstractTransferSaga {
                     DeviceExecution deviceExecution,
                     EventBus eventBus,
                     StateSyncPolicy stateSyncPolicy,
-                    CompensationPolicy compensationPolicy) {
+                    CompensationPolicy compensationPolicy,
+                    SagaStateStore stateStore) {
         super(deviceRepository, robotArmRepository, magazineRepository, driveRepository,
-                discRepository, taskRepository, deviceExecution, eventBus, stateSyncPolicy, compensationPolicy);
-    }
-
-    public void start(Task task) {
-        run(task);
+                discRepository, taskRepository, deviceExecution, eventBus, stateSyncPolicy, compensationPolicy, stateStore);
     }
 
     @Override
-    protected void executeOnDrive(TaskId taskId, DiscId discId, DriveId driveId) {
-        DeviceResult result = deviceExecution.startScan(driveId);
-        postScanStarted(taskId, discId, driveId);
+    protected TaskType supportedType() {
+        return TaskType.SCAN;
+    }
+
+    @Override
+    protected void executeOnDrive(SagaState s) {
+        DeviceResult result = deviceExecution.startScan(s.getDriveId());
+        eventBus.post(ScanStartedEvent.builder()
+                .deviceId(s.getDeviceId().value()).taskId(s.getTaskId())
+                .discId(s.getDiscId()).driveId(s.getDriveId()).build());
         if (result.isSuccess()) {
-            postScanCompleted(taskId, discId, "SUCCESS");
+            eventBus.post(ScanCompletedEvent.builder()
+                    .deviceId(s.getDeviceId().value()).taskId(s.getTaskId())
+                    .discId(s.getDiscId()).driveId(s.getDriveId()).result("SUCCESS").build());
         } else {
-            postScanFailed(taskId, discId, result.getErrorCode(), result.getMessage());
-            throw new IllegalStateException("scan failed: " + result.getMessage());
+            eventBus.post(ScanFailedEvent.builder()
+                    .deviceId(s.getDeviceId().value()).taskId(s.getTaskId())
+                    .discId(s.getDiscId()).driveId(s.getDriveId()).errorCode(result.getErrorCode()).reason(result.getMessage()).build());
         }
     }
 }

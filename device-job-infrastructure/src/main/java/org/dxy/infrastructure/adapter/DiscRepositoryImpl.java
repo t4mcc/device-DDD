@@ -12,6 +12,9 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * 仓储实现：光盘聚合
+ */
 @Repository
 @RequiredArgsConstructor
 public class DiscRepositoryImpl implements DiscRepository {

@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
+/**
+ * 领域事件：光驱已预留
+ */
 @Builder
 public record DriveReservedEvent(
         TaskId taskId,

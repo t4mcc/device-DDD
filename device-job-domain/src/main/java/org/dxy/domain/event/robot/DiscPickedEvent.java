@@ -9,6 +9,9 @@ import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
+/**
+ * 领域事件：机械手已抓盘
+ */
 @Builder
 public record DiscPickedEvent(
         TaskId taskId,

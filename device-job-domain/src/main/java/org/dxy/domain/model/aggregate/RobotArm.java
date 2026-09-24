@@ -121,6 +121,29 @@ public class RobotArm extends Aggregate {
                 .build());
     }
 
+    /** 外部硬件事实（PLC 携带移动完成）更新机械手 Z 轴位置。 */
+    public void arriveAt(Integer z) {
+        RobotStatus oldStatus = this.status;
+        this.zPosition = z;
+        addEvent(RobotStateChangedEvent.builder()
+                .robotId(robotId)
+                .oldStatus(oldStatus)
+                .newStatus(this.status)
+                .zPosition(z)
+                .build());
+    }
+
+    /** 携带移动失败：机械手进入故障/异常状态（可能掉盘或仍抓着盘）。 */
+    public void markFault(String reason) {
+        RobotStatus oldStatus = this.status;
+        this.status = RobotStatus.FAULT;
+        addEvent(RobotStateChangedEvent.builder()
+                .robotId(robotId)
+                .oldStatus(oldStatus)
+                .newStatus(RobotStatus.FAULT)
+                .build());
+    }
+
     public void startReturn(Long deviceId, TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
         addEvent(ReturnStartedEvent.builder()
                 .deviceId(deviceId)

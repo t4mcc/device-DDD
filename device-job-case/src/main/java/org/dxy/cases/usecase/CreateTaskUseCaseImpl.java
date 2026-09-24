@@ -10,48 +10,47 @@ import org.dxy.domain.command.task.CreateMoveTaskCommand;
 import org.dxy.domain.command.task.CreateScanTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.cases.saga.TaskDispatcher;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.dto.device.TaskResult;
 import org.springframework.stereotype.Component;
 
+/**
+ * 创建任务：只负责落库并发布 *TaskCreated 事件；
+ * 后续流程由 TaskDispatcher/Saga 订阅事件驱动，不再同步编排。
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
 
     private final TaskRepository taskRepository;
-    private final TaskDispatcher taskDispatcher;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
 
     @Override
     public TaskResult createBurn(CreateBurnTaskCommand command) {
-        TaskId taskId = resolveId(command.taskId());
-        Task task = Task.createBurn(taskId, command.businessSource(), command.targetDriveId());
+        Task task = Task.createBurn(resolveId(command.taskId()), command.businessSource(), command.targetDriveId());
         return start(task);
     }
 
     @Override
     public TaskResult createScan(CreateScanTaskCommand command) {
-        TaskId taskId = resolveId(command.taskId());
-        Task task = Task.createScan(taskId, command.businessSource(), command.targetDriveId());
+        Task task = Task.createScan(resolveId(command.taskId()), command.businessSource(), command.targetDriveId());
         return start(task);
     }
 
     @Override
     public TaskResult createMigrate(CreateMigrateTaskCommand command) {
-        TaskId taskId = resolveId(command.taskId());
-        Task task = Task.createMigrate(taskId, command.businessSource(), command.targetDriveId());
+        Task task = Task.createMigrate(resolveId(command.taskId()), command.businessSource(), command.targetDriveId());
         return start(task);
     }
 
     @Override
     public TaskResult createMove(CreateMoveTaskCommand command) {
-        TaskId taskId = resolveId(command.taskId());
-        Task task = Task.createMove(taskId, command.businessSource(), command.sourceLocation(), command.targetLocation());
+        Task task = Task.createMove(resolveId(command.taskId()), command.businessSource(),
+                command.sourceLocation(), command.targetLocation());
         return start(task);
     }
 
@@ -64,10 +63,8 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         for (DomainEvent event : task.pullEvents()) {
             eventBus.post(event);
         }
-        taskDispatcher.dispatch(task);
-
-        log.info("[CreateTask] task started | taskId={}, taskType={}, status={}",
-                task.getTaskId().value(), task.getTaskType(), task.getStatus());
+        log.info("[CreateTask] task created & event published | taskId={}, taskType={}",
+                task.getTaskId().value(), task.getTaskType());
         return TaskResult.builder()
                 .taskId(task.getTaskId().value())
                 .taskType(task.getTaskType().name())

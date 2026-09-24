@@ -8,6 +8,9 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.springframework.stereotype.Component;
 
+/**
+ * 用例实现：人工恢复异常光盘
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

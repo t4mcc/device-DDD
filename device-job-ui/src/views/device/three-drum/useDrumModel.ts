@@ -1,0 +1,459 @@
+import * as THREE from "three";
+
+/**
+ * 滚筒光盘库物理常量（对照机械侧视/俯视图）：
+ * - 前方：可旋转滚筒盘桶，6 列（圆周均分 60°）× 15 层 × 每层 5 盘匣 × 每盘匣 12 张
+ * - 中间：固定机械手，仅 Z 轴上下运动（无水平移动）
+ * - 后方：光驱组，水平平放、竖直层叠
+ */
+export const DRUM = {
+  COLUMNS: 6,
+  LAYERS: 15,
+  MAGAZINES_PER_LAYER: 5,
+  DISCS_PER_MAGAZINE: 12,
+  DRIVES: 4
+};
+
+const LAYER_SPACING = 0.84;
+const DRUM_CENTER_Z = 3.2;
+const DRUM_RADIUS = 2.55;
+const COLUMN_ANGLE = (Math.PI * 2) / DRUM.COLUMNS;
+const MAGAZINE_SPREAD = (8 * Math.PI) / 180;
+
+const DRIVE_Z = -3.2;
+
+export function layerY(layer: number): number {
+  return (layer - (DRUM.LAYERS - 1) / 2) * LAYER_SPACING;
+}
+
+export function driveY(index: number): number {
+  const n = DRUM.DRIVES;
+  return (index - (n - 1) / 2) * 3.0;
+}
+
+/** 将第 column 列转到面向机械手（-Z 方向）所需的滚筒旋转角。 */
+export function drumAngleForColumn(column: number): number {
+  return Math.PI - column * COLUMN_ANGLE;
+}
+
+export interface DrumModel {
+  group: THREE.Group;
+  build: () => THREE.Group;
+  getDrumAngle: () => number;
+  setDrumAngle: (angle: number) => void;
+  getArmY: () => number;
+  setArmY: (y: number) => void;
+  getGripperExtended: () => number;
+  setGripperExtended: (z: number) => void;
+  getGripperOpen: () => boolean;
+  setGripperOpen: (open: boolean) => void;
+  getDiscVisible: () => boolean;
+  setDiscVisible: (v: boolean) => void;
+  setDiscPosition: (x: number, y: number, z: number) => void;
+  setDriveLed: (driveIndex: number, color: number, intensity?: number) => void;
+  setMagazineHighlight: (column: number, layer: number, on: boolean) => void;
+  drumCenterZ: number;
+  drumRadius: number;
+}
+
+export function useDrumModel(): DrumModel {
+  const group = new THREE.Group();
+
+  let drumGroup: THREE.Group;
+  let armGroup: THREE.Group;
+  let gripper: THREE.Group;
+  let disc: THREE.Group;
+
+  const driveLeds: THREE.Mesh[] = [];
+  const magazineTrays: THREE.Mesh[] = [];
+  const trayKey = (c: number, l: number, m: number) => `${c}-${l}-${m}`;
+  const trayIndex = new Map<string, number>();
+
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.3, metalness: 0.9 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x16171b, roughness: 0.35, metalness: 0.85 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xbfd8e6,
+    roughness: 0.05,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.14,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const ledStripMat = new THREE.MeshStandardMaterial({
+    color: 0x0d2430,
+    emissive: 0x2fb8ff,
+    emissiveIntensity: 1.4,
+    roughness: 0.4,
+    metalness: 0.2
+  });
+  const shellMat = new THREE.MeshStandardMaterial({
+    color: 0x7fb0d0,
+    roughness: 0.25,
+    metalness: 0.4,
+    transparent: true,
+    opacity: 0.08,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const magazineMat = new THREE.MeshStandardMaterial({ color: 0x2f3a42, roughness: 0.65, metalness: 0.35 });
+  const discStackMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.1, metalness: 0.9 });
+  const discStackDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1b1b,
+    roughness: 0.55,
+    metalness: 0.25,
+    side: THREE.DoubleSide
+  });
+  const driveMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6, metalness: 0.4 });
+  const driveTrayMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5, metalness: 0.6 });
+  const gripperMat = new THREE.MeshStandardMaterial({ color: 0x5a5a5a, roughness: 0.4, metalness: 0.7 });
+  const discMat = new THREE.MeshStandardMaterial({ color: 0xe0e0e0, roughness: 0.05, metalness: 0.98 });
+  const discRimMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.02, metalness: 0.99 });
+
+  function build(): THREE.Group {
+    buildCabinet();
+    buildDrum();
+    buildRobot();
+    buildDrives();
+    buildDisc();
+    buildCasters();
+    return group;
+  }
+
+  function buildCabinet() {
+    const w = 10;
+    const h = 15;
+    const d = 10;
+    const t = 0.3; // 框架厚度
+
+    // 玻璃面板（透明，可见内部）
+    const panels: Array<[number, number, number, number, number, number, number, number]> = [
+      // [sx, sy, sz, px, py, pz, rotX, rotY]
+      [w, h, 0.06, 0, 0, d / 2, 0, 0], // 前（玻璃门）
+      [w, h, 0.06, 0, 0, -d / 2, 0, 0], // 后
+      [0.06, h, d, -w / 2, 0, 0, 0, 0], // 左
+      [0.06, h, d, w / 2, 0, 0, 0, 0], // 右
+      [w, 0.06, d, 0, h / 2, 0, 0, 0], // 顶
+      [w, 0.06, d, 0, -h / 2, 0, 0, 0] // 底
+    ];
+    for (const [sx, sy, sz, px, py, pz] of panels) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), glassMat);
+      panel.position.set(px, py, pz);
+      group.add(panel);
+    }
+
+    // 黑色金属框架：四角立柱 + 上下横梁
+    const postGeo = new THREE.BoxGeometry(t, h, t);
+    for (const [x, z] of [
+      [-w / 2, d / 2],
+      [w / 2, d / 2],
+      [-w / 2, -d / 2],
+      [w / 2, -d / 2]
+    ]) {
+      const post = new THREE.Mesh(postGeo, frameMat);
+      post.position.set(x, 0, z);
+      post.castShadow = true;
+      group.add(post);
+    }
+
+    const railXGeo = new THREE.BoxGeometry(w + t, t, t);
+    const railZGeo = new THREE.BoxGeometry(t, t, d + t);
+    for (const y of [h / 2, -h / 2]) {
+      for (const z of [d / 2, -d / 2]) {
+        const rail = new THREE.Mesh(railXGeo, frameMat);
+        rail.position.set(0, y, z);
+        group.add(rail);
+      }
+      for (const x of [-w / 2, w / 2]) {
+        const rail = new THREE.Mesh(railZGeo, frameMat);
+        rail.position.set(x, y, 0);
+        group.add(rail);
+      }
+    }
+
+    // 蓝色灯带（前部两立柱内侧，对应实物发光条）
+    const ledGeo = new THREE.BoxGeometry(0.08, h - 1.2, 0.08);
+    for (const x of [-w / 2 + 0.35, w / 2 - 0.35]) {
+      const strip = new THREE.Mesh(ledGeo, ledStripMat);
+      strip.position.set(x, 0, d / 2 - 0.18);
+      group.add(strip);
+    }
+
+    const ledTop = new THREE.Mesh(new THREE.BoxGeometry(w - 0.7, 0.08, 0.08), ledStripMat);
+    ledTop.position.set(0, h / 2 - 0.4, d / 2 - 0.18);
+    group.add(ledTop);
+  }
+
+  function buildDrum() {
+    drumGroup = new THREE.Group();
+    drumGroup.position.set(0, 0, DRUM_CENTER_Z);
+
+    // 滚筒外壳（半透明）
+    const shell = new THREE.Mesh(
+      new THREE.CylinderGeometry(DRUM_RADIUS + 0.35, DRUM_RADIUS + 0.35, DRUM.LAYERS * LAYER_SPACING + 0.6, 64, 1, true),
+      shellMat
+    );
+    drumGroup.add(shell);
+
+    // 滚筒中心轴
+    const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, DRUM.LAYERS * LAYER_SPACING + 1.2, 24), metalMat);
+    drumGroup.add(axis);
+
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(DRUM_RADIUS + 0.35, 0.08, 8, 64), metalMat);
+    topRing.rotation.x = Math.PI / 2;
+    topRing.position.y = (DRUM.LAYERS * LAYER_SPACING) / 2 + 0.3;
+    drumGroup.add(topRing);
+
+    const bottomRing = topRing.clone();
+    bottomRing.position.y = -((DRUM.LAYERS * LAYER_SPACING) / 2 + 0.3);
+    drumGroup.add(bottomRing);
+
+    // 每层成摞光盘（环形，仿实物成摞黑色光盘）
+    for (let l = 0; l < DRUM.LAYERS; l++) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, DRUM_RADIUS - 0.06, 64), discStackDarkMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = layerY(l) - LAYER_SPACING / 2 + 0.12;
+      drumGroup.add(ring);
+    }
+
+    // 6 列分隔板（列与列之间的径向隔板）
+    for (let c = 0; c < DRUM.COLUMNS; c++) {
+      const a = c * COLUMN_ANGLE - COLUMN_ANGLE / 2;
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.05, DRUM.LAYERS * LAYER_SPACING, DRUM_RADIUS - 0.15), frameMat);
+      plate.position.set((DRUM_RADIUS / 2) * Math.sin(a), 0, (DRUM_RADIUS / 2) * Math.cos(a));
+      plate.rotation.y = a;
+      drumGroup.add(plate);
+    }
+
+    // 6 列 × 15 层 × 5 盘匣
+    for (let c = 0; c < DRUM.COLUMNS; c++) {
+      const colGroup = new THREE.Group();
+      colGroup.rotation.y = c * COLUMN_ANGLE;
+      for (let l = 0; l < DRUM.LAYERS; l++) {
+        const y = layerY(l);
+        // 层分隔环
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(DRUM_RADIUS, 0.015, 6, 48, COLUMN_ANGLE), frameMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.rotation.z = -COLUMN_ANGLE / 2;
+        ring.position.y = y - LAYER_SPACING / 2;
+        colGroup.add(ring);
+
+        for (let m = 0; m < DRUM.MAGAZINES_PER_LAYER; m++) {
+          const beta = (m - (DRUM.MAGAZINES_PER_LAYER - 1) / 2) * MAGAZINE_SPREAD;
+          const x = DRUM_RADIUS * Math.sin(beta);
+          const z = DRUM_RADIUS * Math.cos(beta);
+
+          const tray = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.5), magazineMat.clone());
+          tray.position.set(x, y, z);
+          tray.rotation.y = beta;
+          tray.castShadow = true;
+          colGroup.add(tray);
+          trayIndex.set(trayKey(c, l, m), magazineTrays.length);
+          magazineTrays.push(tray);
+
+          // 盘匣内光盘叠（用高度表示装载）
+          const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.14, 20), discStackMat);
+          stack.position.set(x, y + 0.16, z);
+          colGroup.add(stack);
+        }
+      }
+      drumGroup.add(colGroup);
+    }
+
+    group.add(drumGroup);
+  }
+
+  function buildRobot() {
+    // 固定导轨（仅 Z 轴上下运动）
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 13, 0.25), metalMat);
+    rail.position.set(0, 0, 0);
+    rail.castShadow = true;
+    group.add(rail);
+
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.5), frameMat);
+    railTop.position.set(0, 6.6, 0);
+    group.add(railTop);
+    const railBottom = railTop.clone();
+    railBottom.position.set(0, -6.6, 0);
+    group.add(railBottom);
+
+    armGroup = new THREE.Group();
+    armGroup.position.set(0, layerY(0), 0);
+
+    const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.9, 1.0), metalMat);
+    carriage.castShadow = true;
+    armGroup.add(carriage);
+
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 1.2), frameMat);
+    bracket.position.y = 1.0;
+    armGroup.add(bracket);
+
+    // 水平叉臂（沿 ±Z，便于看清取盘/交盘）
+    const fork = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 2.2), gripperMat);
+    fork.position.set(0, 0, 0);
+    armGroup.add(fork);
+
+    // 夹爪组：沿 ±Z 伸出（前方取盘 / 后方交盘）
+    gripper = new THREE.Group();
+    const jawLeft = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.14), gripperMat);
+    jawLeft.position.set(-0.45, 0, 0);
+    gripper.add(jawLeft);
+    const jawRight = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.14), gripperMat);
+    jawRight.position.set(0.45, 0, 0);
+    gripper.add(jawRight);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.5), gripperMat);
+    plate.position.set(0, 0, -0.28);
+    gripper.add(plate);
+    gripper.position.set(0, 0, 0);
+    armGroup.add(gripper);
+
+    group.add(armGroup);
+  }
+
+  function buildDrives() {
+    for (let i = 0; i < DRUM.DRIVES; i++) {
+      const g = new THREE.Group();
+      g.position.set(0, driveY(i), DRIVE_Z);
+
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.0, 2.6), driveMat);
+      housing.castShadow = true;
+      g.add(housing);
+
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.9), driveTrayMat);
+      tray.position.set(0, 0.3, 0.15);
+      g.add(tray);
+
+      const slot = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.45, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8, metalness: 0.2 })
+      );
+      slot.position.set(0, 0, 1.32);
+      g.add(slot);
+
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.07, 8, 8),
+        new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0x000000, emissiveIntensity: 0 })
+      );
+      led.position.set(1.2, 0.42, 1.32);
+      g.add(led);
+      driveLeds.push(led);
+
+      group.add(g);
+    }
+  }
+
+  function buildDisc() {
+    disc = new THREE.Group();
+    disc.visible = false;
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.06, 48), discMat);
+    body.castShadow = true;
+    disc.add(body);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.03, 8, 48), discRimMat);
+    rim.rotation.x = Math.PI / 2;
+    disc.add(rim);
+
+    const hole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.22, 0.08, 20),
+      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 })
+    );
+    disc.add(hole);
+
+    group.add(disc);
+  }
+
+  function buildCasters() {
+    const casterMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9, metalness: 0.1 });
+    const positions = [
+      [-4.2, -3.8],
+      [4.2, -3.8],
+      [-4.2, 3.8],
+      [4.2, 3.8]
+    ];
+    for (const [x, z] of positions) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.28, 16), casterMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x, -7.6, z);
+      group.add(wheel);
+    }
+  }
+
+  function getDrumAngle(): number {
+    return drumGroup ? drumGroup.rotation.y : 0;
+  }
+  function setDrumAngle(angle: number) {
+    if (drumGroup) drumGroup.rotation.y = angle;
+  }
+  function getArmY(): number {
+    return armGroup ? armGroup.position.y : 0;
+  }
+  function setArmY(y: number) {
+    if (armGroup) armGroup.position.y = y;
+  }
+  function getGripperExtended(): number {
+    return gripper ? gripper.position.z : 0;
+  }
+  function setGripperExtended(z: number) {
+    if (gripper) gripper.position.z = z;
+  }
+  function getGripperOpen(): boolean {
+    if (!gripper) return true;
+    const jaw = gripper.children[0] as THREE.Mesh;
+    return jaw.position.x < -0.45;
+  }
+  function setGripperOpen(open: boolean) {
+    if (!gripper) return;
+    const offset = open ? 0.12 : 0;
+    (gripper.children[0] as THREE.Mesh).position.x = -0.45 - offset;
+    (gripper.children[1] as THREE.Mesh).position.x = 0.45 + offset;
+  }
+  function getDiscVisible(): boolean {
+    return disc ? disc.visible : false;
+  }
+  function setDiscVisible(v: boolean) {
+    if (disc) disc.visible = v;
+  }
+  function setDiscPosition(x: number, y: number, z: number) {
+    if (disc) disc.position.set(x, y, z);
+  }
+  function setDriveLed(driveIndex: number, color: number, intensity = 0.8) {
+    const led = driveLeds[driveIndex];
+    if (!led) return;
+    const m = led.material as THREE.MeshStandardMaterial;
+    m.color.setHex(color);
+    m.emissive.setHex(color);
+    m.emissiveIntensity = intensity;
+  }
+  function setMagazineHighlight(column: number, layer: number, on: boolean) {
+    for (let m = 0; m < DRUM.MAGAZINES_PER_LAYER; m++) {
+      const idx = trayIndex.get(trayKey(column, layer, m));
+      if (idx === undefined) continue;
+      const tray = magazineTrays[idx];
+      const mat = tray.material as THREE.MeshStandardMaterial;
+      mat.emissive.setHex(on ? 0xf0d060 : 0x000000);
+      mat.emissiveIntensity = on ? 0.6 : 0;
+    }
+  }
+  return {
+    group,
+    build,
+    getDrumAngle,
+    setDrumAngle,
+    getArmY,
+    setArmY,
+    getGripperExtended,
+    setGripperExtended,
+    getGripperOpen,
+    setGripperOpen,
+    getDiscVisible,
+    setDiscVisible,
+    setDiscPosition,
+    setDriveLed,
+    setMagazineHighlight,
+    drumCenterZ: DRUM_CENTER_Z,
+    drumRadius: DRUM_RADIUS
+  };
+}

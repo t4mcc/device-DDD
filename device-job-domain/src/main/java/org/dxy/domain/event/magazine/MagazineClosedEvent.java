@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
+/**
+ * 领域事件：盘匣已关闭
+ */
 @Builder
 public record MagazineClosedEvent(
         TaskId taskId,

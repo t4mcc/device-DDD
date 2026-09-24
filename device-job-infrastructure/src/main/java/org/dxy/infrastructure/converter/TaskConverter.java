@@ -10,6 +10,9 @@ import org.dxy.type.constant.TaskType;
 import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Component;
 
+/**
+ * 转换器：Task 聚合 ↔ TaskPO
+ */
 @Component
 public class TaskConverter {
 

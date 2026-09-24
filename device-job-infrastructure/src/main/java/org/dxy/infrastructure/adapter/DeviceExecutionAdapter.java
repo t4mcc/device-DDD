@@ -13,6 +13,9 @@ import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
+/**
+ * 适配器：DeviceExecution 端口 → DeviceOperator 硬件实现
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

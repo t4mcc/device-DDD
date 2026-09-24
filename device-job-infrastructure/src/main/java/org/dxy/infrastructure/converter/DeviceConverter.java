@@ -9,6 +9,9 @@ import org.dxy.type.constant.DrumStatus;
 import org.dxy.type.po.DevicePO;
 import org.springframework.stereotype.Component;
 
+/**
+ * 转换器：Device 聚合 ↔ DevicePO
+ */
 @Component
 public class DeviceConverter {
 

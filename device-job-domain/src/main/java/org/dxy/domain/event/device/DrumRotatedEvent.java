@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
+/**
+ * 领域事件：滚筒已旋转对准目标列
+ */
 @Builder
 public record DrumRotatedEvent(
         TaskId taskId,

@@ -17,6 +17,9 @@ import org.dxy.type.constant.TrayState;
 
 import java.time.LocalDateTime;
 
+/**
+ * 聚合根：光驱（独占、抽片状态、装载）
+ */
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -51,7 +54,7 @@ public class Drive extends Aggregate {
         return status == DriveStatus.IDLE;
     }
 
-    public void reserve(TaskId taskId) {
+    public boolean reserve(TaskId taskId) {
         if (status != DriveStatus.IDLE) {
             addEvent(DriveReservationFailedEvent.builder()
                     .taskId(taskId)
@@ -60,7 +63,7 @@ public class Drive extends Aggregate {
                     .errorCode("DRIVE_NOT_IDLE")
                     .reason("光驱不空闲")
                     .build());
-            throw new IllegalStateException("Drive is not idle, cannot reserve: " + driveId.value());
+            return false;
         }
         this.status = DriveStatus.BUSY;
         addEvent(DriveReservedEvent.builder()
@@ -69,28 +72,36 @@ public class Drive extends Aggregate {
                 .driveId(driveId)
                 .reservedTime(LocalDateTime.now())
                 .build());
+        return true;
     }
 
     public void loadDisc(TaskId taskId, DiscId discId) {
         this.currentDiscId = discId;
+        addEvent(org.dxy.domain.event.drive.DriveLoadedEvent.builder()
+                .taskId(taskId)
+                .driveId(driveId)
+                .discId(discId)
+                .build());
     }
 
     public void release(TaskId taskId) {
         this.status = DriveStatus.IDLE;
         this.currentDiscId = null;
         this.trayState = TrayState.RETRACTED;
+        addEvent(org.dxy.domain.event.drive.DriveReleasedEvent.builder()
+                .taskId(taskId)
+                .driveId(driveId)
+                .build());
     }
 
     public void forceRelease(TaskId taskId) {
-        DriveStatus oldStatus = this.status;
         this.status = DriveStatus.IDLE;
         this.currentDiscId = null;
         this.trayState = TrayState.RETRACTED;
-        addEvent(DriveStatusChangedEvent.builder()
-                .deviceId(deviceId)
+        addEvent(org.dxy.domain.event.drive.DriveForceReleasedEvent.builder()
+                .taskId(taskId)
                 .driveId(driveId)
-                .oldStatus(oldStatus)
-                .newStatus(DriveStatus.IDLE)
+                .reason("compensation")
                 .build());
     }
 

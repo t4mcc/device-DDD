@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskType;
 
+/**
+ * 领域事件：自动发现的可用光盘与光驱
+ */
 @Builder
 public record DiscAndDriveFoundEvent(
         TaskId taskId,

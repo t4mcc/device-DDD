@@ -14,6 +14,9 @@ import org.dxy.type.constant.DiscStatus;
 
 import java.time.LocalDateTime;
 
+/**
+ * 聚合根：光盘（原位/当前位置分离、物理状态）
+ */
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -50,13 +53,23 @@ public class Disc extends Aggregate {
                 .build();
     }
 
-    public void bind(TaskId taskId) {
+    public boolean bind(TaskId taskId) {
+        if (status != DiscStatus.IN_LIBRARY) {
+            addEvent(DiscBindingFailedEvent.builder()
+                    .taskId(taskId)
+                    .discId(discId)
+                    .errorCode("DISC_NOT_IN_LIBRARY")
+                    .reason("光盘不在库: " + status)
+                    .build());
+            return false;
+        }
         addEvent(DiscBoundEvent.builder()
                 .taskId(taskId)
                 .discId(discId)
                 .sourceLocation(currentLocation)
                 .boundTime(LocalDateTime.now())
                 .build());
+        return true;
     }
 
     public void bindFailed(TaskId taskId, String errorCode, String reason) {
@@ -74,10 +87,24 @@ public class Disc extends Aggregate {
             this.currentLocation = newLocation;
         }
         this.currentDriveId = currentDriveId;
+        addEvent(org.dxy.domain.event.disc.DiscLocationUpdatedEvent.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .status(newStatus)
+                .location(this.currentLocation)
+                .currentDriveId(currentDriveId)
+                .build());
     }
 
-    public void markAbnormal() {
+    public void markAbnormal(TaskId taskId) {
         this.status = DiscStatus.ABNORMAL;
+        addEvent(org.dxy.domain.event.disc.DiscLocationUpdatedEvent.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .status(DiscStatus.ABNORMAL)
+                .location(this.currentLocation)
+                .currentDriveId(this.currentDriveId)
+                .build());
     }
 
     public void recover(DiscPosition newLocation, String handler) {
@@ -86,6 +113,11 @@ public class Disc extends Aggregate {
             this.currentLocation = newLocation;
         }
         this.currentDriveId = null;
+        addEvent(org.dxy.domain.event.disc.DiscRecoveredEvent.builder()
+                .discId(discId)
+                .location(this.currentLocation)
+                .handler(handler)
+                .build());
     }
 
     public boolean isInLibrary() {

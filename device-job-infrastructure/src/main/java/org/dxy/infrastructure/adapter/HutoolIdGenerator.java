@@ -5,6 +5,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * ID 生成器：单调递增序列
+ */
 @Component
 public class HutoolIdGenerator implements IdGenerator {
 

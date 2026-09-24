@@ -27,7 +27,12 @@ public class RobotArmViewListener implements EventListener<RobotStateChangedEven
     @Subscribe
     @Override
     public void on(RobotStateChangedEvent event) {
-        upsert(event.robotId().value(), po -> po.setStatus(event.newStatus().name()));
+        upsert(event.robotId().value(), po -> {
+            po.setStatus(event.newStatus().name());
+            if (event.zPosition() != null) {
+                po.setZPosition(event.zPosition());
+            }
+        });
     }
 
     @Subscribe

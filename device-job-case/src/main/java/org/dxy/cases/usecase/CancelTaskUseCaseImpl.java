@@ -6,18 +6,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.CancelTaskUseCase;
 import org.dxy.domain.command.task.CancelTaskCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Task;
-import org.dxy.cases.policy.CompensationPolicy;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
+/**
+ * 取消任务：发布 TaskCancelled 事件；资源释放与执行权释放由 CompensationPolicy 订阅处理。
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class CancelTaskUseCaseImpl implements CancelTaskUseCase {
 
     private final TaskRepository taskRepository;
-    private final CompensationPolicy compensationPolicy;
     private final EventBus eventBus;
 
     @Override
@@ -29,7 +29,6 @@ public class CancelTaskUseCaseImpl implements CancelTaskUseCase {
                 eventBus.post(event);
             }
         });
-        compensationPolicy.onCancelled(command.taskId());
         log.info("[CancelTask] task cancelled | taskId={}", command.taskId().value());
     }
 }

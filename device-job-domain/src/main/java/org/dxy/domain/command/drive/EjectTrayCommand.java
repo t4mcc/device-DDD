@@ -5,6 +5,9 @@ import org.dxy.domain.command.Command;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
+/**
+ * 命令：弹出光驱抽片
+ */
 @Builder
 public record EjectTrayCommand(
         TaskId taskId,

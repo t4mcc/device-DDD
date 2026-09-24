@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
+/**
+ * 领域事件：光盘归还已开始
+ */
 @Builder
 public record ReturnStartedEvent(
         Long deviceId,

@@ -5,6 +5,8 @@ import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
+import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
+import org.dxy.domain.event.disc.DiscRecoveredEvent;
 import org.dxy.domain.event.robot.DiscDropAbnormalEvent;
 import org.dxy.domain.event.robot.DiscMoveStartedEvent;
 import org.dxy.domain.event.robot.DiscMovedEvent;
@@ -72,6 +74,28 @@ public class DiscLocationViewListener implements EventListener<DiscPickedEvent> 
             po.setCurrentDriveId(null);
             if (event.homeLocation() != null) {
                 po.setCurrentLocation(event.homeLocation().positionKey());
+            }
+        });
+    }
+
+    @Subscribe
+    public void on(DiscLocationUpdatedEvent event) {
+        upsert(event.discId().value(), po -> {
+            po.setStatus(event.status() != null ? event.status().name() : null);
+            if (event.location() != null) {
+                po.setCurrentLocation(event.location().positionKey());
+            }
+            po.setCurrentDriveId(event.currentDriveId() != null ? event.currentDriveId().value() : null);
+        });
+    }
+
+    @Subscribe
+    public void on(DiscRecoveredEvent event) {
+        upsert(event.discId().value(), po -> {
+            po.setStatus("IN_LIBRARY");
+            po.setCurrentDriveId(null);
+            if (event.location() != null) {
+                po.setCurrentLocation(event.location().positionKey());
             }
         });
     }

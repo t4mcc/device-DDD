@@ -5,6 +5,9 @@ import org.dxy.domain.command.Command;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
+/**
+ * 命令：光驱正常释放登记
+ */
 @Builder
 public record ReleaseDriveCommand(
         TaskId taskId,

@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
+/**
+ * 领域事件：光盘已归还到原位
+ */
 @Builder
 public record DiscReturnedEvent(
         Long deviceId,

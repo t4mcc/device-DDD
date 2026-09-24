@@ -1,12 +1,29 @@
 package org.dxy.cases.policy;
 
 import com.google.common.eventbus.EventBus;
+import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.dxy.cases.alarm.AlarmService;
+import org.dxy.cases.handler.DeviceStateCommandHandler;
+import org.dxy.cases.listener.EventListener;
+import org.dxy.cases.saga.SagaStateStore;
+import org.dxy.domain.command.disc.MarkDiscAbnormalCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.event.device.DeviceLockRejectedEvent;
+import org.dxy.domain.event.disc.DiscBindingFailedEvent;
+import org.dxy.domain.event.drive.DriveReservationFailedEvent;
+import org.dxy.domain.event.exec.BurnFailedEvent;
+import org.dxy.domain.event.exec.MigrationFailedEvent;
+import org.dxy.domain.event.exec.ScanFailedEvent;
+import org.dxy.domain.event.robot.DiscDropAbnormalEvent;
+import org.dxy.domain.event.robot.DiscMoveFailedEvent;
+import org.dxy.domain.event.robot.ReturnFailedEvent;
+import org.dxy.domain.event.task.TaskCancelledEvent;
+import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.cases.alarm.AlarmService;
+import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -15,13 +32,17 @@ import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+
 /**
- * 失败/取消/完成 扫尾：FailTask + ForceReleaseDrive + ReleaseDeviceLock（执行权释放唯一入口）。
+ * 失败/取消/完成 扫尾（事件驱动，全部经命令落到聚合）。
+ * <p>光驱释放按阶段：无盘 → ForceReleaseDrive；有盘 → MarkDiscAbnormal（保留 currentDiscId）。
+ * 任何失败/取消/掉盘 → FailTask + ReleaseDeviceLock（执行权释放唯一入口）。</p>
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class CompensationPolicy {
+public class CompensationPolicy implements EventListener<BurnFailedEvent> {
 
     private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
 
@@ -29,32 +50,112 @@ public class CompensationPolicy {
     private final DriveRepository driveRepository;
     private final DeviceRepository deviceRepository;
     private final AlarmService alarmService;
+    private final SagaStateStore stateStore;
+    private final DeviceStateCommandHandler commandHandler;
     private final EventBus eventBus;
 
+    @Subscribe
+    @Override
+    public void on(BurnFailedEvent event) {
+        onFailure(event.taskId(), null, event.errorCode(), event.reason());
+    }
+
+    @Subscribe
+    public void on(ScanFailedEvent event) {
+        onFailure(event.taskId(), null, event.errorCode(), event.reason());
+    }
+
+    @Subscribe
+    public void on(MigrationFailedEvent event) {
+        onFailure(event.taskId(), null, event.errorCode(), event.reason());
+    }
+
+    @Subscribe
+    public void on(ReturnFailedEvent event) {
+        onFailure(event.taskId(), null, event.errorCode(), event.reason());
+    }
+
+    @Subscribe
+    public void on(DiscMoveFailedEvent event) {
+        onFailure(event.taskId(), null, event.errorCode(), event.reason());
+    }
+
+    @Subscribe
+    public void on(DiscBindingFailedEvent event) {
+        onFailure(event.taskId(), null, event.errorCode(), event.reason());
+    }
+
+    @Subscribe
+    public void on(DriveReservationFailedEvent event) {
+        onFailure(event.taskId(), event.driveId(), event.errorCode(), event.reason());
+    }
+
+    @Subscribe
+    public void on(DeviceLockRejectedEvent event) {
+        onFailure(event.taskId(), null, "DEVICE_LOCK_REJECTED",
+                "设备执行权被占用，当前持有者=" + (event.currentOwner() != null ? event.currentOwner().value() : null));
+    }
+
+    /** 掉盘/卡盘：光盘进入异常暂态，任务失败并释放执行权，等待操作员 RecoverDisc。 */
+    @Subscribe
+    public void on(DiscDropAbnormalEvent event) {
+        commandHandler.handle(MarkDiscAbnormalCommand.builder()
+                .discId(event.discId()).taskId(event.taskId())
+                .reason("掉盘/卡盘: " + event.abnormalPosition()).build());
+        onFailure(event.taskId(), null, "DISC_DROP_ABNORMAL",
+                "掉盘/卡盘异常暂态，等待人工处理: " + event.abnormalPosition());
+    }
+
+    @Subscribe
+    public void on(TaskCompletedEvent event) {
+        stateStore.remove(event.taskId());
+        releaseLock(event.taskId());
+    }
+
+    @Subscribe
+    public void on(TaskCancelledEvent event) {
+        stateStore.remove(event.taskId());
+        Task task = taskRepository.getById(event.taskId()).orElse(null);
+        if (task != null && task.getDriveId() != null) {
+            safeReleaseDrive(task.getDriveId(), event.taskId());
+        }
+        releaseLock(event.taskId());
+    }
+
     public void onFailure(TaskId taskId, DriveId driveId, String errorCode, String reason) {
-        taskRepository.getById(taskId).ifPresent(task -> {
+        Optional<Task> taskOpt = taskRepository.getById(taskId);
+        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(Task::getDriveId).orElse(null);
+        if (targetDrive != null) {
+            safeReleaseDrive(targetDrive, taskId);
+        }
+        taskOpt.ifPresent(task -> {
             task.fail(errorCode, reason);
             taskRepository.update(task);
             flush(task);
         });
-        if (driveId != null) {
-            Drive drive = driveRepository.getById(driveId);
-            if (drive != null) {
-                drive.forceRelease(taskId);
-                driveRepository.save(drive);
-                flush(drive);
-            }
-        }
         releaseLock(taskId);
         alarmService.raiseAlarm("TASK_FAILED", taskId, DEMO_DEVICE.value(), errorCode + ": " + reason);
     }
 
-    public void onTaskCompleted(TaskId taskId) {
-        releaseLock(taskId);
-    }
-
-    public void onCancelled(TaskId taskId) {
-        releaseLock(taskId);
+    /**
+     * 按阶段安全释放光驱：无盘才 ForceReleaseDrive；有盘则发 MarkDiscAbnormal，保持 currentDiscId 不变。
+     */
+    private void safeReleaseDrive(DriveId driveId, TaskId taskId) {
+        Drive drive = driveRepository.getById(driveId);
+        if (drive == null) {
+            return;
+        }
+        if (drive.getCurrentDiscId() == null) {
+            drive.forceRelease(taskId);
+            driveRepository.save(drive);
+            flush(drive);
+        } else {
+            commandHandler.handle(MarkDiscAbnormalCommand.builder()
+                    .discId(drive.getCurrentDiscId()).taskId(taskId)
+                    .reason("补偿:光驱内仍有盘").build());
+            log.warn("[Compensation] drive still holds disc, keep currentDiscId | driveId={}, discId={}",
+                    driveId.value(), drive.getCurrentDiscId().value());
+        }
     }
 
     private void releaseLock(TaskId taskId) {
@@ -62,6 +163,7 @@ public class CompensationPolicy {
         if (device != null) {
             device.releaseLock(taskId);
             deviceRepository.save(device);
+            flush(device);
         }
     }
 

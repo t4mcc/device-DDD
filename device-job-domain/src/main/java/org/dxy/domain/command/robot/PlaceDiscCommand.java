@@ -7,6 +7,9 @@ import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.LocationType;
 
+/**
+ * 命令：机械手放盘
+ */
 @Builder
 public record PlaceDiscCommand(
         TaskId taskId,

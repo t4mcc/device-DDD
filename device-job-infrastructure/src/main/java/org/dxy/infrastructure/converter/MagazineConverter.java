@@ -10,6 +10,9 @@ import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * 转换器：Magazine 聚合 ↔ MagazinePO（槽位序列化）
+ */
 @Component
 public class MagazineConverter {
 

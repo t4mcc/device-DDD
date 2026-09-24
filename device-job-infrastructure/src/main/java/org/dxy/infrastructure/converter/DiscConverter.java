@@ -8,6 +8,9 @@ import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.po.DiscPO;
 import org.springframework.stereotype.Component;
 
+/**
+ * 转换器：Disc 聚合 ↔ DiscPO
+ */
 @Component
 public class DiscConverter {
 

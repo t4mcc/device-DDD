@@ -9,6 +9,9 @@ import org.dxy.type.constant.LocationType;
 
 import java.time.LocalDateTime;
 
+/**
+ * 领域事件：机械手已放盘
+ */
 @Builder
 public record DiscPlacedEvent(
         TaskId taskId,
