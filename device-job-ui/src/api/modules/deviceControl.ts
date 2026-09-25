@@ -8,6 +8,9 @@ import type {
   DrumStatus,
   MagazineParams,
   MagazineStatus,
+  MoveRobotArmParams,
+  PickDiscParams,
+  PlaceDiscParams,
   RegisterDeviceParams,
   RobotParams,
   RobotStatus,
@@ -86,6 +89,21 @@ export const retractTrayApi = (params: DriveParams) => {
 /** 机械手归位 */
 export const homeRobotArmApi = (params: RobotParams) => {
   return post<void>(`/api/devices/robot/home`, params);
+};
+
+/** 机械手移动到指定层 */
+export const moveRobotArmApi = (params: MoveRobotArmParams) => {
+  return post<void>(`/api/devices/robot/move`, params);
+};
+
+/** 机械手抓盘（列/层 → 后端解析盘片） */
+export const pickDiscApi = (params: PickDiscParams) => {
+  return post<void>(`/api/devices/robot/pick`, params);
+};
+
+/** 机械手放盘（交盘到光驱 / 归还盘匣） */
+export const placeDiscApi = (params: PlaceDiscParams) => {
+  return post<void>(`/api/devices/robot/place`, params);
 };
 
 /** 清除机械手故障 */

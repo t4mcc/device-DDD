@@ -8,7 +8,10 @@ import {
   ejectTrayApi,
   homeDrumApi,
   homeRobotArmApi,
+  moveRobotArmApi,
   openMagazineApi,
+  pickDiscApi,
+  placeDiscApi,
   queryDeviceStatusApi,
   registerDeviceApi,
   retractTrayApi,
@@ -169,6 +172,8 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     if (status.layout) {
       model.value.configure(status.layout as DrumLayout);
       syncLayout();
+      // 重建后恢复选中光驱高亮
+      model.value.setDriveSelected(selectedDrive.value);
     }
     if (typeof status.currentColumn === "number") {
       selectedColumn.value = status.currentColumn;
@@ -282,6 +287,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
         deviceModel.value = status.model || "";
         model.value.configure(status.layout as DrumLayout);
         syncLayout();
+        model.value.setDriveSelected(selectedDrive.value);
       }
     } catch (e: unknown) {
       const err = e as { msg?: string; message?: string };
@@ -528,6 +534,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   function selectDrive(index: number) {
     if (armState.value !== "idle") return;
     selectedDrive.value = index;
+    model.value?.setDriveSelected(index);
   }
 
   /** 向后交盘到选中光驱 */

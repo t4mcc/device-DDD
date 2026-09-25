@@ -99,6 +99,14 @@ class EventDrivenSagaTest {
                 discs.values().stream().filter(d -> d.getStatus() == DiscStatus.IN_LIBRARY).forEach(list::add);
                 return list;
             }
+            public Disc findFirstInLayer(int column, int layer) {
+                return discs.values().stream()
+                        .filter(d -> d.getStatus() == DiscStatus.IN_LIBRARY)
+                        .filter(d -> d.getCurrentLocation() != null
+                                && d.getCurrentLocation().column() == column
+                                && d.getCurrentLocation().layer() == layer)
+                        .findFirst().orElse(null);
+            }
         };
         TaskRepository taskRepo = new TaskRepository() {
             public Optional<Task> getById(TaskId id) { return Optional.ofNullable(tasks.get(id.value())); }

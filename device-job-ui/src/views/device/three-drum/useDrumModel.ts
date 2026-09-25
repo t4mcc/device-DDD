@@ -87,6 +87,8 @@ export interface DrumModel {
   /** 光驱抽片：托盘沿 +Z 滑出/滑回（t: 0 收回、1 弹出） */
   setDriveTrayOffset: (driveIndex: number, t: number) => void;
   setDriveTrayOpen: (driveIndex: number, open: boolean) => void;
+  /** 高亮选中的光驱（其余恢复常态） */
+  setDriveSelected: (driveIndex: number) => void;
   drumCenterZ: number;
   drumRadius: number;
 }
@@ -107,6 +109,8 @@ export function useDrumModel(): DrumModel {
   /** 光驱抽片托盘与其基准 Z（弹出/收回） */
   const driveTrays: THREE.Mesh[] = [];
   const driveTrayBaseZ: number[] = [];
+  /** 光驱外壳材质（逐个克隆，用于高亮选中光驱） */
+  const driveHousingMats: THREE.MeshStandardMaterial[] = [];
   const trayKey = (c: number, l: number, m: number) => `${c}-${l}-${m}`;
   const trayIndex = new Map<string, number>();
 
@@ -164,6 +168,7 @@ export function useDrumModel(): DrumModel {
     driveLeds.length = 0;
     driveTrays.length = 0;
     driveTrayBaseZ.length = 0;
+    driveHousingMats.length = 0;
     buildCabinet();
     buildDrum();
     buildRobot();
@@ -371,9 +376,11 @@ export function useDrumModel(): DrumModel {
       const g = new THREE.Group();
       g.position.set(0, driveY(i), DRIVE_Z);
 
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.0, 2.6), driveMat);
+      const housingMat = driveMat.clone();
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.0, 2.6), housingMat);
       housing.castShadow = true;
       g.add(housing);
+      driveHousingMats.push(housingMat);
 
       const tray = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.9), driveTrayMat);
       tray.position.set(0, 0.3, 0.15);
@@ -518,6 +525,14 @@ export function useDrumModel(): DrumModel {
     setDriveTrayOffset(driveIndex, open ? 1 : 0);
   }
 
+  function setDriveSelected(driveIndex: number) {
+    driveHousingMats.forEach((mat, i) => {
+      const on = i === driveIndex;
+      mat.emissive.setHex(on ? 0xf0d060 : 0x000000);
+      mat.emissiveIntensity = on ? 0.35 : 0;
+    });
+  }
+
   return {
     group,
     build,
@@ -539,6 +554,7 @@ export function useDrumModel(): DrumModel {
     setMagazineOpen,
     setDriveTrayOffset,
     setDriveTrayOpen,
+    setDriveSelected,
     drumCenterZ: DRUM_CENTER_Z,
     drumRadius: DRUM_RADIUS
   };

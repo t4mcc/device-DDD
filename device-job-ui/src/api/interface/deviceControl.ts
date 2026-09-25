@@ -90,6 +90,23 @@ export interface RobotParams {
   robotId: number;
 }
 
+/** 机械手移动到指定层（layer 1 基） */
+export interface MoveRobotArmParams extends RobotParams {
+  layer: number;
+}
+
+/** 机械手抓盘：从指定列/层抓取（具体盘片由后端解析） */
+export interface PickDiscParams extends RobotParams {
+  column: number;
+  layer: number;
+}
+
+/** 机械手放盘：DRIVE=交盘到光驱（driveId 必填）；SLOT=按原位归还盘匣 */
+export interface PlaceDiscParams extends RobotParams {
+  targetType: "DRIVE" | "SLOT";
+  driveId?: number;
+}
+
 export interface RegisterDeviceParams {
   deviceId?: number;
   ip: string;
