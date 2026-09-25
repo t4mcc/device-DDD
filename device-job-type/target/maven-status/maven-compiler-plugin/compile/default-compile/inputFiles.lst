@@ -4,6 +4,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Cle
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DriveStatusVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\R.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\MoveRobotArmRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\AlarmViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\MagazineConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DrivePO.java
@@ -15,8 +16,10 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Ret
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\TaskResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RecoverDiscRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TaskType.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\PlaceDiscRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\FailType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceResourceSyncRequest.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\PickDiscRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\SlotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\ClearDriveFaultRequest.java

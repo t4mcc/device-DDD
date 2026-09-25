@@ -186,21 +186,24 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       .filter(i => i >= 0 && i < DRUM.DRIVES)
       .sort((a, b) => a - b);
 
-    // 抽片/盘匣开合：直接采用后端判定结果驱动 3D 动作
+    // 抽片/盘匣开合：直接采用后端判定结果驱动 3D 动作（目标状态未变时不动，避免打断动画）
     const trays: number[] = [];
     (status.drives || []).forEach(d => {
       const idx = Number(d.driveId) - 1;
       if (idx < 0 || idx >= DRUM.DRIVES) return;
-      model.value?.setDriveTrayOpen(idx, d.trayOpen === true);
-      if (d.trayOpen === true) trays.push(idx);
+      const want = d.trayOpen === true;
+      if (want !== openTrays.value.includes(idx)) model.value?.setDriveTrayOpen(idx, want);
+      if (want) trays.push(idx);
     });
     openTrays.value = trays;
 
     const magazines: string[] = [];
     (status.magazines || []).forEach(mg => {
       const { column, layer } = magazineCoords(Number(mg.magazineId));
-      model.value?.setMagazineOpen(column, layer, mg.open === true);
-      if (mg.open === true) magazines.push(magazineKey(column, layer));
+      const key = magazineKey(column, layer);
+      const want = mg.open === true;
+      if (want !== openMagazines.value.includes(key)) model.value?.setMagazineOpen(column, layer, want);
+      if (want) magazines.push(key);
     });
     openMagazines.value = magazines;
   }
@@ -234,7 +237,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       case "TRAY_EJECTED": {
         const idx = Number(payload.driveId) - 1;
         if (idx >= 0 && idx < DRUM.DRIVES) {
-          model.value.setDriveTrayOpen(idx, true);
+          animateDriveTray(idx, true);
           model.value.setDriveLed(idx, 0xe5a93a, 0.9);
           openTrays.value = Array.from(new Set([...openTrays.value, idx]));
         }
@@ -243,7 +246,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       case "TRAY_RETRACTED": {
         const idx = Number(payload.driveId) - 1;
         if (idx >= 0 && idx < DRUM.DRIVES) {
-          model.value.setDriveTrayOpen(idx, false);
+          animateDriveTray(idx, false);
           const loaded = loadedDrives.value.includes(idx);
           model.value.setDriveLed(idx, loaded ? 0x5ab06a : 0x333333, loaded ? 0.8 : 0);
           openTrays.value = openTrays.value.filter(i => i !== idx);
@@ -254,7 +257,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       case "MAGAZINE_CLOSED": {
         const { column, layer } = magazineCoords(Number(payload.magazineId));
         const open = event === "MAGAZINE_OPENED";
-        model.value.setMagazineOpen(column, layer, open);
+        animateMagazine(column, layer, open);
         const key = magazineKey(column, layer);
         openMagazines.value = open
           ? Array.from(new Set([...openMagazines.value, key]))
@@ -356,13 +359,29 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
+  /** 抽片滑出/滑回动画（命令成功或收到推送时播放） */
+  function animateDriveTray(index: number, open: boolean) {
+    if (!model.value) return;
+    const from = open ? 0 : 1;
+    const to = open ? 1 : 0;
+    tween(450, p => model.value?.setDriveTrayOffset(index, from + (to - from) * easeInOutCubic(p)));
+  }
+
+  /** 盘匣拉出/推回动画 */
+  function animateMagazine(column: number, layer: number, open: boolean) {
+    if (!model.value) return;
+    const from = open ? 0 : 1;
+    const to = open ? 1 : 0;
+    tween(450, p => model.value?.setMagazineOffset(column, layer, from + (to - from) * easeInOutCubic(p)));
+  }
+
   function openMagazine() {
     const column = selectedColumn.value;
     const layer = selectedLayer.value;
     void run(
       () => openMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer) }),
       () => {
-        model.value?.setMagazineOpen(column, layer, true);
+        animateMagazine(column, layer, true);
         openMagazines.value = Array.from(new Set([...openMagazines.value, magazineKey(column, layer)]));
       }
     );
@@ -374,7 +393,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     void run(
       () => closeMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer) }),
       () => {
-        model.value?.setMagazineOpen(column, layer, false);
+        animateMagazine(column, layer, false);
         openMagazines.value = openMagazines.value.filter(k => k !== magazineKey(column, layer));
       }
     );
@@ -386,7 +405,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     void run(
       () => ejectTrayApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
       () => {
-        model.value?.setDriveTrayOpen(index, true);
+        animateDriveTray(index, true);
         model.value?.setDriveLed(index, 0xe5a93a, 0.9);
         openTrays.value = Array.from(new Set([...openTrays.value, index]));
       }
@@ -399,7 +418,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     void run(
       () => retractTrayApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
       () => {
-        model.value?.setDriveTrayOpen(index, false);
+        animateDriveTray(index, false);
         const loaded = loadedDrives.value.includes(index);
         model.value?.setDriveLed(index, loaded ? 0x5ab06a : 0x333333, loaded ? 0.8 : 0);
         openTrays.value = openTrays.value.filter(i => i !== index);
@@ -427,12 +446,20 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
-  // ── 机械手动作（本地物理步骤；完整业务链由任务命令驱动） ──
+  // ── 机械手动作（全部走后端同步命令：成功才播本地动画） ──
 
+  /** 机械手移动到指定层 */
   function moveArmToLayer(layer: number) {
     if (!model.value || armState.value !== "idle" || drumState.value !== "idle") return;
     if (discLocation.value === "arm" || loading.value) return;
+    void run(
+      () => moveRobotArmApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID, layer: layer + 1 }),
+      () => applyArmMove(layer)
+    );
+  }
 
+  function applyArmMove(layer: number) {
+    if (!model.value) return;
     selectedLayer.value = layer;
     armState.value = "moving";
     const start = model.value.getArmY();
@@ -450,12 +477,27 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
+  /** 抓取当前列/层的光盘（后端解析具体盘片） */
   function pickDisc() {
     if (!model.value || armState.value !== "idle" || drumState.value !== "idle") return;
     if (discLocation.value !== "magazine" || loading.value) return;
     const aligned = Math.abs(model.value.getDrumAngle() - drumAngleForColumn(selectedColumn.value)) < 0.01;
     if (!aligned) return;
 
+    void run(
+      () =>
+        pickDiscApi({
+          deviceId: DEVICE_ID,
+          robotId: ROBOT_ID,
+          column: selectedColumn.value + 1,
+          layer: selectedLayer.value + 1
+        }),
+      () => applyGrab()
+    );
+  }
+
+  function applyGrab() {
+    if (!model.value) return;
     armState.value = "grabbing";
     model.value.setGripperOpen(true);
 
@@ -488,9 +530,23 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     selectedDrive.value = index;
   }
 
+  /** 向后交盘到选中光驱 */
   function deliverToDrive() {
     if (!model.value || armState.value !== "idle" || discLocation.value !== "arm" || loading.value) return;
+    void run(
+      () =>
+        placeDiscApi({
+          deviceId: DEVICE_ID,
+          robotId: ROBOT_ID,
+          targetType: "DRIVE",
+          driveId: selectedDrive.value + 1
+        }),
+      () => applyDeliver()
+    );
+  }
 
+  function applyDeliver() {
+    if (!model.value) return;
     armState.value = "moving";
     const startY = model.value.getArmY();
     const targetY = driveY(selectedDrive.value);
@@ -562,10 +618,18 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
+  /** 归还盘匣：后端按光盘原位归还，成功后再播归还动画 */
   function returnDisc() {
     if (!model.value || armState.value !== "idle" || discLocation.value !== "drive" || loading.value) return;
     if (burnState.value === "burning") return;
+    void run(
+      () => placeDiscApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID, targetType: "SLOT" }),
+      () => applyReturn()
+    );
+  }
 
+  function applyReturn() {
+    if (!model.value) return;
     armState.value = "moving";
     const startY = model.value.getArmY();
     const driveTargetY = driveY(selectedDrive.value);

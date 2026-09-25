@@ -3,6 +3,7 @@ org\dxy\type\po\RobotArmPO$RobotArmPOBuilder.class
 org\dxy\type\dto\device\DeviceConnection.class
 org\dxy\type\vo\DiscStatusVO$DiscStatusVOBuilder.class
 org\dxy\type\po\DrivePO.class
+org\dxy\type\dto\device\PickDiscRequest.class
 org\dxy\type\dto\device\RetractTrayRequest.class
 org\dxy\type\vo\DrumStatusVO.class
 org\dxy\type\vo\SystemStatusVo$SystemStatusVoBuilder.class
@@ -45,6 +46,7 @@ org\dxy\type\constant\DeviceStatus.class
 org\dxy\type\dto\device\ClearDriveFaultRequest.class
 org\dxy\type\po\DriveLedgerViewPO$DriveLedgerViewPOBuilder.class
 org\dxy\type\dto\device\HomeRobotArmRequest.class
+org\dxy\type\dto\device\MoveRobotArmRequest.class
 org\dxy\type\vo\DriveStatusVO.class
 org\dxy\type\constant\RobotStatus.class
 org\dxy\type\dto\device\MagazineConfig$MagazineConfigBuilder.class
@@ -68,6 +70,7 @@ org\dxy\type\vo\MagazineStatusVO$MagazineStatusVOBuilder.class
 org\dxy\type\dto\device\AddDeviceResult.class
 org\dxy\type\po\DiscPO$DiscPOBuilder.class
 org\dxy\type\vo\MagazineStatusVO.class
+org\dxy\type\dto\device\PlaceDiscRequest.class
 org\dxy\type\dto\device\RobotConfig$RobotConfigBuilder.class
 org\dxy\type\po\RobotArmPO.class
 org\dxy\type\constant\TrayState.class
