@@ -2,6 +2,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\TaskStatusV
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DiscStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\ClearRobotFaultRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceResult.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DriveStatusVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\R.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\AlarmViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\MagazineConfig.java
@@ -19,12 +20,14 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Dev
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\SlotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\ClearDriveFaultRequest.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DiscStatusVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DrumViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DrumStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\LocationType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RobotConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\package-info.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\RobotArmViewPO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\RobotStatusVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CreateTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\MagazineOpenState.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\SystemStatusVo.java
@@ -38,6 +41,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Eje
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TaskStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CancelTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RotateDrumRequest.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DeviceStatusVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\HomeRobotArmRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DriveStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DriveLedgerViewPO.java
@@ -45,7 +49,9 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Hom
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\MoveTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceConfigSnapshot.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\DeviceResult.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DeviceLayoutVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazinePO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DrumStatusVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateTaskResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DriveConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\AllocationResult.java
@@ -54,5 +60,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscLocatio
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazineViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TaskStep.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\MagazineStatusVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TrayState.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DeviceStatus.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceQueryRequest.java

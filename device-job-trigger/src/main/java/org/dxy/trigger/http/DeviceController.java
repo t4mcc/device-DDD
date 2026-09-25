@@ -26,6 +26,7 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.RobotId;
+import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.dto.device.ClearDriveFaultRequest;
 import org.dxy.type.dto.device.ClearRobotFaultRequest;
 import org.dxy.type.dto.device.CloseMagazineRequest;
@@ -36,6 +37,7 @@ import org.dxy.type.dto.device.OpenMagazineRequest;
 import org.dxy.type.dto.device.RegisterDeviceRequest;
 import org.dxy.type.dto.device.RetractTrayRequest;
 import org.dxy.type.dto.device.RotateDrumRequest;
+import org.dxy.type.vo.DeviceStatusVO;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 
@@ -60,18 +62,28 @@ public class DeviceController {
     private final HomeRobotArmUseCase homeRobotArmUseCase;
     private final ClearRobotFaultUseCase clearRobotFaultUseCase;
     private final ClearDriveFaultUseCase clearDriveFaultUseCase;
+    private final DeviceStatusQueryService queryService;
 
+    /** 注册设备：创建默认机械手/光驱，并返回完整设备信息（含 layout/drives/robots）供前端渲染 */
     @PostMapping("/register")
-    public R<Void> register(@RequestBody RegisterDeviceRequest request) {
+    public R<DeviceStatusVO> register(@RequestBody RegisterDeviceRequest request) {
+        log.info("[注册设备] 请求={}", request);
         try {
+            DeviceId deviceId = request.deviceId() != null
+                    ? DeviceId.builder().value(request.deviceId()).build() : null;
             registerDeviceUseCase.execute(RegisterDeviceCommand.builder()
-                    .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
+                    .deviceId(deviceId)
                     .ip(request.ip())
                     .port(request.port())
+                    .driveCount(request.driveCount())
+                    .seedResources(request.seedResources())
                     .build());
-            return R.ok();
+            Long id = deviceId != null ? deviceId.value() : 1L;
+            DeviceStatusVO status = queryService.getStatus(id);
+            log.info("[注册设备] 完成 | 设备ID={}", id);
+            return R.ok(status);
         } catch (Exception e) {
-            log.error("register device failed", e);
+            log.error("[注册设备] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -79,6 +91,7 @@ public class DeviceController {
     /** 转筒旋转对位 */
     @PostMapping("/drum/rotate")
     public R<Void> rotateDrum(@RequestBody RotateDrumRequest request) {
+        log.info("[转筒旋转] 请求={}", request);
         try {
             rotateDrumUseCase.execute(RotateDrumCommand.builder()
                     .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
@@ -86,7 +99,7 @@ public class DeviceController {
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("rotate drum failed", e);
+            log.error("[转筒旋转] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -94,13 +107,14 @@ public class DeviceController {
     /** 转筒归位 */
     @PostMapping("/drum/home")
     public R<Void> homeDrum(@RequestBody HomeDrumRequest request) {
+        log.info("[转筒归位] 请求={}", request);
         try {
             homeDrumUseCase.execute(HomeDrumCommand.builder()
                     .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("home drum failed", e);
+            log.error("[转筒归位] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -108,13 +122,14 @@ public class DeviceController {
     /** 拉开盘匣 */
     @PostMapping("/magazine/open")
     public R<Void> openMagazine(@RequestBody OpenMagazineRequest request) {
+        log.info("[拉开盘匣] 请求={}", request);
         try {
             openMagazineUseCase.execute(OpenMagazineCommand.builder()
                     .magazineId(MagazineId.builder().value(request.magazineId()).build())
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("open magazine failed", e);
+            log.error("[拉开盘匣] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -122,13 +137,14 @@ public class DeviceController {
     /** 关闭盘匣 */
     @PostMapping("/magazine/close")
     public R<Void> closeMagazine(@RequestBody CloseMagazineRequest request) {
+        log.info("[关闭盘匣] 请求={}", request);
         try {
             closeMagazineUseCase.execute(CloseMagazineCommand.builder()
                     .magazineId(MagazineId.builder().value(request.magazineId()).build())
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("close magazine failed", e);
+            log.error("[关闭盘匣] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -136,13 +152,14 @@ public class DeviceController {
     /** 弹出光驱抽片 */
     @PostMapping("/drive/tray/eject")
     public R<Void> ejectTray(@RequestBody EjectTrayRequest request) {
+        log.info("[弹出抽片] 请求={}", request);
         try {
             ejectTrayUseCase.execute(EjectTrayCommand.builder()
                     .driveId(DriveId.builder().value(request.driveId()).build())
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("eject tray failed", e);
+            log.error("[弹出抽片] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -150,13 +167,14 @@ public class DeviceController {
     /** 收回光驱抽片 */
     @PostMapping("/drive/tray/retract")
     public R<Void> retractTray(@RequestBody RetractTrayRequest request) {
+        log.info("[收回抽片] 请求={}", request);
         try {
             retractTrayUseCase.execute(RetractTrayCommand.builder()
                     .driveId(DriveId.builder().value(request.driveId()).build())
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("retract tray failed", e);
+            log.error("[收回抽片] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -164,13 +182,14 @@ public class DeviceController {
     /** 机械手归位 */
     @PostMapping("/robot/home")
     public R<Void> homeRobotArm(@RequestBody HomeRobotArmRequest request) {
+        log.info("[机械手归位] 请求={}", request);
         try {
             homeRobotArmUseCase.execute(HomeRobotArmCommand.builder()
                     .robotId(RobotId.builder().value(request.robotId()).build())
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("home robot arm failed", e);
+            log.error("[机械手归位] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -178,13 +197,14 @@ public class DeviceController {
     /** 清除机械手故障 */
     @PostMapping("/robot/clear-fault")
     public R<Void> clearRobotFault(@RequestBody ClearRobotFaultRequest request) {
+        log.info("[清除机械手故障] 请求={}", request);
         try {
             clearRobotFaultUseCase.execute(ClearRobotFaultCommand.builder()
                     .robotId(RobotId.builder().value(request.robotId()).build())
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("clear robot fault failed", e);
+            log.error("[清除机械手故障] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }
@@ -192,13 +212,14 @@ public class DeviceController {
     /** 清除光驱故障 */
     @PostMapping("/drive/clear-fault")
     public R<Void> clearDriveFault(@RequestBody ClearDriveFaultRequest request) {
+        log.info("[清除光驱故障] 请求={}", request);
         try {
             clearDriveFaultUseCase.execute(ClearDriveFaultCommand.builder()
                     .driveId(DriveId.builder().value(request.driveId()).build())
                     .build());
             return R.ok();
         } catch (Exception e) {
-            log.error("clear drive fault failed", e);
+            log.error("[清除光驱故障] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }

@@ -1,0 +1,99 @@
+import { post } from "@/api/deviceJob";
+import type {
+  DeviceQuery,
+  DeviceStatus,
+  DiscStatus,
+  DriveParams,
+  DriveStatus,
+  DrumStatus,
+  MagazineParams,
+  MagazineStatus,
+  RegisterDeviceParams,
+  RobotParams,
+  RobotStatus,
+  RotateDrumParams
+} from "@/api/interface/deviceControl";
+
+// ==================== 设备状态查询（只读） ====================
+
+/** 设备综合状态 */
+export const queryDeviceStatusApi = (params: DeviceQuery) => {
+  return post<DeviceStatus>(`/api/devices/query/status`, params);
+};
+
+/** 转筒状态（当前对位列） */
+export const queryDrumApi = (params: DeviceQuery) => {
+  return post<DrumStatus>(`/api/devices/query/drum`, params);
+};
+
+/** 光驱台账 */
+export const queryDrivesApi = (params: DeviceQuery) => {
+  return post<DriveStatus[]>(`/api/devices/query/drives`, params);
+};
+
+/** 机械手台账 */
+export const queryRobotsApi = (params: DeviceQuery) => {
+  return post<RobotStatus[]>(`/api/devices/query/robots`, params);
+};
+
+/** 盘匣台账 */
+export const queryMagazinesApi = (params: DeviceQuery) => {
+  return post<MagazineStatus[]>(`/api/devices/query/magazines`, params);
+};
+
+/** 光盘台账 */
+export const queryDiscsApi = (params: DeviceQuery) => {
+  return post<DiscStatus[]>(`/api/devices/query/discs`, params);
+};
+
+// ==================== 设备机构手动控制 ====================
+
+/** 注册设备（返回完整设备信息，含 layout/drives/robots，供前端渲染） */
+export const registerDeviceApi = (params: RegisterDeviceParams) => {
+  return post<DeviceStatus>(`/api/devices/register`, params);
+};
+
+/** 转筒旋转对位 */
+export const rotateDrumApi = (params: RotateDrumParams) => {
+  return post<void>(`/api/devices/drum/rotate`, params);
+};
+
+/** 转筒归位 */
+export const homeDrumApi = (params: DeviceQuery) => {
+  return post<void>(`/api/devices/drum/home`, params);
+};
+
+/** 拉开盘匣 */
+export const openMagazineApi = (params: MagazineParams) => {
+  return post<void>(`/api/devices/magazine/open`, params);
+};
+
+/** 关闭盘匣 */
+export const closeMagazineApi = (params: MagazineParams) => {
+  return post<void>(`/api/devices/magazine/close`, params);
+};
+
+/** 弹出光驱抽片 */
+export const ejectTrayApi = (params: DriveParams) => {
+  return post<void>(`/api/devices/drive/tray/eject`, params);
+};
+
+/** 收回光驱抽片 */
+export const retractTrayApi = (params: DriveParams) => {
+  return post<void>(`/api/devices/drive/tray/retract`, params);
+};
+
+/** 机械手归位 */
+export const homeRobotArmApi = (params: RobotParams) => {
+  return post<void>(`/api/devices/robot/home`, params);
+};
+
+/** 清除机械手故障 */
+export const clearRobotFaultApi = (params: RobotParams) => {
+  return post<void>(`/api/devices/robot/clear-fault`, params);
+};
+
+/** 清除光驱故障 */
+export const clearDriveFaultApi = (params: DriveParams) => {
+  return post<void>(`/api/devices/drive/clear-fault`, params);
+};

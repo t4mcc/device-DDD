@@ -6,6 +6,8 @@
         <p class="td-sub">6 列 × 15 层 × 5 盘匣 × 12 盘 · 固定机械手 Z 轴 · 后方光驱组</p>
       </div>
       <div class="td-hdr-r">
+        <span class="td-net" :class="backendOnline ? 'on' : 'off'">{{ backendOnline ? "已连接后端" : "后端未连接" }}</span>
+        <button class="td-btn td-btn-gh" :disabled="loading" @click="refresh">刷新</button>
         <button class="td-btn td-btn-gh" @click="resetAll">
           <svg
             width="14"
@@ -25,6 +27,8 @@
         </button>
       </div>
     </header>
+
+    <div v-if="errorMessage" class="td-error">{{ errorMessage }}</div>
 
     <div class="td-main">
       <div class="td-viewport" ref="viewportRef">
@@ -70,10 +74,27 @@
 
         <div class="td-ctrls">
           <div class="td-ctrl-group">
+            <span class="td-ctrl-title">设备（注册后开始）</span>
+            <div class="td-ctrl-btns">
+              <input v-model.number="deviceId" class="td-input" placeholder="设备ID" />
+              <input v-model="deviceIp" class="td-input" placeholder="IP" />
+              <input v-model.number="devicePort" class="td-input" placeholder="端口" />
+              <input v-model.number="deviceDriveCount" class="td-input" placeholder="光驱数" />
+              <button
+                class="td-btn td-btn-ctrl td-btn-disc"
+                :disabled="loading"
+                @click="registerDevice(deviceId, deviceIp, devicePort, deviceDriveCount)"
+              >
+                {{ deviceReady ? "重新注册" : "注册设备" }}
+              </button>
+            </div>
+          </div>
+
+          <div class="td-ctrl-group">
             <span class="td-ctrl-title">滚筒旋转对位（列）</span>
             <div class="td-ctrl-btns">
               <button
-                v-for="c in DRUM.COLUMNS"
+                v-for="c in layout.columns"
                 :key="c"
                 class="td-btn td-btn-ctrl td-btn-col"
                 :class="{ 'td-btn-active': selectedColumn === c - 1 }"
@@ -95,10 +116,10 @@
               >
                 上移
               </button>
-              <div class="td-layer-box">{{ selectedLayer + 1 }} / {{ DRUM.LAYERS }}</div>
+              <div class="td-layer-box">{{ selectedLayer + 1 }} / {{ layout.layers }}</div>
               <button
                 class="td-btn td-btn-ctrl"
-                :disabled="!canMoveArm() || selectedLayer >= DRUM.LAYERS - 1"
+                :disabled="!canMoveArm() || selectedLayer >= layout.layers - 1"
                 @click="moveArmToLayer(selectedLayer + 1)"
               >
                 下移
@@ -117,7 +138,7 @@
             <span class="td-ctrl-title">光驱选择</span>
             <div class="td-ctrl-btns">
               <button
-                v-for="i in DRUM.DRIVES"
+                v-for="i in layout.drives"
                 :key="i"
                 class="td-btn td-btn-ctrl td-btn-drive"
                 :class="{ 'td-btn-active': selectedDrive === i - 1 }"
@@ -134,6 +155,22 @@
               <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canDeliver()" @click="deliverToDrive">向后交盘</button>
               <button class="td-btn td-btn-ctrl td-btn-burn" :disabled="!canBurn()" @click="startBurn">开始刻录</button>
               <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canReturn()" @click="returnDisc">归还盘匣</button>
+            </div>
+          </div>
+
+          <div class="td-ctrl-group">
+            <span class="td-ctrl-title">维护 / 复位（后端）</span>
+            <div class="td-ctrl-btns">
+              <button class="td-btn td-btn-ctrl" :disabled="!canRotate()" @click="homeDrum">转筒归位</button>
+              <button class="td-btn td-btn-ctrl" :disabled="loading || armState !== 'idle'" @click="homeRobotArm">
+                机械手归位
+              </button>
+              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="openMagazine">拉开盘匣</button>
+              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="closeMagazine">关闭盘匣</button>
+              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="ejectTray">弹出抽片</button>
+              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="retractTray">收回抽片</button>
+              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="clearRobotFault">清机械手故障</button>
+              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="clearDriveFault">清光驱故障</button>
             </div>
           </div>
 
@@ -154,9 +191,9 @@
 </template>
 
 <script setup lang="ts" name="ThreeDrum">
-import { ref, watch, computed } from "vue";
+import { ref, watch, computed, onMounted, onBeforeUnmount } from "vue";
 import { useDrumScene } from "./useDrumScene";
-import { useDrumModel, type DrumModel, DRUM } from "./useDrumModel";
+import { useDrumModel, type DrumModel } from "./useDrumModel";
 import { useDrumAnimation } from "./useDrumAnimation";
 
 const viewportRef = ref<HTMLElement | null>(null);
@@ -173,6 +210,7 @@ watch(isReady, ready => {
   if (ready) {
     scene.add(modelInstance);
     sceneReady.value = true;
+    void refresh();
   }
 });
 
@@ -184,7 +222,22 @@ const {
   selectedColumn,
   selectedLayer,
   selectedDrive,
+  loading,
+  errorMessage,
+  backendOnline,
+  deviceReady,
+  layout,
+  refresh,
+  registerDevice,
   rotateToColumn,
+  homeDrum,
+  homeRobotArm,
+  openMagazine,
+  closeMagazine,
+  ejectTray,
+  retractTray,
+  clearRobotFault,
+  clearDriveFault,
   moveArmToLayer,
   pickDisc,
   selectDrive,
@@ -199,6 +252,21 @@ const {
   canBurn,
   canReturn
 } = useDrumAnimation(drumModel);
+
+let refreshTimer: number | undefined;
+onMounted(() => {
+  refreshTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible" && !loading.value) void refresh();
+  }, 2000);
+});
+onBeforeUnmount(() => {
+  if (refreshTimer) window.clearInterval(refreshTimer);
+});
+
+const deviceId = ref(1);
+const deviceIp = ref("127.0.0.1");
+const devicePort = ref(9000);
+const deviceDriveCount = ref(4);
 
 const armLabel = computed(() => {
   const map: Record<string, string> = {
@@ -268,6 +336,34 @@ const burnLabel = computed(() => {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+}
+.td-hdr-r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.td-net {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.td-net.on {
+  background: var(--c-gs2);
+  color: var(--c-grn);
+}
+.td-net.off {
+  background: var(--c-rs);
+  color: var(--c-rd);
+}
+.td-error {
+  background: var(--c-rs);
+  color: var(--c-rd);
+  border: 1px solid var(--c-rd);
+  border-radius: var(--rad-s);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
 }
 .td-title {
   font-size: 19px;
@@ -438,6 +534,21 @@ const burnLabel = computed(() => {
   flex-wrap: wrap;
 }
 
+.td-input {
+  flex: 1;
+  min-width: 60px;
+  padding: 8px 10px;
+  border-radius: var(--rad-s);
+  border: 1px solid var(--c-b);
+  background: var(--c-s2);
+  color: var(--c-t);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.td-input:focus {
+  border-color: var(--c-gold);
+}
 .td-layer-box {
   flex: 1;
   display: flex;

@@ -30,7 +30,9 @@ management:
 
 logging:
   level:
-    org.dxy.infrastructure: INFO
-    com.baomidou: DEBUG
+    org.dxy: INFO
+    com.baomidou: INFO
+    com.baomidou.dynamic.datasource: WARN
+    com.baomidou.mybatisplus: INFO
   pattern:
     level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

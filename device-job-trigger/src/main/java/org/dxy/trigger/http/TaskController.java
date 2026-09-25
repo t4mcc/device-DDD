@@ -43,6 +43,7 @@ public class TaskController {
 
     @PostMapping("/burn")
     public R<TaskResult> createBurn(@RequestBody CreateTaskRequest request) {
+        log.info("[创建刻录任务] 请求={}", request);
         try {
             return R.ok(createTaskUseCase.createBurn(CreateBurnTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
@@ -57,6 +58,7 @@ public class TaskController {
 
     @PostMapping("/scan")
     public R<TaskResult> createScan(@RequestBody CreateTaskRequest request) {
+        log.info("[创建扫描任务] 请求={}", request);
         try {
             return R.ok(createTaskUseCase.createScan(CreateScanTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
@@ -71,6 +73,7 @@ public class TaskController {
 
     @PostMapping("/migrate")
     public R<TaskResult> createMigrate(@RequestBody CreateTaskRequest request) {
+        log.info("[创建回迁任务] 请求={}", request);
         try {
             return R.ok(createTaskUseCase.createMigrate(CreateMigrateTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
@@ -85,6 +88,7 @@ public class TaskController {
 
     @PostMapping("/move")
     public R<TaskResult> createMove(@RequestBody MoveTaskRequest request) {
+        log.info("[创建移动任务] 请求={}", request);
         try {
             return R.ok(createTaskUseCase.createMove(CreateMoveTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
@@ -100,6 +104,7 @@ public class TaskController {
 
     @PostMapping("/cancel")
     public R<Void> cancel(@RequestBody CancelTaskRequest request) {
+        log.info("[取消任务] 请求={}", request);
         try {
             cancelTaskUseCase.execute(CancelTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
@@ -114,6 +119,7 @@ public class TaskController {
 
     @PostMapping("/disc/recover")
     public R<Void> recoverDisc(@RequestBody RecoverDiscRequest request) {
+        log.info("[恢复异常光盘] 请求={}", request);
         try {
             recoverDiscUseCase.execute(RecoverDiscCommand.builder()
                     .discId(DiscId.builder().value(request.discId()).build())
@@ -129,6 +135,7 @@ public class TaskController {
 
     @PostMapping("/alarm/ack")
     public R<Void> acknowledgeAlarm(@RequestBody AcknowledgeAlarmRequest request) {
+        log.info("[确认告警] 请求={}", request);
         acknowledgeAlarmUseCase.execute(AcknowledgeAlarmCommand.builder()
                 .alarmId(request.alarmId())
                 .operatorId(request.operatorId())

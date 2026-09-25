@@ -14,11 +14,29 @@ export const DRUM = {
   DRIVES: 4
 };
 
+/** 布局（来自后端注册/查询返回的 device.layout），驱动几何与控件渲染 */
+export interface DrumLayout {
+  columns?: number | null;
+  layers?: number | null;
+  magazinesPerLayer?: number | null;
+  slotsPerMagazine?: number | null;
+  drives?: number | null;
+}
+
+/** 应用后端返回的布局到几何常量（缺省项保持不变） */
+export function applyLayout(layout?: DrumLayout | null): void {
+  if (!layout) return;
+  if (layout.columns) DRUM.COLUMNS = layout.columns;
+  if (layout.layers) DRUM.LAYERS = layout.layers;
+  if (layout.magazinesPerLayer) DRUM.MAGAZINES_PER_LAYER = layout.magazinesPerLayer;
+  if (layout.slotsPerMagazine) DRUM.DISCS_PER_MAGAZINE = layout.slotsPerMagazine;
+  if (layout.drives) DRUM.DRIVES = layout.drives;
+}
+
 const LAYER_SPACING = 0.84;
 const DRUM_CENTER_Z = 3.0;
 const DRUM_RADIUS = 2.55;
 const DRUM_SHELL_RADIUS = DRUM_RADIUS + 0.3;
-const COLUMN_ANGLE = (Math.PI * 2) / DRUM.COLUMNS;
 const MAGAZINE_SPREAD = (8 * Math.PI) / 180;
 
 const DRIVE_Z = -3.4;
@@ -32,14 +50,20 @@ export function driveY(index: number): number {
   return (index - (n - 1) / 2) * 3.0;
 }
 
+/** 列角（按当前 DRUM.COLUMNS 动态计算，支持布局变化） */
+export function columnAngle(): number {
+  return (Math.PI * 2) / DRUM.COLUMNS;
+}
+
 /** 将第 column 列转到面向机械手（-Z 方向）所需的滚筒旋转角。 */
 export function drumAngleForColumn(column: number): number {
-  return Math.PI - column * COLUMN_ANGLE;
+  return Math.PI - column * columnAngle();
 }
 
 export interface DrumModel {
   group: THREE.Group;
-  build: () => THREE.Group;
+  build: (layout?: DrumLayout) => THREE.Group;
+  configure: (layout: DrumLayout) => THREE.Group;
   getDrumAngle: () => number;
   setDrumAngle: (angle: number) => void;
   getArmY: () => number;
@@ -113,7 +137,13 @@ export function useDrumModel(): DrumModel {
   const discMat = new THREE.MeshStandardMaterial({ color: 0xe0e0e0, roughness: 0.05, metalness: 0.98 });
   const discRimMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.02, metalness: 0.99 });
 
-  function build(): THREE.Group {
+  function build(layout?: DrumLayout): THREE.Group {
+    applyLayout(layout);
+    // 重建前清空（支持按后端布局重新配置）
+    while (group.children.length) group.remove(group.children[0]);
+    magazineTrays.length = 0;
+    trayIndex.clear();
+    driveLeds.length = 0;
     buildCabinet();
     buildDrum();
     buildRobot();
@@ -125,7 +155,7 @@ export function useDrumModel(): DrumModel {
 
   function buildCabinet() {
     const w = 10;
-    const h = 15;
+    const h = Math.max(DRUM.LAYERS * LAYER_SPACING + 2.6, DRUM.DRIVES * 3.0 + 2.2, 12);
     const d = 12;
     const t = 0.3; // 框架厚度
 
@@ -219,9 +249,10 @@ export function useDrumModel(): DrumModel {
       drumGroup.add(ring);
     }
 
-    // 6 列分隔板（列与列之间的径向隔板）
+    // 列分隔板（列与列之间的径向隔板）
+    const colAngle = columnAngle();
     for (let c = 0; c < DRUM.COLUMNS; c++) {
-      const a = c * COLUMN_ANGLE - COLUMN_ANGLE / 2;
+      const a = c * colAngle - colAngle / 2;
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.05, DRUM.LAYERS * LAYER_SPACING, DRUM_RADIUS - 0.15), frameMat);
       plate.position.set((DRUM_RADIUS / 2) * Math.sin(a), 0, (DRUM_RADIUS / 2) * Math.cos(a));
       plate.rotation.y = a;
@@ -231,13 +262,13 @@ export function useDrumModel(): DrumModel {
     // 6 列 × 15 层 × 5 盘匣
     for (let c = 0; c < DRUM.COLUMNS; c++) {
       const colGroup = new THREE.Group();
-      colGroup.rotation.y = c * COLUMN_ANGLE;
+      colGroup.rotation.y = c * colAngle;
       for (let l = 0; l < DRUM.LAYERS; l++) {
         const y = layerY(l);
         // 层分隔环
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(DRUM_RADIUS, 0.015, 6, 48, COLUMN_ANGLE), frameMat);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(DRUM_RADIUS, 0.015, 6, 48, colAngle), frameMat);
         ring.rotation.x = Math.PI / 2;
-        ring.rotation.z = -COLUMN_ANGLE / 2;
+        ring.rotation.z = -colAngle / 2;
         ring.position.y = y - LAYER_SPACING / 2;
         colGroup.add(ring);
 
@@ -441,6 +472,7 @@ export function useDrumModel(): DrumModel {
   return {
     group,
     build,
+    configure: build,
     getDrumAngle,
     setDrumAngle,
     getArmY,
