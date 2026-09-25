@@ -6,7 +6,9 @@
         <p class="td-sub">6 列 × 15 层 × 5 盘匣 × 12 盘 · 固定机械手 Z 轴 · 后方光驱组</p>
       </div>
       <div class="td-hdr-r">
-        <span class="td-net" :class="backendOnline ? 'on' : 'off'">{{ backendOnline ? "已连接后端" : "后端未连接" }}</span>
+        <span class="td-net" :class="streamOpen ? 'on' : 'off'" :title="backendOnline ? 'HTTP 可用' : 'HTTP 不可用'">{{
+          streamLabel
+        }}</span>
         <button class="td-btn td-btn-gh" :disabled="loading" @click="refresh">刷新</button>
         <button class="td-btn td-btn-gh" @click="resetAll">
           <svg
@@ -29,6 +31,7 @@
     </header>
 
     <div v-if="errorMessage" class="td-error">{{ errorMessage }}</div>
+    <div v-if="streamStatus !== 'open'" class="td-error">实时通道断开（已降级为手动刷新）</div>
 
     <div class="td-main">
       <div class="td-viewport" ref="viewportRef">
@@ -44,6 +47,10 @@
 
       <div class="td-panel">
         <div class="td-status">
+          <div class="td-status-row">
+            <span class="td-status-label">型号</span>
+            <span class="td-status-val drive">{{ deviceModel || "未注册" }}</span>
+          </div>
           <div class="td-status-row">
             <span class="td-status-label">滚筒</span>
             <span class="td-status-val" :class="drumState">{{
@@ -64,7 +71,11 @@
           </div>
           <div class="td-status-row">
             <span class="td-status-label">光驱</span>
-            <span class="td-status-val" :class="burnState">{{ driveLabel }}</span>
+            <span class="td-status-val" :class="burnState">{{ trayOpen ? `${driveLabel} · 抽片弹出` : driveLabel }}</span>
+          </div>
+          <div class="td-status-row">
+            <span class="td-status-label">盘匣</span>
+            <span class="td-status-val" :class="magazineOpen ? 'drive' : 'idle'">{{ magazineOpen ? "已拉开" : "已关闭" }}</span>
           </div>
           <div class="td-status-row">
             <span class="td-status-label">状态</span>
@@ -74,16 +85,15 @@
 
         <div class="td-ctrls">
           <div class="td-ctrl-group">
-            <span class="td-ctrl-title">设备（注册后开始）</span>
+            <span class="td-ctrl-title">设备（型号由 PLC 返回，注册后开始）</span>
             <div class="td-ctrl-btns">
               <input v-model.number="deviceId" class="td-input" placeholder="设备ID" />
               <input v-model="deviceIp" class="td-input" placeholder="IP" />
               <input v-model.number="devicePort" class="td-input" placeholder="端口" />
-              <input v-model.number="deviceDriveCount" class="td-input" placeholder="光驱数" />
               <button
                 class="td-btn td-btn-ctrl td-btn-disc"
                 :disabled="loading"
-                @click="registerDevice(deviceId, deviceIp, devicePort, deviceDriveCount)"
+                @click="registerDevice(deviceId, deviceIp, devicePort)"
               >
                 {{ deviceReady ? "重新注册" : "注册设备" }}
               </button>
@@ -195,6 +205,7 @@ import { ref, watch, computed, onMounted, onBeforeUnmount } from "vue";
 import { useDrumScene } from "./useDrumScene";
 import { useDrumModel, type DrumModel } from "./useDrumModel";
 import { useDrumAnimation } from "./useDrumAnimation";
+import { DeviceStreamClient, type DeviceStreamStatus } from "@/api/ws/deviceStream";
 
 const viewportRef = ref<HTMLElement | null>(null);
 const sceneReady = ref(false);
@@ -222,12 +233,17 @@ const {
   selectedColumn,
   selectedLayer,
   selectedDrive,
+  trayOpen,
+  magazineOpen,
   loading,
   errorMessage,
   backendOnline,
   deviceReady,
+  deviceModel,
   layout,
   refresh,
+  applySnapshot,
+  applyEvent,
   registerDevice,
   rotateToColumn,
   homeDrum,
@@ -253,20 +269,36 @@ const {
   canReturn
 } = useDrumAnimation(drumModel);
 
-let refreshTimer: number | undefined;
-onMounted(() => {
-  refreshTimer = window.setInterval(() => {
-    if (document.visibilityState === "visible" && !loading.value) void refresh();
-  }, 2000);
-});
-onBeforeUnmount(() => {
-  if (refreshTimer) window.clearInterval(refreshTimer);
-});
-
 const deviceId = ref(1);
 const deviceIp = ref("127.0.0.1");
 const devicePort = ref(9000);
-const deviceDriveCount = ref(4);
+
+/** 实时通道状态（设备运动由推送驱动，页面不再轮询） */
+const streamStatus = ref<DeviceStreamStatus>("closed");
+const streamOpen = computed(() => streamStatus.value === "open");
+const streamLabel = computed(() =>
+  streamStatus.value === "open" ? "实时已连接" : streamStatus.value === "connecting" ? "实时重连中" : "实时通道断开"
+);
+
+let stream: DeviceStreamClient | undefined;
+onMounted(() => {
+  stream = new DeviceStreamClient({
+    onStatus: status => {
+      streamStatus.value = status;
+      if (status === "open") backendOnline.value = true;
+    },
+    onSnapshot: payload => applySnapshot(payload),
+    onEvent: (event, payload) => applyEvent(event, payload),
+    onError: message => {
+      errorMessage.value = message;
+    }
+  });
+  stream.connect(deviceId.value);
+});
+onBeforeUnmount(() => {
+  stream?.close();
+  stream = undefined;
+});
 
 const armLabel = computed(() => {
   const map: Record<string, string> = {

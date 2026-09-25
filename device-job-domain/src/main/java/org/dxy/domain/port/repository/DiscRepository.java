@@ -12,4 +12,12 @@ public interface DiscRepository {
     void save(Disc disc);
 
     List<Disc> findAvailable();
+
+    /**
+     * 取指定列/层首个在库光盘（按盘匣槽位、匣内位置升序）。
+     * <p>用于人工手动抓盘：UI 只给列/层，具体盘片由后端解析。</p>
+     *
+     * @return 无在库光盘时返回 null
+     */
+    Disc findFirstInLayer(int column, int layer);
 }

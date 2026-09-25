@@ -39,6 +39,20 @@ Single Guava `EventBus` (configured in `GuavaConfig`), registered subscribers:
 - `TaskReadSyncListener` (infrastructure/listener) — CQRS read model sync to `TaskReadPO`
 - `EventListener<? extends DomainEvent>` implementations (case/listener)
 
+## Real-time device channel (WebSocket)
+
+- Device motion is **pushed, never polled**: frontend must not use `setInterval` for device state.
+  `three-drum` subscribes `ws://<host>/ws/devices` (native WebSocket + JSON, no STOMP/SockJS).
+- Server side: `infrastructure/ws/` — `DeviceWebSocketHandler` (subscribe protocol),
+  `DeviceSubscriptionRegistry` (sessions + per-device isolation + heartbeat),
+  `DeviceEventStreamPublisher` (EventBus → `event` messages + 150ms coalesced `snapshot`),
+  `DeviceEventMapper`, `DeviceIdResolver`; wiring in `app/config/WebSocketConfig`.
+- Messages: `event` (per-event, drives animation) and `snapshot` (full `DeviceStatusVO`, same shape
+  as `POST /api/devices/query/status`). Longs are serialized as strings by `JacksonConfig`.
+- `query/*` HTTP endpoints stay as initial-load / fallback when the channel is down.
+- Multi-instance: replace the in-memory broadcast in `DeviceEventStreamPublisher` with Redis Pub/Sub
+  or MQ; the message protocol stays unchanged.
+
 ## Task Aggregate — Unified State Machine
 
 `Task.java` supports 4 types via `taskType`:
@@ -87,6 +101,11 @@ Key types:
 ## Gotchas
 
 - `DefaultDeviceOperator` is a **stub** — all methods return `DeviceResult.ok()`. Replace with real hardware SDK/API calls
+- Manual control use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`HomeRobotArm`/`Clear*Fault`, i.e.
+  `/api/devices/*`) are **synchronous** and their incoming ports return `DeviceResult`: they call
+  `DeviceExecution` first and convert the outcome with `HardwareResults.ensure`, so state change + events
+  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate).
+  Saga-driven hardware calls still ignore `DeviceResult`.
 - `RobotArmControlImpl` / `DriveControlImpl` also return null (unused by the adapter but exist as domain port impls)
 - `DiscMoveCommand` type used by `DiscMoveCommandListener` is **undefined** in accessible code
 - `DeviceResult` is a simple POJO with `success`, `errorCode`, `message`

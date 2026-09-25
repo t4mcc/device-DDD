@@ -4,13 +4,18 @@ import lombok.Builder;
 import org.dxy.domain.command.Command;
 import org.dxy.domain.model.vo.id.DeviceId;
 
-/** 命令：注册设备（注册时创建默认光驱/机械手，并可播种盘匣/光盘台账） */
+/**
+ * 命令：注册设备。
+ * <p>型号不在此传入：注册流程先从 PLC 读取型号，再按型号的默认配置建档
+ * （设备 + 机械手 + 光驱 + 盘匣/光盘台账）。</p>
+ */
 @Builder
 public record RegisterDeviceCommand(
+        /** 设备ID（为空时默认 1） */
         DeviceId deviceId,
+        /** 设备 IP（PLC 通信地址） */
         String ip,
-        Integer port,
-        Integer driveCount,
-        Boolean seedResources
+        /** 设备端口 */
+        Integer port
 ) implements Command {
 }

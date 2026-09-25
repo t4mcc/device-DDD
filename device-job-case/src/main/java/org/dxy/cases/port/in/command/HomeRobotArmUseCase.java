@@ -1,8 +1,9 @@
 package org.dxy.cases.port.in.command;
 
 import org.dxy.domain.command.robot.HomeRobotArmCommand;
+import org.dxy.type.dto.DeviceResult;
 
-/** 用例接口：机械手归位（维护/复位） */
+/** 用例接口：机械手归位（维护/复位），同步返回硬件执行结果 */
 public interface HomeRobotArmUseCase {
-    void execute(HomeRobotArmCommand command);
+    DeviceResult execute(HomeRobotArmCommand command);
 }

@@ -1,0 +1,164 @@
+package org.dxy.infrastructure.ws;
+
+import lombok.extern.slf4j.Slf4j;
+import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
+import org.dxy.domain.event.device.DeviceLockReleasedEvent;
+import org.dxy.domain.event.device.DeviceStatusChangedEvent;
+import org.dxy.domain.event.device.DrumRotatedEvent;
+import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
+import org.dxy.domain.event.drive.DriveStatusChangedEvent;
+import org.dxy.domain.event.drive.TrayEjectedEvent;
+import org.dxy.domain.event.drive.TrayRetractedEvent;
+import org.dxy.domain.event.magazine.MagazineClosedEvent;
+import org.dxy.domain.event.magazine.MagazineOpenedEvent;
+import org.dxy.domain.event.robot.DiscMovedEvent;
+import org.dxy.domain.event.robot.DiscPickedEvent;
+import org.dxy.domain.event.robot.DiscPlacedEvent;
+import org.dxy.domain.event.robot.DiscReturnedEvent;
+import org.dxy.domain.event.robot.RobotStateChangedEvent;
+import org.dxy.domain.model.vo.id.TaskId;
+import org.springframework.stereotype.Component;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 领域事件 → WebSocket 事件报文映射。
+ * <p>只映射设备运动相关事件；未映射的事件返回 null（不下发）。
+ * payload 只放基础类型与字符串，不放时间对象（时间统一用报文 ts）。</p>
+ */
+@Slf4j
+@Component
+public class DeviceEventMapper {
+
+    public static final String DRUM_ROTATED = "DRUM_ROTATED";
+    public static final String ROBOT_STATE_CHANGED = "ROBOT_STATE_CHANGED";
+    public static final String DISC_PICKED = "DISC_PICKED";
+    public static final String DISC_PLACED = "DISC_PLACED";
+    public static final String DISC_MOVED = "DISC_MOVED";
+    public static final String DISC_RETURNED = "DISC_RETURNED";
+    public static final String DISC_LOCATION_UPDATED = "DISC_LOCATION_UPDATED";
+    public static final String TRAY_EJECTED = "TRAY_EJECTED";
+    public static final String TRAY_RETRACTED = "TRAY_RETRACTED";
+    public static final String DRIVE_STATUS_CHANGED = "DRIVE_STATUS_CHANGED";
+    public static final String MAGAZINE_OPENED = "MAGAZINE_OPENED";
+    public static final String MAGAZINE_CLOSED = "MAGAZINE_CLOSED";
+    public static final String DEVICE_STATUS_CHANGED = "DEVICE_STATUS_CHANGED";
+    public static final String DEVICE_LOCK_ACQUIRED = "DEVICE_LOCK_ACQUIRED";
+    public static final String DEVICE_LOCK_RELEASED = "DEVICE_LOCK_RELEASED";
+
+    /**
+     * 映射事件；未覆盖的事件返回 null。
+     */
+    public MappedDeviceEvent map(DomainEvent event) {
+        if (event instanceof DrumRotatedEvent e) {
+            return new MappedDeviceEvent(DRUM_ROTATED, e.deviceId().value(), null, null, payload(
+                    "taskId", id(e.taskId()),
+                    "fromColumn", e.fromColumn(),
+                    "toColumn", e.toColumn()));
+        }
+        if (event instanceof RobotStateChangedEvent e) {
+            return new MappedDeviceEvent(ROBOT_STATE_CHANGED, null, null, null, payload(
+                    "robotId", e.robotId().value(),
+                    "oldStatus", name(e.oldStatus()),
+                    "newStatus", name(e.newStatus()),
+                    "zPosition", e.zPosition()));
+        }
+        if (event instanceof DiscPickedEvent e) {
+            return new MappedDeviceEvent(DISC_PICKED, null, e.discId().value(), null, payload(
+                    "taskId", id(e.taskId()),
+                    "robotId", e.robotId().value(),
+                    "discId", e.discId().value(),
+                    "sourceLocation", e.sourceLocation() != null ? e.sourceLocation().positionKey() : null));
+        }
+        if (event instanceof DiscPlacedEvent e) {
+            return new MappedDeviceEvent(DISC_PLACED, null, e.discId().value(), null, payload(
+                    "taskId", id(e.taskId()),
+                    "robotId", e.robotId().value(),
+                    "discId", e.discId().value(),
+                    "targetType", name(e.targetType()),
+                    "targetRef", e.targetRef()));
+        }
+        if (event instanceof DiscMovedEvent e) {
+            return new MappedDeviceEvent(DISC_MOVED, e.deviceId(), e.discId().value(), null, payload(
+                    "taskId", id(e.taskId()),
+                    "discId", e.discId().value(),
+                    "targetZ", e.targetZ()));
+        }
+        if (event instanceof DiscReturnedEvent e) {
+            return new MappedDeviceEvent(DISC_RETURNED, e.deviceId(), e.discId().value(), null, payload(
+                    "taskId", id(e.taskId()),
+                    "discId", e.discId().value(),
+                    "sourceDriveId", e.sourceDriveId() != null ? e.sourceDriveId().value() : null,
+                    "homeLocation", e.homeLocation() != null ? e.homeLocation().positionKey() : null));
+        }
+        if (event instanceof DiscLocationUpdatedEvent e) {
+            return new MappedDeviceEvent(DISC_LOCATION_UPDATED, null, e.discId().value(), null, payload(
+                    "discId", e.discId().value(),
+                    "status", name(e.status()),
+                    "location", e.location() != null ? e.location().positionKey() : null,
+                    "currentDriveId", e.currentDriveId() != null ? e.currentDriveId().value() : null));
+        }
+        if (event instanceof TrayEjectedEvent e) {
+            return new MappedDeviceEvent(TRAY_EJECTED, null, null, e.driveId().value(), payload(
+                    "taskId", id(e.taskId()),
+                    "driveId", e.driveId().value()));
+        }
+        if (event instanceof TrayRetractedEvent e) {
+            return new MappedDeviceEvent(TRAY_RETRACTED, null, null, e.driveId().value(), payload(
+                    "taskId", id(e.taskId()),
+                    "driveId", e.driveId().value()));
+        }
+        if (event instanceof DriveStatusChangedEvent e) {
+            return new MappedDeviceEvent(DRIVE_STATUS_CHANGED, e.deviceId(), null, e.driveId().value(), payload(
+                    "driveId", e.driveId().value(),
+                    "oldStatus", name(e.oldStatus()),
+                    "newStatus", name(e.newStatus())));
+        }
+        if (event instanceof MagazineOpenedEvent e) {
+            return new MappedDeviceEvent(MAGAZINE_OPENED, null, null, null, payload(
+                    "taskId", id(e.taskId()),
+                    "magazineId", e.magazineId().value()));
+        }
+        if (event instanceof MagazineClosedEvent e) {
+            return new MappedDeviceEvent(MAGAZINE_CLOSED, null, null, null, payload(
+                    "taskId", id(e.taskId()),
+                    "magazineId", e.magazineId().value()));
+        }
+        if (event instanceof DeviceStatusChangedEvent e) {
+            return new MappedDeviceEvent(DEVICE_STATUS_CHANGED, e.deviceId().value(), null, null, payload(
+                    "oldStatus", name(e.oldStatus()),
+                    "newStatus", name(e.newStatus())));
+        }
+        if (event instanceof DeviceLockAcquiredEvent e) {
+            return new MappedDeviceEvent(DEVICE_LOCK_ACQUIRED, e.deviceId().value(), null, null, payload(
+                    "taskId", id(e.taskId())));
+        }
+        if (event instanceof DeviceLockReleasedEvent e) {
+            return new MappedDeviceEvent(DEVICE_LOCK_RELEASED, e.deviceId().value(), null, null, payload(
+                    "taskId", id(e.taskId())));
+        }
+        return null;
+    }
+
+    /** 可变参数构造 payload（键值成对），值为 null 的键跳过 */
+    private Map<String, Object> payload(Object... kv) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            Object value = kv[i + 1];
+            if (value != null) {
+                map.put(String.valueOf(kv[i]), value);
+            }
+        }
+        return map;
+    }
+
+    private Long id(TaskId taskId) {
+        return taskId != null ? taskId.value() : null;
+    }
+
+    private String name(Enum<?> value) {
+        return value != null ? value.name() : null;
+    }
+}

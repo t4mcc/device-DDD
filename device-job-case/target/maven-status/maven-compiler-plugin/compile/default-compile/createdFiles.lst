@@ -1,6 +1,7 @@
 org\dxy\cases\usecase\RetractTrayUseCaseImpl.class
 org\dxy\cases\saga\SagaStateStore.class
 org\dxy\cases\policy\StateSyncPolicy.class
+org\dxy\cases\support\HardwareResults.class
 org\dxy\cases\port\in\command\ClearRobotFaultUseCase.class
 org\dxy\cases\port\in\command\HomeDrumUseCase.class
 org\dxy\cases\saga\TaskDispatcher$1.class

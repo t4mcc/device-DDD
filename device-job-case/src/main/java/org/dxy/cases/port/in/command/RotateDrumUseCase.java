@@ -1,8 +1,9 @@
 package org.dxy.cases.port.in.command;
 
 import org.dxy.domain.command.device.RotateDrumCommand;
+import org.dxy.type.dto.DeviceResult;
 
-/** 用例接口：直接控制转筒旋转（操作员/维护手动对位） */
+/** 用例接口：直接控制转筒旋转（操作员/维护手动控制），同步返回硬件执行结果 */
 public interface RotateDrumUseCase {
-    void execute(RotateDrumCommand command);
+    DeviceResult execute(RotateDrumCommand command);
 }

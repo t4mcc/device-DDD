@@ -6,6 +6,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.infrastructure.device.DeviceOperator;
@@ -24,8 +25,38 @@ public class DeviceExecutionAdapter implements DeviceExecution {
     private final DeviceOperator deviceOperator;
 
     @Override
+    public String readDeviceModel(String ip, Integer port) {
+        return deviceOperator.readDeviceModel(ip, port);
+    }
+
+    @Override
     public DeviceResult rotateDrum(DeviceId deviceId, Integer column) {
         return deviceOperator.rotateDrum(deviceId, column);
+    }
+
+    @Override
+    public DeviceResult openMagazine(MagazineId magazineId) {
+        return deviceOperator.openMagazine(magazineId);
+    }
+
+    @Override
+    public DeviceResult closeMagazine(MagazineId magazineId) {
+        return deviceOperator.closeMagazine(magazineId);
+    }
+
+    @Override
+    public DeviceResult homeRobotArm(RobotId robotId) {
+        return deviceOperator.homeRobotArm(robotId);
+    }
+
+    @Override
+    public DeviceResult clearRobotFault(RobotId robotId) {
+        return deviceOperator.clearRobotFault(robotId);
+    }
+
+    @Override
+    public DeviceResult clearDriveFault(DriveId driveId) {
+        return deviceOperator.clearDriveFault(driveId);
     }
 
     @Override

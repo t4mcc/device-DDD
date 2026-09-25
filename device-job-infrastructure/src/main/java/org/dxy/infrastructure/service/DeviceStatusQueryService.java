@@ -91,6 +91,7 @@ public class DeviceStatusQueryService {
                 .deviceId(po.getId())
                 .ip(po.getIp())
                 .port(po.getPort())
+                .model(po.getModel())
                 .status(po.getStatus())
                 .drumStatus(po.getDrumStatus())
                 .currentColumn(po.getCurrentColumn())
@@ -100,7 +101,7 @@ public class DeviceStatusQueryService {
                         .layers(po.getLayers())
                         .magazinesPerLayer(po.getMagazines())
                         .slotsPerMagazine(po.getSlotsPerMagazine())
-                        .drives(drives.size())
+                        .drives(po.getDrives() != null ? po.getDrives() : drives.size())
                         .build())
                 .drives(drives)
                 .robots(robots)
@@ -115,6 +116,7 @@ public class DeviceStatusQueryService {
                 .status(po.getStatus())
                 .currentDiscId(po.getCurrentDiscId())
                 .trayState(po.getTrayState())
+                .trayOpen("EJECTED".equalsIgnoreCase(po.getTrayState()))
                 .build();
     }
 
@@ -134,6 +136,7 @@ public class DeviceStatusQueryService {
                 .layerNo(po.getLayerNo())
                 .openState(po.getOpenState())
                 .slots(po.getSlots())
+                .open("OPEN".equalsIgnoreCase(po.getOpenState()))
                 .build();
     }
 

@@ -1,6 +1,6 @@
 package org.dxy.infrastructure.adapter;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -18,6 +18,8 @@ import java.util.List;
 @Repository
 @RequiredArgsConstructor
 public class DiscRepositoryImpl implements DiscRepository {
+
+    private static final String IN_LIBRARY = "IN_LIBRARY";
 
     private final DiscMapper discMapper;
     private final DiscConverter discConverter;
@@ -40,8 +42,21 @@ public class DiscRepositoryImpl implements DiscRepository {
 
     @Override
     public List<Disc> findAvailable() {
-        QueryWrapper<DiscPO> wrapper = new QueryWrapper<>();
-        wrapper.eq("status", "IN_LIBRARY");
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getStatus, IN_LIBRARY);
         return discMapper.selectList(wrapper).stream().map(discConverter::toDomain).toList();
+    }
+
+    @Override
+    public Disc findFirstInLayer(int column, int layer) {
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getStatus, IN_LIBRARY)
+                .eq(DiscPO::getCurColumn, column)
+                .eq(DiscPO::getCurLayer, layer)
+                .orderByAsc(DiscPO::getCurSlot)
+                .orderByAsc(DiscPO::getCurDiscIndex)
+                .last("LIMIT 1");
+        DiscPO po = discMapper.selectOne(wrapper);
+        return po == null ? null : discConverter.toDomain(po);
     }
 }

@@ -20,6 +20,8 @@ export interface DriveStatus {
   status: string;
   currentDiscId: number | null;
   trayState: string; // RETRACTED | EJECTED
+  /** 抽片是否已弹出（后端判定，UI 直接执行托盘动作） */
+  trayOpen?: boolean;
 }
 
 export interface MagazineStatus {
@@ -28,6 +30,8 @@ export interface MagazineStatus {
   layerNo: number | null;
   openState: string; // CLOSED | OPEN
   slots: string;
+  /** 是否已拉开（后端判定，UI 直接执行开合动作） */
+  open?: boolean;
 }
 
 export interface DiscStatus {
@@ -50,6 +54,8 @@ export interface DeviceStatus {
   deviceId: number;
   ip: string;
   port: number;
+  /** 设备型号（PLC 上报） */
+  model?: string;
   status: string;
   drumStatus: string;
   currentColumn: number;
@@ -88,9 +94,6 @@ export interface RegisterDeviceParams {
   deviceId?: number;
   ip: string;
   port: number;
-  driveCount?: number;
-  /** 是否按布局播种盘匣/光盘台账（默认 true） */
-  seedResources?: boolean;
 }
 
 // 任务命令

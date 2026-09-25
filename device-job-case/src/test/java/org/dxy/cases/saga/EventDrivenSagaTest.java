@@ -63,7 +63,7 @@ class EventDrivenSagaTest {
         Map<Long, Task> tasks = new HashMap<>();
 
         DiscPosition pos = DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
-        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, DeviceStatus.ONLINE, DrumStatus.LOCKED, 0, null, null));
+        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, "CDL-600", DeviceStatus.ONLINE, DrumStatus.LOCKED, 0, null, null));
         robots.put(1L, RobotArm.create(ROBOT));
         magazines.put(1L, Magazine.create(MagazineId.builder().value(1L).build(), 1, 1, 1));
         drives.put(20L, Drive.load(DRIVE, 1L, org.dxy.type.constant.DriveStatus.IDLE, null, TrayState.RETRACTED));
@@ -106,7 +106,13 @@ class EventDrivenSagaTest {
             public void update(Task t) { tasks.put(t.getTaskId().value(), t); }
         };
         DeviceExecution deviceExecution = new DeviceExecution() {
+            public String readDeviceModel(String ip, Integer port) { return "CDL-600"; }
             public DeviceResult rotateDrum(DeviceId deviceId, Integer column) { return DeviceResult.ok(); }
+            public DeviceResult openMagazine(org.dxy.domain.model.vo.id.MagazineId magazineId) { return DeviceResult.ok(); }
+            public DeviceResult closeMagazine(org.dxy.domain.model.vo.id.MagazineId magazineId) { return DeviceResult.ok(); }
+            public DeviceResult homeRobotArm(RobotId robotId) { return DeviceResult.ok(); }
+            public DeviceResult clearRobotFault(RobotId robotId) { return DeviceResult.ok(); }
+            public DeviceResult clearDriveFault(DriveId driveId) { return DeviceResult.ok(); }
             public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
             public DeviceResult carryMove(RobotId robotId, Integer targetZ) { return DeviceResult.ok(); }
             public DeviceResult placeDisc(RobotId robotId, DiscId discId, org.dxy.type.constant.LocationType t, Long ref) { return DeviceResult.ok(); }

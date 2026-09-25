@@ -33,6 +33,8 @@ public class Device extends Aggregate {
     private DeviceId deviceId;
     private String ip;
     private Integer port;
+    /** 设备型号（注册时由 PLC 上报，决定 layout 默认配置） */
+    private String model;
     private DeviceStatus status;
     /** 转筒状态：旋转中 / 静止锁定 */
     private DrumStatus drumStatus;
@@ -42,32 +44,38 @@ public class Device extends Aggregate {
     private DeviceLayout layout;
     private Map<Integer, Integer> axisMap;
 
-    public static Device register(DeviceId deviceId, String ip, Integer port) {
+    /**
+     * 注册设备：PLC 上报型号，按型号默认配置（layout）建档。
+     */
+    public static Device register(DeviceId deviceId, String ip, Integer port, String model, DeviceLayout layout) {
         Device device = Device.builder()
                 .deviceId(deviceId)
                 .ip(ip)
                 .port(port)
+                .model(model)
                 .status(DeviceStatus.ONLINE)
                 .drumStatus(DrumStatus.LOCKED)
                 .currentColumn(0)
-                .layout(DeviceLayout.standard())
+                .layout(layout != null ? layout : DeviceLayout.standard())
                 .axisMap(new HashMap<>())
                 .build();
         device.addEvent(DeviceRegisteredEvent.builder()
                 .deviceId(deviceId)
                 .ip(ip)
                 .port(port)
+                .model(model)
                 .build());
         return device;
     }
 
-    public static Device load(DeviceId deviceId, String ip, Integer port, DeviceStatus status,
+    public static Device load(DeviceId deviceId, String ip, Integer port, String model, DeviceStatus status,
                               DrumStatus drumStatus, Integer currentColumn,
                               TaskId lockOwnerTaskId, DeviceLayout layout) {
         return Device.builder()
                 .deviceId(deviceId)
                 .ip(ip)
                 .port(port)
+                .model(model)
                 .status(status)
                 .drumStatus(drumStatus != null ? drumStatus : DrumStatus.LOCKED)
                 .currentColumn(currentColumn)

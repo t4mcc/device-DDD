@@ -4,6 +4,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
@@ -11,10 +12,22 @@ import org.dxy.type.dto.DeviceResult;
 /**
  * 设备执行端口（领域层定义，基础设施层实现）。
  * 对应 PLC / 机械手控制器 / 光驱控制器等外部系统的硬件动作。
+ * <p>手动控制类动作（转筒/盘匣/抽片/归位/清障）为同步调用：
+ * 实现方返回 {@link DeviceResult}，用例据其结果决定是否落库与推送。</p>
  */
 public interface DeviceExecution {
 
+    /**
+     * 读取设备型号（PLC 内部记录的型号）。
+     * <p>注册流程第一步调用；返回空表示 PLC 未返回型号或通信失败。</p>
+     */
+    String readDeviceModel(String ip, Integer port);
+
     DeviceResult rotateDrum(DeviceId deviceId, Integer column);
+
+    DeviceResult openMagazine(MagazineId magazineId);
+
+    DeviceResult closeMagazine(MagazineId magazineId);
 
     DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source);
 
@@ -26,9 +39,16 @@ public interface DeviceExecution {
 
     DeviceResult retractTray(DriveId driveId);
 
+    DeviceResult homeRobotArm(RobotId robotId);
+
+    DeviceResult clearRobotFault(RobotId robotId);
+
+    DeviceResult clearDriveFault(DriveId driveId);
+
     DeviceResult startBurn(DriveId driveId);
 
     DeviceResult startScan(DriveId driveId);
 
     DeviceResult startMigrate(DriveId driveId);
 }
+

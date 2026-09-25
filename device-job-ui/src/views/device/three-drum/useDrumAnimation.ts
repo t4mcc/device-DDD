@@ -1,4 +1,4 @@
-import { ref, reactive, type Ref } from "vue";
+import { ref, reactive, computed, type Ref } from "vue";
 import type { DrumModel, DrumLayout } from "./useDrumModel";
 import { DRUM, drumAngleForColumn, driveY, layerY } from "./useDrumModel";
 import {
@@ -15,6 +15,7 @@ import {
   rotateDrumApi
 } from "@/api/modules/deviceControl";
 import { createBurnTaskApi } from "@/api/modules/taskControl";
+import type { DeviceStatus } from "@/api/interface/deviceControl";
 
 export type DrumState = "idle" | "rotating";
 export type ArmState = "idle" | "moving" | "grabbing" | "releasing";
@@ -28,8 +29,20 @@ const DISC_ON_ARM_Z = 0.2;
 // 演示约定：单设备/单机械手；光驱ID = 序号(1基)；盘匣ID 默认 1
 const DEVICE_ID = 1;
 const ROBOT_ID = 1;
-const MAGAZINE_ID = 1;
 const BUSINESS_SOURCE = "UI-DEMO";
+
+/** 盘匣ID → 0基列/层（后端播种顺序：列 → 层 → 盘匣） */
+function magazineCoords(magazineId: number): { column: number; layer: number } {
+  const t = Math.floor((magazineId - 1) / DRUM.MAGAZINES_PER_LAYER);
+  return { column: Math.floor(t / DRUM.LAYERS), layer: t % DRUM.LAYERS };
+}
+
+/** (0基列, 0基层, 0基盘匣) → 盘匣ID */
+function magazineIdOf(column: number, layer: number, magazineIndex = 0): number {
+  return (column * DRUM.LAYERS + layer) * DRUM.MAGAZINES_PER_LAYER + magazineIndex + 1;
+}
+
+const magazineKey = (column: number, layer: number) => `${column}-${layer}`;
 
 export function useDrumAnimation(model: Ref<DrumModel | null>) {
   const drumState = ref<DrumState>("idle");
@@ -40,12 +53,20 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   const selectedLayer = ref(0);
   const selectedDrive = ref(0);
   const loadedDrives = ref<number[]>([]);
+  /** 抽片已弹出的光驱序号（与选中光驱解耦，切换选中仍正确显示） */
+  const openTrays = ref<number[]>([]);
+  /** 已拉开的盘匣（"列-层"） */
+  const openMagazines = ref<string[]>([]);
+  const trayOpen = computed(() => openTrays.value.includes(selectedDrive.value));
+  const magazineOpen = computed(() => openMagazines.value.includes(magazineKey(selectedColumn.value, selectedLayer.value)));
 
   // 后端交互态
   const loading = ref(false);
   const errorMessage = ref("");
   const backendOnline = ref(false);
   const deviceReady = ref(false);
+  /** 设备型号（注册时由 PLC 上报，后端返回） */
+  const deviceModel = ref("");
 
   // 响应式布局（来自后端，驱动控件数量渲染）
   const layout = reactive({
@@ -115,7 +136,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     }
   }
 
-  /** 从后端查询并同步状态（设备综合状态已含转筒对位列 + 光驱/机械手/盘匣） */
+  /** 兜底/手动刷新：查询一次综合状态（正常由实时通道推送驱动，不再轮询） */
   async function refresh() {
     if (!model.value) return;
     loading.value = true;
@@ -128,26 +149,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
         errorMessage.value = "设备未注册，请先「注册设备」";
         return;
       }
-      deviceReady.value = true;
-      if (status.layout) {
-        model.value.configure(status.layout as DrumLayout);
-        syncLayout();
-      }
-      if (typeof status.currentColumn === "number") {
-        selectedColumn.value = status.currentColumn;
-        model.value.setDrumAngle(drumAngleForColumn(status.currentColumn));
-        refreshHighlight();
-      }
-      const occupied = new Set<number>();
-      (status.drives || []).forEach(d => {
-        if (d.currentDiscId != null) occupied.add(Number(d.driveId) - 1);
-      });
-      for (let i = 0; i < DRUM.DRIVES; i++) {
-        model.value.setDriveLed(i, occupied.has(i) ? 0x5ab06a : 0x333333, occupied.has(i) ? 0.8 : 0);
-      }
-      loadedDrives.value = Array.from(occupied)
-        .filter(i => i >= 0 && i < DRUM.DRIVES)
-        .sort((a, b) => a - b);
+      applySnapshot(status);
     } catch (e: unknown) {
       const err = e as { msg?: string; message?: string };
       errorMessage.value = err?.msg || err?.message || "查询失败";
@@ -157,15 +159,124 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     }
   }
 
-  /** 注册设备（演示从「添加设备」开始）；返回完整设备信息，按其布局渲染 */
-  async function registerDevice(deviceId: number, ip: string, port: number, driveCount?: number) {
+  /**
+   * 应用全量设备状态：查询接口与实时通道 snapshot 共用同一结构。
+   */
+  function applySnapshot(status: DeviceStatus) {
+    if (!model.value || !status) return;
+    deviceReady.value = true;
+    deviceModel.value = status.model || "";
+    if (status.layout) {
+      model.value.configure(status.layout as DrumLayout);
+      syncLayout();
+    }
+    if (typeof status.currentColumn === "number") {
+      selectedColumn.value = status.currentColumn;
+      model.value.setDrumAngle(drumAngleForColumn(status.currentColumn));
+      refreshHighlight();
+    }
+    const occupied = new Set<number>();
+    (status.drives || []).forEach(d => {
+      if (d.currentDiscId != null) occupied.add(Number(d.driveId) - 1);
+    });
+    for (let i = 0; i < DRUM.DRIVES; i++) {
+      model.value.setDriveLed(i, occupied.has(i) ? 0x5ab06a : 0x333333, occupied.has(i) ? 0.8 : 0);
+    }
+    loadedDrives.value = Array.from(occupied)
+      .filter(i => i >= 0 && i < DRUM.DRIVES)
+      .sort((a, b) => a - b);
+
+    // 抽片/盘匣开合：直接采用后端判定结果驱动 3D 动作
+    const trays: number[] = [];
+    (status.drives || []).forEach(d => {
+      const idx = Number(d.driveId) - 1;
+      if (idx < 0 || idx >= DRUM.DRIVES) return;
+      model.value?.setDriveTrayOpen(idx, d.trayOpen === true);
+      if (d.trayOpen === true) trays.push(idx);
+    });
+    openTrays.value = trays;
+
+    const magazines: string[] = [];
+    (status.magazines || []).forEach(mg => {
+      const { column, layer } = magazineCoords(Number(mg.magazineId));
+      model.value?.setMagazineOpen(column, layer, mg.open === true);
+      if (mg.open === true) magazines.push(magazineKey(column, layer));
+    });
+    openMagazines.value = magazines;
+  }
+
+  /**
+   * 应用实时运动事件：只驱动本地动画，不再调用查询接口（状态一致性由 snapshot 保证）。
+   */
+  function applyEvent(event: string, payload: Record<string, unknown>) {
+    if (!model.value) return;
+    switch (event) {
+      case "DRUM_ROTATED": {
+        const to = Number(payload.toColumn);
+        if (Number.isFinite(to) && to !== selectedColumn.value) applyRotate(to);
+        break;
+      }
+      case "ROBOT_STATE_CHANGED": {
+        if (String(payload.newStatus ?? "") === "MOVING") {
+          armState.value = "moving";
+        } else {
+          armState.value = "idle";
+          refreshHighlight();
+        }
+        break;
+      }
+      case "DISC_PICKED":
+        discLocation.value = "arm";
+        break;
+      case "DISC_PLACED":
+        discLocation.value = String(payload.targetType ?? "") === "DRIVE" ? "drive" : "magazine";
+        break;
+      case "TRAY_EJECTED": {
+        const idx = Number(payload.driveId) - 1;
+        if (idx >= 0 && idx < DRUM.DRIVES) {
+          model.value.setDriveTrayOpen(idx, true);
+          model.value.setDriveLed(idx, 0xe5a93a, 0.9);
+          openTrays.value = Array.from(new Set([...openTrays.value, idx]));
+        }
+        break;
+      }
+      case "TRAY_RETRACTED": {
+        const idx = Number(payload.driveId) - 1;
+        if (idx >= 0 && idx < DRUM.DRIVES) {
+          model.value.setDriveTrayOpen(idx, false);
+          const loaded = loadedDrives.value.includes(idx);
+          model.value.setDriveLed(idx, loaded ? 0x5ab06a : 0x333333, loaded ? 0.8 : 0);
+          openTrays.value = openTrays.value.filter(i => i !== idx);
+        }
+        break;
+      }
+      case "MAGAZINE_OPENED":
+      case "MAGAZINE_CLOSED": {
+        const { column, layer } = magazineCoords(Number(payload.magazineId));
+        const open = event === "MAGAZINE_OPENED";
+        model.value.setMagazineOpen(column, layer, open);
+        const key = magazineKey(column, layer);
+        openMagazines.value = open
+          ? Array.from(new Set([...openMagazines.value, key]))
+          : openMagazines.value.filter(k => k !== key);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /** 注册设备（型号由 PLC 返回，后端按型号默认配置建档）；返回完整设备信息，按其布局渲染 */
+  async function registerDevice(deviceId: number, ip: string, port: number) {
     if (loading.value) return;
     loading.value = true;
     errorMessage.value = "";
     try {
-      const status = await registerDeviceApi({ deviceId, ip, port, driveCount, seedResources: true });
+      const status = await registerDeviceApi({ deviceId, ip, port });
       backendOnline.value = true;
       if (status && model.value) {
+        deviceReady.value = true;
+        deviceModel.value = status.model || "";
         model.value.configure(status.layout as DrumLayout);
         syncLayout();
       }
@@ -246,27 +357,74 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   }
 
   function openMagazine() {
-    void run(() => openMagazineApi({ deviceId: DEVICE_ID, magazineId: MAGAZINE_ID }));
+    const column = selectedColumn.value;
+    const layer = selectedLayer.value;
+    void run(
+      () => openMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer) }),
+      () => {
+        model.value?.setMagazineOpen(column, layer, true);
+        openMagazines.value = Array.from(new Set([...openMagazines.value, magazineKey(column, layer)]));
+      }
+    );
   }
 
   function closeMagazine() {
-    void run(() => closeMagazineApi({ deviceId: DEVICE_ID, magazineId: MAGAZINE_ID }));
+    const column = selectedColumn.value;
+    const layer = selectedLayer.value;
+    void run(
+      () => closeMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer) }),
+      () => {
+        model.value?.setMagazineOpen(column, layer, false);
+        openMagazines.value = openMagazines.value.filter(k => k !== magazineKey(column, layer));
+      }
+    );
   }
 
+  /** 弹出抽片：成功后托盘滑出 + 指示灯转琥珀 */
   function ejectTray() {
-    void run(() => ejectTrayApi({ deviceId: DEVICE_ID, driveId: selectedDrive.value + 1 }));
+    const index = selectedDrive.value;
+    void run(
+      () => ejectTrayApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
+      () => {
+        model.value?.setDriveTrayOpen(index, true);
+        model.value?.setDriveLed(index, 0xe5a93a, 0.9);
+        openTrays.value = Array.from(new Set([...openTrays.value, index]));
+      }
+    );
   }
 
+  /** 收回抽片：成功后托盘滑回 + 指示灯恢复（有盘为绿，无盘熄灭） */
   function retractTray() {
-    void run(() => retractTrayApi({ deviceId: DEVICE_ID, driveId: selectedDrive.value + 1 }));
+    const index = selectedDrive.value;
+    void run(
+      () => retractTrayApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
+      () => {
+        model.value?.setDriveTrayOpen(index, false);
+        const loaded = loadedDrives.value.includes(index);
+        model.value?.setDriveLed(index, loaded ? 0x5ab06a : 0x333333, loaded ? 0.8 : 0);
+        openTrays.value = openTrays.value.filter(i => i !== index);
+      }
+    );
   }
 
   function clearRobotFault() {
-    void run(() => clearRobotFaultApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID }));
+    void run(
+      () => clearRobotFaultApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID }),
+      () => {
+        armState.value = "idle";
+        refreshHighlight();
+      }
+    );
   }
 
   function clearDriveFault() {
-    void run(() => clearDriveFaultApi({ deviceId: DEVICE_ID, driveId: selectedDrive.value + 1 }));
+    const index = selectedDrive.value;
+    void run(
+      () => clearDriveFaultApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
+      () => {
+        model.value?.setDriveLed(index, 0x5ab06a, 0.8);
+      }
+    );
   }
 
   // ── 机械手动作（本地物理步骤；完整业务链由任务命令驱动） ──
@@ -551,12 +709,17 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     selectedLayer,
     selectedDrive,
     loadedDrives,
+    trayOpen,
+    magazineOpen,
     loading,
     errorMessage,
     backendOnline,
     deviceReady,
+    deviceModel,
     layout,
     refresh,
+    applySnapshot,
+    applyEvent,
     registerDevice,
     rotateToColumn,
     homeDrum,

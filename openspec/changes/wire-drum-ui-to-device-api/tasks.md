@@ -45,6 +45,7 @@
 
 ## 7. 补充：注册返回完整设备信息 + 按布局渲染
 
-- [x] 7.1 POST /api/devices/register 返回 DeviceStatusVO（含 layout+drives+obots），注册时创建默认机械手与 driveCount 个光驱
+- [x] 7.1 POST /api/devices/register 返回 DeviceStatusVO（含 model+layout+drives+robots）：用例读 PLC 型号后交给基础设施层（DeviceProvisionPort），由其按型号默认配置（infra `DeviceModelRegistry`）在同一事务建立 device/robot_arm/drive/magazine/disc 及台账视图
 - [x] 7.2 前端按返回的 layout 重建 3D 几何与控件数量（列/层/盘匣/光驱不写死）
 - [x] 7.3 设备后端独立代理 /devicejob → :8081（修正 baseURL /api/admin 打错端口）
+- [x] 7.4 注册流程改为「PLC 返回型号 → 按型号默认配置建档」：device.model/drives 落库（V26），前端去掉光驱数输入并显示型号

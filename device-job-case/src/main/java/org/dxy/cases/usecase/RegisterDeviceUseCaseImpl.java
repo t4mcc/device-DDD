@@ -7,22 +7,18 @@ import org.dxy.cases.port.in.command.RegisterDeviceUseCase;
 import org.dxy.domain.command.device.RegisterDeviceCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
-import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.model.aggregate.RobotArm;
-import org.dxy.domain.model.vo.DeviceLayout;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.RobotId;
-import org.dxy.domain.port.repository.DeviceRepository;
-import org.dxy.domain.port.repository.DeviceSeedPort;
-import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
+import org.dxy.domain.port.DeviceExecution;
+import org.dxy.domain.port.repository.DeviceProvisionPort;
 import org.springframework.stereotype.Component;
 
 /**
- * 注册设备：创建设备聚合，并按 driveCount 初始化默认光驱与机械手。
- * <p>默认布局：6 列 × 15 层 × 5 盘匣 × 12 盘、4 光驱、1 机械手；
- * seedResources=true 时按布局播种盘匣与光盘台账。</p>
+ * 注册设备：
+ * <ol>
+ *   <li>向 PLC 读取本机记录的型号；</li>
+ *   <li>把型号交给基础设施层（{@link DeviceProvisionPort}），由其按型号默认配置建立全部档案；</li>
+ *   <li>发布建档产生的领域事件。</li>
+ * </ol>
  */
 @Slf4j
 @Component
@@ -30,48 +26,25 @@ import org.springframework.stereotype.Component;
 public class RegisterDeviceUseCaseImpl implements RegisterDeviceUseCase {
 
     private static final DeviceId DEFAULT_DEVICE = DeviceId.builder().value(1L).build();
-    private static final RobotId DEFAULT_ROBOT = RobotId.builder().value(1L).build();
-    private static final int DEFAULT_DRIVE_COUNT = 4;
 
-    private final DeviceRepository deviceRepository;
-    private final RobotArmRepository robotArmRepository;
-    private final DriveRepository driveRepository;
-    private final DeviceSeedPort deviceSeedPort;
+    private final DeviceExecution deviceExecution;
+    private final DeviceProvisionPort deviceProvisionPort;
     private final EventBus eventBus;
 
     @Override
     public void execute(RegisterDeviceCommand command) {
         DeviceId deviceId = command.deviceId() != null ? command.deviceId() : DEFAULT_DEVICE;
 
-        Device device = Device.register(deviceId, command.ip(), command.port());
-        deviceRepository.save(device);
+        // 1. PLC 记录的型号
+        String model = deviceExecution.readDeviceModel(command.ip(), command.port());
+
+        // 2. 型号交给基础设施层建档（型号→默认配置→各表持久化）
+        Device device = deviceProvisionPort.provision(deviceId.value(), command.ip(), command.port(), model);
+
+        // 3. 发布事件（读模型投影等）
         publish(device);
 
-        // 默认机械手
-        RobotArm robot = robotArmRepository.getById(DEFAULT_ROBOT);
-        if (robot == null) {
-            robot = RobotArm.create(DEFAULT_ROBOT);
-        }
-        robotArmRepository.save(robot);
-
-        // 默认光驱
-        int driveCount = command.driveCount() != null && command.driveCount() > 0
-                ? command.driveCount() : DEFAULT_DRIVE_COUNT;
-        for (int i = 1; i <= driveCount; i++) {
-            DriveId driveId = DriveId.builder().value((long) i).build();
-            if (driveRepository.getById(driveId) == null) {
-                driveRepository.save(Drive.create(driveId, deviceId.value()));
-            }
-        }
-
-        // 按布局播种盘匣与光盘台账（默认开启）
-        if (!Boolean.FALSE.equals(command.seedResources())) {
-            DeviceLayout layout = device.getLayout();
-            deviceSeedPort.seedMagazinesAndDiscs(deviceId.value(),
-                    layout.columns(), layout.layers(), layout.magazines(), layout.slotsPerMagazine());
-        }
-
-        log.info("[RegisterDevice] device registered | deviceId={}, driveCount={}", deviceId.value(), driveCount);
+        log.info("[注册设备] 完成 | deviceId={}, model={}", deviceId.value(), model);
     }
 
     private void publish(Device device) {

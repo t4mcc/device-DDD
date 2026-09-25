@@ -4,6 +4,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\package-
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\listener\EventListener.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CloseMagazineUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\ResourceDiscoveryPolicy.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\support\HardwareResults.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\StateSyncPolicy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\AbstractTransferSaga.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CreateTaskUseCaseImpl.java

@@ -20,6 +20,7 @@ public class DeviceConverter {
                 .id(device.getDeviceId().value())
                 .ip(device.getIp())
                 .port(device.getPort())
+                .model(device.getModel())
                 .status(device.getStatus() != null ? device.getStatus().name() : null)
                 .drumStatus(device.getDrumStatus() != null ? device.getDrumStatus().name() : null)
                 .currentColumn(device.getCurrentColumn())
@@ -28,6 +29,7 @@ public class DeviceConverter {
                 .layers(device.getLayout() != null ? device.getLayout().layers() : null)
                 .magazines(device.getLayout() != null ? device.getLayout().magazines() : null)
                 .slotsPerMagazine(device.getLayout() != null ? device.getLayout().slotsPerMagazine() : null)
+                .drives(device.getLayout() != null ? device.getLayout().drives() : null)
                 .build();
     }
 
@@ -40,11 +42,13 @@ public class DeviceConverter {
                 .layers(po.getLayers() != null ? po.getLayers() : 15)
                 .magazines(po.getMagazines() != null ? po.getMagazines() : 5)
                 .slotsPerMagazine(po.getSlotsPerMagazine() != null ? po.getSlotsPerMagazine() : 12)
+                .drives(po.getDrives() != null ? po.getDrives() : 4)
                 .build();
         return Device.load(
                 DeviceId.builder().value(po.getId()).build(),
                 po.getIp(),
                 po.getPort(),
+                po.getModel(),
                 po.getStatus() != null ? DeviceStatus.valueOf(po.getStatus()) : DeviceStatus.ONLINE,
                 po.getDrumStatus() != null ? DrumStatus.valueOf(po.getDrumStatus()) : DrumStatus.LOCKED,
                 po.getCurrentColumn(),
