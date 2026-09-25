@@ -28,6 +28,8 @@ public class DevicePO {
 
     private String drumStatus;
 
+    private Integer currentColumn;
+
     private Long lockOwnerTaskId;
 
     private Integer columns;

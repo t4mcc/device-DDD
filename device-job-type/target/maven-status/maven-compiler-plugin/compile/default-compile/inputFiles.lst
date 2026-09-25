@@ -30,6 +30,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\Allocation
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscLocationViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazineViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotStatus.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DrumViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\DrumStatus.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\LocationType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RobotConfig.java

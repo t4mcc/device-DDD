@@ -7,14 +7,13 @@ import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
-/**
- * 领域事件：滚筒已旋转对准目标列
- */
+/** 领域事件：转筒已旋转，目标列对准机械手 */
 @Builder
 public record DrumRotatedEvent(
-        TaskId taskId,
         DeviceId deviceId,
-        Integer column,
+        TaskId taskId,
+        Integer fromColumn,
+        Integer toColumn,
         LocalDateTime rotatedTime
 ) implements DomainEvent {
 }

@@ -3,7 +3,7 @@
 !theme plain
 !include lib_eventstorming.puml
 
-title 滚筒型光盘设备 - 事件风暴（6聚合 + 机械手 + 执行权锁 + 状态同步 + 失败补偿）
+title 滚筒型光盘设备 - 事件风暴（6聚合（含机械手） + 执行权锁 + 状态同步 + 失败补偿）
 
 skinparam backgroundColor #FEFEFE
 skinparam defaultFontName "Microsoft YaHei"
@@ -30,7 +30,7 @@ package "【领域层】命令 Commands" {
     Query(FindAvailableDiscAndDrive, "FindAvailableDiscAndDrive\n查询可用光盘与光驱\n--\n任务ID\n设备ID\n--\n只读查询（Query，不改聚合）\n返回候选后由 Task 记录结果并发布 DiscAndDriveFound")
     Command(BindDisc, "BindDisc\n绑定光盘到任务\n--\n任务ID\n光盘ID\n--\n1. 光盘真实存在且在库\n2. 任务已分配资源\n3. 成功后发布 DiscBound（源位置快照）")
     Command(ReserveDrive, "ReserveDrive\n预留光驱\n--\n任务ID\n光驱ID\n--\n1. 光驱空闲且无盘（设备由光驱解析）\n2. 成功后发布 DriveReserved")
-    Command(RotateDrum, "RotateDrum\n滚筒旋转对准目标列\n--\n任务ID\n设备ID\n目标列\n--\n1. 机械手处于安全高度\n2. 持有设备执行权\n3. 成功后发布 DrumRotated")
+    Command(RotateDrum, "RotateDrum\n转筒旋转对准目标列\n--\n任务ID\n设备ID\n目标列\n--\n1. 机械手处于安全高度\n2. 持有设备执行权 + 机械手空闲且未持盘\n3. 旋转使目标列对准机械手\n4. Device 发布 DrumRotated")
     Command(PickDisc, "PickDisc\n机械手抓盘\n--\n任务ID\n机械手ID\n光盘ID\n--\n1. 机械手空闲且无携带盘\n2. 滚筒静止锁定\n3. 盘匣已拉开或抽片已弹出\n4. 抓取来源由Disc状态解析\n5. 成功后发布 DiscPicked")
     Command(CarryMove, "CarryMove\n机械手携带移动\n--\n任务ID\n机械手ID\n目标Z轴高度\n--\n1. 机械手已携带光盘\n2. 滚筒可旋转配合\n3. 移动事实由PLC转 DiscMoveStarted/Moved/Failed")
     Command(PlaceDisc, "PlaceDisc\n机械手放盘\n--\n任务ID\n机械手ID\n光盘ID\n目标=盘匣槽位或光驱抽片\n--\n1. 机械手携带该光盘\n2. 槽位为空或抽片已弹出\n3. 成功后发布 DiscPlaced")
@@ -67,7 +67,7 @@ package "【领域层】领域事件 Domain Events" {
     DomainEvent(DeviceStatusChanged, "DeviceStatusChanged\n设备状态变更\n--\n设备ID\n旧状态\n新状态")
     DomainEvent(DeviceLockAcquired, "DeviceLockAcquired\n设备执行权已授予\n--\n任务ID\n设备ID\n授予时间")
     DomainEvent(DeviceLockRejected, "DeviceLockRejected\n设备执行权被拒（已被持有）\n--\n任务ID\n设备ID\n当前持有者")
-    DomainEvent(DrumRotated, "DrumRotated\n滚筒已旋转对准目标列\n--\n任务ID\n设备ID\n目标列\n对准时间")
+    DomainEvent(DrumRotated, "DrumRotated\n转筒已旋转，目标列对准机械手\n--\n设备ID\n任务ID\n来源列\n目标列\n对准时间")
     DomainEvent(BurnTaskCreated, "BurnTaskCreated\n刻录任务已创建\n--\n任务ID\n业务来源\n目标光驱ID(可空)")
     DomainEvent(ScanTaskCreated, "ScanTaskCreated\n扫描任务已创建\n--\n任务ID\n业务来源\n目标光驱ID(可空)")
     DomainEvent(MigrateTaskCreated, "MigrateTaskCreated\n回迁任务已创建\n--\n任务ID\n业务来源\n目标光驱ID(可空)")
@@ -117,7 +117,7 @@ package "【领域层】领域事件 Domain Events" {
 }
 
 package "【领域层】聚合根与值对象" {
-    Aggregate(Device, "Device 滚筒设备\n--\ndeviceId\nip\nport\nstatus\ndrumStatus: 旋转中/静止锁定\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\naxisMap: 逻辑坐标→Z轴标定")
+    Aggregate(Device, "Device 滚筒设备\n--\ndeviceId\nip\nport\nstatus\ndrumStatus: 转筒 旋转中/静止锁定\ncurrentColumn: 转筒当前对准机械手的列\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\naxisMap: 逻辑坐标→Z轴标定")
     Aggregate(RobotArm, "RobotArm 机械手\n--\nrobotId\nstatus: 空闲/移动中/抓盘中\n/放盘中/携带移动中/故障\ncarryingDiscId (单盘限制)\nzPosition : 当前Z轴高度")
     Aggregate(Magazine, "Magazine 盘匣\n--\nmagazineId\ncolumn / layer / magazineNo\nopenState: 关闭/拉开\nslots: 12槽位→光盘ID占用")
     Aggregate(Drive, "Drive 光驱\n--\ndriveId\ndeviceId\nstatus: 空闲/忙碌/故障/离线\ncurrentDiscId\ntrayState: 抽片收回/弹出")
@@ -131,6 +131,10 @@ note right of Device
   Magazine.slots。
   layout 仅是空间几何定义；
   axisMap 是坐标→Z轴标定。
+  转筒（可旋转盘桶）是设备内部机构：
+  drumStatus + currentColumn（当前对准
+  机械手的列，6 列圆周均分 60°）；
+  机械手固定，取盘前须把目标列转到对准位。
   lockOwnerTaskId 是规则3的软件互斥：
   Saga 首步 AcquireDeviceLock 抢执行权，
   未持有者动作全部失败，
@@ -183,6 +187,7 @@ package "【应用层】策略 Policy" {
 package "【读模型层】Read Models" {
     ReadModel(TaskStatusView, "TaskStatusView 任务台账\n--\ntaskId\ntaskType\ndiscId\ndriveId\n业务来源source\nstatus\ncurrentStep\nresult\n机械手动作记录\ncreateTime / updateTime")
     ReadModel(DevicePositionView, "DriveLedgerView 光驱台账\n--\ndeviceId\ndriveId\nstatus\ncurrentDiscId\ntrayState\nupdateTime")
+    ReadModel(DrumView, "DrumView 转筒台账\n--\ndeviceId\ndrumStatus\ncurrentColumn: 当前对准机械手的列\ncolumnCount\nupdateTime")
     ReadModel(RobotArmView, "RobotArmView 机械手台账\n--\nrobotId\nstatus\ncarryingDiscId\nzPosition\nupdateTime")
     ReadModel(MagazineView, "MagazineView 盘匣台账\n--\nmagazineId\ncolumn / layer\nopenState\nslots: 12槽位占用\nupdateTime")
     ReadModel(DiscLocationView, "DiscLocationView 光盘台账\n--\ndiscId\ndiscCode\nstatus\ndeviceId\ncurrentLocation: 列/层/盘匣/槽位\ncurrentDriveId\nupdateTime")
@@ -487,6 +492,7 @@ TaskFailed --> TaskStatusView : 失败
 TaskCancelled --> TaskStatusView : 取消
 DriveReserved --> DevicePositionView : 预留
 DriveStatusChanged --> DevicePositionView : 状态变更
+DrumRotated --> DrumView : 对位列变更
 DriveLoaded --> DevicePositionView : 装载登记
 DriveReleased --> DevicePositionView : 释放登记
 DriveForceReleased --> DevicePositionView : 强制释放
@@ -513,6 +519,7 @@ AcknowledgeAlarm --> AlarmView : acknowledged置位
 
 MonitorSystem --> TaskStatusView
 MonitorSystem --> DevicePositionView
+MonitorSystem --> DrumView
 MonitorSystem --> RobotArmView
 MonitorSystem --> MagazineView
 MonitorSystem --> DiscLocationView
@@ -549,7 +556,7 @@ note bottom of Task
       并保留 currentDiscId（避免台账与物理事实不一致）。
       掉盘异常同样释放执行权，等操作员 RecoverDisc，不长期挂锁。
   7. Disc.homeLocation 与 currentLocation 分离，归还不丢原位（规则5）。
-  8. 读模型 = 五本台账 + 告警视图，最终一致性投影，幂等 + 乱序容忍。
+  8. 读模型 = 六本台账 + 告警视图，最终一致性投影，幂等 + 乱序容忍。
   9. 关联性：所有参与 Saga 编排的命令/事件均携带任务ID。
   10. 演示范围不含：任务重试、任务排队队列、任务超时；
       并发正确性由 Device 执行权锁保证（未获锁直接失败，行为明确）。
@@ -558,7 +565,7 @@ note bottom of Task
         命令是领域语言的一部分，随聚合边界归属领域层。
       · 应用层 = Saga / TaskDispatcher / Policy（StateSync、Compensation、
         显式与自发现分配）/ AlarmService 编排 / 锁释放 —— 负责“怎么协调”。
-      · 读模型层 = 五本台账 + 告警视图（共 6 个投影）。
+      · 读模型层 = 六本台账 + 告警视图（共 7 个投影）。
       · 接口/适配器层 = 操作员、PLC、光驱控制器、监控系统。
       Saga 不是领域概念，聚合不依赖 Saga —— 先有聚合不变量，才有流程编排。
   12. 命令—事件闭合 & 外部事实更新：
@@ -584,6 +591,11 @@ note bottom of Task
       此时盘可能仍在光驱内（currentDiscId != null）。判断光驱能否接新任务
       必须同时满足 status == IDLE 且 currentDiscId == null，
       否则会把“盘还在里面”的光驱误判为空闲。
+  15. 转筒（可旋转盘桶）作为 Device 聚合内部机构建模（不单列聚合）：
+      Device.drumStatus(旋转中/静止锁定) + Device.currentColumn(当前对准机械手的列)；
+      列数取自 layout(6 列圆周均分60°)。RotateDrum 把目标列转到对准位 →
+      Device 发布 DrumRotated(fromColumn→toColumn) → 投影到 DrumView 台账。
+      机械手是固定机构，取盘前必须确认「当前列已对准」（规则2 的软件侧）。
 end note
 
 @enduml

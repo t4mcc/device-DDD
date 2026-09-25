@@ -116,10 +116,14 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
     public void on(DiscBoundEvent e) {
         SagaState s = state(e.taskId());
         if (s == null) return;
-        org.dxy.domain.model.aggregate.Device device = deviceRepository.load(s.getDeviceId());
-        device.rotateDrum(s.getTaskId(), s.getSourceLocation().column());
-        save(device);
+        rotateDrumTo(s.getTaskId(), s.getSourceLocation().column());
         s.setStep(TransferStep.ROTATE_SRC);
+    }
+
+    private void rotateDrumTo(org.dxy.domain.model.vo.id.TaskId taskId, Integer column) {
+        org.dxy.domain.model.aggregate.Device device = deviceRepository.load(DEMO_DEVICE);
+        device.rotateDrum(taskId, column);
+        save(device);
     }
 
     @Subscribe
@@ -186,9 +190,7 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
     public void on(DiscMovedEvent e) {
         SagaState s = state(e.taskId());
         if (s == null) return;
-        org.dxy.domain.model.aggregate.Device device = deviceRepository.load(s.getDeviceId());
-        device.rotateDrum(s.getTaskId(), s.getHomeLocation().column());
-        save(device);
+        rotateDrumTo(s.getTaskId(), s.getHomeLocation().column());
         s.setStep(TransferStep.OPEN_HOME);
     }
 

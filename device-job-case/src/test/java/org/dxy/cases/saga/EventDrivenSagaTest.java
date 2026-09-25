@@ -63,7 +63,7 @@ class EventDrivenSagaTest {
         Map<Long, Task> tasks = new HashMap<>();
 
         DiscPosition pos = DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
-        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, DeviceStatus.ONLINE, DrumStatus.LOCKED, null, null));
+        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, DeviceStatus.ONLINE, DrumStatus.LOCKED, 0, null, null));
         robots.put(1L, RobotArm.create(ROBOT));
         magazines.put(1L, Magazine.create(MagazineId.builder().value(1L).build(), 1, 1, 1));
         drives.put(20L, Drive.load(DRIVE, 1L, org.dxy.type.constant.DriveStatus.IDLE, null, TrayState.RETRACTED));
@@ -161,5 +161,6 @@ class EventDrivenSagaTest {
                 "归还离驱后光驱应回到 IDLE（外部事实驱动）");
         org.junit.jupiter.api.Assertions.assertNotNull(robots.get(1L).getZPosition(),
                 "机械手 Z 轴应由 DiscMoved 事实更新");
+        assertEquals(1, devices.get(1L).getCurrentColumn(), "转筒应已旋转到源列（对准机械手）");
     }
 }

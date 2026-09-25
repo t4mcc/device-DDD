@@ -7,11 +7,13 @@ org\dxy\type\constant\DrumStatus.class
 org\dxy\type\constant\DiscStatus.class
 org\dxy\type\constant\MagazineOpenState.class
 org\dxy\type\po\DrivePO.class
+org\dxy\type\po\DrumViewPO.class
 org\dxy\type\vo\SystemStatusVo$SystemStatusVoBuilder.class
 org\dxy\type\constant\FailType.class
 org\dxy\type\po\TaskPO.class
 org\dxy\type\dto\device\DeviceConfigSnapshot.class
 org\dxy\type\dto\device\TaskResult$TaskResultBuilder.class
+org\dxy\type\po\DrumViewPO$DrumViewPOBuilder.class
 org\dxy\type\constant\TaskStep.class
 org\dxy\type\dto\device\DeviceConnection$DeviceConnectionBuilder.class
 org\dxy\type\po\DevicePO.class

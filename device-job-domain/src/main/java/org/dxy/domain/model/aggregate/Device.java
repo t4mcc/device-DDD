@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
 import org.dxy.domain.event.device.DeviceLockRejectedEvent;
+import org.dxy.domain.event.device.DeviceLockReleasedEvent;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
@@ -20,7 +21,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 聚合根：滚筒设备（执行权锁、滚筒状态、空间布局）
+ * 聚合根：滚筒设备（执行权锁、转筒旋转状态、空间布局、坐标标定）。
+ * <p>转筒（可旋转盘桶）是设备内部机构：6 列圆周均分 60°，
+ * 机械手固定，旋转转筒使目标列对准机械手。</p>
  */
 @Getter
 @Builder
@@ -31,7 +34,10 @@ public class Device extends Aggregate {
     private String ip;
     private Integer port;
     private DeviceStatus status;
+    /** 转筒状态：旋转中 / 静止锁定 */
     private DrumStatus drumStatus;
+    /** 当前对准机械手的列（0 基） */
+    private Integer currentColumn;
     private TaskId lockOwnerTaskId;
     private DeviceLayout layout;
     private Map<Integer, Integer> axisMap;
@@ -43,6 +49,7 @@ public class Device extends Aggregate {
                 .port(port)
                 .status(DeviceStatus.ONLINE)
                 .drumStatus(DrumStatus.LOCKED)
+                .currentColumn(0)
                 .layout(DeviceLayout.standard())
                 .axisMap(new HashMap<>())
                 .build();
@@ -55,13 +62,15 @@ public class Device extends Aggregate {
     }
 
     public static Device load(DeviceId deviceId, String ip, Integer port, DeviceStatus status,
-                              DrumStatus drumStatus, TaskId lockOwnerTaskId, DeviceLayout layout) {
+                              DrumStatus drumStatus, Integer currentColumn,
+                              TaskId lockOwnerTaskId, DeviceLayout layout) {
         return Device.builder()
                 .deviceId(deviceId)
                 .ip(ip)
                 .port(port)
                 .status(status)
-                .drumStatus(drumStatus)
+                .drumStatus(drumStatus != null ? drumStatus : DrumStatus.LOCKED)
+                .currentColumn(currentColumn)
                 .lockOwnerTaskId(lockOwnerTaskId)
                 .layout(layout != null ? layout : DeviceLayout.standard())
                 .axisMap(new HashMap<>())
@@ -78,18 +87,27 @@ public class Device extends Aggregate {
                 .build());
     }
 
-    public void rotateDrum(TaskId taskId, Integer column) {
+    /**
+     * 转筒旋转：把目标列转到对准机械手的位置。
+     * <p>前置：机械手处于安全高度、持设备执行权（由 Saga 保证）。</p>
+     */
+    public void rotateDrum(TaskId taskId, Integer targetColumn) {
+        Integer from = this.currentColumn;
         this.drumStatus = DrumStatus.ROTATING;
+        this.currentColumn = targetColumn;
+        this.drumStatus = DrumStatus.LOCKED;
         addEvent(DrumRotatedEvent.builder()
-                .taskId(taskId)
                 .deviceId(deviceId)
-                .column(column)
+                .taskId(taskId)
+                .fromColumn(from)
+                .toColumn(targetColumn)
                 .rotatedTime(LocalDateTime.now())
                 .build());
     }
 
-    public void lockDrum() {
-        this.drumStatus = DrumStatus.LOCKED;
+    /** 当前列是否已对准机械手。 */
+    public boolean isAlignedTo(Integer column) {
+        return currentColumn != null && currentColumn.equals(column);
     }
 
     public void acquireLock(TaskId taskId) {
@@ -112,7 +130,7 @@ public class Device extends Aggregate {
     public void releaseLock(TaskId taskId) {
         if (lockOwnerTaskId != null && lockOwnerTaskId.equals(taskId)) {
             this.lockOwnerTaskId = null;
-            addEvent(org.dxy.domain.event.device.DeviceLockReleasedEvent.builder()
+            addEvent(DeviceLockReleasedEvent.builder()
                     .taskId(taskId)
                     .deviceId(deviceId)
                     .releasedTime(LocalDateTime.now())

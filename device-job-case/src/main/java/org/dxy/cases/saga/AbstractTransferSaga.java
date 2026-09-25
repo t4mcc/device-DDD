@@ -152,9 +152,7 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
     public void on(DriveReservedEvent e) {
         SagaState s = state(e.taskId());
         if (s == null) return;
-        Device device = deviceRepository.load(s.getDeviceId());
-        device.rotateDrum(s.getTaskId(), s.getSourceLocation().column());
-        save(device);
+        rotateDrumTo(s.getTaskId(), s.getSourceLocation().column());
         s.setStep(TransferStep.OPEN_SRC);
     }
 
@@ -282,11 +280,16 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
             s.setStep(TransferStep.EXECUTE);
             executeOnDrive(s);
         } else if (s.getStep() == TransferStep.RETRACT_RETURN) {
-            Device device = deviceRepository.load(s.getDeviceId());
-            device.rotateDrum(s.getTaskId(), s.getHomeLocation().column());
-            save(device);
+            rotateDrumTo(s.getTaskId(), s.getHomeLocation().column());
             s.setStep(TransferStep.OPEN_HOME);
         }
+    }
+
+    /** 转筒旋转：把目标列转到对准机械手的位置（Device 聚合内的转筒状态）。 */
+    protected void rotateDrumTo(TaskId taskId, Integer column) {
+        Device device = deviceRepository.load(DEMO_DEVICE);
+        device.rotateDrum(taskId, column);
+        save(device);
     }
 
     /** 执行完成后（BurnCompleted/ScanCompleted/MigrationCompleted）进入归还阶段。 */

@@ -22,6 +22,7 @@ public class DeviceConverter {
                 .port(device.getPort())
                 .status(device.getStatus() != null ? device.getStatus().name() : null)
                 .drumStatus(device.getDrumStatus() != null ? device.getDrumStatus().name() : null)
+                .currentColumn(device.getCurrentColumn())
                 .lockOwnerTaskId(device.getLockOwnerTaskId() != null ? device.getLockOwnerTaskId().value() : null)
                 .columns(device.getLayout() != null ? device.getLayout().columns() : null)
                 .layers(device.getLayout() != null ? device.getLayout().layers() : null)
@@ -46,6 +47,7 @@ public class DeviceConverter {
                 po.getPort(),
                 po.getStatus() != null ? DeviceStatus.valueOf(po.getStatus()) : DeviceStatus.ONLINE,
                 po.getDrumStatus() != null ? DrumStatus.valueOf(po.getDrumStatus()) : DrumStatus.LOCKED,
+                po.getCurrentColumn(),
                 po.getLockOwnerTaskId() != null ? TaskId.builder().value(po.getLockOwnerTaskId()).build() : null,
                 layout
         );
