@@ -182,7 +182,17 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
                 taskRepository.update(task);
                 flush(task);
             });
+            releaseDeviceLock(s.getTaskId());
             stateStore.remove(s.getTaskId());
+        }
+    }
+
+    /** 正常路径主动释放设备执行权（幂等）；补偿策略仅作兜底。 */
+    private void releaseDeviceLock(org.dxy.domain.model.vo.id.TaskId taskId) {
+        org.dxy.domain.model.aggregate.Device device = deviceRepository.load(DEMO_DEVICE);
+        if (device != null) {
+            device.releaseLock(taskId);
+            save(device);
         }
     }
 

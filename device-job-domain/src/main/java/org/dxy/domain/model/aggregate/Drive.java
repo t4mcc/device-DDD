@@ -133,4 +133,12 @@ public class Drive extends Aggregate {
                 .newStatus(newStatus)
                 .build());
     }
+
+    /** 清除光驱故障（维护/复位）：FAULT → IDLE。 */
+    public void clearFault() {
+        if (this.status != DriveStatus.FAULT) {
+            return;
+        }
+        changeStatus(DriveStatus.IDLE);
+    }
 }

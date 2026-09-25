@@ -14,12 +14,22 @@ import org.dxy.domain.command.task.CreateMigrateTaskCommand;
 import org.dxy.domain.command.task.CreateMoveTaskCommand;
 import org.dxy.domain.command.task.CreateScanTaskCommand;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.dto.device.TaskResult;
+import org.dxy.type.dto.task.AcknowledgeAlarmRequest;
+import org.dxy.type.dto.task.CancelTaskRequest;
+import org.dxy.type.dto.task.CreateTaskRequest;
+import org.dxy.type.dto.task.MoveTaskRequest;
+import org.dxy.type.dto.task.RecoverDiscRequest;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 任务相关接口。
+ * <p>统一以 {@code @RequestBody} 接收请求；request DTO 位于 device-job-type 模块。</p>
+ */
 @Slf4j
 @RestController
 @RequiredArgsConstructor
@@ -88,12 +98,12 @@ public class TaskController {
         }
     }
 
-    @PostMapping("/{taskId}/cancel")
-    public R<Void> cancel(@PathVariable Long taskId, @RequestParam(required = false) String reason) {
+    @PostMapping("/cancel")
+    public R<Void> cancel(@RequestBody CancelTaskRequest request) {
         try {
             cancelTaskUseCase.execute(CancelTaskCommand.builder()
-                    .taskId(toTaskId(taskId))
-                    .reason(reason)
+                    .taskId(toTaskId(request.taskId()))
+                    .reason(request.reason())
                     .build());
             return R.ok();
         } catch (Exception e) {
@@ -102,11 +112,11 @@ public class TaskController {
         }
     }
 
-    @PostMapping("/discs/{discId}/recover")
-    public R<Void> recoverDisc(@PathVariable Long discId, @RequestBody RecoverDiscRequest request) {
+    @PostMapping("/disc/recover")
+    public R<Void> recoverDisc(@RequestBody RecoverDiscRequest request) {
         try {
             recoverDiscUseCase.execute(RecoverDiscCommand.builder()
-                    .discId(org.dxy.domain.model.vo.id.DiscId.builder().value(discId).build())
+                    .discId(DiscId.builder().value(request.discId()).build())
                     .newLocation(toPosition(request.column(), request.layer(), request.slot(), request.discIndex()))
                     .handler(request.handler())
                     .build());
@@ -117,11 +127,11 @@ public class TaskController {
         }
     }
 
-    @PostMapping("/alarms/{alarmId}/ack")
-    public R<Void> acknowledgeAlarm(@PathVariable Long alarmId, @RequestParam(required = false) Long operatorId) {
+    @PostMapping("/alarm/ack")
+    public R<Void> acknowledgeAlarm(@RequestBody AcknowledgeAlarmRequest request) {
         acknowledgeAlarmUseCase.execute(AcknowledgeAlarmCommand.builder()
-                .alarmId(alarmId)
-                .operatorId(operatorId)
+                .alarmId(request.alarmId())
+                .operatorId(request.operatorId())
                 .build());
         return R.ok();
     }
@@ -139,16 +149,5 @@ public class TaskController {
             return null;
         }
         return DiscPosition.builder().column(column).layer(layer).slot(slot).discIndex(discIndex).build();
-    }
-
-    public record CreateTaskRequest(Long taskId, String businessSource, Long targetDriveId) {
-    }
-
-    public record MoveTaskRequest(Long taskId, String businessSource,
-                                  Integer sourceColumn, Integer sourceLayer, Integer sourceSlot, Integer sourceDiscIndex,
-                                  Integer targetColumn, Integer targetLayer, Integer targetSlot, Integer targetDiscIndex) {
-    }
-
-    public record RecoverDiscRequest(Integer column, Integer layer, Integer slot, Integer discIndex, String handler) {
     }
 }

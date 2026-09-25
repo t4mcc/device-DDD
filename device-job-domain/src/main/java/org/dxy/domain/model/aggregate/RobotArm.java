@@ -144,6 +144,37 @@ public class RobotArm extends Aggregate {
                 .build());
     }
 
+    /** 机械手归位到安全原点（维护/复位）；携带光盘时禁止归位（闭环安全）。 */
+    public void home() {
+        if (carryingDiscId != null) {
+            throw new IllegalStateException("机械手携带光盘，不能归位");
+        }
+        RobotStatus oldStatus = this.status;
+        this.status = RobotStatus.IDLE;
+        this.zPosition = 0;
+        addEvent(RobotStateChangedEvent.builder()
+                .robotId(robotId)
+                .oldStatus(oldStatus)
+                .newStatus(RobotStatus.IDLE)
+                .zPosition(0)
+                .build());
+    }
+
+    /** 清除机械手故障（维护/复位）：FAULT → IDLE。 */
+    public void clearFault() {
+        if (this.status != RobotStatus.FAULT) {
+            return;
+        }
+        RobotStatus oldStatus = this.status;
+        this.status = RobotStatus.IDLE;
+        addEvent(RobotStateChangedEvent.builder()
+                .robotId(robotId)
+                .oldStatus(oldStatus)
+                .newStatus(RobotStatus.IDLE)
+                .zPosition(this.zPosition)
+                .build());
+    }
+
     public void startReturn(Long deviceId, TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
         addEvent(ReturnStartedEvent.builder()
                 .deviceId(deviceId)

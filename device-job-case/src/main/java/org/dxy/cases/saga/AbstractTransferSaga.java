@@ -320,7 +320,18 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
             taskRepository.update(task);
             flush(task);
         });
+        // 正常闭环：主动释放执行权（补偿策略仅作失败/取消/兜底）
+        releaseDeviceLock(s.getTaskId());
         stateStore.remove(s.getTaskId());
+    }
+
+    /** 正常路径主动释放设备执行权（幂等）；CompensationPolicy 仅在失败/取消/兜底时释放。 */
+    protected void releaseDeviceLock(TaskId taskId) {
+        Device device = deviceRepository.load(DEMO_DEVICE);
+        if (device != null) {
+            device.releaseLock(taskId);
+            save(device);
+        }
     }
 
     @Subscribe

@@ -92,6 +92,10 @@ public class Device extends Aggregate {
      * <p>前置：机械手处于安全高度、持设备执行权（由 Saga 保证）。</p>
      */
     public void rotateDrum(TaskId taskId, Integer targetColumn) {
+        int columns = layout != null ? layout.columns() : 6;
+        if (targetColumn == null || targetColumn < 0 || targetColumn >= columns) {
+            throw new IllegalArgumentException("非法列号: " + targetColumn + "（有效范围 0.." + (columns - 1) + "）");
+        }
         Integer from = this.currentColumn;
         this.drumStatus = DrumStatus.ROTATING;
         this.currentColumn = targetColumn;
@@ -108,6 +112,13 @@ public class Device extends Aggregate {
     /** 当前列是否已对准机械手。 */
     public boolean isAlignedTo(Integer column) {
         return currentColumn != null && currentColumn.equals(column);
+    }
+
+    /** 转筒归位到默认列（维护/复位）。 */
+    public void homeDrum(TaskId taskId) {
+        if (currentColumn == null || currentColumn != 0) {
+            rotateDrum(taskId, 0);
+        }
     }
 
     public void acquireLock(TaskId taskId) {
