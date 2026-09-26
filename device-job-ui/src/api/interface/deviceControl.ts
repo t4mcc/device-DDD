@@ -96,11 +96,13 @@ export interface MoveRobotArmParams extends RobotParams {
   slot: number;
 }
 
-/** 机械手抓盘：从指定列/层/盘匣抓取（具体盘片由后端解析） */
+/** 机械手抓盘：从指定列/层/盘匣/盘位抓取 */
 export interface PickDiscParams extends RobotParams {
   column: number;
   layer: number;
   slot: number;
+  /** 盘位（1 基，匣内自上而下） */
+  discIndex: number;
 }
 
 /** 机械手放盘：DRIVE=交盘到光驱（driveId 必填）；SLOT=按原位归还盘匣 */

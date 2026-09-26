@@ -150,6 +150,21 @@
           </div>
 
           <div class="td-ctrl-group">
+            <span class="td-ctrl-title">盘位（匣内第几张光盘）</span>
+            <div class="td-ctrl-btns">
+              <button
+                v-for="d in discCount"
+                :key="d"
+                class="td-btn td-btn-ctrl td-btn-slot"
+                :class="{ 'td-btn-active': selectedDisc === d - 1 }"
+                @click="selectDisc(d - 1)"
+              >
+                {{ d }}
+              </button>
+            </div>
+          </div>
+
+          <div class="td-ctrl-group">
             <span class="td-ctrl-title">取盘</span>
             <div class="td-ctrl-btns">
               <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canPick()" @click="pickDisc">抓取到机械手</button>
@@ -246,7 +261,9 @@ const {
   selectedLayer,
   selectedSlot,
   selectedMagazine,
+  selectedDisc,
   magazineCount,
+  discCount,
   selectedDrive,
   trayOpen,
   magazineOpen,
@@ -271,6 +288,7 @@ const {
   clearDriveFault,
   moveArmToMagazine,
   moveArmByLayer,
+  selectDisc,
   pickDisc,
   selectDrive,
   deliverToDrive,
@@ -328,7 +346,7 @@ const armLabel = computed(() => {
 
 const discLabel = computed(() => {
   const map: Record<string, string> = {
-    magazine: `盘匣 (Col${selectedColumn.value + 1} L${selectedLayer.value + 1} 匣${selectedSlot.value + 1})`,
+    magazine: `盘匣 (Col${selectedColumn.value + 1} L${selectedLayer.value + 1} 匣${selectedSlot.value + 1} 盘${selectedDisc.value + 1})`,
     arm: "机械手",
     drive: `Drive ${selectedDrive.value + 1}`
   };
@@ -667,6 +685,13 @@ const burnLabel = computed(() => {
   min-width: 62px;
   padding: 8px 6px;
   font-size: 11px;
+}
+.td-btn-slot {
+  flex: 0 0 auto;
+  min-width: 30px;
+  padding: 6px 0;
+  font-size: 11px;
+  font-family: "JetBrains Mono", monospace;
 }
 .td-btn-active {
   background: var(--c-gs) !important;

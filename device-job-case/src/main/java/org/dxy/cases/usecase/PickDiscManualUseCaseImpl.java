@@ -50,12 +50,20 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
         Integer column = command.column();
         Integer layer = command.layer();
         Integer slot = command.slot();
-        if (column == null || layer == null || slot == null || column < 1 || layer < 1 || slot < 1) {
-            return DeviceResult.fail("INVALID_POSITION", "非法列/层/盘匣: " + column + "/" + layer + "/" + slot);
+        Integer discIndex = command.discIndex();
+        if (column == null || layer == null || slot == null || discIndex == null
+                || column < 1 || layer < 1 || slot < 1 || discIndex < 1) {
+            return DeviceResult.fail("INVALID_POSITION",
+                    "非法列/层/盘匣/盘位: " + column + "/" + layer + "/" + slot + "/" + discIndex);
         }
-        Disc disc = discRepository.findFirstInSlot(column, layer, slot);
+        Disc disc = discRepository.findByPosition(column, layer, slot, discIndex);
         if (disc == null) {
-            return DeviceResult.fail("NO_DISC", "该盘匣无在库光盘: 列" + column + " 层" + layer + " 匣" + slot);
+            return DeviceResult.fail("NO_DISC",
+                    "该盘位无光盘: 列" + column + " 层" + layer + " 匣" + slot + " 盘位" + discIndex);
+        }
+        if (!disc.isInLibrary()) {
+            return DeviceResult.fail("DISC_NOT_IN_LIBRARY",
+                    "该盘位光盘不在库: " + disc.getDiscCode() + "（状态 " + disc.getStatus() + "）");
         }
         DiscId discId = disc.getDiscId();
         DiscPosition source = disc.getCurrentLocation();

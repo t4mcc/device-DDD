@@ -40,6 +40,10 @@ const DRUM_SHELL_RADIUS = DRUM_RADIUS + 0.3;
 /** 盘匣高度与同层 5 个盘匣的层叠间距（合计占满该层高度 LAYER_SPACING） */
 const MAGAZINE_HEIGHT = 0.15;
 const MAGAZINE_STACK_SPACING = LAYER_SPACING / DRUM.MAGAZINES_PER_LAYER;
+/** 匣内光盘：每匣 12 张，自上而下叠放 */
+const DISC_IN_MAGAZINE_RADIUS = 0.5;
+const DISC_THICKNESS = 0.007;
+const DISC_STACK_SPACING = (MAGAZINE_HEIGHT * 0.9) / DRUM.DISCS_PER_MAGAZINE;
 /** 光驱抽片拉出行程（沿 +Z 朝滚筒方向） */
 const DRIVE_TRAY_TRAVEL = 1.6;
 /** 盘匣拉出行程（沿径向） */
@@ -60,6 +64,11 @@ export function layerY(layer: number): number {
  */
 export function magazineY(layer: number, slotIndex: number): number {
   return layerY(layer) + ((DRUM.MAGAZINES_PER_LAYER - 1) / 2 - slotIndex) * MAGAZINE_STACK_SPACING;
+}
+
+/** 某盘匣内第 discIndex 张光盘的 Y 坐标（0 基，匣内自上而下） */
+export function discY(layer: number, slotIndex: number, discIndex: number): number {
+  return magazineY(layer, slotIndex) + ((DRUM.DISCS_PER_MAGAZINE - 1) / 2 - discIndex) * DISC_STACK_SPACING;
 }
 
 export function driveY(index: number): number {
@@ -95,6 +104,8 @@ export interface DrumModel {
   setDriveLed: (driveIndex: number, color: number, intensity?: number) => void;
   /** 高亮指定盘匣（列/层/匣，均 0 基） */
   setMagazineHighlight: (column: number, layer: number, slot: number, on: boolean) => void;
+  /** 高亮选中的那张光盘（列/层/匣/盘位，均 0 基；column 传 -1 表示隐藏） */
+  setSelectedDisc: (column: number, layer: number, slot: number, discIndex: number) => void;
   /** 盘匣开/合：该盘匣沿径向拉出/推回（t: 0 合、1 开） */
   setMagazineOffset: (column: number, layer: number, slot: number, t: number) => void;
   setMagazineOpen: (column: number, layer: number, slot: number, open: boolean) => void;
@@ -125,6 +136,8 @@ export function useDrumModel(): DrumModel {
   const driveTrayBaseZ: number[] = [];
   /** 光驱外壳材质（逐个克隆，用于高亮选中光驱） */
   const driveHousingMats: THREE.MeshStandardMaterial[] = [];
+  /** 各列"选中光盘"高亮盘（每列一个，仅选中列可见） */
+  const discHighlights: THREE.Mesh[] = [];
   const trayKey = (c: number, l: number, m: number) => `${c}-${l}-${m}`;
   const trayIndex = new Map<string, number>();
 
@@ -157,7 +170,13 @@ export function useDrumModel(): DrumModel {
     side: THREE.DoubleSide,
     depthWrite: false
   });
-  const magazineMat = new THREE.MeshStandardMaterial({ color: 0x2f3a42, roughness: 0.65, metalness: 0.35 });
+  const magazineMat = new THREE.MeshStandardMaterial({
+    color: 0x2f3a42,
+    roughness: 0.5,
+    metalness: 0.35,
+    transparent: true,
+    opacity: 0.42
+  });
   const discStackMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.1, metalness: 0.9 });
   const discStackDarkMat = new THREE.MeshStandardMaterial({
     color: 0x1b1b1b,
@@ -183,6 +202,7 @@ export function useDrumModel(): DrumModel {
     driveTrays.length = 0;
     driveTrayBaseZ.length = 0;
     driveHousingMats.length = 0;
+    discHighlights.length = 0;
     buildCabinet();
     buildDrum();
     buildRobot();
@@ -302,6 +322,16 @@ export function useDrumModel(): DrumModel {
     for (let c = 0; c < DRUM.COLUMNS; c++) {
       const colGroup = new THREE.Group();
       colGroup.rotation.y = c * colAngle;
+
+      // 该列全部盘匣内的光盘（每匣 12 张，单次实例化绘制）
+      const discMesh = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(DISC_IN_MAGAZINE_RADIUS, DISC_IN_MAGAZINE_RADIUS, DISC_THICKNESS, 16),
+        discStackMat,
+        DRUM.LAYERS * DRUM.MAGAZINES_PER_LAYER * DRUM.DISCS_PER_MAGAZINE
+      );
+      const discDummy = new THREE.Object3D();
+      let discCursor = 0;
+
       for (let l = 0; l < DRUM.LAYERS; l++) {
         const y = layerY(l);
         // 层分隔环
@@ -326,12 +356,32 @@ export function useDrumModel(): DrumModel {
           // 拉出方向：沿半径向外（colGroup 已按列旋转）
           magazineOutDir.push(new THREE.Vector3(0, 0, 1));
 
-          // 匣内光盘叠（薄圆盘，位于盘匣内）
-          const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.09, 24), discStackMat);
-          stack.position.set(0, my, DRUM_RADIUS);
-          colGroup.add(stack);
+          // 匣内 12 张光盘（自上而下叠放，实例化绘制）
+          for (let d = 0; d < DRUM.DISCS_PER_MAGAZINE; d++) {
+            discDummy.position.set(0, discY(l, m, d), DRUM_RADIUS);
+            discDummy.updateMatrix();
+            discMesh.setMatrixAt(discCursor++, discDummy.matrix);
+          }
         }
       }
+      discMesh.instanceMatrix.needsUpdate = true;
+      colGroup.add(discMesh);
+
+      // 选中光盘高亮盘（仅选中列显示）
+      const selectedDiscMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(DISC_IN_MAGAZINE_RADIUS + 0.04, DISC_IN_MAGAZINE_RADIUS + 0.04, 0.02, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0xf0d060,
+          emissive: 0xf0d060,
+          emissiveIntensity: 0.9,
+          roughness: 0.3,
+          metalness: 0.4
+        })
+      );
+      selectedDiscMesh.visible = false;
+      colGroup.add(selectedDiscMesh);
+      discHighlights.push(selectedDiscMesh);
+
       drumGroup.add(colGroup);
     }
 
@@ -522,6 +572,16 @@ export function useDrumModel(): DrumModel {
     magazineTrays[idx].position.copy(base).addScaledVector(dir, offset);
   }
 
+  function setSelectedDisc(column: number, layer: number, slot: number, discIndex: number) {
+    discHighlights.forEach((highlight, c) => {
+      const show = c === column;
+      highlight.visible = show;
+      if (show) {
+        highlight.position.set(0, discY(layer, slot, discIndex), DRUM_RADIUS);
+      }
+    });
+  }
+
   function setMagazineOpen(column: number, layer: number, slot: number, open: boolean) {
     setMagazineOffset(column, layer, slot, open ? 1 : 0);
   }
@@ -560,6 +620,7 @@ export function useDrumModel(): DrumModel {
     setDiscPosition,
     setDriveLed,
     setMagazineHighlight,
+    setSelectedDisc,
     setMagazineOffset,
     setMagazineOpen,
     setDriveTrayOffset,

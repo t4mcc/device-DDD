@@ -60,6 +60,8 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   const selectedColumn = ref(0);
   /** 选中的盘匣（0 基，按列内自上而下顺序：层×每层匣数） */
   const selectedMagazine = ref(0);
+  /** 选中的盘位（0 基，匣内自上而下） */
+  const selectedDisc = ref(0);
   const selectedDrive = ref(0);
   const loadedDrives = ref<number[]>([]);
   /** 抽片已弹出的光驱序号（与选中光驱解耦，切换选中仍正确显示） */
@@ -76,6 +78,8 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   const selectedSlot = computed(() => selectedMagazine.value % DRUM.MAGAZINES_PER_LAYER);
   /** 每列盘匣总数 */
   const magazineCount = computed(() => layout.layers * layout.magazinesPerLayer);
+  /** 每个盘匣的光盘数 */
+  const discCount = computed(() => layout.slotsPerMagazine);
 
   // 后端交互态
   const loading = ref(false);
@@ -134,6 +138,11 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     }
     if (discLocation.value === "magazine") {
       model.value.setMagazineHighlight(selectedColumn.value, selectedLayer.value, selectedSlot.value, true);
+      // 高亮选中的那张光盘
+      model.value.setSelectedDisc(selectedColumn.value, selectedLayer.value, selectedSlot.value, selectedDisc.value);
+    } else {
+      model.value.setMagazineHighlight(selectedColumn.value, selectedLayer.value, selectedSlot.value, false);
+      model.value.setSelectedDisc(-1, 0, 0, 0);
     }
   }
 
@@ -554,7 +563,14 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
-  /** 抓取当前列/层/匣的光盘（后端解析具体盘片） */
+  /** 选择盘匣内的第几张光盘 */
+  function selectDisc(index: number) {
+    if (index < 0 || index >= discCount.value) return;
+    selectedDisc.value = index;
+    refreshHighlight();
+  }
+
+  /** 抓取当前列/层/匣/盘位的光盘 */
   function pickDisc() {
     if (!model.value || armState.value !== "idle" || drumState.value !== "idle") return;
     if (discLocation.value !== "magazine" || loading.value) return;
@@ -568,7 +584,8 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
           robotId: ROBOT_ID,
           column: selectedColumn.value + 1,
           layer: selectedLayer.value + 1,
-          slot: selectedSlot.value + 1
+          slot: selectedSlot.value + 1,
+          discIndex: selectedDisc.value + 1
         }),
       () => applyGrab()
     );
@@ -869,7 +886,9 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     selectedLayer,
     selectedSlot,
     selectedMagazine,
+    selectedDisc,
     magazineCount,
+    discCount,
     selectedDrive,
     loadedDrives,
     trayOpen,
@@ -895,6 +914,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     clearDriveFault,
     moveArmToMagazine,
     moveArmByLayer,
+    selectDisc,
     pickDisc,
     selectDrive,
     deliverToDrive,

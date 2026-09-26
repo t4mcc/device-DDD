@@ -48,13 +48,12 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public Disc findFirstInSlot(int column, int layer, int slot) {
+    public Disc findByPosition(int column, int layer, int slot, int discIndex) {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DiscPO::getStatus, IN_LIBRARY)
-                .eq(DiscPO::getCurColumn, column)
+        wrapper.eq(DiscPO::getCurColumn, column)
                 .eq(DiscPO::getCurLayer, layer)
                 .eq(DiscPO::getCurSlot, slot)
-                .orderByAsc(DiscPO::getCurDiscIndex)
+                .eq(DiscPO::getCurDiscIndex, discIndex)
                 .last("LIMIT 1");
         DiscPO po = discMapper.selectOne(wrapper);
         return po == null ? null : discConverter.toDomain(po);

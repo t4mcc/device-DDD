@@ -221,6 +221,7 @@ public class DeviceController {
                     .column(request.column())
                     .layer(request.layer())
                     .slot(request.slot())
+                    .discIndex(request.discIndex())
                     .build());
             return toResponse(result, "抓取光盘");
         } catch (Exception e) {

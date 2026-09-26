@@ -14,10 +14,11 @@ public interface DiscRepository {
     List<Disc> findAvailable();
 
     /**
-     * 取指定列/层/盘匣内首个在库光盘（按匣内位置升序）。
-     * <p>用于人工手动抓盘：UI 只给列/层/盘匣，具体盘片由后端解析。</p>
+     * 按 列/层/盘匣/盘位 取光盘（不限定状态，由调用方判断是否在库）。
+     * <p>用于人工手动抓盘：UI 指定到具体哪一张盘。</p>
      *
-     * @return 无在库光盘时返回 null
+     * @param discIndex 盘位（1 基，匣内自上而下）
+     * @return 不存在时返回 null
      */
-    Disc findFirstInSlot(int column, int layer, int slot);
+    Disc findByPosition(int column, int layer, int slot, int discIndex);
 }
