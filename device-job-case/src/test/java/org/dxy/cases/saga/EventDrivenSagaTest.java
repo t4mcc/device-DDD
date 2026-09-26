@@ -99,12 +99,13 @@ class EventDrivenSagaTest {
                 discs.values().stream().filter(d -> d.getStatus() == DiscStatus.IN_LIBRARY).forEach(list::add);
                 return list;
             }
-            public Disc findFirstInLayer(int column, int layer) {
+            public Disc findFirstInSlot(int column, int layer, int slot) {
                 return discs.values().stream()
                         .filter(d -> d.getStatus() == DiscStatus.IN_LIBRARY)
                         .filter(d -> d.getCurrentLocation() != null
                                 && d.getCurrentLocation().column() == column
-                                && d.getCurrentLocation().layer() == layer)
+                                && d.getCurrentLocation().layer() == layer
+                                && d.getCurrentLocation().slot() == slot)
                         .findFirst().orElse(null);
             }
         };

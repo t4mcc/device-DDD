@@ -62,8 +62,8 @@
             <span class="td-status-val" :class="armState">{{ armLabel }}</span>
           </div>
           <div class="td-status-row">
-            <span class="td-status-label">目标层</span>
-            <span class="td-status-val drive">第 {{ selectedLayer + 1 }} 层</span>
+            <span class="td-status-label">目标盘匣</span>
+            <span class="td-status-val drive">第 {{ selectedLayer + 1 }} 层 · 匣 {{ selectedSlot + 1 }}</span>
           </div>
           <div class="td-status-row">
             <span class="td-status-label">光盘</span>
@@ -117,22 +117,34 @@
           </div>
 
           <div class="td-ctrl-group">
-            <span class="td-ctrl-title">机械手 Z 轴（层）</span>
+            <span class="td-ctrl-title">机械手 Z 轴（盘匣 / 层）</span>
             <div class="td-ctrl-btns">
               <button
                 class="td-btn td-btn-ctrl"
-                :disabled="!canMoveArm() || selectedLayer <= 0"
-                @click="moveArmToLayer(selectedLayer - 1)"
+                :disabled="!canMoveArm() || selectedMagazine <= 0"
+                @click="moveArmToMagazine(selectedMagazine - 1)"
               >
                 上移
               </button>
-              <div class="td-layer-box">{{ selectedLayer + 1 }} / {{ layout.layers }}</div>
+              <div class="td-layer-box">{{ selectedMagazine + 1 }} / {{ magazineCount }}</div>
+              <button
+                class="td-btn td-btn-ctrl"
+                :disabled="!canMoveArm() || selectedMagazine >= magazineCount - 1"
+                @click="moveArmToMagazine(selectedMagazine + 1)"
+              >
+                下移
+              </button>
+            </div>
+            <div class="td-ctrl-btns">
+              <button class="td-btn td-btn-ctrl" :disabled="!canMoveArm() || selectedLayer <= 0" @click="moveArmByLayer(-1)">
+                上移一层
+              </button>
               <button
                 class="td-btn td-btn-ctrl"
                 :disabled="!canMoveArm() || selectedLayer >= layout.layers - 1"
-                @click="moveArmToLayer(selectedLayer + 1)"
+                @click="moveArmByLayer(1)"
               >
-                下移
+                下移一层
               </button>
             </div>
           </div>
@@ -232,6 +244,9 @@ const {
   burnState,
   selectedColumn,
   selectedLayer,
+  selectedSlot,
+  selectedMagazine,
+  magazineCount,
   selectedDrive,
   trayOpen,
   magazineOpen,
@@ -254,7 +269,8 @@ const {
   retractTray,
   clearRobotFault,
   clearDriveFault,
-  moveArmToLayer,
+  moveArmToMagazine,
+  moveArmByLayer,
   pickDisc,
   selectDrive,
   deliverToDrive,
@@ -302,7 +318,7 @@ onBeforeUnmount(() => {
 
 const armLabel = computed(() => {
   const map: Record<string, string> = {
-    idle: `第 ${selectedLayer.value + 1} 层`,
+    idle: `第 ${selectedLayer.value + 1} 层 · 匣 ${selectedSlot.value + 1}`,
     moving: "移动中...",
     grabbing: "抓取中...",
     releasing: "放盘中..."
@@ -312,7 +328,7 @@ const armLabel = computed(() => {
 
 const discLabel = computed(() => {
   const map: Record<string, string> = {
-    magazine: `盘匣 (Col${selectedColumn.value + 1} L${selectedLayer.value + 1})`,
+    magazine: `盘匣 (Col${selectedColumn.value + 1} L${selectedLayer.value + 1} 匣${selectedSlot.value + 1})`,
     arm: "机械手",
     drive: `Drive ${selectedDrive.value + 1}`
   };

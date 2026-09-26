@@ -7,8 +7,8 @@ import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 
 /**
- * 命令：机械手从指定列/层抓取光盘（操作员/维护手动控制）。
- * <p>抓取哪张盘由领域/应用层按位置解析（该列该层首个在库光盘）。</p>
+ * 命令：机械手从指定列/层/盘匣抓取光盘（操作员/维护手动控制）。
+ * <p>抓取哪张盘由应用层按位置解析（该盘匣内首个在库光盘）。</p>
  */
 @Builder
 public record PickDiscManualCommand(
@@ -21,6 +21,8 @@ public record PickDiscManualCommand(
         /** 列（1 基） */
         Integer column,
         /** 层（1 基） */
-        Integer layer
+        Integer layer,
+        /** 盘匣（1 基，同层自上而下） */
+        Integer slot
 ) implements Command {
 }

@@ -1,6 +1,6 @@
 import { ref, reactive, computed, type Ref } from "vue";
 import type { DrumModel, DrumLayout } from "./useDrumModel";
-import { DRUM, drumAngleForColumn, driveY, layerY } from "./useDrumModel";
+import { DRUM, drumAngleForColumn, driveY, magazineY } from "./useDrumModel";
 import {
   clearDriveFaultApi,
   clearRobotFaultApi,
@@ -34,10 +34,15 @@ const DEVICE_ID = 1;
 const ROBOT_ID = 1;
 const BUSINESS_SOURCE = "UI-DEMO";
 
-/** 盘匣ID → 0基列/层（后端播种顺序：列 → 层 → 盘匣） */
-function magazineCoords(magazineId: number): { column: number; layer: number } {
-  const t = Math.floor((magazineId - 1) / DRUM.MAGAZINES_PER_LAYER);
-  return { column: Math.floor(t / DRUM.LAYERS), layer: t % DRUM.LAYERS };
+/** 盘匣ID → 0基列/层/匣（后端播种顺序：列 → 层 → 匣） */
+function magazineCoords(magazineId: number): { column: number; layer: number; slot: number } {
+  const perLayer = DRUM.MAGAZINES_PER_LAYER;
+  const t = Math.floor((magazineId - 1) / perLayer);
+  return {
+    column: Math.floor(t / DRUM.LAYERS),
+    layer: t % DRUM.LAYERS,
+    slot: (magazineId - 1) % perLayer
+  };
 }
 
 /** (0基列, 0基层, 0基盘匣) → 盘匣ID */
@@ -45,7 +50,7 @@ function magazineIdOf(column: number, layer: number, magazineIndex = 0): number 
   return (column * DRUM.LAYERS + layer) * DRUM.MAGAZINES_PER_LAYER + magazineIndex + 1;
 }
 
-const magazineKey = (column: number, layer: number) => `${column}-${layer}`;
+const magazineKey = (column: number, layer: number, slot: number) => `${column}-${layer}-${slot}`;
 
 export function useDrumAnimation(model: Ref<DrumModel | null>) {
   const drumState = ref<DrumState>("idle");
@@ -53,15 +58,24 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   const discLocation = ref<DiscLocation>("magazine");
   const burnState = ref<BurnState>("idle");
   const selectedColumn = ref(0);
-  const selectedLayer = ref(0);
+  /** 选中的盘匣（0 基，按列内自上而下顺序：层×每层匣数） */
+  const selectedMagazine = ref(0);
   const selectedDrive = ref(0);
   const loadedDrives = ref<number[]>([]);
   /** 抽片已弹出的光驱序号（与选中光驱解耦，切换选中仍正确显示） */
   const openTrays = ref<number[]>([]);
-  /** 已拉开的盘匣（"列-层"） */
+  /** 已拉开的盘匣（"列-层-匣"） */
   const openMagazines = ref<string[]>([]);
   const trayOpen = computed(() => openTrays.value.includes(selectedDrive.value));
-  const magazineOpen = computed(() => openMagazines.value.includes(magazineKey(selectedColumn.value, selectedLayer.value)));
+  const magazineOpen = computed(() =>
+    openMagazines.value.includes(magazineKey(selectedColumn.value, selectedLayer.value, selectedSlot.value))
+  );
+  /** 选中盘匣所在层（0 基） */
+  const selectedLayer = computed(() => Math.floor(selectedMagazine.value / DRUM.MAGAZINES_PER_LAYER));
+  /** 选中盘匣在该层的序号（0 基，自上而下） */
+  const selectedSlot = computed(() => selectedMagazine.value % DRUM.MAGAZINES_PER_LAYER);
+  /** 每列盘匣总数 */
+  const magazineCount = computed(() => layout.layers * layout.magazinesPerLayer);
 
   // 后端交互态
   const loading = ref(false);
@@ -113,11 +127,13 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     if (!model.value) return;
     for (let c = 0; c < DRUM.COLUMNS; c++) {
       for (let l = 0; l < DRUM.LAYERS; l++) {
-        model.value.setMagazineHighlight(c, l, false);
+        for (let m = 0; m < DRUM.MAGAZINES_PER_LAYER; m++) {
+          model.value.setMagazineHighlight(c, l, m, false);
+        }
       }
     }
     if (discLocation.value === "magazine") {
-      model.value.setMagazineHighlight(selectedColumn.value, selectedLayer.value, true);
+      model.value.setMagazineHighlight(selectedColumn.value, selectedLayer.value, selectedSlot.value, true);
     }
   }
 
@@ -162,23 +178,40 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     }
   }
 
+  /** 布局是否变化（变化才需要重建 3D 模型） */
+  function layoutChanged(next: DrumLayout): boolean {
+    return (
+      next.columns !== layout.columns ||
+      next.layers !== layout.layers ||
+      next.magazinesPerLayer !== layout.magazinesPerLayer ||
+      next.slotsPerMagazine !== layout.slotsPerMagazine ||
+      next.drives !== layout.drives
+    );
+  }
+
   /**
    * 应用全量设备状态：查询接口与实时通道 snapshot 共用同一结构。
+   * <p>仅在布局变化时重建 3D；重建或常态下把机械手恢复到选中盘匣，
+   * 避免 snapshot 到达时把机械手"弹回"默认位置。</p>
    */
   function applySnapshot(status: DeviceStatus) {
     if (!model.value || !status) return;
     deviceReady.value = true;
     deviceModel.value = status.model || "";
-    if (status.layout) {
+    if (status.layout && layoutChanged(status.layout as DrumLayout)) {
       model.value.configure(status.layout as DrumLayout);
       syncLayout();
       // 重建后恢复选中光驱高亮
       model.value.setDriveSelected(selectedDrive.value);
     }
-    if (typeof status.currentColumn === "number") {
+    if (typeof status.currentColumn === "number" && drumState.value === "idle") {
       selectedColumn.value = status.currentColumn;
       model.value.setDrumAngle(drumAngleForColumn(status.currentColumn));
       refreshHighlight();
+    }
+    // 机械手恢复到选中盘匣（本地动画进行中或携盘时不打断）
+    if (armState.value === "idle" && discLocation.value !== "arm") {
+      model.value.setArmY(magazineY(selectedLayer.value, selectedSlot.value));
     }
     const occupied = new Set<number>();
     (status.drives || []).forEach(d => {
@@ -204,10 +237,10 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
 
     const magazines: string[] = [];
     (status.magazines || []).forEach(mg => {
-      const { column, layer } = magazineCoords(Number(mg.magazineId));
-      const key = magazineKey(column, layer);
+      const { column, layer, slot } = magazineCoords(Number(mg.magazineId));
+      const key = magazineKey(column, layer, slot);
       const want = mg.open === true;
-      if (want !== openMagazines.value.includes(key)) model.value?.setMagazineOpen(column, layer, want);
+      if (want !== openMagazines.value.includes(key)) model.value?.setMagazineOpen(column, layer, slot, want);
       if (want) magazines.push(key);
     });
     openMagazines.value = magazines;
@@ -225,17 +258,43 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
         break;
       }
       case "ROBOT_STATE_CHANGED": {
-        if (String(payload.newStatus ?? "") === "MOVING") {
+        // 本地动画进行中不打断
+        if (armState.value !== "idle") break;
+        const z = Number(payload.zPosition);
+        if (!Number.isFinite(z) || z <= 0) break;
+        // 后端 Z → 盘匣序号（层基准 100、匣偏移 10）
+        const layer = Math.max(1, Math.floor(z / 100));
+        const slot = Math.max(1, Math.round((z % 100) / 10) + 1);
+        selectedMagazine.value = (layer - 1) * DRUM.MAGAZINES_PER_LAYER + (slot - 1);
+        const targetY = magazineY(selectedLayer.value, selectedSlot.value);
+        const startY = model.value.getArmY();
+        if (Math.abs(targetY - startY) > 0.01) {
           armState.value = "moving";
+          tween(
+            300,
+            p => model.value!.setArmY(startY + (targetY - startY) * easeInOutCubic(p)),
+            () => {
+              armState.value = "idle";
+              refreshHighlight();
+            }
+          );
         } else {
-          armState.value = "idle";
           refreshHighlight();
         }
         break;
       }
-      case "DISC_PICKED":
+      case "DISC_PICKED": {
         discLocation.value = "arm";
+        // 后端给出实际取盘的列/层/匣/位（positionKey: 列-层-匣-位）
+        const parts = String(payload.sourceLocation ?? "")
+          .split("-")
+          .map(Number);
+        if (parts.length === 4 && parts.every(Number.isFinite)) {
+          selectedMagazine.value = (parts[1] - 1) * DRUM.MAGAZINES_PER_LAYER + (parts[2] - 1);
+          refreshHighlight();
+        }
         break;
+      }
       case "DISC_PLACED":
         discLocation.value = String(payload.targetType ?? "") === "DRIVE" ? "drive" : "magazine";
         break;
@@ -260,10 +319,10 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       }
       case "MAGAZINE_OPENED":
       case "MAGAZINE_CLOSED": {
-        const { column, layer } = magazineCoords(Number(payload.magazineId));
+        const { column, layer, slot } = magazineCoords(Number(payload.magazineId));
         const open = event === "MAGAZINE_OPENED";
-        animateMagazine(column, layer, open);
-        const key = magazineKey(column, layer);
+        animateMagazine(column, layer, slot, open);
+        const key = magazineKey(column, layer, slot);
         openMagazines.value = open
           ? Array.from(new Set([...openMagazines.value, key]))
           : openMagazines.value.filter(k => k !== key);
@@ -323,10 +382,10 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
 
   function applyArmHome() {
     if (!model.value) return;
-    selectedLayer.value = 0;
+    selectedMagazine.value = 0;
     armState.value = "moving";
     const start = model.value.getArmY();
-    const target = layerY(0);
+    const target = magazineY(0, 0);
     tween(
       500,
       p => {
@@ -374,21 +433,22 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   }
 
   /** 盘匣拉出/推回动画 */
-  function animateMagazine(column: number, layer: number, open: boolean) {
+  function animateMagazine(column: number, layer: number, slot: number, open: boolean) {
     if (!model.value) return;
     const from = open ? 0 : 1;
     const to = open ? 1 : 0;
-    tween(450, p => model.value?.setMagazineOffset(column, layer, from + (to - from) * easeInOutCubic(p)));
+    tween(450, p => model.value?.setMagazineOffset(column, layer, slot, from + (to - from) * easeInOutCubic(p)));
   }
 
   function openMagazine() {
     const column = selectedColumn.value;
     const layer = selectedLayer.value;
+    const slot = selectedSlot.value;
     void run(
-      () => openMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer) }),
+      () => openMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }),
       () => {
-        animateMagazine(column, layer, true);
-        openMagazines.value = Array.from(new Set([...openMagazines.value, magazineKey(column, layer)]));
+        animateMagazine(column, layer, slot, true);
+        openMagazines.value = Array.from(new Set([...openMagazines.value, magazineKey(column, layer, slot)]));
       }
     );
   }
@@ -396,11 +456,12 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   function closeMagazine() {
     const column = selectedColumn.value;
     const layer = selectedLayer.value;
+    const slot = selectedSlot.value;
     void run(
-      () => closeMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer) }),
+      () => closeMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }),
       () => {
-        animateMagazine(column, layer, false);
-        openMagazines.value = openMagazines.value.filter(k => k !== magazineKey(column, layer));
+        animateMagazine(column, layer, slot, false);
+        openMagazines.value = openMagazines.value.filter(k => k !== magazineKey(column, layer, slot));
       }
     );
   }
@@ -454,25 +515,35 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
 
   // ── 机械手动作（全部走后端同步命令：成功才播本地动画） ──
 
-  /** 机械手移动到指定层 */
-  function moveArmToLayer(layer: number) {
+  /** 机械手移动到指定盘匣（按列内顺序，最小步进＝1 个盘匣） */
+  function moveArmToMagazine(index: number) {
     if (!model.value || armState.value !== "idle" || drumState.value !== "idle") return;
     if (discLocation.value === "arm" || loading.value) return;
+    if (index < 0 || index >= magazineCount.value) return;
+    const layer = Math.floor(index / DRUM.MAGAZINES_PER_LAYER) + 1;
+    const slot = (index % DRUM.MAGAZINES_PER_LAYER) + 1;
     void run(
-      () => moveRobotArmApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID, layer: layer + 1 }),
-      () => applyArmMove(layer)
+      () => moveRobotArmApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID, layer, slot }),
+      () => applyArmMove(index)
     );
   }
 
-  function applyArmMove(layer: number) {
+  /** 按层移动：一次跨 5 个盘匣（保持当前匣内序号） */
+  function moveArmByLayer(delta: number) {
+    const targetLayer = selectedLayer.value + delta;
+    if (targetLayer < 0 || targetLayer >= layout.layers) return;
+    moveArmToMagazine(targetLayer * DRUM.MAGAZINES_PER_LAYER + selectedSlot.value);
+  }
+
+  function applyArmMove(index: number) {
     if (!model.value) return;
-    selectedLayer.value = layer;
+    selectedMagazine.value = index;
     armState.value = "moving";
     const start = model.value.getArmY();
-    const target = layerY(layer);
+    const target = magazineY(Math.floor(index / DRUM.MAGAZINES_PER_LAYER), index % DRUM.MAGAZINES_PER_LAYER);
 
     tween(
-      500,
+      300,
       p => {
         model.value!.setArmY(start + (target - start) * easeInOutCubic(p));
       },
@@ -483,7 +554,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
-  /** 抓取当前列/层的光盘（后端解析具体盘片） */
+  /** 抓取当前列/层/匣的光盘（后端解析具体盘片） */
   function pickDisc() {
     if (!model.value || armState.value !== "idle" || drumState.value !== "idle") return;
     if (discLocation.value !== "magazine" || loading.value) return;
@@ -496,13 +567,31 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
           deviceId: DEVICE_ID,
           robotId: ROBOT_ID,
           column: selectedColumn.value + 1,
-          layer: selectedLayer.value + 1
+          layer: selectedLayer.value + 1,
+          slot: selectedSlot.value + 1
         }),
       () => applyGrab()
     );
   }
 
   function applyGrab() {
+    if (!model.value) return;
+    // 对准选中的盘匣（同层 5 个盘匣垂直层叠）
+    const targetY = magazineY(selectedLayer.value, selectedSlot.value);
+    if (Math.abs(model.value.getArmY() - targetY) > 0.01) {
+      armState.value = "moving";
+      const startY = model.value.getArmY();
+      tween(
+        300,
+        p => model.value!.setArmY(startY + (targetY - startY) * easeInOutCubic(p)),
+        () => gripChain()
+      );
+      return;
+    }
+    gripChain();
+  }
+
+  function gripChain() {
     if (!model.value) return;
     armState.value = "grabbing";
     model.value.setGripperOpen(true);
@@ -675,7 +764,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   function moveArmBackToMagazine() {
     if (!model.value) return;
     const startY = model.value.getArmY();
-    const targetY = layerY(selectedLayer.value);
+    const targetY = magazineY(selectedLayer.value, selectedSlot.value);
     tween(
       650,
       p => {
@@ -736,12 +825,12 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     discLocation.value = "magazine";
     burnState.value = "idle";
     selectedColumn.value = 0;
-    selectedLayer.value = 0;
+    selectedMagazine.value = 0;
     selectedDrive.value = 0;
     loadedDrives.value = [];
 
     model.value.setDrumAngle(drumAngleForColumn(0));
-    model.value.setArmY(layerY(0));
+    model.value.setArmY(magazineY(0, 0));
     model.value.setGripperExtended(0);
     model.value.setGripperOpen(false);
     model.value.setDiscVisible(false);
@@ -778,6 +867,9 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     burnState,
     selectedColumn,
     selectedLayer,
+    selectedSlot,
+    selectedMagazine,
+    magazineCount,
     selectedDrive,
     loadedDrives,
     trayOpen,
@@ -801,7 +893,8 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     retractTray,
     clearRobotFault,
     clearDriveFault,
-    moveArmToLayer,
+    moveArmToMagazine,
+    moveArmByLayer,
     pickDisc,
     selectDrive,
     deliverToDrive,

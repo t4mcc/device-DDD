@@ -37,7 +37,9 @@ const LAYER_SPACING = 0.84;
 const DRUM_CENTER_Z = 3.0;
 const DRUM_RADIUS = 2.55;
 const DRUM_SHELL_RADIUS = DRUM_RADIUS + 0.3;
-const MAGAZINE_SPREAD = (8 * Math.PI) / 180;
+/** 盘匣高度与同层 5 个盘匣的层叠间距（合计占满该层高度 LAYER_SPACING） */
+const MAGAZINE_HEIGHT = 0.15;
+const MAGAZINE_STACK_SPACING = LAYER_SPACING / DRUM.MAGAZINES_PER_LAYER;
 /** 光驱抽片拉出行程（沿 +Z 朝滚筒方向） */
 const DRIVE_TRAY_TRAVEL = 1.6;
 /** 盘匣拉出行程（沿径向） */
@@ -45,8 +47,19 @@ const MAGAZINE_TRAVEL = 0.55;
 
 const DRIVE_Z = -3.4;
 
+/**
+ * 层的 Y 坐标：层号自上而下（0 基，0 = 该列最上层）。
+ */
 export function layerY(layer: number): number {
-  return (layer - (DRUM.LAYERS - 1) / 2) * LAYER_SPACING;
+  return ((DRUM.LAYERS - 1) / 2 - layer) * LAYER_SPACING;
+}
+
+/**
+ * 某层内第 slotIndex 个盘匣的 Y 坐标（0 基，自上而下）。
+ * <p>同一列同一层的 5 个盘匣垂直层叠，合计占满该层高度。</p>
+ */
+export function magazineY(layer: number, slotIndex: number): number {
+  return layerY(layer) + ((DRUM.MAGAZINES_PER_LAYER - 1) / 2 - slotIndex) * MAGAZINE_STACK_SPACING;
 }
 
 export function driveY(index: number): number {
@@ -80,10 +93,11 @@ export interface DrumModel {
   setDiscVisible: (v: boolean) => void;
   setDiscPosition: (x: number, y: number, z: number) => void;
   setDriveLed: (driveIndex: number, color: number, intensity?: number) => void;
-  setMagazineHighlight: (column: number, layer: number, on: boolean) => void;
-  /** 盘匣开/合：整层 5 个托盘沿径向拉出/推回（t: 0 合、1 开） */
-  setMagazineOffset: (column: number, layer: number, t: number) => void;
-  setMagazineOpen: (column: number, layer: number, open: boolean) => void;
+  /** 高亮指定盘匣（列/层/匣，均 0 基） */
+  setMagazineHighlight: (column: number, layer: number, slot: number, on: boolean) => void;
+  /** 盘匣开/合：该盘匣沿径向拉出/推回（t: 0 合、1 开） */
+  setMagazineOffset: (column: number, layer: number, slot: number, t: number) => void;
+  setMagazineOpen: (column: number, layer: number, slot: number, open: boolean) => void;
   /** 光驱抽片：托盘沿 +Z 滑出/滑回（t: 0 收回、1 弹出） */
   setDriveTrayOffset: (driveIndex: number, t: number) => void;
   setDriveTrayOpen: (driveIndex: number, open: boolean) => void;
@@ -297,24 +311,24 @@ export function useDrumModel(): DrumModel {
         ring.position.y = y - LAYER_SPACING / 2;
         colGroup.add(ring);
 
+        // 同一列同一层：5 个盘匣自上而下层叠，全部朝向半径外侧（面向机械手）
         for (let m = 0; m < DRUM.MAGAZINES_PER_LAYER; m++) {
-          const beta = (m - (DRUM.MAGAZINES_PER_LAYER - 1) / 2) * MAGAZINE_SPREAD;
-          const x = DRUM_RADIUS * Math.sin(beta);
-          const z = DRUM_RADIUS * Math.cos(beta);
+          const my = magazineY(l, m);
 
-          const tray = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.5), magazineMat.clone());
-          tray.position.set(x, y, z);
-          tray.rotation.y = beta;
+          // 圆柱形盘匣（盘匣内叠放光盘）
+          const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, MAGAZINE_HEIGHT, 24), magazineMat.clone());
+          tray.position.set(0, my, DRUM_RADIUS);
           tray.castShadow = true;
           colGroup.add(tray);
           trayIndex.set(trayKey(c, l, m), magazineTrays.length);
           magazineTrays.push(tray);
           magazineBasePos.push(tray.position.clone());
-          magazineOutDir.push(new THREE.Vector3(Math.sin(beta), 0, Math.cos(beta)));
+          // 拉出方向：沿半径向外（colGroup 已按列旋转）
+          magazineOutDir.push(new THREE.Vector3(0, 0, 1));
 
-          // 盘匣内光盘叠（用高度表示装载）
-          const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.14, 20), discStackMat);
-          stack.position.set(x, y + 0.16, z);
+          // 匣内光盘叠（薄圆盘，位于盘匣内）
+          const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.09, 24), discStackMat);
+          stack.position.set(0, my, DRUM_RADIUS);
           colGroup.add(stack);
         }
       }
@@ -339,7 +353,8 @@ export function useDrumModel(): DrumModel {
     group.add(railBottom);
 
     armGroup = new THREE.Group();
-    armGroup.position.set(0, layerY(0), 0);
+    // 默认停在最上面的盘匣（层 0 的第 1 个匣）
+    armGroup.position.set(0, magazineY(0, 0), 0);
 
     const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.9, 1.0), metalMat);
     carriage.castShadow = true;
@@ -490,31 +505,26 @@ export function useDrumModel(): DrumModel {
     m.emissive.setHex(color);
     m.emissiveIntensity = intensity;
   }
-  function setMagazineHighlight(column: number, layer: number, on: boolean) {
-    for (let m = 0; m < DRUM.MAGAZINES_PER_LAYER; m++) {
-      const idx = trayIndex.get(trayKey(column, layer, m));
-      if (idx === undefined) continue;
-      const tray = magazineTrays[idx];
-      const mat = tray.material as THREE.MeshStandardMaterial;
-      mat.emissive.setHex(on ? 0xf0d060 : 0x000000);
-      mat.emissiveIntensity = on ? 0.6 : 0;
-    }
+  function setMagazineHighlight(column: number, layer: number, slot: number, on: boolean) {
+    const idx = trayIndex.get(trayKey(column, layer, slot));
+    if (idx === undefined) return;
+    const mat = magazineTrays[idx].material as THREE.MeshStandardMaterial;
+    mat.emissive.setHex(on ? 0xf0d060 : 0x000000);
+    mat.emissiveIntensity = on ? 0.6 : 0;
   }
-  function setMagazineOffset(column: number, layer: number, t: number) {
+
+  function setMagazineOffset(column: number, layer: number, slot: number, t: number) {
+    const idx = trayIndex.get(trayKey(column, layer, slot));
+    if (idx === undefined) return;
     const offset = MAGAZINE_TRAVEL * Math.min(Math.max(t, 0), 1);
-    for (let m = 0; m < DRUM.MAGAZINES_PER_LAYER; m++) {
-      const idx = trayIndex.get(trayKey(column, layer, m));
-      if (idx === undefined) continue;
-      const base = magazineBasePos[idx];
-      const dir = magazineOutDir[idx];
-      magazineTrays[idx].position.copy(base).addScaledVector(dir, offset);
-    }
+    const base = magazineBasePos[idx];
+    const dir = magazineOutDir[idx];
+    magazineTrays[idx].position.copy(base).addScaledVector(dir, offset);
   }
 
-  function setMagazineOpen(column: number, layer: number, open: boolean) {
-    setMagazineOffset(column, layer, open ? 1 : 0);
+  function setMagazineOpen(column: number, layer: number, slot: number, open: boolean) {
+    setMagazineOffset(column, layer, slot, open ? 1 : 0);
   }
-
   function setDriveTrayOffset(driveIndex: number, t: number) {
     const tray = driveTrays[driveIndex];
     if (!tray) return;

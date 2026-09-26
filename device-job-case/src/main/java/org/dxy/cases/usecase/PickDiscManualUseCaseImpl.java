@@ -49,12 +49,13 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
         }
         Integer column = command.column();
         Integer layer = command.layer();
-        if (column == null || layer == null || column < 1 || layer < 1) {
-            return DeviceResult.fail("INVALID_POSITION", "非法列/层: " + column + "/" + layer);
+        Integer slot = command.slot();
+        if (column == null || layer == null || slot == null || column < 1 || layer < 1 || slot < 1) {
+            return DeviceResult.fail("INVALID_POSITION", "非法列/层/盘匣: " + column + "/" + layer + "/" + slot);
         }
-        Disc disc = discRepository.findFirstInLayer(column, layer);
+        Disc disc = discRepository.findFirstInSlot(column, layer, slot);
         if (disc == null) {
-            return DeviceResult.fail("NO_DISC", "该位置无在库光盘: 列" + column + " 层" + layer);
+            return DeviceResult.fail("NO_DISC", "该盘匣无在库光盘: 列" + column + " 层" + layer + " 匣" + slot);
         }
         DiscId discId = disc.getDiscId();
         DiscPosition source = disc.getCurrentLocation();

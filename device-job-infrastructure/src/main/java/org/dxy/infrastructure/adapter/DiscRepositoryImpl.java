@@ -48,12 +48,12 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public Disc findFirstInLayer(int column, int layer) {
+    public Disc findFirstInSlot(int column, int layer, int slot) {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DiscPO::getStatus, IN_LIBRARY)
                 .eq(DiscPO::getCurColumn, column)
                 .eq(DiscPO::getCurLayer, layer)
-                .orderByAsc(DiscPO::getCurSlot)
+                .eq(DiscPO::getCurSlot, slot)
                 .orderByAsc(DiscPO::getCurDiscIndex)
                 .last("LIMIT 1");
         DiscPO po = discMapper.selectOne(wrapper);

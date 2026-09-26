@@ -201,6 +201,7 @@ public class DeviceController {
                     .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
                     .robotId(RobotId.builder().value(request.robotId()).build())
                     .layer(request.layer())
+                    .slot(request.slot())
                     .build());
             return toResponse(result, "机械手移动");
         } catch (Exception e) {
@@ -219,6 +220,7 @@ public class DeviceController {
                     .robotId(RobotId.builder().value(request.robotId()).build())
                     .column(request.column())
                     .layer(request.layer())
+                    .slot(request.slot())
                     .build());
             return toResponse(result, "抓取光盘");
         } catch (Exception e) {

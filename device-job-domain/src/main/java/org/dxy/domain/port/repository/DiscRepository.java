@@ -14,10 +14,10 @@ public interface DiscRepository {
     List<Disc> findAvailable();
 
     /**
-     * 取指定列/层首个在库光盘（按盘匣槽位、匣内位置升序）。
-     * <p>用于人工手动抓盘：UI 只给列/层，具体盘片由后端解析。</p>
+     * 取指定列/层/盘匣内首个在库光盘（按匣内位置升序）。
+     * <p>用于人工手动抓盘：UI 只给列/层/盘匣，具体盘片由后端解析。</p>
      *
      * @return 无在库光盘时返回 null
      */
-    Disc findFirstInLayer(int column, int layer);
+    Disc findFirstInSlot(int column, int layer, int slot);
 }
