@@ -24,8 +24,9 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.AxisCalibration;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
@@ -227,19 +228,19 @@ public class MoveSaga implements EventListener<DeviceLockAcquiredEvent> {
             }
             case CARRY_TO_TARGET -> {
                 Device device = deviceRepository.load(s.getDeviceId());
-                require(device != null && device.getModel() != null, step, "设备型号缺失，无法标定 Z 轴");
-                AxisCalibration calibration = device.getModel().getCalibration();
-                int z;
+                require(device != null, step, "设备不存在");
+                CarryTarget target;
                 if (plan.getKind() == MovePlan.Kind.LOAD) {
                     require(plan.getTargetDriveId() != null, step, "缺少目标光驱");
-                    z = calibration.zForDrive(plan.getTargetDriveId());
+                    target = CarryTarget.toDrive(s.getDeviceId(), plan.getTargetDriveId());
                 } else {
                     require(plan.getTargetLocation() != null, step, "缺少目标槽位");
-                    z = calibration.zForLayer(plan.getTargetLocation().layer());
+                    target = CarryTarget.toSlot(s.getDeviceId(), plan.getTargetLocation());
                 }
-                deviceExecution.carryMove(s.getRobotId(), z);
+                MotionTarget motion = device.motionTo(target);
+                deviceExecution.carryMove(s.getRobotId(), motion);
                 RobotArm robot = robot(s);
-                robot.carryMove(s.getDeviceId().value(), taskId, s.getDiscId(), z);
+                robot.carryMove(s.getDeviceId().value(), taskId, s.getDiscId(), motion);
                 save(robot);
             }
             case EJECT_TRAY -> {

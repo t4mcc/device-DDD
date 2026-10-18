@@ -12,6 +12,7 @@ import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -131,7 +132,7 @@ class EventDrivenSagaTest {
             public DeviceResult clearRobotFault(RobotId robotId) { return DeviceResult.ok(); }
             public DeviceResult clearDriveFault(DriveId driveId) { return DeviceResult.ok(); }
             public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
-            public DeviceResult carryMove(RobotId robotId, Integer targetZ) { return DeviceResult.ok(); }
+            public DeviceResult carryMove(RobotId robotId, MotionTarget target) { return DeviceResult.ok(); }
             public DeviceResult placeDisc(RobotId robotId, DiscId discId, org.dxy.type.constant.LocationType t, Long ref) { return DeviceResult.ok(); }
             public DeviceResult ejectTray(DriveId driveId) { return DeviceResult.ok(); }
             public DeviceResult retractTray(DriveId driveId) { return DeviceResult.ok(); }

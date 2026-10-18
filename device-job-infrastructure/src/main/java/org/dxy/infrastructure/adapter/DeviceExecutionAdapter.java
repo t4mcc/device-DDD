@@ -2,6 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -65,8 +66,8 @@ public class DeviceExecutionAdapter implements DeviceExecution {
     }
 
     @Override
-    public DeviceResult carryMove(RobotId robotId, Integer targetZ) {
-        return deviceOperator.carryMove(robotId, targetZ);
+    public DeviceResult carryMove(RobotId robotId, MotionTarget target) {
+        return deviceOperator.carryMove(robotId, target.z());
     }
 
     @Override

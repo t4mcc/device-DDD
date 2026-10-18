@@ -11,6 +11,7 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -162,7 +163,7 @@ class MoveSagaTest {
                 public DeviceResult clearRobotFault(RobotId robotId) { return DeviceResult.ok(); }
                 public DeviceResult clearDriveFault(DriveId driveId) { return DeviceResult.ok(); }
                 public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
-                public DeviceResult carryMove(RobotId robotId, Integer targetZ) {
+                public DeviceResult carryMove(RobotId robotId, MotionTarget target) {
                     if (failOnCarry) {
                         throw new IllegalStateException("PLC timeout");
                     }

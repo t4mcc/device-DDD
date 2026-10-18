@@ -13,8 +13,11 @@ import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.entity.Drum;
+import org.dxy.domain.model.vo.AxisCalibration;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DeviceLayout;
 import org.dxy.domain.model.vo.DeviceModel;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DeviceStatus;
@@ -145,6 +148,21 @@ public class Device extends Aggregate {
     /** 当前列是否已对准机械手。 */
     public boolean isAlignedTo(Integer column) {
         return drum.isAlignedTo(column);
+    }
+
+    /**
+     * 把业务搬运目标解析为运动目标（Z 轴由型号标定决定）。
+     * <p>应用层无需知道 Z 的计算规则。</p>
+     */
+    public MotionTarget motionTo(CarryTarget target) {
+        if (model == null) {
+            throw new IllegalStateException("设备型号缺失，无法解析运动目标");
+        }
+        AxisCalibration calibration = model.getCalibration();
+        int z = target.isDrive()
+                ? calibration.zForDrive(target.driveId())
+                : calibration.zForSlot(target.position().layer(), target.position().slot());
+        return new MotionTarget(z);
     }
 
     /** 转筒归位到默认列（维护/复位）。 */

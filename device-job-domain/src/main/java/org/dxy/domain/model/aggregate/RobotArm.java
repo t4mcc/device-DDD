@@ -13,6 +13,7 @@ import org.dxy.domain.event.robot.DiscReturnedEvent;
 import org.dxy.domain.event.robot.ReturnFailedEvent;
 import org.dxy.domain.event.robot.ReturnStartedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -74,10 +75,11 @@ public class RobotArm extends Aggregate {
                 .build());
     }
 
-    public void carryMove(Long deviceId, TaskId taskId, DiscId discId, Integer targetZ) {
+    public void carryMove(Long deviceId, TaskId taskId, DiscId discId, MotionTarget target) {
         if (carryingDiscId == null) {
             throw new IllegalStateException("Robot carries no disc, cannot move");
         }
+        int targetZ = target.z();
         addEvent(DiscMoveStartedEvent.builder()
                 .deviceId(deviceId)
                 .taskId(taskId)
@@ -131,6 +133,11 @@ public class RobotArm extends Aggregate {
                 .newStatus(this.status)
                 .zPosition(z)
                 .build());
+    }
+
+    /** 应用层按运动目标更新机械手位置（不解读 Z 数值）。 */
+    public void arriveAt(MotionTarget target) {
+        arriveAt(target.z());
     }
 
     /** 携带移动失败：机械手进入故障/异常状态（可能掉盘或仍抓着盘）。 */

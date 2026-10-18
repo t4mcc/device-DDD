@@ -27,7 +27,9 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.RobotId;
@@ -177,9 +179,11 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
             save(robot);
             s.setStep(TransferStep.PICK_SRC);
         } else if (s.getStep() == TransferStep.OPEN_HOME) {
-            deviceExecution.carryMove(s.getRobotId(), slotZ(s.getHomeLocation()));
+            MotionTarget motion = deviceRepository.load(s.getDeviceId())
+                    .motionTo(CarryTarget.toSlot(s.getDeviceId(), s.getHomeLocation()));
+            deviceExecution.carryMove(s.getRobotId(), motion);
             RobotArm robot = robot();
-            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), slotZ(s.getHomeLocation()));
+            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), motion);
             robot.placeDisc(s.getTaskId(), s.getDiscId(), LocationType.SLOT, (long) s.getHomeLocation().discIndex());
             save(robot);
             s.setStep(TransferStep.PLACE_HOME);
@@ -210,9 +214,11 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
         SagaState s = state(e.taskId());
         if (s == null) return;
         if (s.getStep() == TransferStep.CLOSE_SRC) {
-            deviceExecution.carryMove(s.getRobotId(), driveZ(s.getDriveId()));
+            MotionTarget motion = deviceRepository.load(s.getDeviceId())
+                    .motionTo(CarryTarget.toDrive(s.getDeviceId(), s.getDriveId()));
+            deviceExecution.carryMove(s.getRobotId(), motion);
             RobotArm robot = robot();
-            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), driveZ(s.getDriveId()));
+            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), motion);
             save(robot);
             s.setStep(TransferStep.CARRY_TO_DRIVE);
         } else if (s.getStep() == TransferStep.CLOSE_HOME) {
@@ -364,14 +370,6 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
 
     protected Magazine magazine(DiscPosition pos) {
         return magazineRepository.findByCoordinate(pos.column(), pos.layer(), pos.slot());
-    }
-
-    protected int driveZ(DriveId driveId) {
-        return driveId.value().intValue() * 100;
-    }
-
-    protected int slotZ(DiscPosition pos) {
-        return pos.layer() * 100;
     }
 
     protected void save(Aggregate aggregate) {

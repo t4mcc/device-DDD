@@ -1,6 +1,7 @@
 package org.dxy.domain.port;
 
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -31,7 +32,7 @@ public interface DeviceExecution {
 
     DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source);
 
-    DeviceResult carryMove(RobotId robotId, Integer targetZ);
+    DeviceResult carryMove(RobotId robotId, MotionTarget target);
 
     DeviceResult placeDisc(RobotId robotId, DiscId discId, LocationType targetType, Long targetRef);
 
