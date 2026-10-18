@@ -17,6 +17,7 @@ org\dxy\cases\port\in\command\CancelTaskUseCase.class
 org\dxy\cases\policy\ResourceDiscoveryPolicy.class
 org\dxy\cases\port\in\command\CreateTaskUseCase.class
 org\dxy\cases\usecase\CancelTaskUseCaseImpl.class
+org\dxy\cases\saga\MoveSaga$1.class
 org\dxy\cases\policy\HardwareFactPolicy.class
 org\dxy\cases\saga\TaskDispatcher.class
 org\dxy\cases\saga\SagaState.class

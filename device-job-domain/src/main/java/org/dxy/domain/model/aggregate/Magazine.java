@@ -56,6 +56,9 @@ public class Magazine extends Aggregate {
     }
 
     public void open(TaskId taskId) {
+        if (openState == MagazineOpenState.OPEN) {
+            return;
+        }
         this.openState = MagazineOpenState.OPEN;
         addEvent(MagazineOpenedEvent.builder()
                 .taskId(taskId)
@@ -65,6 +68,9 @@ public class Magazine extends Aggregate {
     }
 
     public void close(TaskId taskId) {
+        if (openState == MagazineOpenState.CLOSED) {
+            return;
+        }
         this.openState = MagazineOpenState.CLOSED;
         addEvent(MagazineClosedEvent.builder()
                 .taskId(taskId)

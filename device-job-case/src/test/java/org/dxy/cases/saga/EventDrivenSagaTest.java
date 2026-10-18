@@ -12,6 +12,7 @@ import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -63,7 +64,7 @@ class EventDrivenSagaTest {
         Map<Long, Task> tasks = new HashMap<>();
 
         DiscPosition pos = DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
-        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, "CDL-600", DeviceStatus.ONLINE, true, null, null, Drum.standard()));
+        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, DeviceModel.CDL_600, DeviceStatus.ONLINE, true, null, null, Drum.standard()));
         robots.put(1L, RobotArm.create(ROBOT));
         magazines.put(1L, Magazine.create(MagazineId.builder().value(1L).build(), 1, 1, 1));
         drives.put(20L, Drive.load(DRIVE, 1L, org.dxy.type.constant.DriveStatus.IDLE, null, TrayState.RETRACTED));

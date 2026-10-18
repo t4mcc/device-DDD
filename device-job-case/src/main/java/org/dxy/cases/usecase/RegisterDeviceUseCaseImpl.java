@@ -7,6 +7,7 @@ import org.dxy.cases.port.in.command.RegisterDeviceUseCase;
 import org.dxy.domain.command.device.RegisterDeviceCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceProvisionPort;
@@ -35,8 +36,9 @@ public class RegisterDeviceUseCaseImpl implements RegisterDeviceUseCase {
     public void execute(RegisterDeviceCommand command) {
         DeviceId deviceId = command.deviceId() != null ? command.deviceId() : DEFAULT_DEVICE;
 
-        // 1. PLC 记录的型号
-        String model = deviceExecution.readDeviceModel(command.ip(), command.port());
+        // 1. PLC 记录的型号（编码）→ 型号枚举
+        String modelCode = deviceExecution.readDeviceModel(command.ip(), command.port());
+        DeviceModel model = DeviceModel.fromCode(modelCode);
 
         // 2. 型号交给基础设施层建档（型号→默认配置→各表持久化）
         Device device = deviceProvisionPort.provision(deviceId.value(), command.ip(), command.port(), model);
@@ -44,7 +46,7 @@ public class RegisterDeviceUseCaseImpl implements RegisterDeviceUseCase {
         // 3. 发布事件（读模型投影等）
         publish(device);
 
-        log.info("[注册设备] 完成 | deviceId={}, model={}", deviceId.value(), model);
+        log.info("[注册设备] 完成 | deviceId={}, model={}", deviceId.value(), model.getCode());
     }
 
     private void publish(Device device) {

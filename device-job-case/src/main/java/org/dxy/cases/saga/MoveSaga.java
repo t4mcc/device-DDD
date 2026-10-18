@@ -8,9 +8,10 @@ import org.dxy.cases.policy.CompensationPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
-import org.dxy.domain.event.device.DeviceLockRejectedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.event.disc.DiscBoundEvent;
+import org.dxy.domain.event.drive.TrayEjectedEvent;
+import org.dxy.domain.event.drive.TrayRetractedEvent;
 import org.dxy.domain.event.magazine.MagazineClosedEvent;
 import org.dxy.domain.event.magazine.MagazineOpenedEvent;
 import org.dxy.domain.event.robot.DiscMovedEvent;
@@ -18,12 +19,17 @@ import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.event.task.DiscAndDriveAssignedEvent;
 import org.dxy.domain.model.aggregate.Aggregate;
+import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
+import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
@@ -32,26 +38,37 @@ import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.domain.service.DiscMovePlanner;
+import org.dxy.domain.service.MovePlan;
+import org.dxy.domain.service.MoveStep;
+import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.constant.TaskType;
 import org.springframework.stereotype.Component;
 
 /**
- * 单纯移动（场景C：库内移库）事件驱动编排。
- * state.sourceLocation=源槽位；state.homeLocation 复用为“目标槽位”。
+ * 事件驱动移盘 Saga（MOVE）。
+ * <p>三层分工：</p>
+ * <ul>
+ *   <li>聚合根：每个动作只校验自身状态（{@code RobotArm.pickDisc}、{@code Magazine.open}…）；</li>
+ *   <li>领域服务 {@link DiscMovePlanner}：跨聚合前置条件 + 步骤序列；</li>
+ *   <li>本类（应用层）：加载聚合、取计划、逐步调聚合行为 + {@link DeviceExecution}（PLC）、保存、失败处理。</li>
+ * </ul>
+ * <p>计划驱动：每完成一个动作（聚合发布完成事件），就推进到计划的下一步。</p>
  */
 @Slf4j
 @Component
 public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
 
-    private static final org.dxy.domain.model.vo.id.DeviceId DEMO_DEVICE =
-            org.dxy.domain.model.vo.id.DeviceId.builder().value(1L).build();
-    private static final org.dxy.domain.model.vo.id.RobotId DEMO_ROBOT =
-            org.dxy.domain.model.vo.id.RobotId.builder().value(1L).build();
+    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
+    private static final RobotId DEMO_ROBOT = RobotId.builder().value(1L).build();
+
+    private final DiscMovePlanner planner = new DiscMovePlanner();
 
     private final DeviceRepository deviceRepository;
     private final RobotArmRepository robotArmRepository;
     private final MagazineRepository magazineRepository;
+    private final DriveRepository driveRepository;
     private final DiscRepository discRepository;
     private final TaskRepository taskRepository;
     private final DeviceExecution deviceExecution;
@@ -74,6 +91,7 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
         this.deviceRepository = deviceRepository;
         this.robotArmRepository = robotArmRepository;
         this.magazineRepository = magazineRepository;
+        this.driveRepository = driveRepository;
         this.discRepository = discRepository;
         this.taskRepository = taskRepository;
         this.deviceExecution = deviceExecution;
@@ -88,7 +106,7 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
         state.setDeviceId(DEMO_DEVICE);
         state.setRobotId(DEMO_ROBOT);
         state.setStep(TransferStep.LOCK);
-        org.dxy.domain.model.aggregate.Device device = deviceRepository.load(DEMO_DEVICE);
+        Device device = deviceRepository.load(DEMO_DEVICE);
         device.acquireLock(state.getTaskId());
         save(device);
     }
@@ -104,135 +122,230 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
         SagaState s = state(e.taskId());
         if (s == null) return;
         Disc disc = discRepository.getById(s.getDiscId());
+        if (disc == null) {
+            compensationPolicy.onFailure(s.getTaskId(), s.getDriveId(), "DISC_NOT_FOUND", "光盘不存在");
+            return;
+        }
+        if (disc.getStatus() == DiscStatus.IN_DRIVE) {
+            // 归还场景：光盘已在光驱，无需 bind，直接规划
+            s.setSourceLocation(null);
+            planAndRun(s, disc);
+            return;
+        }
         if (!disc.bind(s.getTaskId())) {
             save(disc);
             return;
         }
-        save(disc);
-        s.setStep(TransferStep.BIND);
+        save(disc); // 发布 DiscBound
     }
 
     @Subscribe
     public void on(DiscBoundEvent e) {
         SagaState s = state(e.taskId());
         if (s == null) return;
-        rotateDrumTo(s.getTaskId(), s.getSourceLocation().column());
-        s.setStep(TransferStep.ROTATE_SRC);
+        planAndRun(s, discRepository.getById(s.getDiscId()));
     }
 
-    private void rotateDrumTo(org.dxy.domain.model.vo.id.TaskId taskId, Integer column) {
-        org.dxy.domain.model.aggregate.Device device = deviceRepository.load(DEMO_DEVICE);
-        device.rotateDrum(taskId, column);
-        save(device);
-    }
+    // ── 计划驱动执行 ──────────────────────────────────────────
 
-    @Subscribe
-    public void on(DrumRotatedEvent e) {
-        SagaState s = state(e.taskId());
-        if (s == null) return;
-        DiscPosition pos = s.getStep() == TransferStep.OPEN_HOME ? s.getHomeLocation() : s.getSourceLocation();
-        Magazine magazine = magazine(pos);
-        magazine.open(s.getTaskId());
-        save(magazine);
-        s.setStep(s.getStep() == TransferStep.OPEN_HOME ? TransferStep.OPEN_HOME : TransferStep.OPEN_SRC);
-    }
-
-    @Subscribe
-    public void on(MagazineOpenedEvent e) {
-        SagaState s = state(e.taskId());
-        if (s == null) return;
-        RobotArm robot = robotArmRepository.getById(DEMO_ROBOT);
-        if (s.getStep() == TransferStep.OPEN_SRC) {
-            robot.pickDisc(s.getTaskId(), s.getDiscId(), s.getSourceLocation());
-            save(robot);
-            s.setStep(TransferStep.PICK_SRC);
-        } else if (s.getStep() == TransferStep.OPEN_HOME) {
-            deviceExecution.carryMove(s.getRobotId(), s.getHomeLocation().layer() * 100);
-            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), s.getHomeLocation().layer() * 100);
-            robot.placeDisc(s.getTaskId(), s.getDiscId(), LocationType.SLOT, (long) s.getHomeLocation().discIndex());
-            save(robot);
-            s.setStep(TransferStep.PLACE_HOME);
+    private void planAndRun(SagaState s, Disc disc) {
+        try {
+            RobotArm robot = robot();
+            Device device = deviceRepository.load(DEMO_DEVICE);
+            MovePlan plan;
+            if (disc.getStatus() == DiscStatus.IN_DRIVE) {
+                Drive sourceDrive = driveRepository.getById(disc.getCurrentDriveId());
+                plan = planner.planReturn(disc, sourceDrive, robot,
+                        magazine(s.getHomeLocation()), device, s.getHomeLocation());
+            } else if (s.getDriveId() != null) {
+                plan = planner.planLoad(disc, magazine(s.getSourceLocation()), robot,
+                        driveRepository.getById(s.getDriveId()), device);
+            } else {
+                plan = planner.planMove(disc, magazine(s.getSourceLocation()), robot,
+                        magazine(s.getHomeLocation()), device, s.getHomeLocation());
+            }
+            s.setMovePlan(plan);
+            log.info("[MoveSaga] plan | taskId={}, kind={}, steps={}",
+                    s.getTaskId().value(), plan.getKind(), plan.getSteps());
+            runNext(s);
+        } catch (RuntimeException ex) {
+            log.error("[MoveSaga] plan failed | taskId={}", s.getTaskId().value(), ex);
+            compensationPolicy.onFailure(s.getTaskId(), s.getDriveId(),
+                    "MOVE_PLAN_INVALID", ex.getMessage());
         }
     }
 
-    @Subscribe
-    public void on(DiscPickedEvent e) {
-        SagaState s = state(e.taskId());
-        if (s == null) return;
-        Magazine magazine = magazine(s.getSourceLocation());
-        magazine.close(s.getTaskId());
-        save(magazine);
-        stateSyncPolicy.onDiscPicked(s.getTaskId(), s.getDiscId(), magazine, s.getSourceLocation().discIndex());
-        s.setStep(TransferStep.CLOSE_SRC);
+    /** 执行计划中的下一步；动作完成事件会再次进入这里。 */
+    private void runNext(SagaState s) {
+        MovePlan plan = s.getMovePlan();
+        if (plan == null) return;
+        if (plan.isDone()) {
+            complete(s);
+            return;
+        }
+        MoveStep step = plan.current();
+        plan.advance(); // 先推进，动作同步发布事件时会重新进入
+        perform(s, plan, step);
     }
 
-    @Subscribe
-    public void on(MagazineClosedEvent e) {
-        SagaState s = state(e.taskId());
-        if (s == null) return;
-        if (s.getStep() == TransferStep.CLOSE_SRC) {
-            deviceExecution.carryMove(s.getRobotId(), s.getHomeLocation().layer() * 100);
-            RobotArm robot = robotArmRepository.getById(DEMO_ROBOT);
-            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), s.getHomeLocation().layer() * 100);
-            save(robot);
-            s.setStep(TransferStep.CARRY_HOME);
-        } else if (s.getStep() == TransferStep.CLOSE_HOME) {
-            taskRepository.getById(s.getTaskId()).ifPresent(task -> {
-                task.complete("MOVED");
-                taskRepository.update(task);
-                flush(task);
-            });
-            releaseDeviceLock(s.getTaskId());
-            stateStore.remove(s.getTaskId());
+    private void perform(SagaState s, MovePlan plan, MoveStep step) {
+        TaskId taskId = s.getTaskId();
+        switch (step) {
+            case ROTATE_TO_SOURCE -> rotateDrumTo(taskId, plan.getSourceLocation().column());
+            case OPEN_SOURCE -> {
+                Magazine magazine = magazine(plan.getSourceLocation());
+                magazine.open(taskId);
+                save(magazine);
+            }
+            case PICK_DISC -> {
+                if (plan.getKind() == MovePlan.Kind.RETURN) {
+                    stateSyncPolicy.onDiscPickedFromDrive(taskId, s.getDiscId(), plan.getSourceDriveId());
+                }
+                RobotArm robot = robot();
+                robot.pickDisc(taskId, s.getDiscId(), plan.getSourceLocation());
+                save(robot);
+            }
+            case CLOSE_SOURCE -> {
+                stateSyncPolicy.onDiscPicked(taskId, s.getDiscId(),
+                        magazine(plan.getSourceLocation()), plan.getSourceLocation().discIndex());
+                Magazine magazine = magazine(plan.getSourceLocation());
+                magazine.close(taskId);
+                save(magazine);
+            }
+            case CARRY_TO_TARGET -> {
+                int z = plan.getKind() == MovePlan.Kind.LOAD
+                        ? driveZ(plan.getTargetDriveId())
+                        : plan.getTargetLocation().layer() * 100;
+                deviceExecution.carryMove(s.getRobotId(), z);
+                RobotArm robot = robot();
+                robot.carryMove(s.getDeviceId().value(), taskId, s.getDiscId(), z);
+                save(robot);
+            }
+            case EJECT_TRAY -> {
+                Drive drive = drive(plan.getKind() == MovePlan.Kind.RETURN
+                        ? plan.getSourceDriveId() : plan.getTargetDriveId());
+                drive.ejectTray(taskId);
+                save(drive);
+            }
+            case PLACE_DISC -> {
+                RobotArm robot = robot();
+                if (plan.getKind() == MovePlan.Kind.LOAD) {
+                    robot.placeDisc(taskId, s.getDiscId(), LocationType.DRIVE,
+                            plan.getTargetDriveId().value());
+                } else {
+                    robot.placeDisc(taskId, s.getDiscId(), LocationType.SLOT,
+                            (long) plan.getTargetLocation().discIndex());
+                }
+                save(robot);
+            }
+            case RETRACT_TRAY -> {
+                if (plan.getKind() == MovePlan.Kind.LOAD) {
+                    stateSyncPolicy.onDiscPlacedToDrive(taskId, s.getDiscId(), plan.getTargetDriveId());
+                    Drive drive = drive(plan.getTargetDriveId());
+                    drive.retractTray(taskId);
+                    save(drive);
+                } else {
+                    Drive drive = drive(plan.getSourceDriveId());
+                    drive.retractTray(taskId);
+                    save(drive);
+                }
+            }
+            case ROTATE_TO_TARGET -> rotateDrumTo(taskId, plan.getTargetLocation().column());
+            case OPEN_TARGET -> {
+                Magazine magazine = magazine(plan.getTargetLocation());
+                magazine.open(taskId);
+                save(magazine);
+            }
+            case CLOSE_TARGET -> {
+                stateSyncPolicy.onDiscPlacedToSlot(taskId, s.getDiscId(),
+                        magazine(plan.getTargetLocation()), plan.getTargetLocation());
+                Magazine magazine = magazine(plan.getTargetLocation());
+                magazine.close(taskId);
+                save(magazine);
+            }
         }
     }
 
-    /** 正常路径主动释放设备执行权（幂等）；补偿策略仅作兜底。 */
-    private void releaseDeviceLock(org.dxy.domain.model.vo.id.TaskId taskId) {
-        org.dxy.domain.model.aggregate.Device device = deviceRepository.load(DEMO_DEVICE);
-        if (device != null) {
-            device.releaseLock(taskId);
-            save(device);
+    private void complete(SagaState s) {
+        taskRepository.getById(s.getTaskId()).ifPresent(task -> {
+            task.complete("MOVED");
+            taskRepository.update(task);
+            flush(task);
+        });
+    }
+
+    // ── 动作完成事件 → 推进计划 ────────────────────────────────
+
+    @Subscribe
+    public void on(DrumRotatedEvent e) { runIfMove(e.taskId()); }
+
+    @Subscribe
+    public void on(MagazineOpenedEvent e) { runIfMove(e.taskId()); }
+
+    @Subscribe
+    public void on(DiscPickedEvent e) { runIfMove(e.taskId()); }
+
+    @Subscribe
+    public void on(MagazineClosedEvent e) { runIfMove(e.taskId()); }
+
+    @Subscribe
+    public void on(DiscMovedEvent e) { runIfMove(e.taskId()); }
+
+    @Subscribe
+    public void on(TrayEjectedEvent e) { runIfMove(e.taskId()); }
+
+    @Subscribe
+    public void on(DiscPlacedEvent e) { runIfMove(e.taskId()); }
+
+    @Subscribe
+    public void on(TrayRetractedEvent e) { runIfMove(e.taskId()); }
+
+    private void runIfMove(TaskId taskId) {
+        SagaState s = state(taskId);
+        if (s != null) {
+            runNext(s);
         }
     }
 
-    @Subscribe
-    public void on(DiscMovedEvent e) {
-        SagaState s = state(e.taskId());
-        if (s == null) return;
-        rotateDrumTo(s.getTaskId(), s.getHomeLocation().column());
-        s.setStep(TransferStep.OPEN_HOME);
-    }
-
-    @Subscribe
-    public void on(DiscPlacedEvent e) {
-        SagaState s = state(e.taskId());
-        if (s == null) return;
-        if (s.getStep() == TransferStep.PLACE_HOME) {
-            stateSyncPolicy.onDiscPlacedToSlot(s.getTaskId(), s.getDiscId(), magazine(s.getHomeLocation()), s.getHomeLocation());
-            Magazine magazine = magazine(s.getHomeLocation());
-            magazine.close(s.getTaskId());
-            save(magazine);
-            s.setStep(TransferStep.CLOSE_HOME);
-        }
-    }
+    // ── 辅助 ──────────────────────────────────────────────────
 
     private SagaState state(TaskId taskId) {
         SagaState s = stateStore.get(taskId);
         return (s != null && s.getTaskType() == TaskType.MOVE) ? s : null;
     }
 
+    private RobotArm robot() {
+        return robotArmRepository.getById(DEMO_ROBOT);
+    }
+
     private Magazine magazine(DiscPosition pos) {
         return magazineRepository.getById(MagazineId.builder().value((long) pos.slot()).build());
     }
 
+    private Drive drive(DriveId driveId) {
+        return driveRepository.getById(driveId);
+    }
+
+    private int driveZ(DriveId driveId) {
+        return driveId.value().intValue() * 100;
+    }
+
+    /** 转筒旋转：把目标列转到对准机械手的位置。 */
+    private void rotateDrumTo(TaskId taskId, Integer column) {
+        Device device = deviceRepository.load(DEMO_DEVICE);
+        device.rotateDrum(taskId, column);
+        save(device);
+    }
+
     private void save(Aggregate aggregate) {
-        if (aggregate instanceof org.dxy.domain.model.aggregate.Device d) {
+        if (aggregate instanceof Device d) {
             deviceRepository.save(d);
         } else if (aggregate instanceof RobotArm r) {
             robotArmRepository.save(r);
         } else if (aggregate instanceof Magazine m) {
             magazineRepository.save(m);
+        } else if (aggregate instanceof Drive dr) {
+            driveRepository.save(dr);
         } else if (aggregate instanceof Disc dc) {
             discRepository.save(dc);
         } else if (aggregate instanceof Task t) {

@@ -5,6 +5,7 @@ import org.dxy.domain.command.task.CreateBurnTaskCommand;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
@@ -59,7 +60,7 @@ class CreateTaskUseCaseImplTest {
         final CreateTaskUseCaseImpl useCase;
 
         Fixture(boolean activated) {
-            device = Device.register(DEV, "127.0.0.1", 9000, "CDL-600", null);
+            device = Device.register(DEV, "127.0.0.1", 9000, DeviceModel.CDL_600, null);
             if (activated) {
                 device.activate();
             }

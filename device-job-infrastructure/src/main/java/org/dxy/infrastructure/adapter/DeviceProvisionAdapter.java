@@ -6,6 +6,7 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.vo.DeviceLayout;
+import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -20,7 +21,6 @@ import org.dxy.infrastructure.dao.service.DriveLedgerViewService;
 import org.dxy.infrastructure.dao.service.MagazineService;
 import org.dxy.infrastructure.dao.service.MagazineViewService;
 import org.dxy.infrastructure.dao.service.RobotArmViewService;
-import org.dxy.infrastructure.device.DeviceModelRegistry;
 import org.dxy.type.po.DiscLocationViewPO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DriveLedgerViewPO;
@@ -57,7 +57,6 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
     private static final String DRIVE_IDLE = "IDLE";
     private static final String TRAY_RETRACTED = "RETRACTED";
 
-    private final DeviceModelRegistry modelRegistry;
     private final DeviceRepository deviceRepository;
     private final RobotArmRepository robotArmRepository;
     private final DriveRepository driveRepository;
@@ -70,9 +69,12 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
 
     @Override
     @Transactional
-    public Device provision(long deviceId, String ip, Integer port, String model) {
+    public Device provision(long deviceId, String ip, Integer port, DeviceModel model) {
         long t0 = System.currentTimeMillis();
-        DeviceLayout layout = modelRegistry.resolve(model);
+        if (model == null) {
+            throw new IllegalArgumentException("设备型号不能为空");
+        }
+        DeviceLayout layout = model.layout();
         LocalDateTime now = LocalDateTime.now();
         // 台账是否已建：已建则只刷新设备/机械手/光驱聚合，不再重复播种
         boolean firstProvision = magazineService.count() == 0;
@@ -122,7 +124,7 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
         }
 
         log.info("[设备建档] 完成 | deviceId={}, model={}, 光驱={}, 盘匣={}, 光盘={}, 耗时={}ms",
-                deviceId, model, layout.drives(),
+                deviceId, model.getCode(), layout.drives(),
                 (long) layout.columns() * layout.layers() * layout.magazines(),
                 (long) layout.columns() * layout.layers() * layout.magazines() * layout.slotsPerMagazine(),
                 System.currentTimeMillis() - t0);

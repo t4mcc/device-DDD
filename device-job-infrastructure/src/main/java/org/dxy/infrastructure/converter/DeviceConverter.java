@@ -3,6 +3,7 @@ package org.dxy.infrastructure.converter;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DeviceLayout;
+import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DeviceStatus;
@@ -21,7 +22,7 @@ public class DeviceConverter {
                 .id(device.getDeviceId().value())
                 .ip(device.getIp())
                 .port(device.getPort())
-                .model(device.getModel())
+                .model(device.getModel() != null ? device.getModel().getCode() : null)
                 .status(device.getStatus() != null ? device.getStatus().name() : null)
                 .activated(device.isActivated())
                 .drumStatus(device.getDrum() != null && device.getDrum().getStatus() != null
@@ -54,11 +55,14 @@ public class DeviceConverter {
                 layout.slotsPerMagazine(),
                 po.getDrumStatus() != null ? DrumStatus.valueOf(po.getDrumStatus()) : DrumStatus.LOCKED,
                 po.getCurrentColumn());
+        DeviceModel model = po.getModel() != null
+                ? DeviceModel.fromCode(po.getModel())
+                : DeviceModel.CDL_600;
         return Device.load(
                 DeviceId.builder().value(po.getId()).build(),
                 po.getIp(),
                 po.getPort(),
-                po.getModel(),
+                model,
                 po.getStatus() != null ? DeviceStatus.valueOf(po.getStatus()) : DeviceStatus.ONLINE,
                 po.getActivated() != null && po.getActivated(),
                 po.getLockOwnerTaskId() != null ? TaskId.builder().value(po.getLockOwnerTaskId()).build() : null,

@@ -2,6 +2,7 @@ package org.dxy.domain.event.device;
 
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 
 /**
@@ -16,6 +17,6 @@ public record DeviceRegisteredEvent(
         /** 设备端口 */
         Integer port,
         /** 设备型号（PLC 返回，决定 layout 默认配置） */
-        String model
+        DeviceModel model
 ) implements DomainEvent {
 }

@@ -14,6 +14,7 @@ import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DeviceLayout;
+import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DeviceStatus;
@@ -34,7 +35,7 @@ public class Device extends Aggregate {
     private String ip;
     private Integer port;
     /** 设备型号（注册时由 PLC 上报，决定 layout 默认配置） */
-    private String model;
+    private DeviceModel model;
     private DeviceStatus status;
     /** 是否已激活（不变式：未激活不能下发任务；拦截由应用/调度入口负责） */
     private boolean activated;
@@ -46,8 +47,10 @@ public class Device extends Aggregate {
     /**
      * 注册设备：PLC 上报型号，按型号默认配置（layout）建档。
      */
-    public static Device register(DeviceId deviceId, String ip, Integer port, String model, DeviceLayout layout) {
-        DeviceLayout effectiveLayout = layout != null ? layout : DeviceLayout.standard();
+    public static Device register(DeviceId deviceId, String ip, Integer port, DeviceModel model, DeviceLayout layout) {
+        DeviceLayout effectiveLayout = layout != null
+                ? layout
+                : (model != null ? model.layout() : DeviceLayout.standard());
         Device device = Device.builder()
                 .deviceId(deviceId)
                 .ip(ip)
@@ -67,7 +70,7 @@ public class Device extends Aggregate {
         return device;
     }
 
-    public static Device load(DeviceId deviceId, String ip, Integer port, String model, DeviceStatus status,
+    public static Device load(DeviceId deviceId, String ip, Integer port, DeviceModel model, DeviceStatus status,
                               boolean activated, TaskId lockOwnerTaskId, DeviceLayout layout, Drum drum) {
         DeviceLayout effectiveLayout = layout != null ? layout : DeviceLayout.standard();
         return Device.builder()

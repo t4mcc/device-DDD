@@ -8,6 +8,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.service.MovePlan;
 import org.dxy.type.constant.TaskType;
 
 /**
@@ -26,4 +27,6 @@ public class SagaState {
     private DiscPosition sourceLocation;
     private DiscPosition homeLocation;
     private TransferStep step;
+    /** 移盘计划（MOVE 任务由 DiscMovePlanner 生成，应用层按步骤执行）。 */
+    private MovePlan movePlan;
 }

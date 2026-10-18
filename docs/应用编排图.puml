@@ -21,7 +21,7 @@ package "【应用层】任务编排" {
     Saga(BurnSaga, "BurnSaga\n刻录任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartBurn\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
     Saga(ScanSaga, "ScanSaga\n扫描任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartScan\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
     Saga(MigrateSaga, "MigrateSaga\n回迁任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartMigrate\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
-    Saga(MoveSaga, "MoveSaga\n单纯移动闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc\n2. 移动动作链：RotateDrum→OpenMagazine→PickDisc\n   →CloseMagazine→CarryMove→RotateDrum→OpenMagazine\n   →PlaceDisc→CloseMagazine\n   场景C库内移库=上述链\n   场景A入驱=额外 ReserveDrive + EjectTray/RetractTray\n   场景B出驱=额外 EjectTray/RetractTray\n3. 闭环：ReleaseDeviceLock → CompleteTask（补偿仅兜底）")
+    Saga(MoveSaga, "MoveSaga\n单纯移动闭环（按计划推进）\n--\n1. 预备：AcquireDeviceLock + BindDisc\n2. 取计划：DiscMovePlanner.planLoad/planMove/planReturn\n   （跨聚合前置条件 + 有序步骤）\n3. 逐步执行：调聚合行为 + DeviceExecution(PLC)\n   + 保存/发事件；完成事件推进下一步\n   场景 LOAD：槽位→光驱\n   场景 MOVE：槽位→槽位\n   场景 RETURN：光驱→槽位\n4. 闭环：TaskCompleted → 释放执行权（补偿仅兜底）")
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
 }
 

@@ -78,7 +78,7 @@ package "【领域层】命令 Commands" {
 }
 
 package "【领域层】领域事件 Domain Events（聚合发布）" {
-    DomainEvent(DeviceRegistered, "DeviceRegistered\n设备注册成功\n--\n设备ID\nIP\n端口")
+    DomainEvent(DeviceRegistered, "DeviceRegistered\n设备注册成功\n--\n设备ID\nIP\n端口\n型号")
     DomainEvent(DeviceRegistrationFailed, "DeviceRegistrationFailed\n设备注册失败（命令被拒）\n--\n设备ID\n错误码\n错误信息")
     DomainEvent(DeviceOnline, "DeviceOnline\n设备已上线\n--\n设备ID")
     DomainEvent(DeviceOffline, "DeviceOffline\n设备已下线\n--\n设备ID\n原因")
@@ -154,7 +154,7 @@ package "【领域层】领域事件（外部硬件事实 / 集成事件）" {
 }
 
 package "【领域层】聚合根与值对象" {
-    Aggregate(Device, "Device 滚筒设备（聚合根）\n--\ndeviceId\nip\nport\nstatus: 在线/离线/故障\nactivated: 是否已激活\ncanDispatch(): 是否允许下发任务\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\n+ drum: Drum 转筒（子实体）")
+    Aggregate(Device, "Device 滚筒设备（聚合根）\n--\ndeviceId\nip\nport\nmodel: 型号枚举 CDL-300/600/900\nstatus: 在线/离线/故障\nactivated: 是否已激活\ncanDispatch(): 是否允许下发任务\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 由型号决定的列×层×盘匣×槽\n+ drum: Drum 转筒（子实体）")
     Entity(Drum, "Drum 转筒（Device 子实体）\n--\ncolumns: 列数 6（0 基）\nlayers: 层数 15\nmagazinesPerLayer: 每层盘匣 5\nslotsPerMagazine: 每匣槽位 12\nstatus: 旋转中/静止锁定\ncurrentColumn: 当前对准机械手的列\n--\n盘匣总数 6×15×5 = 450\n光盘位 450×12 = 5400")
     Aggregate(RobotArm, "RobotArm 机械手\n--\nrobotId\nstatus: 空闲/移动中/抓盘中\n/放盘中/携带移动中/故障\ncarryingDiscId (单盘限制)\nzPosition : 当前Z轴高度")
     Aggregate(Magazine, "Magazine 盘匣\n--\nmagazineId\ncolumn / layer / magazineNo\nopenState: 关闭/拉开\nslots: 12槽位→光盘ID占用")
@@ -163,11 +163,21 @@ package "【领域层】聚合根与值对象" {
     Aggregate(Task, "Task 任务单\n--\ntaskId\ntaskType: 刻录/回迁/扫描/移动\ndiscId\ndriveId\ntargetLocation: 仅移动任务\nstatus: 执行中/暂停/成功\n/失败/已取消")
 }
 
+package "【领域层】领域服务 Domain Services" {
+    Service(DiscMovePlanner, "DiscMovePlanner 移盘规划（跨聚合）\n--\nplanLoad / planMove / planReturn\n校验：转筒对位、槽位占用、机械手空闲、光驱无盘\n产出：MovePlan（有序 MoveStep）\n只读领域对象；不碰 PLC/仓储/事务")
+    Entity(MovePlan, "MovePlan 移盘计划\n--\nkind: LOAD/MOVE/RETURN\nsourceLocation / targetLocation\nsourceDriveId / targetDriveId\nsteps: MoveStep[]\n(ROTATE/OPEN/PICK/CLOSE\n/CARRY/EJECT/PLACE/RETRACT)")
+}
+
 note right of Device
   Device 不记录任何光盘占用：
   盘位全在 Disc.currentLocation +
   Magazine.slots。
   layout 仅是空间几何定义。
+  型号枚举 DeviceModel（3 种，layout 由型号决定）：
+  · CDL-300 小型：4 列×10 层×3 盘匣/层=120 盘匣，2 光驱
+  · CDL-600 标准：6 列×15 层×5 盘匣/层=450 盘匣，4 光驱
+  · CDL-900 大型：8 列×15 层×6 盘匣/层=720 盘匣，6 光驱
+  每盘匣 12 槽，故光盘位分别为 1440 / 5400 / 8640。
   转筒（可旋转盘桶）建模为子实体 Drum：
   结构 6 列 × 15 层 × 5 盘匣/层 = 450 盘匣，
   每盘匣 12 槽 → 5400 光盘位；
@@ -258,6 +268,14 @@ HomeDrum --> Device
 
 ' ── 聚合组合（子实体）──
 Device *-- Drum
+
+' ── 领域服务（跨聚合规划，只产出计划）──
+DiscMovePlanner ..> Disc
+DiscMovePlanner ..> Magazine
+DiscMovePlanner ..> RobotArm
+DiscMovePlanner ..> Drive
+DiscMovePlanner ..> Device
+DiscMovePlanner --> MovePlan : 产出
 
 CreateBurnTask --> Task
 CreateScanTask --> Task

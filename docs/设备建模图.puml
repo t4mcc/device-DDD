@@ -121,7 +121,7 @@ package "【领域层】领域事件 Domain Events" {
 }
 
 package "【领域层】聚合根与值对象" {
-    Aggregate(Device, "Device 滚筒设备（聚合根）\n--\ndeviceId\nip\nport\nstatus\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\n+ drum: Drum 转筒（子实体）")
+    Aggregate(Device, "Device 滚筒设备（聚合根）\n--\ndeviceId\nip\nport\nmodel: 型号枚举 CDL-300/600/900\nstatus\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 由型号决定的列×层×盘匣×槽\n+ drum: Drum 转筒（子实体）")
     Entity(Drum, "Drum 转筒（Device 子实体）\n--\ncolumns: 列数 6（0 基）\nlayers: 层数 15\nmagazinesPerLayer: 每层盘匣 5\nslotsPerMagazine: 每匣槽位 12\nstatus: 旋转中/静止锁定\ncurrentColumn: 当前对准机械手的列\n--\n盘匣总数 6×15×5 = 450\n光盘位 450×12 = 5400")
     Aggregate(RobotArm, "RobotArm 机械手\n--\nrobotId\nstatus: 空闲/移动中/抓盘中\n/放盘中/携带移动中/故障\ncarryingDiscId (单盘限制)\nzPosition : 当前Z轴高度")
     Aggregate(Magazine, "Magazine 盘匣\n--\nmagazineId\ncolumn / layer / magazineNo\nopenState: 关闭/拉开\nslots: 12槽位→光盘ID占用")

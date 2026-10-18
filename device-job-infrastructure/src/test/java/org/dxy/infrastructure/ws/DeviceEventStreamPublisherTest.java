@@ -88,7 +88,7 @@ class DeviceEventStreamPublisherTest {
                 .deviceId(DeviceId.builder().value(1L).build())
                 .ip("127.0.0.1")
                 .port(9000)
-                .model("CDL-600")
+                .model(org.dxy.domain.model.vo.DeviceModel.CDL_600)
                 .build());
 
         verify(sender, never()).broadcastEvent(anyLong(), any());
