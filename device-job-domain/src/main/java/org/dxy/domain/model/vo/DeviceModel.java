@@ -14,13 +14,13 @@ import java.util.stream.Collectors;
 public enum DeviceModel {
 
     /** 小型：4 列 × 10 层 × 3 盘匣/层 = 120 盘匣、1440 光盘位、2 光驱 */
-    CDL_300("CDL-300", "小型", 4, 10, 3, 12, 2),
+    CDL_300("CDL-300", "小型", 4, 10, 3, 12, 2, AxisCalibration.standard()),
 
     /** 标准：6 列 × 15 层 × 5 盘匣/层 = 450 盘匣、5400 光盘位、4 光驱 */
-    CDL_600("CDL-600", "标准", 6, 15, 5, 12, 4),
+    CDL_600("CDL-600", "标准", 6, 15, 5, 12, 4, AxisCalibration.standard()),
 
     /** 大型：8 列 × 15 层 × 6 盘匣/层 = 720 盘匣、8640 光盘位、6 光驱 */
-    CDL_900("CDL-900", "大型", 8, 15, 6, 12, 6);
+    CDL_900("CDL-900", "大型", 8, 15, 6, 12, 6, AxisCalibration.standard());
 
     /** PLC 上报的型号编码 */
     private final String code;
@@ -36,9 +36,12 @@ public enum DeviceModel {
     private final int slotsPerMagazine;
     /** 光驱数量 */
     private final int drives;
+    /** Z 轴标定（由型号配置） */
+    private final AxisCalibration calibration;
 
     DeviceModel(String code, String label, int columns, int layers,
-                int magazinesPerLayer, int slotsPerMagazine, int drives) {
+                int magazinesPerLayer, int slotsPerMagazine, int drives,
+                AxisCalibration calibration) {
         this.code = code;
         this.label = label;
         this.columns = columns;
@@ -46,6 +49,7 @@ public enum DeviceModel {
         this.magazinesPerLayer = magazinesPerLayer;
         this.slotsPerMagazine = slotsPerMagazine;
         this.drives = drives;
+        this.calibration = calibration != null ? calibration : AxisCalibration.standard();
     }
 
     /** 型号默认空间布局。 */

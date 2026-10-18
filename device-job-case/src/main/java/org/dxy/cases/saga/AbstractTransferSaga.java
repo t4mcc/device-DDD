@@ -30,7 +30,6 @@ import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
@@ -364,7 +363,7 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
     }
 
     protected Magazine magazine(DiscPosition pos) {
-        return magazineRepository.getById(MagazineId.builder().value((long) pos.slot()).build());
+        return magazineRepository.findByCoordinate(pos.column(), pos.layer(), pos.slot());
     }
 
     protected int driveZ(DriveId driveId) {

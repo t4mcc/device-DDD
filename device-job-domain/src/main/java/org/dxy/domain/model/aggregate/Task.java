@@ -14,8 +14,10 @@ import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -34,6 +36,10 @@ public class Task extends Aggregate {
     private DiscId discId;
     private DriveId driveId;
     private DiscPosition targetLocation;
+    /** 执行设备（创建任务时由应用层写入，Saga 不再写死 demo id） */
+    private DeviceId deviceId;
+    /** 执行机械手 */
+    private RobotId robotId;
     private TaskStatus status;
     private String errorCode;
     private String errorReason;
@@ -75,6 +81,12 @@ public class Task extends Aggregate {
                 .targetLocation(targetLocation)
                 .status(TaskStatus.RUNNING)
                 .build();
+    }
+
+    /** 指定任务执行的设备与机械手（应用层在创建任务时写入）。 */
+    public void assignExecutor(DeviceId deviceId, RobotId robotId) {
+        this.deviceId = deviceId;
+        this.robotId = robotId;
     }
 
     public void assignDiscAndDrive(DiscId discId, DriveId driveId) {

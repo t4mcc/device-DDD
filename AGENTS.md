@@ -3,7 +3,7 @@
 ## Language
 
 - 所有回复请使用中文
-- 代码注释、变量命名等保持英文
+- 代码注释使用中文；类名/方法名/变量名保持英文
 
 ## Project
 
@@ -42,7 +42,9 @@ Orchestration is **Saga + Policy**, NOT a Process Manager (see Gotchas):
   `TaskType` to `BurnSaga` / `ScanSaga` / `MigrateSaga` / `MoveSaga` (all extend `AbstractTransferSaga`).
 - `AbstractTransferSaga` is a non-linear event-driven flow: each `@Subscribe` handles one event and advances
   the step. The step lives in `case/saga/TransferStep` (application-layer enum, not a domain concept),
-  carried in `SagaState`, stored in `SagaStateStore` (in-memory `ConcurrentHashMap`, keyed by taskId).
+  carried in `SagaState`. `SagaStateStore` is write-through: in-memory cache + `saga_state` table
+  (so a restart can recover). `MoveSaga` is plan-driven (`DiscMovePlanner` → `MovePlan` → `MoveStep`),
+  records `inFlightStep` before each action, and advances only on the matching completion event.
 - Policies: `CompensationPolicy` (failure/cancel/complete cleanup + `AlarmService`), `StateSyncPolicy`
   (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),
   `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
@@ -58,8 +60,8 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 
 ## Task Model
 
-`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `discId`, `driveId`, `targetLocation`,
-`status`, `errorCode`, `errorReason`. There is **no per-step state machine inside `Task`**.
+`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `discId`, `driveId`, `deviceId`, `robotId`,
+`targetLocation`, `status`, `errorCode`, `errorReason`. There is **no per-step state machine inside `Task`**.
 
 - `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`.
 - `TaskStatus`: `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`.
@@ -104,8 +106,12 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
   are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
   happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). Saga-driven calls
   still ignore `DeviceResult`.
-- `DEMO_DEVICE` / `DEMO_ROBOT` (id `1`) are hard-coded in the case layer; `SagaStateStore` is in-memory (lost on restart).
-- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V26`), run with
+- `AbstractTransferSaga` still hard-codes `DEMO_DEVICE` / `DEMO_ROBOT` (id `1`); `MoveSaga` takes them from
+  `Task`/`SagaState` (`CreateTaskUseCase` writes `device-job.device.id` / `device-job.robot.id`). Sagas
+  resolve magazines by `(column, layer, slot)`; Z heights come from `DeviceModel`-configured `AxisCalibration`.
+  Saga state is persisted to `saga_state`; `MoveSagaRecovery` (on `ApplicationReadyEvent`) resumes MOVE at a
+  step boundary, while a state with a non-null `inFlightStep` (crashed mid-action) is marked `MANUAL_REQUIRED`.
+- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V29`), run with
   `out-of-order: true`, `validateOnMigrate: false`.
 - No CI/CD config (no `.github/`). `device-job-api` no longer exists — its DTO/PO/VO types moved to `device-job-type`.
 - Spec-driven changes live under `openspec/` (config `openspec/config.yaml`, `openspec/changes/*`); OpenSpec

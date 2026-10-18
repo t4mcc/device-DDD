@@ -1,5 +1,6 @@
 package org.dxy.infrastructure.adapter;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.id.MagazineId;
@@ -30,6 +31,16 @@ public class MagazineRepositoryImpl implements MagazineRepository {
             return created;
         }
         return magazineConverter.toDomain(po);
+    }
+
+    @Override
+    public Magazine findByCoordinate(int column, int layer, int slot) {
+        QueryWrapper<MagazinePO> wrapper = new QueryWrapper<>();
+        wrapper.eq("column_no", column)
+                .eq("layer_no", layer)
+                .eq("magazine_no", slot);
+        MagazinePO po = magazineMapper.selectOne(wrapper);
+        return po == null ? null : magazineConverter.toDomain(po);
     }
 
     @Override

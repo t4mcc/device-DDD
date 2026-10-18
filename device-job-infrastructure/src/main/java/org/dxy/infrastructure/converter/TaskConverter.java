@@ -2,8 +2,10 @@ package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -23,6 +25,8 @@ public class TaskConverter {
                 .taskType(task.getTaskType() != null ? task.getTaskType().name() : null)
                 .discId(task.getDiscId() != null ? task.getDiscId().value() : null)
                 .driveId(task.getDriveId() != null ? task.getDriveId().value() : null)
+                .deviceId(task.getDeviceId() != null ? task.getDeviceId().value() : null)
+                .robotId(task.getRobotId() != null ? task.getRobotId().value() : null)
                 .targetColumn(target != null ? target.column() : null)
                 .targetLayer(target != null ? target.layer() : null)
                 .targetSlot(target != null ? target.slot() : null)
@@ -45,6 +49,8 @@ public class TaskConverter {
                 .taskType(po.getTaskType() != null ? TaskType.valueOf(po.getTaskType()) : null)
                 .discId(po.getDiscId() != null ? DiscId.builder().value(po.getDiscId()).build() : null)
                 .driveId(po.getDriveId() != null ? DriveId.builder().value(po.getDriveId()).build() : null)
+                .deviceId(po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null)
+                .robotId(po.getRobotId() != null ? RobotId.builder().value(po.getRobotId()).build() : null)
                 .targetLocation(target)
                 .status(po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : null)
                 .errorCode(po.getErrorCode())

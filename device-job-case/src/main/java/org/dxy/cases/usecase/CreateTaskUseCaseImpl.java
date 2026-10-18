@@ -12,11 +12,13 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.dto.device.TaskResult;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,6 +37,14 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final DeviceRepository deviceRepository;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
+
+    /** 执行设备 ID（由配置提供，不再写死在业务逻辑里）。 */
+    @Value("${device-job.device.id:1}")
+    private long deviceId;
+
+    /** 执行机械手 ID。 */
+    @Value("${device-job.robot.id:1}")
+    private long robotId;
 
     @Override
     public TaskResult createBurn(CreateBurnTaskCommand command) {
@@ -70,6 +80,8 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         if (device == null || !device.canDispatch()) {
             throw new IllegalStateException("设备未激活，不能下发任务");
         }
+        task.assignExecutor(DeviceId.builder().value(deviceId).build(),
+                RobotId.builder().value(robotId).build());
         taskRepository.save(task);
         for (DomainEvent event : task.pullEvents()) {
             eventBus.post(event);

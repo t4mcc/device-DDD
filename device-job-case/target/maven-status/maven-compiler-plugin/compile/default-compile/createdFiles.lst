@@ -40,7 +40,9 @@ org\dxy\cases\saga\MigrateSaga.class
 org\dxy\cases\port\in\command\ClearDriveFaultUseCase.class
 org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.class
 org\dxy\cases\port\in\command\HomeRobotArmUseCase.class
+org\dxy\cases\saga\SagaStatus.class
 org\dxy\cases\saga\AbstractTransferSaga.class
+org\dxy\cases\saga\SagaStateRepository.class
 org\dxy\cases\usecase\RegisterDeviceUseCaseImpl.class
 org\dxy\cases\usecase\SetDeviceActivatedUseCaseImpl.class
 org\dxy\cases\port\package-info.class

@@ -80,6 +80,13 @@ class EventDrivenSagaTest {
         };
         MagazineRepository magazineRepo = new MagazineRepository() {
             public Magazine getById(MagazineId id) { return magazines.get(id.value()); }
+            public Magazine findByCoordinate(int column, int layer, int slot) {
+                return magazines.values().stream()
+                        .filter(m -> m.getColumn() != null && m.getColumn() == column
+                                && m.getLayer() != null && m.getLayer() == layer
+                                && m.getMagazineNo() != null && m.getMagazineNo() == slot)
+                        .findFirst().orElse(null);
+            }
             public void save(Magazine m) { magazines.put(m.getMagazineId().value(), m); }
             public List<Magazine> findAll() { return new ArrayList<>(magazines.values()); }
         };
@@ -135,7 +142,7 @@ class EventDrivenSagaTest {
 
         EventBus bus = new EventBus();
         AlarmService alarmService = new AlarmService(bus);
-        SagaStateStore stateStore = new SagaStateStore();
+        SagaStateStore stateStore = new SagaStateStore(new InMemorySagaStateRepository());
         StateSyncPolicy stateSyncPolicy = new StateSyncPolicy(discRepo, magazineRepo, driveRepo);
         org.dxy.cases.handler.DeviceStateCommandHandler deviceStateCommandHandler =
                 new org.dxy.cases.handler.DeviceStateCommandHandler(driveRepo, robotRepo, discRepo, bus);

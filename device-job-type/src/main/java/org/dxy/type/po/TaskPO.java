@@ -26,6 +26,12 @@ public class TaskPO {
 
     private Long driveId;
 
+    /** 执行设备 */
+    private Long deviceId;
+
+    /** 执行机械手 */
+    private Long robotId;
+
     private Integer targetColumn;
     private Integer targetLayer;
     private Integer targetSlot;

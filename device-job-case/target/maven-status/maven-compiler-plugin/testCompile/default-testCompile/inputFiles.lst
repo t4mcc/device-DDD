@@ -2,3 +2,4 @@ D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\saga\EventDri
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\saga\MoveSagaTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\usecase\EjectTrayUseCaseImplTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\usecase\CreateTaskUseCaseImplTest.java
+D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\saga\InMemorySagaStateRepository.java

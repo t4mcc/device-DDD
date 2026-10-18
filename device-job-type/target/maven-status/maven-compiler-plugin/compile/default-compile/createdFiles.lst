@@ -17,6 +17,7 @@ org\dxy\type\po\RobotArmViewPO.class
 org\dxy\type\dto\device\MagazineConfig.class
 org\dxy\type\dto\device\RegisterDeviceRequest.class
 org\dxy\type\dto\device\CreateTaskResult.class
+org\dxy\type\po\SagaStatePO.class
 org\dxy\type\dto\device\TaskResult.class
 org\dxy\type\constant\TaskStatus.class
 org\dxy\type\vo\DeviceStatusVO.class
@@ -98,6 +99,7 @@ org\dxy\type\po\AlarmViewPO.class
 org\dxy\type\po\MagazineViewPO.class
 org\dxy\type\po\DevicePO$DevicePOBuilder.class
 org\dxy\type\constant\TaskType.class
+org\dxy\type\po\SagaStatePO$SagaStatePOBuilder.class
 org\dxy\type\po\MagazinePO$MagazinePOBuilder.class
 org\dxy\type\dto\device\RobotConfig.class
 org\dxy\type\dto\device\AddDeviceRequest$AddDeviceRequestBuilder.class

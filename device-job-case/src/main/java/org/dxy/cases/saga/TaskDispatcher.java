@@ -80,6 +80,8 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
         SagaState state = SagaState.builder()
                 .taskId(task.getTaskId())
                 .taskType(task.getTaskType())
+                .deviceId(task.getDeviceId())
+                .robotId(task.getRobotId())
                 .discId(task.getDiscId())
                 .driveId(task.getDriveId())
                 .sourceLocation(disc != null ? disc.getCurrentLocation() : null)

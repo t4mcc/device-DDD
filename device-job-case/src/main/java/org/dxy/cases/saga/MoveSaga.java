@@ -17,7 +17,6 @@ import org.dxy.domain.event.magazine.MagazineOpenedEvent;
 import org.dxy.domain.event.robot.DiscMovedEvent;
 import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
-import org.dxy.domain.event.task.DiscAndDriveAssignedEvent;
 import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
@@ -26,10 +25,8 @@ import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.AxisCalibration;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
@@ -46,22 +43,18 @@ import org.dxy.type.constant.LocationType;
 import org.dxy.type.constant.TaskType;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
+
 /**
  * 事件驱动移盘 Saga（MOVE）。
- * <p>三层分工：</p>
- * <ul>
- *   <li>聚合根：每个动作只校验自身状态（{@code RobotArm.pickDisc}、{@code Magazine.open}…）；</li>
- *   <li>领域服务 {@link DiscMovePlanner}：跨聚合前置条件 + 步骤序列；</li>
- *   <li>本类（应用层）：加载聚合、取计划、逐步调聚合行为 + {@link DeviceExecution}（PLC）、保存、失败处理。</li>
- * </ul>
- * <p>计划驱动：每完成一个动作（聚合发布完成事件），就推进到计划的下一步。</p>
+ * <p>三层分工：聚合根守单步；{@link DiscMovePlanner} 负责跨聚合规划；
+ * 本类负责加载聚合、执行计划、外部 IO、持久化与失败补偿。</p>
+ * <p>推进协议：执行前记录 {@code inFlightStep}；只有完成事件校验通过后才推进计划，
+ * 不再依赖“先 advance 再执行”。每步状态写穿 {@link SagaStateStore}，重启可恢复。</p>
  */
 @Slf4j
 @Component
-public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
-
-    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
-    private static final RobotId DEMO_ROBOT = RobotId.builder().value(1L).build();
+public class MoveSaga implements EventListener<DeviceLockAcquiredEvent> {
 
     private final DiscMovePlanner planner = new DiscMovePlanner();
 
@@ -102,32 +95,28 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
     }
 
     public void start(SagaState state) {
-        stateStore.put(state);
-        state.setDeviceId(DEMO_DEVICE);
-        state.setRobotId(DEMO_ROBOT);
+        if (state.getDeviceId() == null || state.getRobotId() == null) {
+            throw new IllegalStateException("SagaState 缺少设备/机械手，无法启动移盘 Saga");
+        }
+        state.setStatus(SagaStatus.RUNNING);
         state.setStep(TransferStep.LOCK);
-        Device device = deviceRepository.load(DEMO_DEVICE);
+        stateStore.put(state);
+        Device device = deviceRepository.load(state.getDeviceId());
         device.acquireLock(state.getTaskId());
         save(device);
     }
 
-    @Subscribe
     @Override
-    public void on(DiscAndDriveAssignedEvent event) {
-        // move 无资源分配阶段
-    }
-
     @Subscribe
     public void on(DeviceLockAcquiredEvent e) {
         SagaState s = state(e.taskId());
         if (s == null) return;
         Disc disc = discRepository.getById(s.getDiscId());
         if (disc == null) {
-            compensationPolicy.onFailure(s.getTaskId(), s.getDriveId(), "DISC_NOT_FOUND", "光盘不存在");
+            fail(s, "DISC_NOT_FOUND", "光盘不存在");
             return;
         }
         if (disc.getStatus() == DiscStatus.IN_DRIVE) {
-            // 归还场景：光盘已在光驱，无需 bind，直接规划
             s.setSourceLocation(null);
             planAndRun(s, disc);
             return;
@@ -136,7 +125,7 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
             save(disc);
             return;
         }
-        save(disc); // 发布 DiscBound
+        save(disc);
     }
 
     @Subscribe
@@ -146,66 +135,90 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
         planAndRun(s, discRepository.getById(s.getDiscId()));
     }
 
-    // ── 计划驱动执行 ──────────────────────────────────────────
+    // ── 计划生成 ──────────────────────────────────────────────
 
     private void planAndRun(SagaState s, Disc disc) {
         try {
-            RobotArm robot = robot();
-            Device device = deviceRepository.load(DEMO_DEVICE);
-            MovePlan plan;
-            if (disc.getStatus() == DiscStatus.IN_DRIVE) {
-                Drive sourceDrive = driveRepository.getById(disc.getCurrentDriveId());
-                plan = planner.planReturn(disc, sourceDrive, robot,
-                        magazine(s.getHomeLocation()), device, s.getHomeLocation());
-            } else if (s.getDriveId() != null) {
-                plan = planner.planLoad(disc, magazine(s.getSourceLocation()), robot,
-                        driveRepository.getById(s.getDriveId()), device);
-            } else {
-                plan = planner.planMove(disc, magazine(s.getSourceLocation()), robot,
-                        magazine(s.getHomeLocation()), device, s.getHomeLocation());
-            }
+            MovePlan plan = buildPlan(s, disc);
             s.setMovePlan(plan);
+            s.setNextStep(plan.current());
+            s.setInFlightStep(null);
+            s.setStatus(SagaStatus.RUNNING);
+            s.setRetryCount(0);
+            s.setLastError(null);
+            persist(s);
             log.info("[MoveSaga] plan | taskId={}, kind={}, steps={}",
                     s.getTaskId().value(), plan.getKind(), plan.getSteps());
             runNext(s);
         } catch (RuntimeException ex) {
             log.error("[MoveSaga] plan failed | taskId={}", s.getTaskId().value(), ex);
-            compensationPolicy.onFailure(s.getTaskId(), s.getDriveId(),
-                    "MOVE_PLAN_INVALID", ex.getMessage());
+            fail(s, "MOVE_PLAN_INVALID", ex.getMessage());
         }
     }
 
-    /** 执行计划中的下一步；动作完成事件会再次进入这里。 */
+    private MovePlan buildPlan(SagaState s, Disc disc) {
+        RobotArm robot = robot(s);
+        Device device = deviceRepository.load(s.getDeviceId());
+        if (disc.getStatus() == DiscStatus.IN_DRIVE) {
+            Drive sourceDrive = driveRepository.getById(disc.getCurrentDriveId());
+            return planner.planReturn(disc, sourceDrive, robot,
+                    magazine(s.getHomeLocation()), device, s.getHomeLocation());
+        }
+        if (s.getDriveId() != null) {
+            return planner.planLoad(disc, magazine(s.getSourceLocation()), robot,
+                    driveRepository.getById(s.getDriveId()), device);
+        }
+        return planner.planMove(disc, magazine(s.getSourceLocation()), robot,
+                magazine(s.getHomeLocation()), device, s.getHomeLocation());
+    }
+
+    // ── 计划推进（完成事件驱动） ───────────────────────────────
+
     private void runNext(SagaState s) {
         MovePlan plan = s.getMovePlan();
-        if (plan == null) return;
+        if (plan == null || s.getInFlightStep() != null) {
+            return;
+        }
         if (plan.isDone()) {
             complete(s);
             return;
         }
         MoveStep step = plan.current();
-        plan.advance(); // 先推进，动作同步发布事件时会重新进入
-        perform(s, plan, step);
+        s.setInFlightStep(step);
+        s.setNextStep(step);
+        s.setStatus(SagaStatus.RUNNING);
+        persist(s);
+        try {
+            perform(s, plan, step);
+        } catch (RuntimeException ex) {
+            onStepFailure(s, plan, step, ex);
+        }
     }
 
     private void perform(SagaState s, MovePlan plan, MoveStep step) {
         TaskId taskId = s.getTaskId();
         switch (step) {
-            case ROTATE_TO_SOURCE -> rotateDrumTo(taskId, plan.getSourceLocation().column());
+            case ROTATE_TO_SOURCE -> {
+                require(plan.getSourceLocation() != null, step, "缺少源槽位");
+                rotateDrumTo(s, plan.getSourceLocation().column());
+            }
             case OPEN_SOURCE -> {
+                require(plan.getSourceLocation() != null, step, "缺少源槽位");
                 Magazine magazine = magazine(plan.getSourceLocation());
                 magazine.open(taskId);
                 save(magazine);
             }
             case PICK_DISC -> {
                 if (plan.getKind() == MovePlan.Kind.RETURN) {
+                    require(plan.getSourceDriveId() != null, step, "缺少源光驱");
                     stateSyncPolicy.onDiscPickedFromDrive(taskId, s.getDiscId(), plan.getSourceDriveId());
                 }
-                RobotArm robot = robot();
+                RobotArm robot = robot(s);
                 robot.pickDisc(taskId, s.getDiscId(), plan.getSourceLocation());
                 save(robot);
             }
             case CLOSE_SOURCE -> {
+                require(plan.getSourceLocation() != null, step, "缺少源槽位");
                 stateSyncPolicy.onDiscPicked(taskId, s.getDiscId(),
                         magazine(plan.getSourceLocation()), plan.getSourceLocation().discIndex());
                 Magazine magazine = magazine(plan.getSourceLocation());
@@ -213,26 +226,39 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
                 save(magazine);
             }
             case CARRY_TO_TARGET -> {
-                int z = plan.getKind() == MovePlan.Kind.LOAD
-                        ? driveZ(plan.getTargetDriveId())
-                        : plan.getTargetLocation().layer() * 100;
+                Device device = deviceRepository.load(s.getDeviceId());
+                require(device != null && device.getModel() != null, step, "设备型号缺失，无法标定 Z 轴");
+                AxisCalibration calibration = device.getModel().getCalibration();
+                int z;
+                if (plan.getKind() == MovePlan.Kind.LOAD) {
+                    require(plan.getTargetDriveId() != null, step, "缺少目标光驱");
+                    z = calibration.zForDrive(plan.getTargetDriveId());
+                } else {
+                    require(plan.getTargetLocation() != null, step, "缺少目标槽位");
+                    z = calibration.zForLayer(plan.getTargetLocation().layer());
+                }
                 deviceExecution.carryMove(s.getRobotId(), z);
-                RobotArm robot = robot();
+                RobotArm robot = robot(s);
                 robot.carryMove(s.getDeviceId().value(), taskId, s.getDiscId(), z);
                 save(robot);
             }
             case EJECT_TRAY -> {
-                Drive drive = drive(plan.getKind() == MovePlan.Kind.RETURN
-                        ? plan.getSourceDriveId() : plan.getTargetDriveId());
+                require(plan.getKind() != MovePlan.Kind.MOVE, step, "库内移库无光驱动作");
+                DriveId driveId = plan.getKind() == MovePlan.Kind.RETURN
+                        ? plan.getSourceDriveId() : plan.getTargetDriveId();
+                require(driveId != null, step, "缺少光驱");
+                Drive drive = drive(driveId);
                 drive.ejectTray(taskId);
                 save(drive);
             }
             case PLACE_DISC -> {
-                RobotArm robot = robot();
+                RobotArm robot = robot(s);
                 if (plan.getKind() == MovePlan.Kind.LOAD) {
+                    require(plan.getTargetDriveId() != null, step, "缺少目标光驱");
                     robot.placeDisc(taskId, s.getDiscId(), LocationType.DRIVE,
                             plan.getTargetDriveId().value());
                 } else {
+                    require(plan.getTargetLocation() != null, step, "缺少目标槽位");
                     robot.placeDisc(taskId, s.getDiscId(), LocationType.SLOT,
                             (long) plan.getTargetLocation().discIndex());
                 }
@@ -240,23 +266,30 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
             }
             case RETRACT_TRAY -> {
                 if (plan.getKind() == MovePlan.Kind.LOAD) {
+                    require(plan.getTargetDriveId() != null, step, "缺少目标光驱");
                     stateSyncPolicy.onDiscPlacedToDrive(taskId, s.getDiscId(), plan.getTargetDriveId());
                     Drive drive = drive(plan.getTargetDriveId());
                     drive.retractTray(taskId);
                     save(drive);
                 } else {
+                    require(plan.getSourceDriveId() != null, step, "缺少源光驱");
                     Drive drive = drive(plan.getSourceDriveId());
                     drive.retractTray(taskId);
                     save(drive);
                 }
             }
-            case ROTATE_TO_TARGET -> rotateDrumTo(taskId, plan.getTargetLocation().column());
+            case ROTATE_TO_TARGET -> {
+                require(plan.getTargetLocation() != null, step, "缺少目标槽位");
+                rotateDrumTo(s, plan.getTargetLocation().column());
+            }
             case OPEN_TARGET -> {
+                require(plan.getTargetLocation() != null, step, "缺少目标槽位");
                 Magazine magazine = magazine(plan.getTargetLocation());
                 magazine.open(taskId);
                 save(magazine);
             }
             case CLOSE_TARGET -> {
+                require(plan.getTargetLocation() != null, step, "缺少目标槽位");
                 stateSyncPolicy.onDiscPlacedToSlot(taskId, s.getDiscId(),
                         magazine(plan.getTargetLocation()), plan.getTargetLocation());
                 Magazine magazine = magazine(plan.getTargetLocation());
@@ -266,45 +299,142 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
         }
     }
 
-    private void complete(SagaState s) {
-        taskRepository.getById(s.getTaskId()).ifPresent(task -> {
-            task.complete("MOVED");
-            taskRepository.update(task);
-            flush(task);
-        });
+    private void onCompleted(TaskId taskId, MoveStep... expected) {
+        SagaState s = state(taskId);
+        if (s == null || s.getInFlightStep() == null) {
+            return;
+        }
+        MoveStep inFlight = s.getInFlightStep();
+        if (Arrays.stream(expected).noneMatch(step -> step == inFlight)) {
+            log.warn("[MoveSaga] unexpected completion | taskId={}, inFlight={}, expected={}",
+                    taskId.value(), inFlight, Arrays.toString(expected));
+            return;
+        }
+        s.setInFlightStep(null);
+        s.setRetryCount(0);
+        if (s.getMovePlan() != null) {
+            s.getMovePlan().advance();
+            s.setNextStep(s.getMovePlan().current());
+        }
+        persist(s);
+        runNext(s);
     }
 
-    // ── 动作完成事件 → 推进计划 ────────────────────────────────
-
-    @Subscribe
-    public void on(DrumRotatedEvent e) { runIfMove(e.taskId()); }
-
-    @Subscribe
-    public void on(MagazineOpenedEvent e) { runIfMove(e.taskId()); }
-
-    @Subscribe
-    public void on(DiscPickedEvent e) { runIfMove(e.taskId()); }
-
-    @Subscribe
-    public void on(MagazineClosedEvent e) { runIfMove(e.taskId()); }
-
-    @Subscribe
-    public void on(DiscMovedEvent e) { runIfMove(e.taskId()); }
-
-    @Subscribe
-    public void on(TrayEjectedEvent e) { runIfMove(e.taskId()); }
-
-    @Subscribe
-    public void on(DiscPlacedEvent e) { runIfMove(e.taskId()); }
-
-    @Subscribe
-    public void on(TrayRetractedEvent e) { runIfMove(e.taskId()); }
-
-    private void runIfMove(TaskId taskId) {
-        SagaState s = state(taskId);
-        if (s != null) {
-            runNext(s);
+    private void onStepFailure(SagaState s, MovePlan plan, MoveStep step, RuntimeException ex) {
+        log.error("[MoveSaga] step failed | taskId={}, step={}", s.getTaskId().value(), step, ex);
+        s.setStatus(SagaStatus.FAILED);
+        s.setLastError(step + ": " + ex.getMessage());
+        persist(s);
+        DriveId driveId = plan.getTargetDriveId() != null ? plan.getTargetDriveId() : plan.getSourceDriveId();
+        try {
+            compensationPolicy.onFailure(s.getTaskId(), driveId, "MOVE_STEP_FAILED:" + step, ex.getMessage());
+        } catch (RuntimeException compensationError) {
+            log.error("[MoveSaga] compensation failed | taskId={}", s.getTaskId().value(), compensationError);
+            s.setStatus(SagaStatus.MANUAL_REQUIRED);
+            s.setLastError("compensation failed: " + compensationError.getMessage());
+            persist(s);
         }
+    }
+
+    private void fail(SagaState s, String errorCode, String reason) {
+        s.setStatus(SagaStatus.FAILED);
+        s.setLastError(errorCode + ": " + reason);
+        persist(s);
+        compensationPolicy.onFailure(s.getTaskId(), s.getDriveId(), errorCode, reason);
+    }
+
+    private void complete(SagaState s) {
+        Task task = taskRepository.getById(s.getTaskId()).orElse(null);
+        if (task == null) {
+            log.error("[MoveSaga] task not found at completion | taskId={}", s.getTaskId().value());
+            markManualRequired(s, "任务不存在，无法完成");
+            return;
+        }
+        task.complete("MOVED");
+        taskRepository.update(task);
+        s.setStatus(SagaStatus.COMPLETED);
+        s.setInFlightStep(null);
+        s.setNextStep(null);
+        persist(s);
+        flush(task);
+        stateStore.remove(s.getTaskId());
+    }
+
+    // ── 重启恢复入口（由 app 层启动监听调用） ─────────────────
+
+    public void resume(SagaState state) {
+        if (state == null) {
+            return;
+        }
+        if (state.getInFlightStep() != null) {
+            markManualRequired(state, "重启时存在未完成步骤: " + state.getInFlightStep());
+            return;
+        }
+        if (state.getMovePlan() == null) {
+            markManualRequired(state, "缺少可恢复的移盘计划");
+            return;
+        }
+        log.info("[MoveSaga] resume | taskId={}, nextStep={}",
+                state.getTaskId().value(), state.getNextStep());
+        try {
+            runNext(state);
+        } catch (RuntimeException ex) {
+            markManualRequired(state, "恢复执行失败: " + ex.getMessage());
+        }
+    }
+
+    public void markManualRequired(SagaState state, String reason) {
+        log.error("[MoveSaga] manual required | taskId={}, reason={}", state.getTaskId().value(), reason);
+        state.setStatus(SagaStatus.MANUAL_REQUIRED);
+        state.setLastError(reason);
+        persist(state);
+        try {
+            compensationPolicy.onFailure(state.getTaskId(), state.getDriveId(), "MANUAL_REQUIRED", reason);
+        } catch (RuntimeException ex) {
+            log.error("[MoveSaga] manual-required cleanup failed | taskId={}", state.getTaskId().value(), ex);
+        }
+    }
+
+    // ── 动作完成事件 → 校验并推进 ─────────────────────────────
+
+    @Subscribe
+    public void on(DrumRotatedEvent e) {
+        onCompleted(e.taskId(), MoveStep.ROTATE_TO_SOURCE, MoveStep.ROTATE_TO_TARGET);
+    }
+
+    @Subscribe
+    public void on(MagazineOpenedEvent e) {
+        onCompleted(e.taskId(), MoveStep.OPEN_SOURCE, MoveStep.OPEN_TARGET);
+    }
+
+    @Subscribe
+    public void on(DiscPickedEvent e) {
+        onCompleted(e.taskId(), MoveStep.PICK_DISC);
+    }
+
+    @Subscribe
+    public void on(MagazineClosedEvent e) {
+        onCompleted(e.taskId(), MoveStep.CLOSE_SOURCE, MoveStep.CLOSE_TARGET);
+    }
+
+    @Subscribe
+    public void on(DiscMovedEvent e) {
+        onCompleted(e.taskId(), MoveStep.CARRY_TO_TARGET);
+    }
+
+    @Subscribe
+    public void on(TrayEjectedEvent e) {
+        onCompleted(e.taskId(), MoveStep.EJECT_TRAY);
+    }
+
+    @Subscribe
+    public void on(DiscPlacedEvent e) {
+        onCompleted(e.taskId(), MoveStep.PLACE_DISC);
+    }
+
+    @Subscribe
+    public void on(TrayRetractedEvent e) {
+        onCompleted(e.taskId(), MoveStep.RETRACT_TRAY);
     }
 
     // ── 辅助 ──────────────────────────────────────────────────
@@ -314,27 +444,36 @@ public class MoveSaga implements EventListener<DiscAndDriveAssignedEvent> {
         return (s != null && s.getTaskType() == TaskType.MOVE) ? s : null;
     }
 
-    private RobotArm robot() {
-        return robotArmRepository.getById(DEMO_ROBOT);
+    private RobotArm robot(SagaState s) {
+        return robotArmRepository.getById(s.getRobotId());
     }
 
     private Magazine magazine(DiscPosition pos) {
-        return magazineRepository.getById(MagazineId.builder().value((long) pos.slot()).build());
+        Magazine magazine = magazineRepository.findByCoordinate(pos.column(), pos.layer(), pos.slot());
+        if (magazine == null) {
+            throw new IllegalStateException("盘匣不存在: " + pos.column() + "/" + pos.layer() + "/" + pos.slot());
+        }
+        return magazine;
     }
 
     private Drive drive(DriveId driveId) {
         return driveRepository.getById(driveId);
     }
 
-    private int driveZ(DriveId driveId) {
-        return driveId.value().intValue() * 100;
+    private void rotateDrumTo(SagaState s, Integer column) {
+        Device device = deviceRepository.load(s.getDeviceId());
+        device.rotateDrum(s.getTaskId(), column);
+        save(device);
     }
 
-    /** 转筒旋转：把目标列转到对准机械手的位置。 */
-    private void rotateDrumTo(TaskId taskId, Integer column) {
-        Device device = deviceRepository.load(DEMO_DEVICE);
-        device.rotateDrum(taskId, column);
-        save(device);
+    private void require(boolean condition, MoveStep step, String message) {
+        if (!condition) {
+            throw new IllegalStateException("步骤 " + step + " 非法: " + message);
+        }
+    }
+
+    private void persist(SagaState state) {
+        stateStore.save(state);
     }
 
     private void save(Aggregate aggregate) {

@@ -10,10 +10,12 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\Creat
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\ClearDriveFaultUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\ScanSaga.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\ExplicitResourcePolicy.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\SagaStatus.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RegisterDeviceUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\EjectTrayUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\ClearDriveFaultUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\Saga.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\SagaStateRepository.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\alarm\AlarmService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\PickDiscManualUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\CompensationPolicy.java

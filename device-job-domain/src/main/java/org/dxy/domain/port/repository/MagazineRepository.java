@@ -9,6 +9,9 @@ public interface MagazineRepository {
 
     Magazine getById(MagazineId magazineId);
 
+    /** 按物理坐标（列、层、盘匣号）定位盘匣。 */
+    Magazine findByCoordinate(int column, int layer, int slot);
+
     void save(Magazine magazine);
 
     List<Magazine> findAll();

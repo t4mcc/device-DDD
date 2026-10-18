@@ -62,6 +62,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Ope
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscLocationViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazineViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotStatus.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\SagaStatePO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\ActivateDeviceRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TaskStep.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\MagazineStatusVO.java
