@@ -9,8 +9,11 @@ import org.dxy.domain.command.task.CreateMigrateTaskCommand;
 import org.dxy.domain.command.task.CreateMoveTaskCommand;
 import org.dxy.domain.command.task.CreateScanTaskCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.dto.device.TaskResult;
@@ -25,7 +28,11 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
 
+    /** 单设备系统：下发任务前的激活校验针对演示设备（id=1）。 */
+    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
+
     private final TaskRepository taskRepository;
+    private final DeviceRepository deviceRepository;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
 
@@ -59,6 +66,10 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     }
 
     private TaskResult start(Task task) {
+        Device device = deviceRepository.load(DEMO_DEVICE);
+        if (device == null || !device.canDispatch()) {
+            throw new IllegalStateException("设备未激活，不能下发任务");
+        }
         taskRepository.save(task);
         for (DomainEvent event : task.pullEvents()) {
             eventBus.post(event);

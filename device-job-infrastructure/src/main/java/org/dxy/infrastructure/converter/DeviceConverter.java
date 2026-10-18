@@ -1,6 +1,7 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DeviceLayout;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -22,8 +23,10 @@ public class DeviceConverter {
                 .port(device.getPort())
                 .model(device.getModel())
                 .status(device.getStatus() != null ? device.getStatus().name() : null)
-                .drumStatus(device.getDrumStatus() != null ? device.getDrumStatus().name() : null)
-                .currentColumn(device.getCurrentColumn())
+                .activated(device.isActivated())
+                .drumStatus(device.getDrum() != null && device.getDrum().getStatus() != null
+                        ? device.getDrum().getStatus().name() : null)
+                .currentColumn(device.getDrum() != null ? device.getDrum().getCurrentColumn() : null)
                 .lockOwnerTaskId(device.getLockOwnerTaskId() != null ? device.getLockOwnerTaskId().value() : null)
                 .columns(device.getLayout() != null ? device.getLayout().columns() : null)
                 .layers(device.getLayout() != null ? device.getLayout().layers() : null)
@@ -44,16 +47,23 @@ public class DeviceConverter {
                 .slotsPerMagazine(po.getSlotsPerMagazine() != null ? po.getSlotsPerMagazine() : 12)
                 .drives(po.getDrives() != null ? po.getDrives() : 4)
                 .build();
+        Drum drum = Drum.restore(
+                layout.columns(),
+                layout.layers(),
+                layout.magazines(),
+                layout.slotsPerMagazine(),
+                po.getDrumStatus() != null ? DrumStatus.valueOf(po.getDrumStatus()) : DrumStatus.LOCKED,
+                po.getCurrentColumn());
         return Device.load(
                 DeviceId.builder().value(po.getId()).build(),
                 po.getIp(),
                 po.getPort(),
                 po.getModel(),
                 po.getStatus() != null ? DeviceStatus.valueOf(po.getStatus()) : DeviceStatus.ONLINE,
-                po.getDrumStatus() != null ? DrumStatus.valueOf(po.getDrumStatus()) : DrumStatus.LOCKED,
-                po.getCurrentColumn(),
+                po.getActivated() != null && po.getActivated(),
                 po.getLockOwnerTaskId() != null ? TaskId.builder().value(po.getLockOwnerTaskId()).build() : null,
-                layout
+                layout,
+                drum
         );
     }
 }

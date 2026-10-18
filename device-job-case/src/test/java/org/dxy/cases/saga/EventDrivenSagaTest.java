@@ -10,6 +10,7 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -26,7 +27,6 @@ import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.DeviceStatus;
 import org.dxy.type.constant.DiscStatus;
-import org.dxy.type.constant.DrumStatus;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TrayState;
 import org.dxy.type.dto.DeviceResult;
@@ -63,7 +63,7 @@ class EventDrivenSagaTest {
         Map<Long, Task> tasks = new HashMap<>();
 
         DiscPosition pos = DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
-        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, "CDL-600", DeviceStatus.ONLINE, DrumStatus.LOCKED, 0, null, null));
+        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, "CDL-600", DeviceStatus.ONLINE, true, null, null, Drum.standard()));
         robots.put(1L, RobotArm.create(ROBOT));
         magazines.put(1L, Magazine.create(MagazineId.builder().value(1L).build(), 1, 1, 1));
         drives.put(20L, Drive.load(DRIVE, 1L, org.dxy.type.constant.DriveStatus.IDLE, null, TrayState.RETRACTED));
@@ -176,6 +176,6 @@ class EventDrivenSagaTest {
                 "归还离驱后光驱应回到 IDLE（外部事实驱动）");
         org.junit.jupiter.api.Assertions.assertNotNull(robots.get(1L).getZPosition(),
                 "机械手 Z 轴应由 DiscMoved 事实更新");
-        assertEquals(1, devices.get(1L).getCurrentColumn(), "转筒应已旋转到源列（对准机械手）");
+        assertEquals(1, devices.get(1L).getDrum().getCurrentColumn(), "转筒应已旋转到源列（对准机械手）");
     }
 }

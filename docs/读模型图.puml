@@ -1,0 +1,112 @@
+@startuml 滚筒设备读模型图
+!theme plain
+!include lib_eventstorming.puml
+
+title 滚筒型光盘设备 - 读模型图\n六本台账 + 告警视图（最终一致性投影）
+
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam wrapWidth 220
+skinparam defaultTextAlignment center
+
+' ============================================================
+' 读模型层：只读投影，最终一致性，幂等 + 乱序容忍。
+' 本图只含投影与其来源事件（按名引用，定义见领域模型图）。
+' 不含命令定义、Saga 编排或聚合状态定义。
+' 所有投影均可由领域事件构建（含生命周期初始化事件）。
+' ============================================================
+
+package "【读模型层】台账与视图" {
+    ReadModel(TaskStatusView, "TaskStatusView 任务台账\n--\ntaskId\ntaskType\ndiscId\ndriveId\n业务来源source\nstatus\ncurrentStep\nresult\n机械手动作记录\ncreateTime / updateTime")
+    ReadModel(DevicePositionView, "DriveLedgerView 光驱台账\n--\ndeviceId\ndriveId\nstatus: 空闲/忙碌/故障/离线\ncurrentDiscId\ntrayState\nupdateTime")
+    ReadModel(DrumView, "DrumView 转筒台账\n--\ndeviceId\ndrumStatus\ncurrentColumn: 当前对准机械手的列\ncolumnCount\nupdateTime")
+    ReadModel(RobotArmView, "RobotArmView 机械手台账\n--\nrobotId\nstatus\ncarryingDiscId\nzPosition\nupdateTime")
+    ReadModel(MagazineView, "MagazineView 盘匣台账\n--\nmagazineId\ncolumn / layer\nopenState\nslots: 12槽位占用\nupdateTime")
+    ReadModel(DiscLocationView, "DiscLocationView 光盘台账\n--\ndiscId\ndiscCode\nstatus\ndeviceId\ncurrentLocation: 列/层/盘匣/槽位\ncurrentDriveId\nupdateTime")
+    ReadModel(AlarmView, "AlarmView 告警视图\n--\nalarmType\ntaskId\ntaskType\ndeviceId\nerrorCode\nerrorMessage\nraisedTime\nacknowledged")
+}
+
+' ── 任务台账投影 ──
+BurnTaskCreated --> TaskStatusView : 任务创建
+ScanTaskCreated --> TaskStatusView : 任务创建
+MigrateTaskCreated --> TaskStatusView : 任务创建
+MoveTaskCreated --> TaskStatusView : 任务创建
+BurnStarted --> TaskStatusView : 执行中
+ScanStarted --> TaskStatusView : 执行中
+MigrationStarted --> TaskStatusView : 执行中
+ReturnStarted --> TaskStatusView : 还盘步骤
+DiscPicked --> TaskStatusView : 机械手动作记录
+DiscPlaced --> TaskStatusView : 机械手动作记录
+DiscMoved --> TaskStatusView : 机械手动作记录
+BurnCompleted --> TaskStatusView
+ScanCompleted --> TaskStatusView
+MigrationCompleted --> TaskStatusView
+TaskPaused --> TaskStatusView : 暂停
+TaskResumed --> TaskStatusView : 恢复
+TaskCompleted --> TaskStatusView : 成功
+TaskFailed --> TaskStatusView : 失败
+TaskCancelled --> TaskStatusView : 取消
+DeviceLockReleased --> TaskStatusView : 执行权释放
+
+' ── 光驱台账投影 ──
+DriveReserved --> DevicePositionView : 预留
+DriveOnline --> DevicePositionView : 上线
+DriveOffline --> DevicePositionView : 下线
+DriveBusy --> DevicePositionView : 忙碌
+DriveFreed --> DevicePositionView : 空闲
+DriveFaulted --> DevicePositionView : 故障
+DriveFaultCleared --> DevicePositionView : 故障清除
+DriveLoaded --> DevicePositionView : 装载登记
+DriveReleased --> DevicePositionView : 释放登记
+DriveForceReleased --> DevicePositionView : 强制释放
+TrayEjected --> DevicePositionView : 抽片弹出
+TrayRetracted --> DevicePositionView : 抽片收回
+
+' ── 转筒台账投影 ──
+DrumRotated --> DrumView : 对位列变更
+
+' ── 机械手台账投影 ──
+RobotHomed --> RobotArmView : 归位
+RobotMoving --> RobotArmView : 携带移动中
+RobotMoved --> RobotArmView : 位置更新
+RobotFaulted --> RobotArmView : 故障
+RobotFaultCleared --> RobotArmView : 故障清除
+DiscPicked --> RobotArmView : 携带中
+DiscPlaced --> RobotArmView : 释放
+
+' ── 盘匣台账投影 ──
+MagazineLoaded --> MagazineView : 装载初始化(槽位清单)
+MagazineUnloaded --> MagazineView : 卸载
+MagazineOpened --> MagazineView : 开合状态
+MagazineClosed --> MagazineView : 开合状态
+SlotOccupied --> MagazineView : 槽位占用
+SlotReleased --> MagazineView : 槽位释放
+
+' ── 光盘台账投影 ──
+DiscRegistered --> DiscLocationView : 入库登记(固化原位)
+DiscLocationUpdated --> DiscLocationView : 位置/状态登记
+DiscRecovered --> DiscLocationView : 人工恢复
+DiscPicked --> DiscLocationView : 机械手携带
+DiscMoved --> DiscLocationView : 位置变更
+DiscPlaced --> DiscLocationView : 入光驱/入槽位
+DiscReturned --> DiscLocationView : 归还原位
+DiscDropped --> DiscLocationView : 掉落异常
+DiscJamDetected --> DiscLocationView : 卡盘异常
+
+' ── 告警视图投影 ──
+AlarmRaised --> AlarmView : 应用层告警(AlarmService)
+DiscDropped --> AlarmView : 掉盘告警
+DiscJamDetected --> AlarmView : 卡盘告警
+DeviceFaulted --> AlarmView : 设备故障告警
+DriveFaulted --> AlarmView : 光驱故障告警
+TaskFailed --> AlarmView : 失败告警
+
+note bottom of AlarmView
+  读模型操作：AcknowledgeAlarm 更新 AlarmView.acknowledged，
+  不产生领域事件；它是应用层/读模型操作，不属于领域命令。
+  AlarmRaised 由应用层 AlarmService 发布，属通知类事件。
+  本图为投影层，命令/事件名均为对领域模型图的跨层引用。
+end note
+
+@enduml

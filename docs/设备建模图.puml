@@ -121,7 +121,8 @@ package "【领域层】领域事件 Domain Events" {
 }
 
 package "【领域层】聚合根与值对象" {
-    Aggregate(Device, "Device 滚筒设备\n--\ndeviceId\nip\nport\nstatus\ndrumStatus: 转筒 旋转中/静止锁定\ncurrentColumn: 转筒当前对准机械手的列\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\naxisMap: 逻辑坐标→Z轴标定")
+    Aggregate(Device, "Device 滚筒设备（聚合根）\n--\ndeviceId\nip\nport\nstatus\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 空间定义 6列×15层×5盘匣×12槽\n+ drum: Drum 转筒（子实体）")
+    Entity(Drum, "Drum 转筒（Device 子实体）\n--\ncolumns: 列数 6（0 基）\nlayers: 层数 15\nmagazinesPerLayer: 每层盘匣 5\nslotsPerMagazine: 每匣槽位 12\nstatus: 旋转中/静止锁定\ncurrentColumn: 当前对准机械手的列\n--\n盘匣总数 6×15×5 = 450\n光盘位 450×12 = 5400")
     Aggregate(RobotArm, "RobotArm 机械手\n--\nrobotId\nstatus: 空闲/移动中/抓盘中\n/放盘中/携带移动中/故障\ncarryingDiscId (单盘限制)\nzPosition : 当前Z轴高度")
     Aggregate(Magazine, "Magazine 盘匣\n--\nmagazineId\ncolumn / layer / magazineNo\nopenState: 关闭/拉开\nslots: 12槽位→光盘ID占用")
     Aggregate(Drive, "Drive 光驱\n--\ndriveId\ndeviceId\nstatus: 空闲/忙碌/故障/离线\ncurrentDiscId\ntrayState: 抽片收回/弹出")
@@ -133,12 +134,14 @@ note right of Device
   Device 不记录任何光盘占用：
   盘位全在 Disc.currentLocation +
   Magazine.slots。
-  layout 仅是空间几何定义；
-  axisMap 是坐标→Z轴标定。
-  转筒（可旋转盘桶）是设备内部机构：
-  drumStatus + currentColumn（当前对准
-  机械手的列，6 列圆周均分 60°）；
-  机械手固定，取盘前须把目标列转到对准位。
+  layout 仅是空间几何定义。
+  转筒（可旋转盘桶）建模为子实体 Drum：
+  结构 6 列 × 15 层 × 5 盘匣/层 = 450 盘匣，
+  每盘匣 12 槽 → 5400 光盘位；
+  运行态 status（旋转中/静止锁定）+
+  currentColumn（当前对准机械手的列，
+  6 列圆周均分 60°）。机械手固定，
+  取盘前须把目标列转到对准位。
   lockOwnerTaskId 是规则3的软件互斥：
   Saga 首步 AcquireDeviceLock 抢执行权，
   未持有者动作全部失败，
@@ -297,6 +300,7 @@ ReserveDrive --> Drive
 ClearDriveFault --> Drive
 RotateDrum --> Device
 HomeDrum --> Device
+Device *-- Drum
 PickDisc --> RobotArm
 HomeRobotArm --> RobotArm
 ClearRobotFault --> RobotArm
@@ -616,9 +620,10 @@ note bottom of Task
       此时盘可能仍在光驱内（currentDiscId != null）。判断光驱能否接新任务
       必须同时满足 status == IDLE 且 currentDiscId == null，
       否则会把“盘还在里面”的光驱误判为空闲。
-  15. 转筒（可旋转盘桶）作为 Device 聚合内部机构建模（不单列聚合）：
-      Device.drumStatus(旋转中/静止锁定) + Device.currentColumn(当前对准机械手的列)；
-      列数取自 layout(6 列圆周均分60°)。RotateDrum 把目标列转到对准位 →
+  15. 转筒（可旋转盘桶）建模为 Device 聚合内的子实体 Drum（不单列聚合）：
+      Drum 结构 6 列 × 15 层 × 5 盘匣/层 = 450 盘匣、每盘匣 12 槽 → 5400 光盘位；
+      运行态 Drum.status(旋转中/静止锁定) + Drum.currentColumn(当前对准机械手的列)；
+      列数取自 Drum/layout(6 列圆周均分60°)。RotateDrum 把目标列转到对准位 →
       Device 发布 DrumRotated(fromColumn→toColumn) → 投影到 DrumView 台账。
       机械手是固定机构，取盘前必须确认「当前列已对准」（规则2 的软件侧）。
 end note

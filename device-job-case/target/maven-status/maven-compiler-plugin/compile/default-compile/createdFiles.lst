@@ -10,6 +10,7 @@ org\dxy\cases\usecase\PlaceDiscManualUseCaseImpl.class
 org\dxy\cases\saga\BurnSaga.class
 org\dxy\cases\usecase\PickDiscManualUseCaseImpl.class
 org\dxy\cases\port\in\command\RegisterDeviceUseCase.class
+org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.class
 org\dxy\cases\port\in\command\PlaceDiscManualUseCase.class
 org\dxy\cases\port\in\command\RetractTrayUseCase.class
 org\dxy\cases\port\in\command\CancelTaskUseCase.class
@@ -40,6 +41,7 @@ org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.class
 org\dxy\cases\port\in\command\HomeRobotArmUseCase.class
 org\dxy\cases\saga\AbstractTransferSaga.class
 org\dxy\cases\usecase\RegisterDeviceUseCaseImpl.class
+org\dxy\cases\usecase\SetDeviceActivatedUseCaseImpl.class
 org\dxy\cases\port\package-info.class
 org\dxy\cases\saga\Saga.class
 org\dxy\cases\usecase\OpenMagazineUseCaseImpl.class

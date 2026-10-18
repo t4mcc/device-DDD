@@ -1,0 +1,54 @@
+@startuml 滚筒设备建模总览
+!theme plain
+!include lib_eventstorming.puml
+
+title 滚筒型光盘设备 - 建模总览\n（分层入口：接口/适配器 → 领域 ← 应用 → 读模型）
+
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam wrapWidth 220
+skinparam defaultTextAlignment center
+
+package "【接口 / 适配器层】角色与外部系统" {
+    Person(Operator, "操作员")
+    System(PLC, "PLC / 机械手控制器")
+    System(DriveController, "光驱控制器")
+    System(MonitorSystem, "监控系统")
+}
+
+package "【领域层】设备建模图.puml" {
+    rectangle "领域模型图.puml\n聚合 / 值对象 / 命令 / 领域事件 / 不变量\n（领域建模，不含编排）" as DomainLayer
+}
+
+package "【应用层】应用编排图.puml" {
+    rectangle "应用编排图.puml\nTaskDispatcher / Saga / Policy / AlarmService\n（怎么协调）" as AppLayer
+}
+
+package "【读模型层】读模型图.puml" {
+    rectangle "读模型图.puml\n六本台账 + 告警视图\n（最终一致性投影）" as ReadLayer
+}
+
+' ── 分层边界关系 ──
+Operator --> DomainLayer : 下发命令
+PLC --> AppLayer : 上报硬件事实
+DriveController --> AppLayer : 上报硬件事实
+AppLayer --> DomainLayer : 编排下发命令
+DomainLayer --> ReadLayer : 领域事件投影
+MonitorSystem --> ReadLayer : 查询台账/告警
+
+note bottom of DomainLayer
+  拆分说明：
+  原「设备建模图.puml」单图混合了三层，现按架构层拆为三张图，
+  以「设备建模总览」为入口。领域建模只关心聚合不变量与领域语言，
+  不包含 Saga / Policy / Dispatcher / 读模型。
+  领域事件归属领域层（由聚合/适配器发布），其他图按名引用。
+end note
+
+note bottom of AppLayer
+  应用编排图只表达“消费事件 → 下发命令”，
+  命令与事件均按名引用领域模型图，不重复定义。
+  Saga 不是领域概念：先有聚合不变量，才有流程编排。
+end note
+
+@enduml

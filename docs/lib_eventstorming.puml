@@ -161,6 +161,19 @@ skinparam file<<Aggregate>> {
   EsEntity('file', 'Aggregate', $id, $label)
 !endprocedure
 
+' definition of the Item eventstorming/Element/Entity (aggregate child entity)
+skinparam file<<Entity>> {
+    StereotypeFontSize $FONT_SIZE_SM
+    shadowing false
+    FontColor $FONT_COLOR
+    BorderColor $FONT_COLOR
+    BackgroundColor #fdf6b2
+}
+
+!procedure Entity($id, $label="")
+  EsEntity('file', 'Entity', $id, $label)
+!endprocedure
+
 ' definition of the Item eventstorming/Element/Service
 skinparam file<<Service>> {
     StereotypeFontSize $FONT_SIZE_SM

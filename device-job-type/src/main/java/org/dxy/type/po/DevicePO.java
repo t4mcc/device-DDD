@@ -34,6 +34,9 @@ public class DevicePO {
     /** 设备状态：ONLINE / OFFLINE / ERROR */
     private String status;
 
+    /** 是否已激活（未激活不能下发任务） */
+    private Boolean activated;
+
     /** 转筒状态：ROTATING / LOCKED */
     private String drumStatus;
 

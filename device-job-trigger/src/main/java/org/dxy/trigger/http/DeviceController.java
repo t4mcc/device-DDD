@@ -14,10 +14,12 @@ import org.dxy.cases.port.in.command.PlaceDiscManualUseCase;
 import org.dxy.cases.port.in.command.RegisterDeviceUseCase;
 import org.dxy.cases.port.in.command.RetractTrayUseCase;
 import org.dxy.cases.port.in.command.RotateDrumUseCase;
+import org.dxy.cases.port.in.command.SetDeviceActivatedUseCase;
 import org.dxy.cases.port.in.command.MoveRobotArmUseCase;
 import org.dxy.domain.command.device.HomeDrumCommand;
 import org.dxy.domain.command.device.RegisterDeviceCommand;
 import org.dxy.domain.command.device.RotateDrumCommand;
+import org.dxy.domain.command.device.SetDeviceActivatedCommand;
 import org.dxy.domain.command.drive.ClearDriveFaultCommand;
 import org.dxy.domain.command.drive.EjectTrayCommand;
 import org.dxy.domain.command.drive.RetractTrayCommand;
@@ -35,6 +37,7 @@ import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
+import org.dxy.type.dto.device.ActivateDeviceRequest;
 import org.dxy.type.dto.device.ClearDriveFaultRequest;
 import org.dxy.type.dto.device.ClearRobotFaultRequest;
 import org.dxy.type.dto.device.CloseMagazineRequest;
@@ -65,6 +68,7 @@ import org.springframework.web.bind.annotation.*;
 public class DeviceController {
 
     private final RegisterDeviceUseCase registerDeviceUseCase;
+    private final SetDeviceActivatedUseCase setDeviceActivatedUseCase;
     private final RotateDrumUseCase rotateDrumUseCase;
     private final HomeDrumUseCase homeDrumUseCase;
     private final OpenMagazineUseCase openMagazineUseCase;
@@ -97,6 +101,22 @@ public class DeviceController {
             return R.ok(status);
         } catch (Exception e) {
             log.error("[注册设备] 失败 | 请求={}", request, e);
+            return R.fail(e.getMessage());
+        }
+    }
+
+    /** 激活/停用设备（未激活不能下发任务） */
+    @PostMapping("/activate")
+    public R<Void> activate(@RequestBody ActivateDeviceRequest request) {
+        log.info("[设备激活] 请求={}", request);
+        try {
+            setDeviceActivatedUseCase.execute(SetDeviceActivatedCommand.builder()
+                    .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
+                    .activated(request.activated() != null && request.activated())
+                    .build());
+            return R.ok();
+        } catch (Exception e) {
+            log.error("[设备激活] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
         }
     }

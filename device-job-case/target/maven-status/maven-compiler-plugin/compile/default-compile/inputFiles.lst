@@ -35,12 +35,14 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\Eject
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\HomeDrumUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\handler\DeviceStateCommandHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\AcknowledgeAlarmUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RecoverDiscUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\MoveRobotArmUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\SagaStateStore.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\MoveRobotArmUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\SagaState.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RetractTrayUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\SetDeviceActivatedUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\HardwareFactPolicy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CancelTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\saga\MigrateSaga.java

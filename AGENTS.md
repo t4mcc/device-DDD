@@ -8,106 +8,105 @@
 ## Project
 
 Java 17 / Spring Boot 3.5 / Maven multi-module DDD + hexagonal architecture.
-Industrial device task scheduler: event-driven, no polling.
+Industrial optical-disc task scheduler: event-driven, no polling. Package root `org.dxy`.
 
 ## Modules
 
 | Module | Role |
 |--------|------|
-| `device-job-type` | Shared constants, enums (`TaskType`, `ProcessStep`, `ProcessStatus`), DTOs, POs, VOs |
-| `device-job-domain` | Aggregates (`Task`, `Disc`, `Drive`, `Robot`, `Device`, `Magazine`), commands, events, ports |
-| `device-job-case` | Use Case 层：Use Case 接口（incoming ports）、实现、Handler、Process Manager、Listener |
-| `device-job-infrastructure` | Adapters, repos, MyBatis mappers, `TaskReadSyncListener` (CQRS read model) |
-| `device-job-trigger` | HTTP controllers (`TaskController`, `TaskGroupController`, `DeviceController`) |
-| `device-job-app` | Spring Boot main + config (Redis, MyBatis-Plus, Guava EventBus, Flyway) |
-| `device-job-admin` | Independent RuoYi admin system (Shiro, not part of DDD core) |
+| `device-job-type` | Shared constants/enums, DTOs, POs (`*PO`), VOs, `R`, `DeviceResult` |
+| `device-job-domain` | Aggregates (`Task`, `Disc`, `Drive`, `RobotArm`, `Magazine`, `Device`), commands, events, port interfaces |
+| `device-job-case` | Application layer (package `org.dxy.cases`): incoming-port `*UseCase` + impls, **Sagas**, **Policies**, command handlers, listeners, `AlarmService` |
+| `device-job-infrastructure` | Adapters, repositories, MyBatis-Plus mappers/services, `*ViewListener` read-model projections, `ws/` WebSocket channel, device drivers |
+| `device-job-trigger` | HTTP controllers: `TaskController`, `DeviceController`, `DeviceQueryController` |
+| `device-job-app` | Spring Boot main + config (`GuavaConfig`, `WebSocketConfig`, `MybatisPlusConfig`, `JacksonConfig`, `CorsConfig`) + Flyway migrations |
+| `device-job-admin` | Independent RuoYi admin (Shiro); not part of the DDD core |
 
-`device-job-ui` is a Vue/Vite frontend, not a Maven module.
+`device-job-ui` is a Vue 3 / Vite frontend (Geeker-Admin based), not a Maven module.
 
 ## Architecture
 
+Single Guava `EventBus`. `GuavaConfig` registers **every** `EventListener<? extends DomainEvent>` bean
+after all singletons are ready (`SmartInitializingSingleton`) — to avoid the listener↔EventBus cycle.
+Subscribers annotate methods with Guava `@Subscribe`. Aggregates are pure: you publish by
+`aggregate.pullEvents()` then `eventBus.post(event)` (this "flush" pattern is repeated in Sagas/Policies/handlers).
+
 ```
-Trigger → Case → Domain ← Infrastructure
-                          ↓
-                     Port interfaces
-                          ↓
-                 Adapters (infrastructure)
+Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ EventBus
+                                                                    ├─ case: Saga / Policy / Listener
+                                                                    └─ infrastructure: *ViewListener (read model)
 ```
 
-Single Guava `EventBus` (configured in `GuavaConfig`), registered subscribers:
-- `BurnManager` (case/process) — Process Manager, routes next command
-- `TaskReadSyncListener` (infrastructure/listener) — CQRS read model sync to `TaskReadPO`
-- `EventListener<? extends DomainEvent>` implementations (case/listener)
+Orchestration is **Saga + Policy**, NOT a Process Manager (see Gotchas):
+- `case/saga/TaskDispatcher` subscribes to `*TaskCreatedEvent`, allocates disc/drive, then routes by
+  `TaskType` to `BurnSaga` / `ScanSaga` / `MigrateSaga` / `MoveSaga` (all extend `AbstractTransferSaga`).
+- `AbstractTransferSaga` is a non-linear event-driven flow: each `@Subscribe` handles one event and advances
+  the step. The step lives in `case/saga/TransferStep` (application-layer enum, not a domain concept),
+  carried in `SagaState`, stored in `SagaStateStore` (in-memory `ConcurrentHashMap`, keyed by taskId).
+- Policies: `CompensationPolicy` (failure/cancel/complete cleanup + `AlarmService`), `StateSyncPolicy`
+  (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),
+  `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
+  `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
+- `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
+
+Device execution chain (Saga/handler → hardware):
+
+```
+case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructure/adapter)
+        → DeviceOperator (infrastructure/device) → DefaultDeviceOperator (stub)
+```
+
+## Task Model
+
+`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `discId`, `driveId`, `targetLocation`,
+`status`, `errorCode`, `errorReason`. There is **no per-step state machine inside `Task`**.
+
+- `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`.
+- `TaskStatus`: `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`.
+- `TaskStep` (read-model milestone): `PREPARE`, `LOAD`, `EXECUTE`, `RETURN`, `CLOSED` — distinct from `TransferStep`.
+- Creational factories: `Task.createBurn/createScan/createMigrate/createMove` (each emits its `*TaskCreatedEvent`).
+
+## Read Model (CQRS)
+
+`infrastructure/listener/*ViewListener` (e.g. `TaskStatusViewListener`, `DriveLedgerViewListener`,
+`DiscLocationViewListener`, `AlarmViewListener`) project events into `*ViewPO` tables via MyBatis-Plus mappers
+(`*ViewMapper`), upserting by business key. Query side: `DeviceQueryController` + `dao/service/*ViewService`.
 
 ## Real-time device channel (WebSocket)
 
 - Device motion is **pushed, never polled**: frontend must not use `setInterval` for device state.
   `three-drum` subscribes `ws://<host>/ws/devices` (native WebSocket + JSON, no STOMP/SockJS).
-- Server side: `infrastructure/ws/` — `DeviceWebSocketHandler` (subscribe protocol),
-  `DeviceSubscriptionRegistry` (sessions + per-device isolation + heartbeat),
-  `DeviceEventStreamPublisher` (EventBus → `event` messages + 150ms coalesced `snapshot`),
-  `DeviceEventMapper`, `DeviceIdResolver`; wiring in `app/config/WebSocketConfig`.
-- Messages: `event` (per-event, drives animation) and `snapshot` (full `DeviceStatusVO`, same shape
-  as `POST /api/devices/query/status`). Longs are serialized as strings by `JacksonConfig`.
+- Server side: `infrastructure/ws/` — `DeviceWebSocketHandler`, `DeviceSubscriptionRegistry`
+  (sessions + per-device isolation + heartbeat), `DeviceEventStreamPublisher` (EventBus → `event` messages
+  + 150 ms coalesced `snapshot`), `DeviceEventMapper`, `DeviceIdResolver`; wiring in `app/config/WebSocketConfig`.
+- Messages: `event` (per-event, drives animation) and `snapshot` (full `DeviceStatusVO`, same shape as
+  `POST /api/devices/query/status`). Longs are serialized as strings by `JacksonConfig`.
 - `query/*` HTTP endpoints stay as initial-load / fallback when the channel is down.
-- Multi-instance: replace the in-memory broadcast in `DeviceEventStreamPublisher` with Redis Pub/Sub
-  or MQ; the message protocol stays unchanged.
-
-## Task Aggregate — Unified State Machine
-
-`Task.java` supports 4 types via `taskType`:
-
-| Type | Steps |
-|------|-------|
-| `BURN` | INIT → RES_ALLOC → MOVE_IN → BURN → MOVE_OUT |
-| `MIGRATE` | INIT → RES_ALLOC → MOVE_IN → BURN → MIGRATE → MOVE_OUT |
-| `CLEANUP` | INIT → RES_ALLOC → CLEAN |
-| `COMPOSITE` | Merged from `ComposeTask`; has `deviceId` + multiple `driveIds`/`discIds` |
-
-Step transitions are orchestrated by `TaskProcessManager` (case layer).
-Physical device execution chain (no domain ports involved):
-
-```
-TaskProcessManager (Process Manager, case/process)
-  → CommandDispatcher → CommandHandler (case/handler)
-    → DeviceExecution (case/port)
-      → DeviceExecutionAdapter (infrastructure/adapter)
-        → DeviceOperator (infrastructure/device — owns hardware abstraction)
-          → DefaultDeviceOperator (stub, returns ok())
-```
-
-Process Manager pattern (NOT Saga):
-- `TaskProcessManager` maintains explicit `ProcessInstance` state per task (current step, resources, status) and routes the next command from (event + current step)
-- Compensation is an **optional capability**: `CompensationRegistry` maps `ProcessStep` → `Compensation`; only steps that registered a compensation get one on failure (see `ProcessCompensationConfig` for the MOVING → release-disc example)
-
-Key types:
-- `ProcessStep` enum: WAITING_MOVE, MOVING, BURNING, CLEANING, RETURNING, FINISHED
-- `ProcessStatus` enum: RUNNING, SUCCEEDED, FAILED, COMPENSATED
-- `TaskStatus` enum: NEW, RUNNING, PAUSED, SUCCESS, FAILED, CANCELLED
-- `Command` / `DomainEvent` — marker interfaces for commands and events
-
-## Key workflows
-
-1. **Process Manager** (`TaskProcessManager`): listens to domain events → updates `ProcessInstance` state → dispatches next command via `CommandDispatcher`; device calls happen in command handlers via `DeviceExecution`
-2. **Compensation** (`CompensationRegistry`): optional per-step compensation actions executed on failure
-3. **DeviceListener**: receives domain events → loads Task → calls `task.handle(command)` → persists → publishes new events
-4. `ComposeTask` and `FetchTask` are deprecated, merged into `Task`
 
 ## Commands
 
-- `mvn compile` — compile all modules
-- `mvn test -Dtest=ComposeTaskTest` — run specific test (note: `mvn` may not be in PATH; use full path or `mvn.cmd`)
+- `mvn compile` / `mvn test` — build all modules.
+- Single test: `mvn -pl device-job-domain test -Dtest=TaskTest`.
+- `mvn` may not be on `PATH`; use the Maven wrapper `.\mvnw.cmd` (works; Java 17 required).
+- Dev run: `cd device-job-app; .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev` (port 8081; `mvn` is not on
+  `PATH` — use the wrapper `.\mvnw.cmd`, Maven 3.9.9, which downloads to `~/.m2/wrapper`).
+  Dev DB `jdbc:mysql://127.0.0.1:3306/device-job` (`root`/`123456`); Flyway auto-migrates on startup.
+- Frontend: `cd device-job-ui; npm install; npm run dev` (port 8848).
 
 ## Gotchas
 
-- `DefaultDeviceOperator` is a **stub** — all methods return `DeviceResult.ok()`. Replace with real hardware SDK/API calls
-- Manual control use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`HomeRobotArm`/`Clear*Fault`, i.e.
-  `/api/devices/*`) are **synchronous** and their incoming ports return `DeviceResult`: they call
-  `DeviceExecution` first and convert the outcome with `HardwareResults.ensure`, so state change + events
-  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate).
-  Saga-driven hardware calls still ignore `DeviceResult`.
-- `RobotArmControlImpl` / `DriveControlImpl` also return null (unused by the adapter but exist as domain port impls)
-- `DiscMoveCommand` type used by `DiscMoveCommandListener` is **undefined** in accessible code
-- `DeviceResult` is a simple POJO with `success`, `errorCode`, `message`
-- No CI/CD config present (no `.github/` directory)
-- `device-job-api` module no longer exists; its DTO/PO/VO types moved to `device-job-type`
+- **Docs are stale**: `README.md` / `README.en.md` describe a Process Manager architecture
+  (`device-job-application`, `TaskProcessManager`, `ProcessInstance`, `CommandDispatcher`, `CompensationRegistry`,
+  `ProcessCompensationConfig`, `ProcessStep`/`ProcessStatus`, `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`).
+  **None of these exist in code.** Trust the source and this file over the READMEs.
+- `DefaultDeviceOperator` is a **stub** — every method returns `DeviceResult.ok()`. Replace with real hardware SDK/API calls.
+- Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault` under `/api/devices/*`)
+  are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
+  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). Saga-driven calls
+  still ignore `DeviceResult`.
+- `DEMO_DEVICE` / `DEMO_ROBOT` (id `1`) are hard-coded in the case layer; `SagaStateStore` is in-memory (lost on restart).
+- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V26`), run with
+  `out-of-order: true`, `validateOnMigrate: false`.
+- No CI/CD config (no `.github/`). `device-job-api` no longer exists — its DTO/PO/VO types moved to `device-job-type`.
+- Spec-driven changes live under `openspec/` (config `openspec/config.yaml`, `openspec/changes/*`); OpenSpec
+  skills are in `.opencode/skills/openspec-*`.
