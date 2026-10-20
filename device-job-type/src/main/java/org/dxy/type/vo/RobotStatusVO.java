@@ -5,7 +5,7 @@ import lombok.Builder;
 /** 机械手状态视图 */
 @Builder
 public record RobotStatusVO(
-        Long robotId,
+        Long deviceId,
         String status,
         Long carryingDiscId,
         Integer zPosition

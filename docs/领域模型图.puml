@@ -39,7 +39,7 @@ package "【领域层】命令 Commands" {
     Command(ReserveDrive, "ReserveDrive\n预留光驱\n--\n任务ID\n光驱ID\n--\n1. 光驱空闲且无盘（设备由光驱解析）\n2. 成功后发布 DriveReserved")
     Command(RotateDrum, "RotateDrum\n转筒旋转对准目标列\n--\n任务ID(可空，手动对位时为空)\n设备ID\n目标列\n--\n1. 机械手处于安全高度\n2. 自动路径需持有设备执行权 + 机械手空闲且未持盘\n3. 旋转使目标列对准机械手\n4. Device 发布 DrumRotated")
     Command(HomeDrum, "HomeDrum\n转筒归位到默认列\n--\n设备ID\n--\n维护/复位；成功后发布 DrumRotated(→0)")
-    Command(HomeRobotArm, "HomeRobotArm\n机械手归位到安全原点\n--\n机械手ID\n--\n维护/复位；携带光盘时拒绝（闭环安全），\n成功后发布 RobotHomed(zPosition=0)")
+    Command(HomeRobotArm, "HomeRobotArm\n机械手归位到安全原点\n--\n机械手ID\n--\n维护/复位；携带光盘时拒绝（闭环安全），\n成功后发布 RobotStateChanged(target=home)")
     Command(ClearRobotFault, "ClearRobotFault\n清除机械手故障\n--\n机械手ID\n--\n维护/复位：FAULT → IDLE，\n成功后发布 RobotFaultCleared")
     Command(ClearDriveFault, "ClearDriveFault\n清除光驱故障\n--\n光驱ID\n--\n维护/复位：FAULT → IDLE，\n成功后发布 DriveFaultCleared")
     Command(PickDisc, "PickDisc\n机械手抓盘\n--\n任务ID\n机械手ID\n光盘ID\n--\n1. 机械手空闲且无携带盘\n2. 滚筒静止锁定\n3. 盘匣已拉开或抽片已弹出\n4. 抓取来源由Disc状态解析\n5. 成功后发布 DiscPicked")
@@ -70,7 +70,7 @@ package "【领域层】命令 Commands" {
     Command(EjectTray, "EjectTray\n弹出光驱抽片\n--\n任务ID(可空，手动时为空)\n光驱ID\n--\n发起者：编排 或 操作员手动控制\n成功后发布 TrayEjected")
     Command(RetractTray, "RetractTray\n收回光驱抽片\n--\n任务ID(可空，手动时为空)\n光驱ID\n--\n发起者：编排 或 操作员手动控制\n成功后发布 TrayRetracted")
     Command(MarkDriveBusy, "MarkDriveBusy\n光驱忙碌登记\n--\n光驱ID\n任务ID(可空)\n--\n由硬件事实策略依外部事实发起\n（Burn/Scan/Migration Started）\n成功后发布 DriveBusy")
-    Command(UpdateRobotArmPosition, "UpdateRobotArmPosition\n机械手 Z 轴更新\n--\n机械手ID\nZ轴高度\n--\n由硬件事实策略依 DiscMoved 事实发起\n成功后发布 RobotMoved")
+    Command(UpdateRobotArmPosition, "UpdateRobotArmPosition\n机械手目标位置更新\n--\n机械手ID\n目标位置\n--\n由硬件事实策略依 DiscMoved 事实发起\n成功后发布 RobotMoved")
     Command(MarkRobotFault, "MarkRobotFault\n机械手故障登记\n--\n机械手ID\n原因\n--\n由硬件事实策略依 DiscMoveFailed 事实发起\n成功后发布 RobotFaulted")
     Command(MarkDriveIdle, "MarkDriveIdle\n光驱空闲登记\n--\n光驱ID\n任务ID(可空)\n--\n由硬件事实策略依 *Completed 事实发起\n成功后发布 DriveFreed")
     Command(MarkDriveFault, "MarkDriveFault\n光驱故障登记\n--\n光驱ID\n任务ID(可空)\n原因\n--\n由硬件事实策略依 *Failed 事实发起\n成功后发布 DriveFaulted")
@@ -114,9 +114,9 @@ package "【领域层】领域事件 Domain Events（聚合发布）" {
     DomainEvent(TrayRetracted, "TrayRetracted\n抽片已收回\n--\n任务ID\n光驱ID\n收回时间")
     DomainEvent(SlotOccupied, "SlotOccupied\n盘匣槽位已被占用\n--\n任务ID\n盘匣ID\n槽位\n光盘ID")
     DomainEvent(SlotReleased, "SlotReleased\n盘匣槽位已释放\n--\n任务ID\n盘匣ID\n槽位")
-    DomainEvent(RobotHomed, "RobotHomed\n机械手已归位到安全原点\n--\n机械手ID\nzPosition=0")
+    DomainEvent(RobotHomed, "RobotHomed\n机械手已归位到安全原点\n--\n机械手ID\ntarget=归位原点")
     DomainEvent(RobotMoving, "RobotMoving\n机械手携带移动中\n--\n任务ID\n机械手ID\n光盘ID\n目标Z轴高度")
-    DomainEvent(RobotMoved, "RobotMoved\n机械手位置已更新\n--\n机械手ID\nzPosition")
+    DomainEvent(RobotMoved, "RobotMoved\n机械手位置已更新\n--\n机械手ID\ntarget")
     DomainEvent(RobotFaulted, "RobotFaulted\n机械手已故障\n--\n机械手ID\n原因")
     DomainEvent(RobotFaultCleared, "RobotFaultCleared\n机械手故障已清除\n--\n机械手ID")
     DomainEvent(DiscPicked, "DiscPicked\n机械手已抓盘\n--\n任务ID\n机械手ID\n光盘ID\n来源位置(槽位或抽片)\n抓盘时间")
@@ -154,26 +154,29 @@ package "【领域层】领域事件（外部硬件事实 / 集成事件）" {
 }
 
 package "【领域层】聚合根与值对象" {
-    Aggregate(Device, "Device 滚筒设备（聚合根）\n--\ndeviceId\nip\nport\nmodel: 型号枚举 CDL-300/600/900\nstatus: 在线/离线/故障\nactivated: 是否已激活\ncanDispatch(): 是否允许下发任务\nlockOwnerTaskId: 执行权持有者(空=可争用)\nlayout: 由型号决定的列×层×盘匣×槽\n+ drum: Drum 转筒（子实体）")
+    Aggregate(Device, "Device 滚筒设备（聚合根）\n--\ndeviceId\nip\nport\nmodel: 型号枚举 CDL-300/600/900\nstatus: 在线/离线/故障\nactivated: 是否已激活\ncanDispatch(): 是否允许下发任务\nlockOwnerTaskId: 执行权持有者(空=可争用)\n+ drum: Drum 转筒（子实体，拥有几何结构）\n+ robot: RobotArm 机械手（子实体）")
     Entity(Drum, "Drum 转筒（Device 子实体）\n--\ncolumns: 列数 6（0 基）\nlayers: 层数 15\nmagazinesPerLayer: 每层盘匣 5\nslotsPerMagazine: 每匣槽位 12\nstatus: 旋转中/静止锁定\ncurrentColumn: 当前对准机械手的列\n--\n盘匣总数 6×15×5 = 450\n光盘位 450×12 = 5400")
-    Aggregate(RobotArm, "RobotArm 机械手\n--\nrobotId\nstatus: 空闲/移动中/抓盘中\n/放盘中/携带移动中/故障\ncarryingDiscId (单盘限制)\nzPosition : 当前Z轴高度")
+    Entity(RobotArm, "RobotArm 机械手（Device 子实体，由 deviceId 标识）\n--\nstatus: 空闲/携带移动中/故障\ncarryingDiscId (单盘限制)\ncurrentTarget: 当前目标位置（Z 由基础设施解析）")
     Aggregate(Magazine, "Magazine 盘匣\n--\nmagazineId\ncolumn / layer / magazineNo\nopenState: 关闭/拉开\nslots: 12槽位→光盘ID占用")
     Aggregate(Drive, "Drive 光驱\n--\ndriveId\ndeviceId\nstatus: 空闲/忙碌/故障/离线\ncurrentDiscId\ntrayState: 抽片收回/弹出")
-    Aggregate(Disc, "Disc 光盘\n--\ndiscId\ndiscCode\nhomeLocation: 归还原位(入库登记后不变)\nstatus: 在库/机械手携带\n/在光驱/异常暂态\n/出库离线/故障损坏\ncurrentLocation: 当前实时位置")
+    Aggregate(Disc, "Disc 光盘\n--\ndiscId\ndiscCode\ndeviceId\nhomeLocation: DiscLocation 归属位置(入库固化)\nstatus: 在库/机械手携带\n/在光驱/异常暂态\n/出库离线/故障损坏\ncurrentLocation: DiscLocation 当前位置")
+    Entity(DiscLocation, "DiscLocation 光盘位置(sealed)\n--\nInMagazineSlot(盘匣+槽位)\nInDrive(光驱)\nCarried(携带)\nUnknown(未知)")
     Aggregate(Task, "Task 任务单\n--\ntaskId\ntaskType: 刻录/回迁/扫描/移动\ndiscId\ndriveId\ntargetLocation: 仅移动任务\nstatus: 执行中/暂停/成功\n/失败/已取消")
 }
 
 package "【领域层】领域服务 Domain Services" {
-    Service(DiscMovePlanner, "DiscMovePlanner 移盘规划（跨聚合）\n--\nplanLoad / planMove / planReturn\n校验：转筒对位、槽位占用、机械手空闲、光驱无盘\n产出：MovePlan（有序 MoveStep）\n只读领域对象；不碰 PLC/仓储/事务")
-    Entity(MovePlan, "MovePlan 移盘计划\n--\nkind: LOAD/MOVE/RETURN\nsourceLocation / targetLocation\nsourceDriveId / targetDriveId\nsteps: MoveStep[]\n(ROTATE/OPEN/PICK/CLOSE\n/CARRY/EJECT/PLACE/RETRACT)")
+    Service(DiscMovePlanner, "DiscMovePlanner 移盘规划（跨聚合）\n--\nplanLoad / planMove\n校验：转筒对位、槽位占用、机械手空闲、光驱无盘\n产出：MovePlan（有序 MoveStep）\n只读领域对象；不碰 PLC/仓储/事务")
+    Entity(MovePlan, "MovePlan 移盘计划\n--\nkind: LOAD/MOVE\nsourceLocation / targetLocation\ntargetDriveId\nsteps: MoveStep[]\n(ROTATE/OPEN/PICK/CLOSE\n/CARRY/EJECT/PLACE/RETRACT)")
 }
 
 note right of Device
   Device 不记录任何光盘占用：
   盘位全在 Disc.currentLocation +
   Magazine.slots。
-  layout 仅是空间几何定义。
-  型号枚举 DeviceModel（3 种，layout 由型号决定）：
+  转筒几何（列/层/盘匣/槽）由子实体 Drum 唯一拥有；
+  光驱数与转筒几何都由型号配置（DeviceModel）决定，
+  Device 聚合只保留 VIP 字段，不冗余配置。
+  型号枚举 DeviceModel（3 种，决定转筒几何与光驱数）：
   · CDL-300 小型：4 列×10 层×3 盘匣/层=120 盘匣，2 光驱
   · CDL-600 标准：6 列×15 层×5 盘匣/层=450 盘匣，4 光驱
   · CDL-900 大型：8 列×15 层×6 盘匣/层=720 盘匣，6 光驱
@@ -268,6 +271,7 @@ HomeDrum --> Device
 
 ' ── 聚合组合（子实体）──
 Device *-- Drum
+Device *-- RobotArm
 
 ' ── 领域服务（跨聚合规划，只产出计划）──
 DiscMovePlanner ..> Disc

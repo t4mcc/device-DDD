@@ -122,7 +122,7 @@ public class DeviceStatusQueryService {
 
     private RobotStatusVO toRobotVO(RobotArmViewPO po) {
         return RobotStatusVO.builder()
-                .robotId(po.getRobotId())
+                .deviceId(po.getDeviceId())
                 .status(po.getStatus())
                 .carryingDiscId(po.getCarryingDiscId())
                 .zPosition(po.getZPosition())

@@ -4,7 +4,7 @@ import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.model.vo.id.RobotId;
+import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.constant.RobotStatus;
 import org.dxy.type.vo.DeviceStatusVO;
@@ -34,7 +34,8 @@ class DeviceEventStreamPublisherTest {
     private final DeviceStreamSender sender = mock(DeviceStreamSender.class);
     private final DeviceStatusQueryService queryService = mock(DeviceStatusQueryService.class);
     private final DeviceEventStreamPublisher publisher =
-            new DeviceEventStreamPublisher(new DeviceEventMapper(), resolver, registry, sender, queryService);
+            new DeviceEventStreamPublisher(new DeviceEventMapper(mock(MagazineRepository.class)),
+                    resolver, registry, sender, queryService);
 
     @AfterEach
     void tearDown() {
@@ -72,10 +73,10 @@ class DeviceEventStreamPublisherTest {
         when(queryService.getStatus(anyLong())).thenReturn(DeviceStatusVO.builder().deviceId(1L).build());
 
         publisher.on(RobotStateChangedEvent.builder()
-                .robotId(RobotId.builder().value(1L).build())
+                .deviceId(1L)
                 .oldStatus(RobotStatus.IDLE)
                 .newStatus(RobotStatus.MOVING)
-                .zPosition(2)
+                .target(org.dxy.domain.model.vo.CarryTarget.home())
                 .build());
 
         verify(sender, times(1)).broadcastEvent(eq(1L), any());
@@ -101,10 +102,10 @@ class DeviceEventStreamPublisherTest {
         when(registry.subscribedDeviceIds()).thenReturn(Set.of());
 
         publisher.on(RobotStateChangedEvent.builder()
-                .robotId(RobotId.builder().value(1L).build())
+                .deviceId(1L)
                 .oldStatus(RobotStatus.IDLE)
                 .newStatus(RobotStatus.MOVING)
-                .zPosition(2)
+                .target(org.dxy.domain.model.vo.CarryTarget.home())
                 .build());
 
         verify(sender, never()).broadcastEvent(anyLong(), any());

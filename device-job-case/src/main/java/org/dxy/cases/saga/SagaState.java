@@ -6,7 +6,6 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.service.MovePlan;
 import org.dxy.domain.service.MoveStep;
@@ -22,7 +21,6 @@ public class SagaState {
     private TaskId taskId;
     private TaskType taskType;
     private DeviceId deviceId;
-    private RobotId robotId;
     private DiscId discId;
     private DriveId driveId;
     private DiscPosition sourceLocation;

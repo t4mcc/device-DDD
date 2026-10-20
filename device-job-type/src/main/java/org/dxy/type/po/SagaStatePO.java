@@ -24,7 +24,6 @@ public class SagaStatePO {
     private String taskType;
 
     private Long deviceId;
-    private Long robotId;
     private Long discId;
     private Long driveId;
 

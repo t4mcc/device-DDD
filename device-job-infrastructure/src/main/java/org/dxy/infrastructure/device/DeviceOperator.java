@@ -5,7 +5,6 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 
@@ -27,19 +26,19 @@ public interface DeviceOperator {
 
     DeviceResult closeMagazine(MagazineId magazineId);
 
-    DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source);
+    DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source);
 
-    DeviceResult carryMove(RobotId robotId, Integer targetZ);
+    DeviceResult carryMove(DeviceId deviceId, Integer targetZ);
 
-    DeviceResult placeDisc(RobotId robotId, DiscId discId, LocationType targetType, Long targetRef);
+    DeviceResult placeDisc(DeviceId deviceId, DiscId discId, LocationType targetType, Long targetRef);
 
     DeviceResult ejectTray(DriveId driveId);
 
     DeviceResult retractTray(DriveId driveId);
 
-    DeviceResult homeRobotArm(RobotId robotId);
+    DeviceResult homeRobotArm(DeviceId deviceId);
 
-    DeviceResult clearRobotFault(RobotId robotId);
+    DeviceResult clearRobotFault(DeviceId deviceId);
 
     DeviceResult clearDriveFault(DriveId driveId);
 

@@ -23,6 +23,12 @@ public record CarryTarget(DeviceId deviceId, DiscPosition position, DriveId driv
         return new CarryTarget(deviceId, null, driveId);
     }
 
+    /** 归位目标（Z=0）。 */
+    public static CarryTarget home() {
+        return new CarryTarget(null,
+                DiscPosition.builder().column(0).layer(0).slot(1).discIndex(0).build(), null);
+    }
+
     public boolean isDrive() {
         return driveId != null;
     }

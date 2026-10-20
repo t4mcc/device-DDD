@@ -9,6 +9,7 @@ import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
 import org.dxy.infrastructure.dao.mapper.RobotArmViewMapper;
+import org.dxy.infrastructure.device.AxisResolver;
 import org.dxy.type.po.RobotArmViewPO;
 import org.springframework.stereotype.Component;
 
@@ -27,17 +28,17 @@ public class RobotArmViewListener implements EventListener<RobotStateChangedEven
     @Subscribe
     @Override
     public void on(RobotStateChangedEvent event) {
-        upsert(event.robotId().value(), po -> {
+        upsert(event.deviceId(), po -> {
             po.setStatus(event.newStatus().name());
-            if (event.zPosition() != null) {
-                po.setZPosition(event.zPosition());
+            if (event.target() != null) {
+                po.setZPosition(AxisResolver.zFor(event.target()));
             }
         });
     }
 
     @Subscribe
     public void on(DiscPickedEvent event) {
-        upsert(event.robotId().value(), po -> {
+        upsert(event.deviceId(), po -> {
             po.setCarryingDiscId(event.discId().value());
             po.setStatus("CARRYING");
         });
@@ -45,17 +46,17 @@ public class RobotArmViewListener implements EventListener<RobotStateChangedEven
 
     @Subscribe
     public void on(DiscPlacedEvent event) {
-        upsert(event.robotId().value(), po -> {
+        upsert(event.deviceId(), po -> {
             po.setCarryingDiscId(null);
             po.setStatus("IDLE");
         });
     }
 
-    private void upsert(Long robotId, java.util.function.Consumer<RobotArmViewPO> mutator) {
+    private void upsert(Long deviceId, java.util.function.Consumer<RobotArmViewPO> mutator) {
         QueryWrapper<RobotArmViewPO> wrapper = new QueryWrapper<>();
-        wrapper.eq("robot_id", robotId);
+        wrapper.eq("device_id", deviceId);
         RobotArmViewPO existing = mapper.selectOne(wrapper);
-        RobotArmViewPO po = existing != null ? existing : RobotArmViewPO.builder().robotId(robotId).build();
+        RobotArmViewPO po = existing != null ? existing : RobotArmViewPO.builder().deviceId(deviceId).build();
         mutator.accept(po);
         po.setUpdateTime(LocalDateTime.now());
         if (existing == null) {
@@ -63,6 +64,6 @@ public class RobotArmViewListener implements EventListener<RobotStateChangedEven
         } else {
             mapper.updateById(po);
         }
-        log.info("[RobotArmView] 投影更新 | robotId={}, status={}", robotId, po.getStatus());
+        log.info("[RobotArmView] 投影更新 | deviceId={}, status={}", deviceId, po.getStatus());
     }
 }

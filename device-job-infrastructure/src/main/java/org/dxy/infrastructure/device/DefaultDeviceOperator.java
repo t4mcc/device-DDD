@@ -6,7 +6,6 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
@@ -46,14 +45,14 @@ public class DefaultDeviceOperator implements DeviceOperator {
     }
 
     @Override
-    public DeviceResult homeRobotArm(RobotId robotId) {
-        log.info("[device] home robot arm: robotId={}", robotId.value());
+    public DeviceResult homeRobotArm(DeviceId deviceId) {
+        log.info("[device] home robot arm: deviceId={}", deviceId.value());
         return DeviceResult.ok();
     }
 
     @Override
-    public DeviceResult clearRobotFault(RobotId robotId) {
-        log.info("[device] clear robot fault: robotId={}", robotId.value());
+    public DeviceResult clearRobotFault(DeviceId deviceId) {
+        log.info("[device] clear robot fault: deviceId={}", deviceId.value());
         return DeviceResult.ok();
     }
 
@@ -64,21 +63,21 @@ public class DefaultDeviceOperator implements DeviceOperator {
     }
 
     @Override
-    public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) {
-        log.info("[device] pick disc: robotId={}, discId={}, source={}", robotId.value(), discId.value(), source);
+    public DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source) {
+        log.info("[device] pick disc: deviceId={}, discId={}, source={}", deviceId.value(), discId.value(), source);
         return DeviceResult.ok();
     }
 
     @Override
-    public DeviceResult carryMove(RobotId robotId, Integer targetZ) {
-        log.info("[device] carry move: robotId={}, targetZ={}", robotId.value(), targetZ);
+    public DeviceResult carryMove(DeviceId deviceId, Integer targetZ) {
+        log.info("[device] carry move: deviceId={}, targetZ={}", deviceId.value(), targetZ);
         return DeviceResult.ok();
     }
 
     @Override
-    public DeviceResult placeDisc(RobotId robotId, DiscId discId, LocationType targetType, Long targetRef) {
-        log.info("[device] place disc: robotId={}, discId={}, targetType={}, targetRef={}",
-                robotId.value(), discId.value(), targetType, targetRef);
+    public DeviceResult placeDisc(DeviceId deviceId, DiscId discId, LocationType targetType, Long targetRef) {
+        log.info("[device] place disc: deviceId={}, discId={}, targetType={}, targetRef={}",
+                deviceId.value(), discId.value(), targetType, targetRef);
         return DeviceResult.ok();
     }
 

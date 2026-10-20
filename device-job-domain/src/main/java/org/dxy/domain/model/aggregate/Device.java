@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
+import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceActivatedEvent;
 import org.dxy.domain.event.device.DeviceDeactivatedEvent;
 import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
@@ -13,47 +14,54 @@ import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.entity.Drum;
-import org.dxy.domain.model.vo.AxisCalibration;
+import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.vo.CarryTarget;
-import org.dxy.domain.model.vo.DeviceLayout;
 import org.dxy.domain.model.vo.DeviceModel;
-import org.dxy.domain.model.vo.MotionTarget;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DeviceStatus;
+import org.dxy.type.constant.LocationType;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
- * 聚合根：滚筒设备（执行权锁、转筒旋转状态、空间布局、坐标标定）。
- * <p>转筒（可旋转盘桶）是设备内部机构，建模为子实体 {@link Drum}：6 列圆周均分 60°，
- * 机械手固定，旋转转筒使目标列对准机械手。</p>
+ * 聚合根：滚筒设备（执行权锁、转筒、机械手、激活状态）。
+ * <p>转筒 {@link Drum} 与机械手 {@link RobotArm} 都是设备内部机构（1:1），建模为子实体；
+ * 子实体只改自身状态并返回事件，由本聚合根统一发布。</p>
  */
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Device extends Aggregate {
 
+    /** 设备ID */
     private DeviceId deviceId;
+    /** PLC 通信地址（IP） */
     private String ip;
+    /** PLC 通信端口 */
     private Integer port;
-    /** 设备型号（注册时由 PLC 上报，决定 layout 默认配置） */
+    /** 设备型号（注册时由 PLC 上报，决定转筒几何与光驱数量） */
     private DeviceModel model;
+    /** 设备运行状态：在线/离线/故障 */
     private DeviceStatus status;
     /** 是否已激活（不变式：未激活不能下发任务；拦截由应用/调度入口负责） */
     private boolean activated;
+    /** 设备执行权持有者（null=空闲；规则3软件互斥） */
     private TaskId lockOwnerTaskId;
-    private DeviceLayout layout;
     /** 转筒子实体（几何结构 + 旋转运行态） */
     private Drum drum;
+    /** 机械手子实体（设备固定配一个机械手） */
+    private RobotArm robot;
 
     /**
-     * 注册设备：PLC 上报型号，按型号默认配置（layout）建档。
+     * 注册设备：PLC 上报型号，按型号默认配置建档（转筒由型号决定）。
      */
-    public static Device register(DeviceId deviceId, String ip, Integer port, DeviceModel model, DeviceLayout layout) {
-        DeviceLayout effectiveLayout = layout != null
-                ? layout
-                : (model != null ? model.layout() : DeviceLayout.standard());
+    public static Device register(DeviceId deviceId, String ip, Integer port, DeviceModel model) {
+        Drum drum = model != null ? model.drum() : Drum.standard();
         Device device = Device.builder()
                 .deviceId(deviceId)
                 .ip(ip)
@@ -61,8 +69,8 @@ public class Device extends Aggregate {
                 .model(model)
                 .status(DeviceStatus.ONLINE)
                 .activated(false)
-                .layout(effectiveLayout)
-                .drum(Drum.of(effectiveLayout))
+                .drum(drum)
+                .robot(RobotArm.create())
                 .build();
         device.addEvent(DeviceRegisteredEvent.builder()
                 .deviceId(deviceId)
@@ -74,8 +82,7 @@ public class Device extends Aggregate {
     }
 
     public static Device load(DeviceId deviceId, String ip, Integer port, DeviceModel model, DeviceStatus status,
-                              boolean activated, TaskId lockOwnerTaskId, DeviceLayout layout, Drum drum) {
-        DeviceLayout effectiveLayout = layout != null ? layout : DeviceLayout.standard();
+                              boolean activated, TaskId lockOwnerTaskId, Drum drum, RobotArm robot) {
         return Device.builder()
                 .deviceId(deviceId)
                 .ip(ip)
@@ -84,8 +91,8 @@ public class Device extends Aggregate {
                 .status(status)
                 .activated(activated)
                 .lockOwnerTaskId(lockOwnerTaskId)
-                .layout(effectiveLayout)
-                .drum(drum != null ? drum : Drum.of(effectiveLayout))
+                .drum(drum != null ? drum : Drum.standard())
+                .robot(robot != null ? robot : RobotArm.create())
                 .build();
     }
 
@@ -150,25 +157,63 @@ public class Device extends Aggregate {
         return drum.isAlignedTo(column);
     }
 
-    /**
-     * 把业务搬运目标解析为运动目标（Z 轴由型号标定决定）。
-     * <p>应用层无需知道 Z 的计算规则。</p>
-     */
-    public MotionTarget motionTo(CarryTarget target) {
-        if (model == null) {
-            throw new IllegalStateException("设备型号缺失，无法解析运动目标");
-        }
-        AxisCalibration calibration = model.getCalibration();
-        int z = target.isDrive()
-                ? calibration.zForDrive(target.driveId())
-                : calibration.zForSlot(target.position().layer(), target.position().slot());
-        return new MotionTarget(z);
-    }
-
     /** 转筒归位到默认列（维护/复位）。 */
     public void homeDrum(TaskId taskId) {
         if (!drum.isAlignedTo(0)) {
             rotateDrum(taskId, 0);
+        }
+    }
+
+    // ── 机械手行为（子实体 → 聚合根发布事件） ──────────────────
+
+    public void pickDisc(TaskId taskId, DiscId discId, DiscPosition sourceLocation) {
+        addAll(robot.pickDisc(deviceId.value(), taskId, discId, sourceLocation));
+    }
+
+    public void carryMove(TaskId taskId, DiscId discId, CarryTarget target) {
+        addAll(robot.carryMove(deviceId.value(), taskId, discId, target));
+    }
+
+    public void placeDisc(TaskId taskId, DiscId discId, LocationType targetType, Long targetRef) {
+        addAll(robot.placeDisc(deviceId.value(), taskId, discId, targetType, targetRef));
+    }
+
+    public void robotDropAbnormal(TaskId taskId, DiscId discId, String abnormalPosition, String errorCode) {
+        addAll(robot.dropAbnormal(deviceId.value(), taskId, discId, abnormalPosition, errorCode));
+    }
+
+    /** 外部硬件事实（PLC 携带移动完成）更新机械手目标位置。 */
+    public void robotArriveAt(CarryTarget target) {
+        addAll(robot.arriveAt(deviceId.value(), target));
+    }
+
+    public void markRobotFault(String reason) {
+        addAll(robot.markFault(deviceId.value(), reason));
+    }
+
+    public void homeRobotArm() {
+        addAll(robot.home(deviceId.value()));
+    }
+
+    public void clearRobotFault() {
+        addAll(robot.clearFault(deviceId.value()));
+    }
+
+    public void startReturn(TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
+        addAll(robot.startReturn(deviceId.value(), taskId, discId, sourceDriveId, homeLocation));
+    }
+
+    public void finishReturn(TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
+        addAll(robot.finishReturn(deviceId.value(), taskId, discId, sourceDriveId, homeLocation));
+    }
+
+    public void failReturn(TaskId taskId, DiscId discId, String errorCode, String reason) {
+        addAll(robot.failReturn(deviceId.value(), taskId, discId, errorCode, reason));
+    }
+
+    private void addAll(List<DomainEvent> events) {
+        for (DomainEvent event : events) {
+            addEvent(event);
         }
     }
 

@@ -1,11 +1,10 @@
-package org.dxy.domain.model.aggregate;
+package org.dxy.domain.model.entity;
 
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.constant.RobotStatus;
@@ -17,9 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RobotArmTest {
 
-    private RobotId robotId() {
-        return RobotId.builder().value(1L).build();
-    }
+    private static final Long DEVICE_ID = 1L;
 
     private DiscId discId() {
         return DiscId.builder().value(10L).build();
@@ -31,39 +28,38 @@ class RobotArmTest {
 
     @Test
     void pickThenPlaceClosesLoop() {
-        RobotArm robot = RobotArm.create(robotId());
+        RobotArm robot = RobotArm.create();
         TaskId taskId = TaskId.builder().value(100L).build();
 
-        robot.pickDisc(taskId, discId(), position());
+        List<DomainEvent> picked = robot.pickDisc(DEVICE_ID, taskId, discId(), position());
         assertEquals(RobotStatus.CARRYING, robot.getStatus());
         assertEquals(discId(), robot.getCarryingDiscId());
 
-        robot.placeDisc(taskId, discId(), LocationType.DRIVE, 5L);
+        List<DomainEvent> placed = robot.placeDisc(DEVICE_ID, taskId, discId(), LocationType.DRIVE, 5L);
         assertEquals(RobotStatus.IDLE, robot.getStatus());
         assertNull(robot.getCarryingDiscId());
 
-        List<DomainEvent> events = robot.pullEvents();
-        assertTrue(events.stream().anyMatch(e -> e instanceof DiscPickedEvent));
-        assertTrue(events.stream().anyMatch(e -> e instanceof DiscPlacedEvent));
+        assertTrue(picked.stream().anyMatch(e -> e instanceof DiscPickedEvent));
+        assertTrue(placed.stream().anyMatch(e -> e instanceof DiscPlacedEvent));
     }
 
     @Test
     void cannotPickWhenCarrying() {
-        RobotArm robot = RobotArm.create(robotId());
+        RobotArm robot = RobotArm.create();
         TaskId taskId = TaskId.builder().value(100L).build();
-        robot.pickDisc(taskId, discId(), position());
+        robot.pickDisc(DEVICE_ID, taskId, discId(), position());
 
         assertThrows(IllegalStateException.class,
-                () -> robot.pickDisc(taskId, DiscId.builder().value(11L).build(), position()));
+                () -> robot.pickDisc(DEVICE_ID, taskId, DiscId.builder().value(11L).build(), position()));
     }
 
     @Test
     void dropAbnormalMarksFault() {
-        RobotArm robot = RobotArm.create(robotId());
+        RobotArm robot = RobotArm.create();
         TaskId taskId = TaskId.builder().value(100L).build();
-        robot.pickDisc(taskId, discId(), position());
+        robot.pickDisc(DEVICE_ID, taskId, discId(), position());
 
-        robot.dropAbnormal(taskId, discId(), "Z-350", "DROP");
+        robot.dropAbnormal(DEVICE_ID, taskId, discId(), "Z-350", "DROP");
 
         assertEquals(RobotStatus.FAULT, robot.getStatus());
     }

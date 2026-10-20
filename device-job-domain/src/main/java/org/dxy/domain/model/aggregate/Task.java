@@ -17,7 +17,6 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -31,17 +30,23 @@ import org.dxy.type.constant.TaskType;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Task extends Aggregate {
 
+    /** 任务ID */
     private TaskId taskId;
+    /** 任务类型：刻录/扫描/回迁/移动 */
     private TaskType taskType;
+    /** 关联光盘（资源分配后写入） */
     private DiscId discId;
+    /** 目标光驱（可空） */
     private DriveId driveId;
+    /** 目标槽位（仅移动任务） */
     private DiscPosition targetLocation;
     /** 执行设备（创建任务时由应用层写入，Saga 不再写死 demo id） */
     private DeviceId deviceId;
-    /** 执行机械手 */
-    private RobotId robotId;
+    /** 任务状态：执行中/成功/失败/已取消 */
     private TaskStatus status;
+    /** 失败错误码 */
     private String errorCode;
+    /** 失败原因 */
     private String errorReason;
 
     public static Task createBurn(TaskId taskId, String businessSource, DriveId targetDriveId) {
@@ -83,10 +88,9 @@ public class Task extends Aggregate {
                 .build();
     }
 
-    /** 指定任务执行的设备与机械手（应用层在创建任务时写入）。 */
-    public void assignExecutor(DeviceId deviceId, RobotId robotId) {
+    /** 指定任务执行的设备（应用层在创建任务时写入）。 */
+    public void assignExecutor(DeviceId deviceId) {
         this.deviceId = deviceId;
-        this.robotId = robotId;
     }
 
     public void assignDiscAndDrive(DiscId discId, DriveId driveId) {

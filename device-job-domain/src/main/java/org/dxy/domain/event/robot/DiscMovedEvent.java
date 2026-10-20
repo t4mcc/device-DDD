@@ -2,6 +2,7 @@ package org.dxy.domain.event.robot;
 
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 
@@ -13,6 +14,6 @@ public record DiscMovedEvent(
         Long deviceId,
         TaskId taskId,
         DiscId discId,
-        Integer targetZ
+        CarryTarget target
 ) implements DomainEvent {
 }

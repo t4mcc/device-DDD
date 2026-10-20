@@ -8,16 +8,16 @@ import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.support.HardwareResults;
 import org.dxy.domain.command.robot.PickDiscManualCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
-import org.dxy.domain.model.aggregate.RobotArm;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.DeviceExecution;
+import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
@@ -34,7 +34,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
 
     private static final String ACTION = "抓取光盘";
 
-    private final RobotArmRepository robotArmRepository;
+    private final DeviceRepository deviceRepository;
     private final DiscRepository discRepository;
     private final MagazineRepository magazineRepository;
     private final DeviceExecution deviceExecution;
@@ -43,9 +43,12 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
 
     @Override
     public DeviceResult execute(PickDiscManualCommand command) {
-        RobotArm robot = robotArmRepository.getById(command.robotId());
-        if (robot == null) {
-            return HardwareResults.notFound("机械手不存在: " + command.robotId().value());
+        if (command.deviceId() == null) {
+            return HardwareResults.notFound("缺少设备ID");
+        }
+        Device device = deviceRepository.load(command.deviceId());
+        if (device == null) {
+            return HardwareResults.notFound("设备不存在: " + command.deviceId().value());
         }
         Integer column = command.column();
         Integer layer = command.layer();
@@ -66,33 +69,33 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
                     "该盘位光盘不在库: " + disc.getDiscCode() + "（状态 " + disc.getStatus() + "）");
         }
         DiscId discId = disc.getDiscId();
-        DiscPosition source = disc.getCurrentLocation();
+        DiscPosition source = DiscPosition.builder().column(column).layer(layer).slot(slot).discIndex(discIndex).build();
 
-        DeviceResult result = HardwareResults.ensure(deviceExecution.pickDisc(command.robotId(), discId, source), ACTION);
+        DeviceResult result = HardwareResults.ensure(deviceExecution.pickDisc(command.deviceId(), discId, source), ACTION);
         if (!result.isSuccess()) {
-            log.warn("[{}] 硬件失败 | robotId={}, discId={}, code={}, message={}",
-                    ACTION, command.robotId().value(), discId.value(), result.getErrorCode(), result.getMessage());
+            log.warn("[{}] 硬件失败 | deviceId={}, discId={}, code={}, message={}",
+                    ACTION, command.deviceId().value(), discId.value(), result.getErrorCode(), result.getMessage());
             return result;
         }
 
-        robot.pickDisc(command.taskId(), discId, source);
-        robotArmRepository.save(robot);
-        for (DomainEvent event : robot.pullEvents()) {
+        device.pickDisc(command.taskId(), discId, source);
+        deviceRepository.save(device);
+        for (DomainEvent event : device.pullEvents()) {
             eventBus.post(event);
         }
 
         // 台账同步：释放盘匣槽位 + 光盘置为机械手携带
         Magazine magazine = source != null
-                ? magazineRepository.getById(MagazineId.builder().value((long) source.slot()).build())
+                ? magazineRepository.findByCoordinate(source.column(), source.layer(), source.slot())
                 : null;
         if (magazine != null) {
             stateSyncPolicy.onDiscPicked(command.taskId(), discId, magazine, source.discIndex());
         } else {
-            disc.updateLocation(command.taskId(), DiscStatus.CARRIED, null, null);
+            disc.updateLocation(command.taskId(), DiscStatus.CARRIED, new DiscLocation.Carried());
             discRepository.save(disc);
         }
-        log.info("[{}] 成功 | robotId={}, discId={}, source={}", ACTION,
-                command.robotId().value(), discId.value(), source != null ? source.positionKey() : null);
+        log.info("[{}] 成功 | deviceId={}, discId={}, source={}", ACTION,
+                command.deviceId().value(), discId.value(), source != null ? source.positionKey() : null);
         return DeviceResult.ok();
     }
 }

@@ -60,7 +60,7 @@ class CreateTaskUseCaseImplTest {
         final CreateTaskUseCaseImpl useCase;
 
         Fixture(boolean activated) {
-            device = Device.register(DEV, "127.0.0.1", 9000, DeviceModel.CDL_600, null);
+            device = Device.register(DEV, "127.0.0.1", 9000, DeviceModel.CDL_600);
             if (activated) {
                 device.activate();
             }

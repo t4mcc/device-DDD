@@ -6,6 +6,7 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -37,7 +38,7 @@ public class StateSyncPolicy {
 
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.CARRIED, null, null);
+            disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
             discRepository.save(disc);
         }
     }
@@ -52,7 +53,7 @@ public class StateSyncPolicy {
         }
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.CARRIED, null, null);
+            disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
             discRepository.save(disc);
         }
     }
@@ -67,7 +68,7 @@ public class StateSyncPolicy {
         }
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.IN_DRIVE, null, driveId);
+            disc.updateLocation(taskId, DiscStatus.IN_DRIVE, new DiscLocation.InDrive(driveId));
             discRepository.save(disc);
         }
     }
@@ -80,7 +81,8 @@ public class StateSyncPolicy {
 
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.IN_LIBRARY, slot, null);
+            disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,
+                    new DiscLocation.InMagazineSlot(magazine.getMagazineId(), slot.discIndex()));
             discRepository.save(disc);
         }
     }

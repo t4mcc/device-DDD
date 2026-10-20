@@ -15,39 +15,34 @@ import java.util.List;
 public final class MovePlan {
 
     public enum Kind {
-        /** 槽位 → 光驱（装盘） */
+        /** 槽位 → 光驱（把盘放进光驱） */
         LOAD,
         /** 槽位 → 槽位（库内移库） */
-        MOVE,
-        /** 光驱 → 槽位（归还） */
-        RETURN
+        MOVE
     }
 
     private final Kind kind;
-    /** 源槽位（LOAD/MOVE）；RETURN 为 null */
+    /** 源槽位（LOAD/MOVE 都有） */
     private final DiscPosition sourceLocation;
-    /** 目标槽位（MOVE/RETURN）；LOAD 为 null */
+    /** 目标槽位（MOVE）；LOAD 为 null */
     private final DiscPosition targetLocation;
-    /** 源光驱（RETURN）；其余为 null */
-    private final DriveId sourceDriveId;
-    /** 目标光驱（LOAD）；其余为 null */
+    /** 目标光驱（LOAD）；MOVE 为 null */
     private final DriveId targetDriveId;
     private final List<MoveStep> steps;
     private int cursor;
 
     private MovePlan(Kind kind, DiscPosition sourceLocation, DiscPosition targetLocation,
-                     DriveId sourceDriveId, DriveId targetDriveId, List<MoveStep> steps) {
+                     DriveId targetDriveId, List<MoveStep> steps) {
         this.kind = kind;
         this.sourceLocation = sourceLocation;
         this.targetLocation = targetLocation;
-        this.sourceDriveId = sourceDriveId;
         this.targetDriveId = targetDriveId;
         this.steps = List.copyOf(steps);
     }
 
     public static MovePlan of(Kind kind, DiscPosition sourceLocation, DiscPosition targetLocation,
-                              DriveId sourceDriveId, DriveId targetDriveId, List<MoveStep> steps) {
-        return new MovePlan(kind, sourceLocation, targetLocation, sourceDriveId, targetDriveId, steps);
+                              DriveId targetDriveId, List<MoveStep> steps) {
+        return new MovePlan(kind, sourceLocation, targetLocation, targetDriveId, steps);
     }
 
     /** 当前应执行的步骤；计划已走完时返回 {@code null}。 */

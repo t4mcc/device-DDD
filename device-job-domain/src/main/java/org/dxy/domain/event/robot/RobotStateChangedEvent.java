@@ -2,17 +2,17 @@ package org.dxy.domain.event.robot;
 
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.vo.id.RobotId;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.type.constant.RobotStatus;
 
 /**
- * 领域事件：机械手状态变更（可携带 zPosition）
+ * 领域事件：机械手状态变更（可携带目标位置）；机械手由 deviceId 标识
  */
 @Builder
 public record RobotStateChangedEvent(
-        RobotId robotId,
+        Long deviceId,
         RobotStatus oldStatus,
         RobotStatus newStatus,
-        Integer zPosition
+        CarryTarget target
 ) implements DomainEvent {
 }

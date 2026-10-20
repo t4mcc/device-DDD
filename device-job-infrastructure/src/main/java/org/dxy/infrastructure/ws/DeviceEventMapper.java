@@ -1,5 +1,6 @@
 package org.dxy.infrastructure.ws;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
@@ -17,7 +18,10 @@ import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.event.robot.DiscReturnedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.port.repository.MagazineRepository;
+import org.dxy.infrastructure.device.AxisResolver;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -30,7 +34,10 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class DeviceEventMapper {
+
+    private final MagazineRepository magazineRepository;
 
     public static final String DRUM_ROTATED = "DRUM_ROTATED";
     public static final String ROBOT_STATE_CHANGED = "ROBOT_STATE_CHANGED";
@@ -60,22 +67,22 @@ public class DeviceEventMapper {
         }
         if (event instanceof RobotStateChangedEvent e) {
             return new MappedDeviceEvent(ROBOT_STATE_CHANGED, null, null, null, payload(
-                    "robotId", e.robotId().value(),
+                    "deviceId", e.deviceId(),
                     "oldStatus", name(e.oldStatus()),
                     "newStatus", name(e.newStatus()),
-                    "zPosition", e.zPosition()));
+                    "zPosition", e.target() != null ? AxisResolver.zFor(e.target()) : null));
         }
         if (event instanceof DiscPickedEvent e) {
             return new MappedDeviceEvent(DISC_PICKED, null, e.discId().value(), null, payload(
                     "taskId", id(e.taskId()),
-                    "robotId", e.robotId().value(),
+                    "deviceId", e.deviceId(),
                     "discId", e.discId().value(),
                     "sourceLocation", e.sourceLocation() != null ? e.sourceLocation().positionKey() : null));
         }
         if (event instanceof DiscPlacedEvent e) {
             return new MappedDeviceEvent(DISC_PLACED, null, e.discId().value(), null, payload(
                     "taskId", id(e.taskId()),
-                    "robotId", e.robotId().value(),
+                    "deviceId", e.deviceId(),
                     "discId", e.discId().value(),
                     "targetType", name(e.targetType()),
                     "targetRef", e.targetRef()));
@@ -84,7 +91,7 @@ public class DeviceEventMapper {
             return new MappedDeviceEvent(DISC_MOVED, e.deviceId(), e.discId().value(), null, payload(
                     "taskId", id(e.taskId()),
                     "discId", e.discId().value(),
-                    "targetZ", e.targetZ()));
+                    "targetZ", AxisResolver.zFor(e.target())));
         }
         if (event instanceof DiscReturnedEvent e) {
             return new MappedDeviceEvent(DISC_RETURNED, e.deviceId(), e.discId().value(), null, payload(
@@ -94,11 +101,12 @@ public class DeviceEventMapper {
                     "homeLocation", e.homeLocation() != null ? e.homeLocation().positionKey() : null));
         }
         if (event instanceof DiscLocationUpdatedEvent e) {
+            Long driveId = e.location() instanceof DiscLocation.InDrive drive ? drive.driveId().value() : null;
             return new MappedDeviceEvent(DISC_LOCATION_UPDATED, null, e.discId().value(), null, payload(
                     "discId", e.discId().value(),
                     "status", name(e.status()),
-                    "location", e.location() != null ? e.location().positionKey() : null,
-                    "currentDriveId", e.currentDriveId() != null ? e.currentDriveId().value() : null));
+                    "location", locationKey(e.location()),
+                    "currentDriveId", driveId));
         }
         if (event instanceof TrayEjectedEvent e) {
             return new MappedDeviceEvent(TRAY_EJECTED, null, null, e.driveId().value(), payload(
@@ -156,6 +164,18 @@ public class DeviceEventMapper {
 
     private Long id(TaskId taskId) {
         return taskId != null ? taskId.value() : null;
+    }
+
+    /** 类型化位置 → 台账位置字符串（盘匣坐标由盘匣解析）。 */
+    private String locationKey(DiscLocation location) {
+        if (location instanceof DiscLocation.InMagazineSlot slot) {
+            var magazine = magazineRepository.getById(slot.magazineId());
+            return magazine != null ? magazine.toPosition(slot.slotIndex()).positionKey() : null;
+        }
+        if (location instanceof DiscLocation.InDrive drive) {
+            return "DRIVE:" + drive.driveId().value();
+        }
+        return null;
     }
 
     private String name(Enum<?> value) {

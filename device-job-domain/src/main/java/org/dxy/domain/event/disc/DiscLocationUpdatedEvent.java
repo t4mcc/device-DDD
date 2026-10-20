@@ -2,9 +2,8 @@ package org.dxy.domain.event.disc;
 
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DiscStatus;
 
@@ -16,7 +15,6 @@ public record DiscLocationUpdatedEvent(
         TaskId taskId,
         DiscId discId,
         DiscStatus status,
-        DiscPosition location,
-        DriveId currentDriveId
+        DiscLocation location
 ) implements DomainEvent {
 }

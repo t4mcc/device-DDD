@@ -8,6 +8,7 @@ import org.dxy.domain.event.magazine.MagazineClosedEvent;
 import org.dxy.domain.event.magazine.MagazineOpenedEvent;
 import org.dxy.domain.event.magazine.SlotOccupiedEvent;
 import org.dxy.domain.event.magazine.SlotReleasedEvent;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -25,11 +26,17 @@ import java.util.Map;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Magazine extends Aggregate {
 
+    /** 盘匣ID */
     private MagazineId magazineId;
+    /** 所在列（转筒圆周均分，列号 0 基） */
     private Integer column;
+    /** 所在层 */
     private Integer layer;
+    /** 层内盘匣号 */
     private Integer magazineNo;
+    /** 开合状态：关闭/拉开 */
     private MagazineOpenState openState;
+    /** 槽位占用：槽位序号 → 光盘ID（规则6：槽位唯一） */
     private Map<Integer, DiscId> slots;
 
     public static Magazine create(MagazineId magazineId, Integer column, Integer layer, Integer magazineNo) {
@@ -104,5 +111,15 @@ public class Magazine extends Aggregate {
 
     public boolean hasFreeSlot(Integer slotIndex) {
         return !slots.containsKey(slotIndex);
+    }
+
+    /** 该盘匣内第 {@code slotIndex} 槽位的物理坐标（列/层/盘匣号来自盘匣本身）。 */
+    public DiscPosition toPosition(int slotIndex) {
+        return DiscPosition.builder()
+                .column(column)
+                .layer(layer)
+                .slot(magazineNo)
+                .discIndex(slotIndex)
+                .build();
     }
 }

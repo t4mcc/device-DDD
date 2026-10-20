@@ -20,7 +20,7 @@ public class RobotArmViewPO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    private Long robotId;
+    private Long deviceId;
 
     private String status;
 

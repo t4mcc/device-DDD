@@ -25,10 +25,15 @@ import java.time.LocalDateTime;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Drive extends Aggregate {
 
+    /** 光驱ID */
     private DriveId driveId;
+    /** 所属设备 */
     private Long deviceId;
+    /** 光驱状态：空闲/忙碌/故障/离线 */
     private DriveStatus status;
+    /** 当前装载的光盘（空=无盘） */
     private DiscId currentDiscId;
+    /** 抽片状态：收回/弹出 */
     private TrayState trayState;
 
     public static Drive create(DriveId driveId, Long deviceId) {

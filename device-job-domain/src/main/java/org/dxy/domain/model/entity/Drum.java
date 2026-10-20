@@ -1,7 +1,6 @@
 package org.dxy.domain.model.entity;
 
 import lombok.Getter;
-import org.dxy.domain.model.vo.DeviceLayout;
 import org.dxy.type.constant.DrumStatus;
 
 /**
@@ -54,10 +53,9 @@ public class Drum {
         return new Drum(6, 15, 5, 12, DrumStatus.LOCKED, 0);
     }
 
-    /** 按设备几何定义构建转筒（取转筒相关维度）。 */
-    public static Drum of(DeviceLayout layout) {
-        DeviceLayout l = layout != null ? layout : DeviceLayout.standard();
-        return new Drum(l.columns(), l.layers(), l.magazines(), l.slotsPerMagazine(), DrumStatus.LOCKED, 0);
+    /** 按几何维度构建转筒。 */
+    public static Drum of(int columns, int layers, int magazinesPerLayer, int slotsPerMagazine) {
+        return new Drum(columns, layers, magazinesPerLayer, slotsPerMagazine, DrumStatus.LOCKED, 0);
     }
 
     /** 从持久化状态还原。 */

@@ -11,9 +11,13 @@ import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
 import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskType;
 import org.springframework.stereotype.Component;
@@ -30,6 +34,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
 
     private final TaskRepository taskRepository;
     private final DiscRepository discRepository;
+    private final MagazineRepository magazineRepository;
     private final SagaStateStore stateStore;
     private final BurnSaga burnSaga;
     private final ScanSaga scanSaga;
@@ -81,13 +86,12 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
                 .taskId(task.getTaskId())
                 .taskType(task.getTaskType())
                 .deviceId(task.getDeviceId())
-                .robotId(task.getRobotId())
                 .discId(task.getDiscId())
                 .driveId(task.getDriveId())
-                .sourceLocation(disc != null ? disc.getCurrentLocation() : null)
+                .sourceLocation(positionOf(disc != null ? disc.getCurrentLocation() : null))
                 .homeLocation(task.getTaskType() == TaskType.MOVE
                         ? task.getTargetLocation()
-                        : (disc != null ? disc.getHomeLocation() : null))
+                        : (disc != null ? positionOf(disc.getHomeLocation()) : null))
                 .build();
 
         log.info("[TaskDispatcher] route | taskId={}, taskType={}", taskId.value(), task.getTaskType());
@@ -103,5 +107,14 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
         for (DomainEvent event : aggregate.pullEvents()) {
             eventBus.post(event);
         }
+    }
+
+    /** 类型化位置 → 物理坐标（盘匣坐标由盘匣解析）。 */
+    private DiscPosition positionOf(DiscLocation location) {
+        if (location instanceof DiscLocation.InMagazineSlot slot) {
+            Magazine magazine = magazineRepository.getById(slot.magazineId());
+            return magazine != null ? magazine.toPosition(slot.slotIndex()) : null;
+        }
+        return null;
     }
 }

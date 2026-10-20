@@ -13,6 +13,9 @@ import org.dxy.domain.event.robot.DiscMovedEvent;
 import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.event.robot.DiscReturnedEvent;
+import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.infrastructure.dao.mapper.DiscLocationViewMapper;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.po.DiscLocationViewPO;
@@ -29,6 +32,7 @@ import java.time.LocalDateTime;
 public class DiscLocationViewListener implements EventListener<DiscPickedEvent> {
 
     private final DiscLocationViewMapper mapper;
+    private final MagazineRepository magazineRepository;
 
     @Subscribe
     @Override
@@ -82,10 +86,7 @@ public class DiscLocationViewListener implements EventListener<DiscPickedEvent> 
     public void on(DiscLocationUpdatedEvent event) {
         upsert(event.discId().value(), po -> {
             po.setStatus(event.status() != null ? event.status().name() : null);
-            if (event.location() != null) {
-                po.setCurrentLocation(event.location().positionKey());
-            }
-            po.setCurrentDriveId(event.currentDriveId() != null ? event.currentDriveId().value() : null);
+            applyLocation(po, event.location());
         });
     }
 
@@ -93,16 +94,28 @@ public class DiscLocationViewListener implements EventListener<DiscPickedEvent> 
     public void on(DiscRecoveredEvent event) {
         upsert(event.discId().value(), po -> {
             po.setStatus("IN_LIBRARY");
-            po.setCurrentDriveId(null);
-            if (event.location() != null) {
-                po.setCurrentLocation(event.location().positionKey());
-            }
+            applyLocation(po, event.location());
         });
     }
 
     @Subscribe
     public void on(DiscDropAbnormalEvent event) {
         upsert(event.discId().value(), po -> po.setStatus("ABNORMAL"));
+    }
+
+    /** 把类型化位置投影为台账字符串（盘匣坐标由盘匣解析）。 */
+    private void applyLocation(DiscLocationViewPO po, DiscLocation location) {
+        if (location instanceof DiscLocation.InMagazineSlot slot) {
+            Magazine magazine = magazineRepository.getById(slot.magazineId());
+            po.setCurrentLocation(magazine != null ? magazine.toPosition(slot.slotIndex()).positionKey() : null);
+            po.setCurrentDriveId(null);
+        } else if (location instanceof DiscLocation.InDrive drive) {
+            po.setCurrentDriveId(drive.driveId().value());
+            po.setCurrentLocation("DRIVE:" + drive.driveId().value());
+        } else {
+            po.setCurrentDriveId(null);
+            po.setCurrentLocation(null);
+        }
     }
 
     private void upsert(Long discId, java.util.function.Consumer<DiscLocationViewPO> mutator) {

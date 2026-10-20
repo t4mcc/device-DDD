@@ -4,10 +4,9 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
-import org.dxy.domain.model.aggregate.RobotArm;
+import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.constant.RobotStatus;
 
 import java.util.ArrayList;
@@ -21,12 +20,11 @@ import java.util.List;
 public class DiscMovePlanner {
 
     /** 槽位 → 光驱：装盘。 */
-    public MovePlan planLoad(Disc disc, Magazine source, RobotArm robot, Drive target, Device device) {
+    public MovePlan planLoad(Disc disc, Magazine source, RobotArm robot, Drive target, Device device,
+                             DiscPosition sourcePos) {
         validateCommon(disc, robot, device);
         require(source != null, "源盘匣不存在");
         require(target != null, "目标光驱不存在");
-
-        DiscPosition sourcePos = disc.getCurrentLocation();
         require(sourcePos != null, "光盘不在盘匣槽位");
         require(disc.isInLibrary(), "光盘不在库: " + disc.getStatus());
         require(containsDisc(source, sourcePos, disc.getDiscId()), "源槽位没有该光盘");
@@ -41,19 +39,17 @@ public class DiscMovePlanner {
         steps.add(MoveStep.EJECT_TRAY);
         steps.add(MoveStep.PLACE_DISC);
         steps.add(MoveStep.RETRACT_TRAY);
-        return MovePlan.of(MovePlan.Kind.LOAD, sourcePos, null, null, target.getDriveId(), steps);
+        return MovePlan.of(MovePlan.Kind.LOAD, sourcePos, null, target.getDriveId(), steps);
     }
 
     /** 槽位 → 槽位：库内移库。 */
     public MovePlan planMove(Disc disc, Magazine source, RobotArm robot,
-                             Magazine target, Device device, DiscPosition targetPos) {
+                             Magazine target, Device device, DiscPosition sourcePos, DiscPosition targetPos) {
         validateCommon(disc, robot, device);
         require(source != null, "源盘匣不存在");
         require(target != null, "目标盘匣不存在");
-        require(targetPos != null, "目标槽位缺失");
-
-        DiscPosition sourcePos = disc.getCurrentLocation();
         require(sourcePos != null, "光盘不在盘匣槽位");
+        require(targetPos != null, "目标槽位缺失");
         require(disc.isInLibrary(), "光盘不在库: " + disc.getStatus());
         require(containsDisc(source, sourcePos, disc.getDiscId()), "源槽位没有该光盘");
         require(targetSlotFree(target, targetPos, disc.getDiscId()), "目标槽位已被占用");
@@ -68,32 +64,7 @@ public class DiscMovePlanner {
         steps.add(MoveStep.OPEN_TARGET);
         steps.add(MoveStep.PLACE_DISC);
         steps.add(MoveStep.CLOSE_TARGET);
-        return MovePlan.of(MovePlan.Kind.MOVE, sourcePos, targetPos, null, null, steps);
-    }
-
-    /** 光驱 → 槽位：归还。 */
-    public MovePlan planReturn(Disc disc, Drive sourceDrive, RobotArm robot,
-                               Magazine target, Device device, DiscPosition targetPos) {
-        validateCommon(disc, robot, device);
-        require(sourceDrive != null, "源光驱不存在");
-        require(target != null, "目标盘匣不存在");
-        require(targetPos != null, "目标槽位缺失");
-        require(sourceDrive.getCurrentDiscId() != null
-                        && sourceDrive.getCurrentDiscId().equals(disc.getDiscId()),
-                "光驱内没有该光盘");
-        require(disc.getStatus() == DiscStatus.IN_DRIVE, "光盘不在光驱: " + disc.getStatus());
-        require(targetSlotFree(target, targetPos, disc.getDiscId()), "目标槽位已被占用");
-
-        List<MoveStep> steps = new ArrayList<>();
-        steps.add(MoveStep.EJECT_TRAY);
-        steps.add(MoveStep.PICK_DISC);
-        steps.add(MoveStep.RETRACT_TRAY);
-        addRotateIfNeeded(steps, device, targetPos.column(), MoveStep.ROTATE_TO_TARGET);
-        steps.add(MoveStep.OPEN_TARGET);
-        steps.add(MoveStep.CARRY_TO_TARGET);
-        steps.add(MoveStep.PLACE_DISC);
-        steps.add(MoveStep.CLOSE_TARGET);
-        return MovePlan.of(MovePlan.Kind.RETURN, null, targetPos, sourceDrive.getDriveId(), null, steps);
+        return MovePlan.of(MovePlan.Kind.MOVE, sourcePos, targetPos, null, steps);
     }
 
     // ── 跨聚合前置条件 ──────────────────────────────────────────

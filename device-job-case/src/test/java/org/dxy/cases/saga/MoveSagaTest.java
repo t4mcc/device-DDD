@@ -9,23 +9,20 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
-import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.vo.MotionTarget;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.service.MoveStep;
 import org.dxy.type.constant.DiscStatus;
@@ -63,9 +60,13 @@ class MoveSagaTest {
         Task finished = f.taskRepository.getById(TASK).orElseThrow();
         assertEquals(TaskStatus.SUCCESS, finished.getStatus(), "移盘任务应完成");
         assertNull(f.devices.get(1L).getLockOwnerTaskId(), "完成后应释放设备执行权");
-        assertNull(f.robots.get(1L).getCarryingDiscId(), "机械手应已放盘");
+        assertNull(f.devices.get(1L).getRobot().getCarryingDiscId(), "机械手应已放盘");
         assertEquals(DiscStatus.IN_LIBRARY, f.discs.get(10L).getStatus());
-        assertEquals(TARGET, f.discs.get(10L).getCurrentLocation(), "光盘应到达目标槽位");
+        assertEquals(org.dxy.domain.model.vo.DiscLocation.InMagazineSlot.class,
+                f.discs.get(10L).getCurrentLocation().getClass());
+        assertEquals(new org.dxy.domain.model.vo.DiscLocation.InMagazineSlot(
+                        org.dxy.domain.model.vo.id.MagazineId.builder().value(2L).build(), TARGET.discIndex()),
+                f.discs.get(10L).getCurrentLocation(), "光盘应到达目标槽位");
         assertEquals(DISC(), f.magazines.get(2L).getSlots().get(TARGET.discIndex()), "目标槽位应占用该光盘");
         assertFalse(f.magazines.get(1L).getSlots().containsKey(SOURCE.discIndex()), "源槽位应释放");
     }
@@ -90,7 +91,6 @@ class MoveSagaTest {
 
     private static class Fixture {
         final Map<Long, Device> devices = new HashMap<>();
-        final Map<Long, RobotArm> robots = new HashMap<>();
         final Map<Long, Magazine> magazines = new HashMap<>();
         final Map<Long, Disc> discs = new HashMap<>();
         final Map<Long, Task> tasks = new HashMap<>();
@@ -99,16 +99,13 @@ class MoveSagaTest {
         final SagaStateStore stateStore;
         final MoveSaga moveSaga;
         final DeviceId deviceId;
-        final RobotId robotId;
 
         Fixture(boolean failOnCarry) {
             deviceId = DeviceId.builder().value(1L).build();
-            robotId = RobotId.builder().value(1L).build();
             MagazineId magId = MagazineId.builder().value(1L).build();
             DiscId discId = DISC();
 
-            devices.put(1L, Device.register(deviceId, "127.0.0.1", 9000, DeviceModel.CDL_600, null));
-            robots.put(1L, RobotArm.create(robotId));
+            devices.put(1L, Device.register(deviceId, "127.0.0.1", 9000, DeviceModel.CDL_600));
             Magazine sourceMagazine = Magazine.create(magId, SOURCE.column(), SOURCE.layer(), SOURCE.slot());
             sourceMagazine.occupySlot(TASK, SOURCE.discIndex(), discId);
             sourceMagazine.pullEvents();
@@ -116,15 +113,12 @@ class MoveSagaTest {
             Magazine targetMagazine = Magazine.create(
                     MagazineId.builder().value(2L).build(), TARGET.column(), TARGET.layer(), TARGET.slot());
             magazines.put(2L, targetMagazine);
-            discs.put(10L, Disc.create(discId, "DISC-10", SOURCE));
+            discs.put(10L, Disc.create(discId, "DISC-10",
+                    new org.dxy.domain.model.vo.DiscLocation.InMagazineSlot(magId, SOURCE.discIndex())));
 
             DeviceRepository deviceRepo = new DeviceRepository() {
                 public Device load(DeviceId id) { return devices.get(id.value()); }
                 public void save(Device d) { devices.put(d.getDeviceId().value(), d); }
-            };
-            RobotArmRepository robotRepo = new RobotArmRepository() {
-                public RobotArm getById(RobotId id) { return robots.get(id.value()); }
-                public void save(RobotArm r) { robots.put(r.getRobotId().value(), r); }
             };
             MagazineRepository magazineRepo = new MagazineRepository() {
                 public Magazine getById(MagazineId id) { return magazines.get(id.value()); }
@@ -159,17 +153,17 @@ class MoveSagaTest {
                 public DeviceResult rotateDrum(DeviceId deviceId, Integer column) { return DeviceResult.ok(); }
                 public DeviceResult openMagazine(MagazineId magazineId) { return DeviceResult.ok(); }
                 public DeviceResult closeMagazine(MagazineId magazineId) { return DeviceResult.ok(); }
-                public DeviceResult homeRobotArm(RobotId robotId) { return DeviceResult.ok(); }
-                public DeviceResult clearRobotFault(RobotId robotId) { return DeviceResult.ok(); }
+                public DeviceResult homeRobotArm(DeviceId deviceId) { return DeviceResult.ok(); }
+                public DeviceResult clearRobotFault(DeviceId deviceId) { return DeviceResult.ok(); }
                 public DeviceResult clearDriveFault(DriveId driveId) { return DeviceResult.ok(); }
-                public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
-                public DeviceResult carryMove(RobotId robotId, MotionTarget target) {
+                public DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
+                public DeviceResult carryMove(DeviceId deviceId, CarryTarget target) {
                     if (failOnCarry) {
                         throw new IllegalStateException("PLC timeout");
                     }
                     return DeviceResult.ok();
                 }
-                public DeviceResult placeDisc(RobotId robotId, DiscId discId, org.dxy.type.constant.LocationType t, Long ref) { return DeviceResult.ok(); }
+                public DeviceResult placeDisc(DeviceId deviceId, DiscId discId, org.dxy.type.constant.LocationType t, Long ref) { return DeviceResult.ok(); }
                 public DeviceResult ejectTray(DriveId driveId) { return DeviceResult.ok(); }
                 public DeviceResult retractTray(DriveId driveId) { return DeviceResult.ok(); }
                 public DeviceResult startBurn(DriveId driveId) { return DeviceResult.ok(); }
@@ -181,10 +175,10 @@ class MoveSagaTest {
             AlarmService alarmService = new AlarmService(bus);
             stateStore = new SagaStateStore(new InMemorySagaStateRepository());
             StateSyncPolicy stateSyncPolicy = new StateSyncPolicy(discRepo, magazineRepo, driveRepo);
-            DeviceStateCommandHandler handler = new DeviceStateCommandHandler(driveRepo, robotRepo, discRepo, bus);
+            DeviceStateCommandHandler handler = new DeviceStateCommandHandler(driveRepo, deviceRepo, discRepo, bus);
             CompensationPolicy compensationPolicy = new CompensationPolicy(
                     taskRepository, driveRepo, deviceRepo, alarmService, stateStore, handler, bus);
-            moveSaga = new MoveSaga(deviceRepo, robotRepo, magazineRepo, driveRepo, discRepo,
+            moveSaga = new MoveSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
                     taskRepository, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
 
             bus.register(moveSaga);
@@ -201,7 +195,6 @@ class MoveSagaTest {
                     .taskId(TASK)
                     .taskType(org.dxy.type.constant.TaskType.MOVE)
                     .deviceId(deviceId)
-                    .robotId(robotId)
                     .discId(DISC())
                     .sourceLocation(SOURCE)
                     .homeLocation(TARGET)

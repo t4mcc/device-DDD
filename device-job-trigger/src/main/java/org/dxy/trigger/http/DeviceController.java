@@ -33,7 +33,6 @@ import org.dxy.domain.command.robot.PlaceDiscManualCommand;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
@@ -219,7 +218,7 @@ public class DeviceController {
         try {
             DeviceResult result = moveRobotArmUseCase.execute(MoveRobotArmCommand.builder()
                     .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
-                    .robotId(RobotId.builder().value(request.robotId()).build())
+
                     .layer(request.layer())
                     .slot(request.slot())
                     .build());
@@ -237,7 +236,7 @@ public class DeviceController {
         try {
             DeviceResult result = pickDiscManualUseCase.execute(PickDiscManualCommand.builder()
                     .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
-                    .robotId(RobotId.builder().value(request.robotId()).build())
+
                     .column(request.column())
                     .layer(request.layer())
                     .slot(request.slot())
@@ -258,7 +257,7 @@ public class DeviceController {
             LocationType targetType = LocationType.valueOf(request.targetType());
             DeviceResult result = placeDiscManualUseCase.execute(PlaceDiscManualCommand.builder()
                     .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
-                    .robotId(RobotId.builder().value(request.robotId()).build())
+
                     .targetType(targetType)
                     .targetRef(targetType == LocationType.DRIVE ? request.driveId() : null)
                     .build());
@@ -275,7 +274,7 @@ public class DeviceController {
         log.info("[机械手归位] 请求={}", request);
         try {
             DeviceResult result = homeRobotArmUseCase.execute(HomeRobotArmCommand.builder()
-                    .robotId(RobotId.builder().value(request.robotId()).build())
+                    .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
                     .build());
             return toResponse(result, "机械手归位");
         } catch (Exception e) {
@@ -290,7 +289,7 @@ public class DeviceController {
         log.info("[清除机械手故障] 请求={}", request);
         try {
             DeviceResult result = clearRobotFaultUseCase.execute(ClearRobotFaultCommand.builder()
-                    .robotId(RobotId.builder().value(request.robotId()).build())
+                    .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
                     .build());
             return toResponse(result, "清除机械手故障");
         } catch (Exception e) {

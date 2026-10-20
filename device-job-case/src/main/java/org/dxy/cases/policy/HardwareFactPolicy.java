@@ -21,7 +21,7 @@ import org.dxy.domain.event.exec.ScanFailedEvent;
 import org.dxy.domain.event.exec.ScanStartedEvent;
 import org.dxy.domain.event.robot.DiscMoveFailedEvent;
 import org.dxy.domain.event.robot.DiscMovedEvent;
-import org.dxy.domain.model.vo.id.RobotId;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class HardwareFactPolicy implements EventListener<BurnStartedEvent> {
 
-    private static final RobotId DEMO_ROBOT = RobotId.builder().value(1L).build();
+    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
 
     private final DeviceStateCommandHandler commandHandler;
 
@@ -90,15 +90,15 @@ public class HardwareFactPolicy implements EventListener<BurnStartedEvent> {
     @Subscribe
     public void on(DiscMovedEvent event) {
         commandHandler.handle(UpdateRobotArmPositionCommand.builder()
-                .robotId(DEMO_ROBOT)
-                .zPosition(event.targetZ())
+                .deviceId(DEMO_DEVICE)
+                .target(event.target())
                 .build());
     }
 
     @Subscribe
     public void on(DiscMoveFailedEvent event) {
         commandHandler.handle(MarkRobotFaultCommand.builder()
-                .robotId(DEMO_ROBOT)
+                .deviceId(DEMO_DEVICE)
                 .reason(event.errorCode() + ": " + event.reason())
                 .build());
     }

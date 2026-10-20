@@ -2,7 +2,6 @@ org\dxy\cases\usecase\EjectTrayUseCaseImplTest.class
 org\dxy\cases\saga\EventDrivenSagaTest$4.class
 org\dxy\cases\saga\MoveSagaTest$Fixture$5.class
 org\dxy\cases\saga\EventDrivenSagaTest$6.class
-org\dxy\cases\saga\MoveSagaTest$Fixture$7.class
 org\dxy\cases\saga\InMemorySagaStateRepository.class
 org\dxy\cases\saga\MoveSagaTest$Fixture$1.class
 org\dxy\cases\saga\MoveSagaTest$Fixture$2.class
@@ -19,5 +18,4 @@ org\dxy\cases\saga\EventDrivenSagaTest$2.class
 org\dxy\cases\saga\EventDrivenSagaTest$1.class
 org\dxy\cases\usecase\CreateTaskUseCaseImplTest$Fixture$1.class
 org\dxy\cases\saga\EventDrivenSagaTest$3.class
-org\dxy\cases\saga\EventDrivenSagaTest$7.class
 org\dxy\cases\saga\MoveSagaTest$Fixture$4.class

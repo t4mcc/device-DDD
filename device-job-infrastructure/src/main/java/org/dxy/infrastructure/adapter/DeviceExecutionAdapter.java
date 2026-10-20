@@ -2,14 +2,14 @@ package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.model.vo.MotionTarget;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.port.DeviceExecution;
+import org.dxy.infrastructure.device.AxisResolver;
 import org.dxy.infrastructure.device.DeviceOperator;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
@@ -46,13 +46,13 @@ public class DeviceExecutionAdapter implements DeviceExecution {
     }
 
     @Override
-    public DeviceResult homeRobotArm(RobotId robotId) {
-        return deviceOperator.homeRobotArm(robotId);
+    public DeviceResult homeRobotArm(DeviceId deviceId) {
+        return deviceOperator.homeRobotArm(deviceId);
     }
 
     @Override
-    public DeviceResult clearRobotFault(RobotId robotId) {
-        return deviceOperator.clearRobotFault(robotId);
+    public DeviceResult clearRobotFault(DeviceId deviceId) {
+        return deviceOperator.clearRobotFault(deviceId);
     }
 
     @Override
@@ -61,18 +61,18 @@ public class DeviceExecutionAdapter implements DeviceExecution {
     }
 
     @Override
-    public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) {
-        return deviceOperator.pickDisc(robotId, discId, source);
+    public DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source) {
+        return deviceOperator.pickDisc(deviceId, discId, source);
     }
 
     @Override
-    public DeviceResult carryMove(RobotId robotId, MotionTarget target) {
-        return deviceOperator.carryMove(robotId, target.z());
+    public DeviceResult carryMove(DeviceId deviceId, CarryTarget target) {
+        return deviceOperator.carryMove(deviceId, AxisResolver.zFor(target));
     }
 
     @Override
-    public DeviceResult placeDisc(RobotId robotId, DiscId discId, LocationType targetType, Long targetRef) {
-        return deviceOperator.placeDisc(robotId, discId, targetType, targetRef);
+    public DeviceResult placeDisc(DeviceId deviceId, DiscId discId, LocationType targetType, Long targetRef) {
+        return deviceOperator.placeDisc(deviceId, discId, targetType, targetRef);
     }
 
     @Override

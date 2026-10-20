@@ -3,8 +3,10 @@ package org.dxy.infrastructure.adapter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.infrastructure.converter.DiscConverter;
 import org.dxy.infrastructure.dao.mapper.DiscMapper;
 import org.dxy.type.po.DiscPO;
@@ -23,6 +25,7 @@ public class DiscRepositoryImpl implements DiscRepository {
 
     private final DiscMapper discMapper;
     private final DiscConverter discConverter;
+    private final MagazineRepository magazineRepository;
 
     @Override
     public Disc getById(DiscId discId) {
@@ -49,11 +52,14 @@ public class DiscRepositoryImpl implements DiscRepository {
 
     @Override
     public Disc findByPosition(int column, int layer, int slot, int discIndex) {
+        Magazine magazine = magazineRepository.findByCoordinate(column, layer, slot);
+        if (magazine == null) {
+            return null;
+        }
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DiscPO::getCurColumn, column)
-                .eq(DiscPO::getCurLayer, layer)
-                .eq(DiscPO::getCurSlot, slot)
-                .eq(DiscPO::getCurDiscIndex, discIndex)
+        wrapper.eq(DiscPO::getCurrentType, "IN_MAGAZINE_SLOT")
+                .eq(DiscPO::getCurrentMagazineId, magazine.getMagazineId().value())
+                .eq(DiscPO::getCurrentSlotIndex, discIndex)
                 .last("LIMIT 1");
         DiscPO po = discMapper.selectOne(wrapper);
         return po == null ? null : discConverter.toDomain(po);

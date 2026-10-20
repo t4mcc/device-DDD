@@ -5,7 +5,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.RecoverDiscUseCase;
 import org.dxy.domain.command.disc.RecoverDiscCommand;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.MagazineRepository;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,6 +21,7 @@ import org.springframework.stereotype.Component;
 public class RecoverDiscUseCaseImpl implements RecoverDiscUseCase {
 
     private final DiscRepository discRepository;
+    private final MagazineRepository magazineRepository;
 
     @Override
     public void execute(RecoverDiscCommand command) {
@@ -25,8 +30,21 @@ public class RecoverDiscUseCaseImpl implements RecoverDiscUseCase {
             log.warn("[RecoverDisc] disc not found | discId={}", command.discId().value());
             return;
         }
-        disc.recover(command.newLocation(), command.handler());
+        disc.recover(toLocation(command.newLocation()), command.handler());
         discRepository.save(disc);
         log.info("[RecoverDisc] disc recovered | discId={}, handler={}", command.discId().value(), command.handler());
+    }
+
+    /** 把人工指定的坐标解析为类型化位置（盘匣由坐标定位）。 */
+    private DiscLocation toLocation(DiscPosition position) {
+        if (position == null) {
+            return new DiscLocation.Unknown();
+        }
+        Magazine magazine = magazineRepository.findByCoordinate(
+                position.column(), position.layer(), position.slot());
+        if (magazine == null) {
+            return new DiscLocation.Unknown();
+        }
+        return new DiscLocation.InMagazineSlot(magazine.getMagazineId(), position.discIndex());
     }
 }

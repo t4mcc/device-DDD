@@ -15,7 +15,7 @@ Industrial optical-disc task scheduler: event-driven, no polling. Package root `
 | Module | Role |
 |--------|------|
 | `device-job-type` | Shared constants/enums, DTOs, POs (`*PO`), VOs, `R`, `DeviceResult` |
-| `device-job-domain` | Aggregates (`Task`, `Disc`, `Drive`, `RobotArm`, `Magazine`, `Device`), commands, events, port interfaces |
+| `device-job-domain` | Aggregates (`Task`, `Disc`, `Drive`, `Magazine`, `Device`) + child entities (`Drum`, `RobotArm`), commands, events, port interfaces |
 | `device-job-case` | Application layer (package `org.dxy.cases`): incoming-port `*UseCase` + impls, **Sagas**, **Policies**, command handlers, listeners, `AlarmService` |
 | `device-job-infrastructure` | Adapters, repositories, MyBatis-Plus mappers/services, `*ViewListener` read-model projections, `ws/` WebSocket channel, device drivers |
 | `device-job-trigger` | HTTP controllers: `TaskController`, `DeviceController`, `DeviceQueryController` |
@@ -108,7 +108,8 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
   still ignore `DeviceResult`.
 - `AbstractTransferSaga` still hard-codes `DEMO_DEVICE` / `DEMO_ROBOT` (id `1`); `MoveSaga` takes them from
   `Task`/`SagaState` (`CreateTaskUseCase` writes `device-job.device.id` / `device-job.robot.id`). Sagas
-  resolve magazines by `(column, layer, slot)`; Z heights come from `DeviceModel`-configured `AxisCalibration`.
+  resolve magazines by `(column, layer, slot)`; the domain carries only `CarryTarget`, and Z heights are resolved
+  in infrastructure (`AxisResolver`).
   Saga state is persisted to `saga_state`; `MoveSagaRecovery` (on `ApplicationReadyEvent`) resumes MOVE at a
   step boundary, while a state with a non-null `inFlightStep` (crashed mid-action) is marked `MANUAL_REQUIRED`.
 - Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V29`), run with

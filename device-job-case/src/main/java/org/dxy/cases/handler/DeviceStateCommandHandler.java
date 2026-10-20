@@ -9,24 +9,25 @@ import org.dxy.domain.command.drive.MarkDriveIdleCommand;
 import org.dxy.domain.command.robot.MarkRobotFaultCommand;
 import org.dxy.domain.command.robot.UpdateRobotArmPositionCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.model.aggregate.RobotArm;
+import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.type.constant.DriveStatus;
 import org.springframework.stereotype.Component;
 
 /**
  * 设备/资源状态登记命令处理器：把外部硬件事实或补偿意图转成的命令落到聚合。
+ * <p>机械手是设备子实体，其状态更新经 {@link Device} 聚合根完成。</p>
  */
 @Component
 @RequiredArgsConstructor
 public class DeviceStateCommandHandler {
 
     private final DriveRepository driveRepository;
-    private final RobotArmRepository robotArmRepository;
+    private final DeviceRepository deviceRepository;
     private final DiscRepository discRepository;
     private final EventBus eventBus;
 
@@ -43,17 +44,23 @@ public class DeviceStateCommandHandler {
     }
 
     public void handle(UpdateRobotArmPositionCommand command) {
-        RobotArm robot = robotArmRepository.getById(command.robotId());
-        robot.arriveAt(command.zPosition());
-        robotArmRepository.save(robot);
-        flush(robot);
+        Device device = deviceRepository.load(command.deviceId());
+        if (device == null) {
+            return;
+        }
+        device.robotArriveAt(command.target());
+        deviceRepository.save(device);
+        flush(device);
     }
 
     public void handle(MarkRobotFaultCommand command) {
-        RobotArm robot = robotArmRepository.getById(command.robotId());
-        robot.markFault(command.reason());
-        robotArmRepository.save(robot);
-        flush(robot);
+        Device device = deviceRepository.load(command.deviceId());
+        if (device == null) {
+            return;
+        }
+        device.markRobotFault(command.reason());
+        deviceRepository.save(device);
+        flush(device);
     }
 
     public void handle(MarkDiscAbnormalCommand command) {

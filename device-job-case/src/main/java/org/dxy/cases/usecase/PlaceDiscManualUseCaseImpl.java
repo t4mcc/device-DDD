@@ -8,18 +8,16 @@ import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.support.HardwareResults;
 import org.dxy.domain.command.robot.PlaceDiscManualCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
-import org.dxy.domain.model.aggregate.RobotArm;
-import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.DeviceExecution;
+import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
-import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
@@ -37,7 +35,7 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
     private static final String ACTION_DRIVE = "交盘到光驱";
     private static final String ACTION_SLOT = "归还盘匣";
 
-    private final RobotArmRepository robotArmRepository;
+    private final DeviceRepository deviceRepository;
     private final DiscRepository discRepository;
     private final MagazineRepository magazineRepository;
     private final DeviceExecution deviceExecution;
@@ -46,11 +44,14 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
 
     @Override
     public DeviceResult execute(PlaceDiscManualCommand command) {
-        RobotArm robot = robotArmRepository.getById(command.robotId());
-        if (robot == null) {
-            return HardwareResults.notFound("机械手不存在: " + command.robotId().value());
+        if (command.deviceId() == null) {
+            return HardwareResults.notFound("缺少设备ID");
         }
-        DiscId discId = robot.getCarryingDiscId();
+        Device device = deviceRepository.load(command.deviceId());
+        if (device == null) {
+            return HardwareResults.notFound("设备不存在: " + command.deviceId().value());
+        }
+        DiscId discId = device.getRobot() != null ? device.getRobot().getCarryingDiscId() : null;
         if (discId == null) {
             return DeviceResult.fail("NO_DISC", "机械手未携带光盘");
         }
@@ -63,16 +64,16 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
         Long targetRef = toDrive ? command.targetRef() : homeRef(disc);
 
         DeviceResult result = HardwareResults.ensure(
-                deviceExecution.placeDisc(command.robotId(), discId, command.targetType(), targetRef), action);
+                deviceExecution.placeDisc(command.deviceId(), discId, command.targetType(), targetRef), action);
         if (!result.isSuccess()) {
-            log.warn("[{}] 硬件失败 | robotId={}, discId={}, code={}, message={}",
-                    action, command.robotId().value(), discId.value(), result.getErrorCode(), result.getMessage());
+            log.warn("[{}] 硬件失败 | deviceId={}, discId={}, code={}, message={}",
+                    action, command.deviceId().value(), discId.value(), result.getErrorCode(), result.getMessage());
             return result;
         }
 
-        robot.placeDisc(command.taskId(), discId, command.targetType(), targetRef);
-        robotArmRepository.save(robot);
-        for (DomainEvent event : robot.pullEvents()) {
+        device.placeDisc(command.taskId(), discId, command.targetType(), targetRef);
+        deviceRepository.save(device);
+        for (DomainEvent event : device.pullEvents()) {
             eventBus.post(event);
         }
 
@@ -83,23 +84,22 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
             stateSyncPolicy.onDiscPlacedToDrive(command.taskId(), discId,
                     DriveId.builder().value(command.targetRef()).build());
         } else {
-            DiscPosition home = disc.getHomeLocation();
-            Magazine magazine = magazineRepository.getById(MagazineId.builder().value((long) home.slot()).build());
-            if (magazine != null) {
-                stateSyncPolicy.onDiscReturned(command.taskId(), discId, magazine, home);
-            } else {
-                disc.updateLocation(command.taskId(), DiscStatus.IN_LIBRARY, home, null);
-                discRepository.save(disc);
+            DiscLocation home = disc.getHomeLocation();
+            if (home instanceof DiscLocation.InMagazineSlot slot) {
+                Magazine magazine = magazineRepository.getById(slot.magazineId());
+                if (magazine != null) {
+                    stateSyncPolicy.onDiscReturned(command.taskId(), discId, magazine, magazine.toPosition(slot.slotIndex()));
+                }
             }
         }
-        log.info("[{}] 成功 | robotId={}, discId={}, targetRef={}", action,
-                command.robotId().value(), discId.value(), targetRef);
+        log.info("[{}] 成功 | deviceId={}, discId={}, targetRef={}", action,
+                command.deviceId().value(), discId.value(), targetRef);
         return DeviceResult.ok();
     }
 
     /** 归还盘匣时的硬件目标引用（与 Saga 一致：取原位匣内位置） */
     private Long homeRef(Disc disc) {
-        DiscPosition home = disc.getHomeLocation();
-        return home != null ? (long) home.discIndex() : null;
+        DiscLocation home = disc.getHomeLocation();
+        return home instanceof DiscLocation.InMagazineSlot slot ? (long) slot.slotIndex() : null;
     }
 }

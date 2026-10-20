@@ -25,21 +25,18 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
-import org.dxy.domain.model.aggregate.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.CarryTarget;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.constant.TaskType;
@@ -53,10 +50,8 @@ import org.dxy.type.constant.TaskType;
 public abstract class AbstractTransferSaga implements EventListener<DiscAndDriveAssignedEvent> {
 
     protected static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
-    protected static final RobotId DEMO_ROBOT = RobotId.builder().value(1L).build();
 
     protected final DeviceRepository deviceRepository;
-    protected final RobotArmRepository robotArmRepository;
     protected final MagazineRepository magazineRepository;
     protected final DriveRepository driveRepository;
     protected final DiscRepository discRepository;
@@ -68,7 +63,6 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
     protected final SagaStateStore stateStore;
 
     protected AbstractTransferSaga(DeviceRepository deviceRepository,
-                                   RobotArmRepository robotArmRepository,
                                    MagazineRepository magazineRepository,
                                    DriveRepository driveRepository,
                                    DiscRepository discRepository,
@@ -79,7 +73,6 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
                                    CompensationPolicy compensationPolicy,
                                    SagaStateStore stateStore) {
         this.deviceRepository = deviceRepository;
-        this.robotArmRepository = robotArmRepository;
         this.magazineRepository = magazineRepository;
         this.driveRepository = driveRepository;
         this.discRepository = discRepository;
@@ -102,7 +95,6 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
         stateStore.put(state);
         state.setStep(TransferStep.PREPARE);
         state.setDeviceId(DEMO_DEVICE);
-        state.setRobotId(DEMO_ROBOT);
         acquireLock(state);
     }
 
@@ -126,8 +118,8 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
         SagaState s = state(e.taskId());
         if (s == null) return;
         Disc disc = discRepository.getById(s.getDiscId());
-        s.setSourceLocation(disc.getCurrentLocation());
-        s.setHomeLocation(disc.getHomeLocation());
+        s.setSourceLocation(positionOf(disc.getCurrentLocation()));
+        s.setHomeLocation(positionOf(disc.getHomeLocation()));
         if (!disc.bind(s.getTaskId())) {
             save(disc); // DiscBindingFailed → CompensationPolicy 扫尾
             return;
@@ -174,18 +166,17 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
         SagaState s = state(e.taskId());
         if (s == null) return;
         if (s.getStep() == TransferStep.OPEN_SRC) {
-            RobotArm robot = robot();
-            robot.pickDisc(s.getTaskId(), s.getDiscId(), s.getSourceLocation());
-            save(robot);
+            Device device = device(s);
+            device.pickDisc(s.getTaskId(), s.getDiscId(), s.getSourceLocation());
+            save(device);
             s.setStep(TransferStep.PICK_SRC);
         } else if (s.getStep() == TransferStep.OPEN_HOME) {
-            MotionTarget motion = deviceRepository.load(s.getDeviceId())
-                    .motionTo(CarryTarget.toSlot(s.getDeviceId(), s.getHomeLocation()));
-            deviceExecution.carryMove(s.getRobotId(), motion);
-            RobotArm robot = robot();
-            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), motion);
-            robot.placeDisc(s.getTaskId(), s.getDiscId(), LocationType.SLOT, (long) s.getHomeLocation().discIndex());
-            save(robot);
+            CarryTarget target = CarryTarget.toSlot(s.getDeviceId(), s.getHomeLocation());
+            deviceExecution.carryMove(s.getDeviceId(), target);
+            Device device = device(s);
+            device.carryMove(s.getTaskId(), s.getDiscId(), target);
+            device.placeDisc(s.getTaskId(), s.getDiscId(), LocationType.SLOT, (long) s.getHomeLocation().discIndex());
+            save(device);
             s.setStep(TransferStep.PLACE_HOME);
         }
     }
@@ -214,17 +205,16 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
         SagaState s = state(e.taskId());
         if (s == null) return;
         if (s.getStep() == TransferStep.CLOSE_SRC) {
-            MotionTarget motion = deviceRepository.load(s.getDeviceId())
-                    .motionTo(CarryTarget.toDrive(s.getDeviceId(), s.getDriveId()));
-            deviceExecution.carryMove(s.getRobotId(), motion);
-            RobotArm robot = robot();
-            robot.carryMove(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), motion);
-            save(robot);
+            CarryTarget target = CarryTarget.toDrive(s.getDeviceId(), s.getDriveId());
+            deviceExecution.carryMove(s.getDeviceId(), target);
+            Device device = device(s);
+            device.carryMove(s.getTaskId(), s.getDiscId(), target);
+            save(device);
             s.setStep(TransferStep.CARRY_TO_DRIVE);
         } else if (s.getStep() == TransferStep.CLOSE_HOME) {
-            RobotArm robot = robot();
-            robot.finishReturn(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), s.getDriveId(), s.getHomeLocation());
-            save(robot);
+            Device device = device(s);
+            device.finishReturn(s.getTaskId(), s.getDiscId(), s.getDriveId(), s.getHomeLocation());
+            save(device);
             s.setStep(TransferStep.DONE);
         }
     }
@@ -246,14 +236,14 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
         SagaState s = state(e.taskId());
         if (s == null) return;
         if (s.getStep() == TransferStep.EJECT_LOAD) {
-            RobotArm robot = robot();
-            robot.placeDisc(s.getTaskId(), s.getDiscId(), LocationType.DRIVE, s.getDriveId().value());
-            save(robot);
+            Device device = device(s);
+            device.placeDisc(s.getTaskId(), s.getDiscId(), LocationType.DRIVE, s.getDriveId().value());
+            save(device);
             s.setStep(TransferStep.PLACE_DRIVE);
         } else if (s.getStep() == TransferStep.EJECT_RETURN) {
-            RobotArm robot = robot();
-            robot.pickDisc(s.getTaskId(), s.getDiscId(), null);
-            save(robot);
+            Device device = device(s);
+            device.pickDisc(s.getTaskId(), s.getDiscId(), null);
+            save(device);
             s.setStep(TransferStep.PICK_RETURN);
         }
     }
@@ -301,9 +291,9 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
     protected void startReturn(TaskId taskId) {
         SagaState s = state(taskId);
         if (s == null) return;
-        RobotArm robot = robot();
-        robot.startReturn(s.getDeviceId().value(), s.getTaskId(), s.getDiscId(), s.getDriveId(), s.getHomeLocation());
-        save(robot);
+        Device device = device(s);
+        device.startReturn(s.getTaskId(), s.getDiscId(), s.getDriveId(), s.getHomeLocation());
+        save(device);
         s.setStep(TransferStep.EJECT_RETURN);
     }
 
@@ -364,19 +354,26 @@ public abstract class AbstractTransferSaga implements EventListener<DiscAndDrive
         return s;
     }
 
-    protected RobotArm robot() {
-        return robotArmRepository.getById(DEMO_ROBOT);
+    protected Device device(SagaState s) {
+        return deviceRepository.load(s.getDeviceId());
     }
 
     protected Magazine magazine(DiscPosition pos) {
         return magazineRepository.findByCoordinate(pos.column(), pos.layer(), pos.slot());
     }
 
+    /** 类型化位置 → 物理坐标（盘匣坐标由盘匣解析）。 */
+    protected DiscPosition positionOf(DiscLocation location) {
+        if (location instanceof DiscLocation.InMagazineSlot slot) {
+            Magazine magazine = magazineRepository.getById(slot.magazineId());
+            return magazine != null ? magazine.toPosition(slot.slotIndex()) : null;
+        }
+        return null;
+    }
+
     protected void save(Aggregate aggregate) {
         if (aggregate instanceof Device d) {
             deviceRepository.save(d);
-        } else if (aggregate instanceof RobotArm r) {
-            robotArmRepository.save(r);
         } else if (aggregate instanceof Magazine m) {
             magazineRepository.save(m);
         } else if (aggregate instanceof Drive dr) {

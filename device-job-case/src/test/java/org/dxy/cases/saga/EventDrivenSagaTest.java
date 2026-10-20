@@ -8,24 +8,23 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
-import org.dxy.domain.model.aggregate.RobotArm;
+import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.MotionTarget;
+import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.DeviceStatus;
 import org.dxy.type.constant.DiscStatus;
@@ -50,7 +49,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class EventDrivenSagaTest {
 
     private static final DeviceId DEV = DeviceId.builder().value(1L).build();
-    private static final RobotId ROBOT = RobotId.builder().value(1L).build();
     private static final DiscId DISC = DiscId.builder().value(10L).build();
     private static final DriveId DRIVE = DriveId.builder().value(20L).build();
     private static final TaskId TASK = TaskId.builder().value(100L).build();
@@ -58,26 +56,20 @@ class EventDrivenSagaTest {
     @Test
     void burnFlowCompletesPurelyByEvents() {
         Map<Long, Device> devices = new HashMap<>();
-        Map<Long, RobotArm> robots = new HashMap<>();
         Map<Long, Magazine> magazines = new HashMap<>();
         Map<Long, Drive> drives = new HashMap<>();
         Map<Long, Disc> discs = new HashMap<>();
         Map<Long, Task> tasks = new HashMap<>();
 
         DiscPosition pos = DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
-        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, DeviceModel.CDL_600, DeviceStatus.ONLINE, true, null, null, Drum.standard()));
-        robots.put(1L, RobotArm.create(ROBOT));
+        devices.put(1L, Device.load(DEV, "127.0.0.1", 9000, DeviceModel.CDL_600, DeviceStatus.ONLINE, true, null, Drum.standard(), RobotArm.create()));
         magazines.put(1L, Magazine.create(MagazineId.builder().value(1L).build(), 1, 1, 1));
         drives.put(20L, Drive.load(DRIVE, 1L, org.dxy.type.constant.DriveStatus.IDLE, null, TrayState.RETRACTED));
-        discs.put(10L, Disc.create(DISC, "DISC-10", pos));
+        discs.put(10L, Disc.create(DISC, "DISC-10", new DiscLocation.InMagazineSlot(MagazineId.builder().value(1L).build(), pos.discIndex())));
 
         DeviceRepository deviceRepo = new DeviceRepository() {
             public Device load(DeviceId id) { return devices.get(id.value()); }
             public void save(Device d) { devices.put(d.getDeviceId().value(), d); }
-        };
-        RobotArmRepository robotRepo = new RobotArmRepository() {
-            public RobotArm getById(RobotId id) { return robots.get(id.value()); }
-            public void save(RobotArm r) { robots.put(r.getRobotId().value(), r); }
         };
         MagazineRepository magazineRepo = new MagazineRepository() {
             public Magazine getById(MagazineId id) { return magazines.get(id.value()); }
@@ -109,13 +101,14 @@ class EventDrivenSagaTest {
                 return list;
             }
             public Disc findByPosition(int column, int layer, int slot, int discIndex) {
-                return discs.values().stream()
-                        .filter(d -> d.getCurrentLocation() != null
-                                && d.getCurrentLocation().column() == column
-                                && d.getCurrentLocation().layer() == layer
-                                && d.getCurrentLocation().slot() == slot
-                                && d.getCurrentLocation().discIndex() == discIndex)
-                        .findFirst().orElse(null);
+                return discs.values().stream().filter(d -> {
+                    if (!(d.getCurrentLocation() instanceof DiscLocation.InMagazineSlot s)) {
+                        return false;
+                    }
+                    Magazine m = magazines.get(s.magazineId().value());
+                    return m != null && m.getColumn() == column && m.getLayer() == layer
+                            && m.getMagazineNo() == slot && s.slotIndex() == discIndex;
+                }).findFirst().orElse(null);
             }
         };
         TaskRepository taskRepo = new TaskRepository() {
@@ -128,12 +121,12 @@ class EventDrivenSagaTest {
             public DeviceResult rotateDrum(DeviceId deviceId, Integer column) { return DeviceResult.ok(); }
             public DeviceResult openMagazine(org.dxy.domain.model.vo.id.MagazineId magazineId) { return DeviceResult.ok(); }
             public DeviceResult closeMagazine(org.dxy.domain.model.vo.id.MagazineId magazineId) { return DeviceResult.ok(); }
-            public DeviceResult homeRobotArm(RobotId robotId) { return DeviceResult.ok(); }
-            public DeviceResult clearRobotFault(RobotId robotId) { return DeviceResult.ok(); }
+            public DeviceResult homeRobotArm(DeviceId deviceId) { return DeviceResult.ok(); }
+            public DeviceResult clearRobotFault(DeviceId deviceId) { return DeviceResult.ok(); }
             public DeviceResult clearDriveFault(DriveId driveId) { return DeviceResult.ok(); }
-            public DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
-            public DeviceResult carryMove(RobotId robotId, MotionTarget target) { return DeviceResult.ok(); }
-            public DeviceResult placeDisc(RobotId robotId, DiscId discId, org.dxy.type.constant.LocationType t, Long ref) { return DeviceResult.ok(); }
+            public DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
+            public DeviceResult carryMove(DeviceId deviceId, CarryTarget target) { return DeviceResult.ok(); }
+            public DeviceResult placeDisc(DeviceId deviceId, DiscId discId, org.dxy.type.constant.LocationType t, Long ref) { return DeviceResult.ok(); }
             public DeviceResult ejectTray(DriveId driveId) { return DeviceResult.ok(); }
             public DeviceResult retractTray(DriveId driveId) { return DeviceResult.ok(); }
             public DeviceResult startBurn(DriveId driveId) { return DeviceResult.ok(); }
@@ -146,21 +139,21 @@ class EventDrivenSagaTest {
         SagaStateStore stateStore = new SagaStateStore(new InMemorySagaStateRepository());
         StateSyncPolicy stateSyncPolicy = new StateSyncPolicy(discRepo, magazineRepo, driveRepo);
         org.dxy.cases.handler.DeviceStateCommandHandler deviceStateCommandHandler =
-                new org.dxy.cases.handler.DeviceStateCommandHandler(driveRepo, robotRepo, discRepo, bus);
+                new org.dxy.cases.handler.DeviceStateCommandHandler(driveRepo, deviceRepo, discRepo, bus);
         org.dxy.cases.policy.HardwareFactPolicy hardwareFactPolicy =
                 new org.dxy.cases.policy.HardwareFactPolicy(deviceStateCommandHandler);
         CompensationPolicy compensationPolicy = new CompensationPolicy(
                 taskRepo, driveRepo, deviceRepo, alarmService, stateStore, deviceStateCommandHandler, bus);
 
-        BurnSaga burnSaga = new BurnSaga(deviceRepo, robotRepo, magazineRepo, driveRepo, discRepo,
+        BurnSaga burnSaga = new BurnSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
                 taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
-        ScanSaga scanSaga = new ScanSaga(deviceRepo, robotRepo, magazineRepo, driveRepo, discRepo,
+        ScanSaga scanSaga = new ScanSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
                 taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
-        MigrateSaga migrateSaga = new MigrateSaga(deviceRepo, robotRepo, magazineRepo, driveRepo, discRepo,
+        MigrateSaga migrateSaga = new MigrateSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
                 taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
-        MoveSaga moveSaga = new MoveSaga(deviceRepo, robotRepo, magazineRepo, driveRepo, discRepo,
+        MoveSaga moveSaga = new MoveSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
                 taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
-        TaskDispatcher dispatcher = new TaskDispatcher(taskRepo, discRepo, stateStore,
+        TaskDispatcher dispatcher = new TaskDispatcher(taskRepo, discRepo, magazineRepo, stateStore,
                 burnSaga, scanSaga, migrateSaga, moveSaga, bus);
 
         bus.register(burnSaga);
@@ -180,11 +173,11 @@ class EventDrivenSagaTest {
         assertEquals(TaskStatus.SUCCESS, finished.getStatus(), "任务应通过事件驱动完成");
         assertEquals(DISC, finished.getDiscId());
         assertNull(devices.get(1L).getLockOwnerTaskId(), "任务终态后执行权应被释放");
-        assertNull(robots.get(1L).getCarryingDiscId(), "机械手应已放盘");
+        assertNull(devices.get(1L).getRobot().getCarryingDiscId(), "机械手应已放盘");
         assertEquals(org.dxy.type.constant.DriveStatus.IDLE, drives.get(20L).getStatus(),
                 "归还离驱后光驱应回到 IDLE（外部事实驱动）");
-        org.junit.jupiter.api.Assertions.assertNotNull(robots.get(1L).getZPosition(),
-                "机械手 Z 轴应由 DiscMoved 事实更新");
+        org.junit.jupiter.api.Assertions.assertNotNull(devices.get(1L).getRobot().getCurrentTarget(),
+                "机械手目标位置应由 DiscMoved 事实更新");
         assertEquals(1, devices.get(1L).getDrum().getCurrentColumn(), "转筒应已旋转到源列（对准机械手）");
     }
 }

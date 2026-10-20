@@ -1,5 +1,4 @@
 org\dxy\type\po\DriveLedgerViewPO.class
-org\dxy\type\po\RobotArmPO$RobotArmPOBuilder.class
 org\dxy\type\dto\device\DeviceConnection.class
 org\dxy\type\dto\device\ActivateDeviceRequest.class
 org\dxy\type\vo\DiscStatusVO$DiscStatusVOBuilder.class
@@ -74,7 +73,6 @@ org\dxy\type\po\DiscPO$DiscPOBuilder.class
 org\dxy\type\vo\MagazineStatusVO.class
 org\dxy\type\dto\device\PlaceDiscRequest.class
 org\dxy\type\dto\device\RobotConfig$RobotConfigBuilder.class
-org\dxy\type\po\RobotArmPO.class
 org\dxy\type\constant\TrayState.class
 org\dxy\type\dto\task\CreateTaskRequest.class
 org\dxy\type\vo\R.class

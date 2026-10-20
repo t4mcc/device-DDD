@@ -1,12 +1,13 @@
 package org.dxy.domain.model.vo;
 
 import lombok.Getter;
+import org.dxy.domain.model.entity.Drum;
 
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
 /**
- * 设备型号（PLC 上报的型号编码）及其默认布局配置。
+ * 设备型号（PLC 上报的型号编码）及其默认配置。
  * <p>型号决定转筒几何（列/层/盘匣/槽位）与光驱数量；
  * 新增型号只需在此登记，无需改仓储/建档逻辑。</p>
  */
@@ -14,13 +15,13 @@ import java.util.stream.Collectors;
 public enum DeviceModel {
 
     /** 小型：4 列 × 10 层 × 3 盘匣/层 = 120 盘匣、1440 光盘位、2 光驱 */
-    CDL_300("CDL-300", "小型", 4, 10, 3, 12, 2, AxisCalibration.standard()),
+    CDL_300("CDL-300", "小型", 4, 10, 3, 12, 2),
 
     /** 标准：6 列 × 15 层 × 5 盘匣/层 = 450 盘匣、5400 光盘位、4 光驱 */
-    CDL_600("CDL-600", "标准", 6, 15, 5, 12, 4, AxisCalibration.standard()),
+    CDL_600("CDL-600", "标准", 6, 15, 5, 12, 4),
 
     /** 大型：8 列 × 15 层 × 6 盘匣/层 = 720 盘匣、8640 光盘位、6 光驱 */
-    CDL_900("CDL-900", "大型", 8, 15, 6, 12, 6, AxisCalibration.standard());
+    CDL_900("CDL-900", "大型", 8, 15, 6, 12, 6);
 
     /** PLC 上报的型号编码 */
     private final String code;
@@ -36,12 +37,9 @@ public enum DeviceModel {
     private final int slotsPerMagazine;
     /** 光驱数量 */
     private final int drives;
-    /** Z 轴标定（由型号配置） */
-    private final AxisCalibration calibration;
 
     DeviceModel(String code, String label, int columns, int layers,
-                int magazinesPerLayer, int slotsPerMagazine, int drives,
-                AxisCalibration calibration) {
+                int magazinesPerLayer, int slotsPerMagazine, int drives) {
         this.code = code;
         this.label = label;
         this.columns = columns;
@@ -49,12 +47,11 @@ public enum DeviceModel {
         this.magazinesPerLayer = magazinesPerLayer;
         this.slotsPerMagazine = slotsPerMagazine;
         this.drives = drives;
-        this.calibration = calibration != null ? calibration : AxisCalibration.standard();
     }
 
-    /** 型号默认空间布局。 */
-    public DeviceLayout layout() {
-        return new DeviceLayout(columns, layers, magazinesPerLayer, slotsPerMagazine, drives);
+    /** 型号默认转筒（几何结构由转筒实体拥有）。 */
+    public Drum drum() {
+        return Drum.of(columns, layers, magazinesPerLayer, slotsPerMagazine);
     }
 
     /** 盘匣总数 = 列 × 层 × 每层盘匣数。 */

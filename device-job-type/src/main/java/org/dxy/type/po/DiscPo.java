@@ -22,19 +22,18 @@ public class DiscPO {
 
     private String discCode;
 
-    private Integer homeColumn;
-    private Integer homeLayer;
-    private Integer homeSlot;
-    private Integer homeDiscIndex;
+    /** 归属盘匣（入库固化，归还目标） */
+    private Long homeMagazineId;
+    /** 归属盘匣内槽位 */
+    private Integer homeSlotIndex;
+
+    /** 当前位置类型：IN_MAGAZINE_SLOT / IN_DRIVE / CARRIED / UNKNOWN */
+    private String currentType;
+    private Long currentMagazineId;
+    private Integer currentSlotIndex;
+    private Long currentDriveId;
 
     private String status;
-
-    private Integer curColumn;
-    private Integer curLayer;
-    private Integer curSlot;
-    private Integer curDiscIndex;
-
-    private Long currentDriveId;
 
     private Long deviceId;
 

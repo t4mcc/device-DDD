@@ -4,17 +4,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.model.aggregate.RobotArm;
-import org.dxy.domain.model.vo.DeviceLayout;
+import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.port.repository.DeviceProvisionPort;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.infrastructure.dao.service.DiscLocationViewService;
 import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.infrastructure.dao.service.DriveLedgerViewService;
@@ -58,7 +55,6 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
     private static final String TRAY_RETRACTED = "RETRACTED";
 
     private final DeviceRepository deviceRepository;
-    private final RobotArmRepository robotArmRepository;
     private final DriveRepository driveRepository;
     private final MagazineService magazineService;
     private final DiscService discService;
@@ -74,23 +70,20 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
         if (model == null) {
             throw new IllegalArgumentException("设备型号不能为空");
         }
-        DeviceLayout layout = model.layout();
+        Drum drum = model.drum();
+        int drives = model.getDrives();
         LocalDateTime now = LocalDateTime.now();
         // 台账是否已建：已建则只刷新设备/机械手/光驱聚合，不再重复播种
         boolean firstProvision = magazineService.count() == 0;
 
-        // 1. 设备聚合
-        Device device = Device.register(DeviceId.builder().value(deviceId).build(), ip, port, model, layout);
+        // 1. 设备聚合（含机械手子实体）
+        Device device = Device.register(DeviceId.builder().value(deviceId).build(), ip, port, model);
         deviceRepository.save(device);
 
-        // 2. 机械手聚合 + 台账
-        RobotId robotId = RobotId.builder().value(DEFAULT_ROBOT_ID).build();
-        if (robotArmRepository.getById(robotId) == null) {
-            robotArmRepository.save(RobotArm.create(robotId));
-        }
+        // 2. 机械手台账（机械手已作为 device 聚合子实体随设备建档，按 deviceId 标识）
         if (firstProvision) {
             robotArmViewService.save(RobotArmViewPO.builder()
-                    .robotId(DEFAULT_ROBOT_ID)
+                    .deviceId(deviceId)
                     .status(ROBOT_IDLE)
                     .zPosition(0)
                     .updateTime(now)
@@ -99,7 +92,7 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
 
         // 3. 光驱聚合 + 台账（数量由型号配置决定）
         List<DriveLedgerViewPO> driveViews = new ArrayList<>();
-        for (int i = 1; i <= layout.drives(); i++) {
+        for (int i = 1; i <= drives; i++) {
             DriveId driveId = DriveId.builder().value((long) i).build();
             if (driveRepository.getById(driveId) == null) {
                 driveRepository.save(Drive.create(driveId, deviceId));
@@ -120,18 +113,19 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
 
         // 4. 盘匣/光盘聚合表 + 台账视图
         if (firstProvision) {
-            seedMagazinesAndDiscs(deviceId, layout, now);
+            seedMagazinesAndDiscs(deviceId, drum, now);
         }
 
         log.info("[设备建档] 完成 | deviceId={}, model={}, 光驱={}, 盘匣={}, 光盘={}, 耗时={}ms",
-                deviceId, model.getCode(), layout.drives(),
-                (long) layout.columns() * layout.layers() * layout.magazines(),
-                (long) layout.columns() * layout.layers() * layout.magazines() * layout.slotsPerMagazine(),
+                deviceId, model.getCode(), drives,
+                (long) drum.getColumns() * drum.getLayers() * drum.getMagazinesPerLayer(),
+                (long) drum.getColumns() * drum.getLayers() * drum.getMagazinesPerLayer()
+                        * drum.getSlotsPerMagazine(),
                 System.currentTimeMillis() - t0);
         return device;
     }
 
-    private void seedMagazinesAndDiscs(long deviceId, DeviceLayout layout, LocalDateTime now) {
+    private void seedMagazinesAndDiscs(long deviceId, Drum drum, LocalDateTime now) {
         List<MagazinePO> magazines = new ArrayList<>();
         List<MagazineViewPO> magazineViews = new ArrayList<>();
         List<DiscPO> discs = new ArrayList<>();
@@ -139,12 +133,12 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
         long magazineId = 0;
         long discId = 0;
 
-        for (int c = 1; c <= layout.columns(); c++) {
-            for (int l = 1; l <= layout.layers(); l++) {
-                for (int m = 1; m <= layout.magazines(); m++) {
+        for (int c = 1; c <= drum.getColumns(); c++) {
+            for (int l = 1; l <= drum.getLayers(); l++) {
+                for (int m = 1; m <= drum.getMagazinesPerLayer(); m++) {
                     magazineId++;
                     StringJoiner slots = new StringJoiner(",");
-                    for (int d = 1; d <= layout.slotsPerMagazine(); d++) {
+                    for (int d = 1; d <= drum.getSlotsPerMagazine(); d++) {
                         discId++;
                         String discCode = "DISC-" + discId;
                         String positionKey = DiscPosition.builder()
@@ -154,15 +148,12 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
                         discs.add(DiscPO.builder()
                                 .id(discId)
                                 .discCode(discCode)
-                                .homeColumn(c)
-                                .homeLayer(l)
-                                .homeSlot(m)
-                                .homeDiscIndex(d)
+                                .homeMagazineId(magazineId)
+                                .homeSlotIndex(d)
+                                .currentType("IN_MAGAZINE_SLOT")
+                                .currentMagazineId(magazineId)
+                                .currentSlotIndex(d)
                                 .status(DISC_IN_LIBRARY)
-                                .curColumn(c)
-                                .curLayer(l)
-                                .curSlot(m)
-                                .curDiscIndex(d)
                                 .deviceId(deviceId)
                                 .build());
                         discViews.add(DiscLocationViewPO.builder()

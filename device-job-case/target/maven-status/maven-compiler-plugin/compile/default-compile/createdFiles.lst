@@ -17,7 +17,6 @@ org\dxy\cases\port\in\command\CancelTaskUseCase.class
 org\dxy\cases\policy\ResourceDiscoveryPolicy.class
 org\dxy\cases\port\in\command\CreateTaskUseCase.class
 org\dxy\cases\usecase\CancelTaskUseCaseImpl.class
-org\dxy\cases\saga\MoveSaga$1.class
 org\dxy\cases\policy\HardwareFactPolicy.class
 org\dxy\cases\saga\TaskDispatcher.class
 org\dxy\cases\saga\SagaState.class
@@ -38,6 +37,7 @@ org\dxy\cases\usecase\CloseMagazineUseCaseImpl.class
 org\dxy\cases\usecase\HomeDrumUseCaseImpl.class
 org\dxy\cases\saga\MigrateSaga.class
 org\dxy\cases\port\in\command\ClearDriveFaultUseCase.class
+org\dxy\cases\saga\MoveSaga$StepHandler.class
 org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.class
 org\dxy\cases\port\in\command\HomeRobotArmUseCase.class
 org\dxy\cases\saga\SagaStatus.class

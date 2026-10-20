@@ -11,7 +11,6 @@ import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.domain.port.repository.RobotArmRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.DeviceResult;
@@ -24,7 +23,6 @@ import org.springframework.stereotype.Component;
 public class ScanSaga extends AbstractTransferSaga {
 
     public ScanSaga(DeviceRepository deviceRepository,
-                    RobotArmRepository robotArmRepository,
                     MagazineRepository magazineRepository,
                     DriveRepository driveRepository,
                     DiscRepository discRepository,
@@ -34,7 +32,7 @@ public class ScanSaga extends AbstractTransferSaga {
                     StateSyncPolicy stateSyncPolicy,
                     CompensationPolicy compensationPolicy,
                     SagaStateStore stateStore) {
-        super(deviceRepository, robotArmRepository, magazineRepository, driveRepository,
+        super(deviceRepository, magazineRepository, driveRepository,
                 discRepository, taskRepository, deviceExecution, eventBus, stateSyncPolicy, compensationPolicy, stateStore);
     }
 

@@ -6,31 +6,38 @@ import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.disc.DiscBoundEvent;
 import org.dxy.domain.event.disc.DiscBindingFailedEvent;
-import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
+import org.dxy.domain.event.disc.DiscRecoveredEvent;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DiscStatus;
 
 import java.time.LocalDateTime;
 
 /**
- * 聚合根：光盘（原位/当前位置分离、物理状态）
+ * 聚合根：光盘（归属位置/当前位置分离、物理状态）。
+ * <p>位置用类型化 {@link DiscLocation} 表达（容器 + 槽内位置），不再散落多个可空字段。</p>
  */
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Disc extends Aggregate {
 
+    /** 光盘ID */
     private DiscId discId;
+    /** 光盘编码（业务标识） */
     private String discCode;
-    private DiscPosition homeLocation;
-    private DiscStatus status;
-    private DiscPosition currentLocation;
-    private DriveId currentDriveId;
+    /** 所属设备 */
     private Long deviceId;
+    /** 归属位置（入库登记时固化，永不变化；归还目标） */
+    private DiscLocation homeLocation;
+    /** 物理状态：在库/机械手携带/在光驱/异常暂态/出库离线/故障损坏 */
+    private DiscStatus status;
+    /** 当前实时位置（在库/在光驱/携带/未知） */
+    private DiscLocation currentLocation;
 
-    public static Disc create(DiscId discId, String discCode, DiscPosition homeLocation) {
+    public static Disc create(DiscId discId, String discCode, DiscLocation homeLocation) {
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)
@@ -40,15 +47,14 @@ public class Disc extends Aggregate {
                 .build();
     }
 
-    public static Disc load(DiscId discId, String discCode, DiscPosition homeLocation, DiscStatus status,
-                            DiscPosition currentLocation, DriveId currentDriveId, Long deviceId) {
+    public static Disc load(DiscId discId, String discCode, DiscLocation homeLocation, DiscStatus status,
+                            DiscLocation currentLocation, Long deviceId) {
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)
                 .homeLocation(homeLocation)
                 .status(status)
                 .currentLocation(currentLocation)
-                .currentDriveId(currentDriveId)
                 .deviceId(deviceId)
                 .build();
     }
@@ -81,39 +87,38 @@ public class Disc extends Aggregate {
                 .build());
     }
 
-    public void updateLocation(TaskId taskId, DiscStatus newStatus, DiscPosition newLocation, DriveId currentDriveId) {
+    /** 更新状态与位置。 */
+    public void updateLocation(TaskId taskId, DiscStatus newStatus, DiscLocation newLocation) {
         this.status = newStatus;
         if (newLocation != null) {
             this.currentLocation = newLocation;
         }
-        this.currentDriveId = currentDriveId;
-        addEvent(org.dxy.domain.event.disc.DiscLocationUpdatedEvent.builder()
+        addEvent(DiscLocationUpdatedEvent.builder()
                 .taskId(taskId)
                 .discId(discId)
                 .status(newStatus)
                 .location(this.currentLocation)
-                .currentDriveId(currentDriveId)
                 .build());
     }
 
+    /** 标记异常暂态（位置未知）。 */
     public void markAbnormal(TaskId taskId) {
         this.status = DiscStatus.ABNORMAL;
-        addEvent(org.dxy.domain.event.disc.DiscLocationUpdatedEvent.builder()
+        addEvent(DiscLocationUpdatedEvent.builder()
                 .taskId(taskId)
                 .discId(discId)
                 .status(DiscStatus.ABNORMAL)
                 .location(this.currentLocation)
-                .currentDriveId(this.currentDriveId)
                 .build());
     }
 
-    public void recover(DiscPosition newLocation, String handler) {
+    /** 人工恢复到指定位置。 */
+    public void recover(DiscLocation newLocation, String handler) {
         this.status = DiscStatus.IN_LIBRARY;
         if (newLocation != null) {
             this.currentLocation = newLocation;
         }
-        this.currentDriveId = null;
-        addEvent(org.dxy.domain.event.disc.DiscRecoveredEvent.builder()
+        addEvent(DiscRecoveredEvent.builder()
                 .discId(discId)
                 .location(this.currentLocation)
                 .handler(handler)

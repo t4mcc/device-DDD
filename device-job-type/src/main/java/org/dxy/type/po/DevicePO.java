@@ -43,6 +43,19 @@ public class DevicePO {
     /** 当前对准机械手的列（0 基） */
     private Integer currentColumn;
 
+    // ── 机械手子实体（1 设备 1 机械手，按 deviceId 标识）──
+    /** 机械手状态：IDLE / CARRYING / FAULT ... */
+    private String robotStatus;
+    /** 机械手当前携带光盘 */
+    private Long robotCarryingDiscId;
+    /** 机械手目标类型：DRIVE / SLOT（可空） */
+    private String robotTargetType;
+    private Long robotTargetDriveId;
+    private Integer robotTargetColumn;
+    private Integer robotTargetLayer;
+    private Integer robotTargetSlot;
+    private Integer robotTargetDiscIndex;
+
     /** 持有设备执行权的任务ID（null = 空闲） */
     private Long lockOwnerTaskId;
 

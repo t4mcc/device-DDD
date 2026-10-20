@@ -1,19 +1,19 @@
 package org.dxy.domain.port;
 
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.MotionTarget;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 
 /**
  * 设备执行端口（领域层定义，基础设施层实现）。
  * 对应 PLC / 机械手控制器 / 光驱控制器等外部系统的硬件动作。
- * <p>手动控制类动作（转筒/盘匣/抽片/归位/清障）为同步调用：
+ * <p>机械手由设备 {@link DeviceId} 标识（一设备一机械手）。
+ * 手动控制类动作（转筒/盘匣/抽片/归位/清障）为同步调用：
  * 实现方返回 {@link DeviceResult}，用例据其结果决定是否落库与推送。</p>
  */
 public interface DeviceExecution {
@@ -30,19 +30,19 @@ public interface DeviceExecution {
 
     DeviceResult closeMagazine(MagazineId magazineId);
 
-    DeviceResult pickDisc(RobotId robotId, DiscId discId, DiscPosition source);
+    DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source);
 
-    DeviceResult carryMove(RobotId robotId, MotionTarget target);
+    DeviceResult carryMove(DeviceId deviceId, CarryTarget target);
 
-    DeviceResult placeDisc(RobotId robotId, DiscId discId, LocationType targetType, Long targetRef);
+    DeviceResult placeDisc(DeviceId deviceId, DiscId discId, LocationType targetType, Long targetRef);
 
     DeviceResult ejectTray(DriveId driveId);
 
     DeviceResult retractTray(DriveId driveId);
 
-    DeviceResult homeRobotArm(RobotId robotId);
+    DeviceResult homeRobotArm(DeviceId deviceId);
 
-    DeviceResult clearRobotFault(RobotId robotId);
+    DeviceResult clearRobotFault(DeviceId deviceId);
 
     DeviceResult clearDriveFault(DriveId driveId);
 
@@ -52,4 +52,3 @@ public interface DeviceExecution {
 
     DeviceResult startMigrate(DriveId driveId);
 }
-

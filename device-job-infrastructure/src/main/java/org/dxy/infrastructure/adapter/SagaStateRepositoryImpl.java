@@ -10,7 +10,6 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.RobotId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.service.MovePlan;
 import org.dxy.domain.service.MoveStep;
@@ -68,15 +67,13 @@ public class SagaStateRepositoryImpl implements SagaStateRepository {
 
     private SagaStatePO toPO(SagaState state) {
         MovePlan plan = state.getMovePlan();
-        DriveId driveId = plan == null ? state.getDriveId()
-                : (plan.getTargetDriveId() != null ? plan.getTargetDriveId() : plan.getSourceDriveId());
+        DriveId driveId = plan == null ? state.getDriveId() : plan.getTargetDriveId();
         DiscPosition source = plan != null ? plan.getSourceLocation() : state.getSourceLocation();
         DiscPosition target = plan != null ? plan.getTargetLocation() : state.getHomeLocation();
         return SagaStatePO.builder()
                 .taskId(state.getTaskId().value())
                 .taskType(state.getTaskType() != null ? state.getTaskType().name() : null)
                 .deviceId(state.getDeviceId() != null ? state.getDeviceId().value() : null)
-                .robotId(state.getRobotId() != null ? state.getRobotId().value() : null)
                 .discId(state.getDiscId() != null ? state.getDiscId().value() : null)
                 .driveId(driveId != null ? driveId.value() : null)
                 .sourceLocation(pos(source))
@@ -99,7 +96,6 @@ public class SagaStateRepositoryImpl implements SagaStateRepository {
                 .taskId(TaskId.builder().value(po.getTaskId()).build())
                 .taskType(po.getTaskType() != null ? TaskType.valueOf(po.getTaskType()) : null)
                 .deviceId(po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null)
-                .robotId(po.getRobotId() != null ? RobotId.builder().value(po.getRobotId()).build() : null)
                 .discId(po.getDiscId() != null ? DiscId.builder().value(po.getDiscId()).build() : null)
                 .driveId(po.getDriveId() != null ? DriveId.builder().value(po.getDriveId()).build() : null)
                 .sourceLocation(parsePos(po.getSourceLocation()))
@@ -128,7 +124,6 @@ public class SagaStateRepositoryImpl implements SagaStateRepository {
         MovePlan plan = MovePlan.of(kind,
                 parsePos(po.getSourceLocation()),
                 parsePos(po.getTargetLocation()),
-                kind == MovePlan.Kind.RETURN ? driveId : null,
                 kind == MovePlan.Kind.LOAD ? driveId : null,
                 steps);
         if (po.getNextStep() != null) {

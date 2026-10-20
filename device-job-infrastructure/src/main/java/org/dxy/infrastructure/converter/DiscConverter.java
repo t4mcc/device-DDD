@@ -1,35 +1,38 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Disc;
-import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.po.DiscPO;
 import org.springframework.stereotype.Component;
 
 /**
- * 转换器：Disc 聚合 ↔ DiscPO
+ * 转换器：Disc 聚合 ↔ DiscPO（位置用类型化 {@link DiscLocation} 表达）。
  */
 @Component
 public class DiscConverter {
 
+    private static final String TYPE_MAGAZINE = "IN_MAGAZINE_SLOT";
+    private static final String TYPE_DRIVE = "IN_DRIVE";
+    private static final String TYPE_CARRIED = "CARRIED";
+    private static final String TYPE_UNKNOWN = "UNKNOWN";
+
     public DiscPO toPO(Disc disc) {
-        DiscPosition home = disc.getHomeLocation();
-        DiscPosition cur = disc.getCurrentLocation();
+        DiscLocation home = disc.getHomeLocation();
+        DiscLocation cur = disc.getCurrentLocation();
         return DiscPO.builder()
                 .id(disc.getDiscId().value())
                 .discCode(disc.getDiscCode())
-                .homeColumn(home != null ? home.column() : null)
-                .homeLayer(home != null ? home.layer() : null)
-                .homeSlot(home != null ? home.slot() : null)
-                .homeDiscIndex(home != null ? home.discIndex() : null)
+                .homeMagazineId(magazineIdOf(home))
+                .homeSlotIndex(slotIndexOf(home))
+                .currentType(typeOf(cur))
+                .currentMagazineId(magazineIdOf(cur))
+                .currentSlotIndex(slotIndexOf(cur))
+                .currentDriveId(driveIdOf(cur))
                 .status(disc.getStatus() != null ? disc.getStatus().name() : null)
-                .curColumn(cur != null ? cur.column() : null)
-                .curLayer(cur != null ? cur.layer() : null)
-                .curSlot(cur != null ? cur.slot() : null)
-                .curDiscIndex(cur != null ? cur.discIndex() : null)
-                .currentDriveId(disc.getCurrentDriveId() != null ? disc.getCurrentDriveId().value() : null)
                 .deviceId(disc.getDeviceId())
                 .build();
     }
@@ -38,20 +41,53 @@ public class DiscConverter {
         if (po == null) {
             return null;
         }
-        DiscPosition home = po.getHomeColumn() == null ? null
-                : DiscPosition.builder().column(po.getHomeColumn()).layer(po.getHomeLayer())
-                .slot(po.getHomeSlot()).discIndex(po.getHomeDiscIndex()).build();
-        DiscPosition cur = po.getCurColumn() == null ? null
-                : DiscPosition.builder().column(po.getCurColumn()).layer(po.getCurLayer())
-                .slot(po.getCurSlot()).discIndex(po.getCurDiscIndex()).build();
+        DiscLocation home = toLocation(TYPE_MAGAZINE, po.getHomeMagazineId(), po.getHomeSlotIndex(), null);
+        DiscLocation current = toLocation(po.getCurrentType(), po.getCurrentMagazineId(), po.getCurrentSlotIndex(), po.getCurrentDriveId());
         return Disc.load(
                 DiscId.builder().value(po.getId()).build(),
                 po.getDiscCode(),
                 home,
                 po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.IN_LIBRARY,
-                cur,
-                po.getCurrentDriveId() != null ? DriveId.builder().value(po.getCurrentDriveId()).build() : null,
+                current,
                 po.getDeviceId()
         );
+    }
+
+    private Long magazineIdOf(DiscLocation location) {
+        return location instanceof DiscLocation.InMagazineSlot slot ? slot.magazineId().value() : null;
+    }
+
+    private Integer slotIndexOf(DiscLocation location) {
+        return location instanceof DiscLocation.InMagazineSlot slot ? slot.slotIndex() : null;
+    }
+
+    private Long driveIdOf(DiscLocation location) {
+        return location instanceof DiscLocation.InDrive drive ? drive.driveId().value() : null;
+    }
+
+    private String typeOf(DiscLocation location) {
+        if (location instanceof DiscLocation.InMagazineSlot) {
+            return TYPE_MAGAZINE;
+        }
+        if (location instanceof DiscLocation.InDrive) {
+            return TYPE_DRIVE;
+        }
+        if (location instanceof DiscLocation.Carried) {
+            return TYPE_CARRIED;
+        }
+        return TYPE_UNKNOWN;
+    }
+
+    private DiscLocation toLocation(String type, Long magazineId, Integer slotIndex, Long driveId) {
+        if (TYPE_DRIVE.equals(type)) {
+            return new DiscLocation.InDrive(DriveId.builder().value(driveId).build());
+        }
+        if (TYPE_CARRIED.equals(type)) {
+            return new DiscLocation.Carried();
+        }
+        if (TYPE_MAGAZINE.equals(type) && magazineId != null && slotIndex != null) {
+            return new DiscLocation.InMagazineSlot(MagazineId.builder().value(magazineId).build(), slotIndex);
+        }
+        return new DiscLocation.Unknown();
     }
 }

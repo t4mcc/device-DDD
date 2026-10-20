@@ -2,7 +2,7 @@ package org.dxy.domain.event.disc;
 
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
 
 /**
@@ -11,7 +11,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 @Builder
 public record DiscRecoveredEvent(
         DiscId discId,
-        DiscPosition location,
+        DiscLocation location,
         String handler
 ) implements DomainEvent {
 }
