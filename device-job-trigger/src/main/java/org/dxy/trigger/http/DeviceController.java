@@ -113,6 +113,7 @@ public class DeviceController {
                     .deviceId(request.deviceId() != null ? DeviceId.builder().value(request.deviceId()).build() : null)
                     .activated(request.activated() != null && request.activated())
                     .build());
+
             return R.ok();
         } catch (Exception e) {
             log.error("[设备激活] 失败 | 请求={}", request, e);
