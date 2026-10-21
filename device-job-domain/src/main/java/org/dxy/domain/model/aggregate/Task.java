@@ -70,11 +70,15 @@ public class Task extends Aggregate {
         return task;
     }
 
-    public static Task createMove(TaskId taskId, String businessSource, DiscPosition sourceLocation, DiscPosition targetLocation) {
-        Task task = base(taskId, TaskType.MOVE, null, targetLocation);
+    public static Task createMove(TaskId taskId, String businessSource, DiscId discId, DriveId targetDriveId) {
+        if (discId == null || targetDriveId == null) {
+            throw new IllegalArgumentException("光盘ID与目标光驱ID不能为空");
+        }
+        Task task = base(taskId, TaskType.MOVE, targetDriveId, null);
+        task.discId = discId;
         task.addEvent(MoveTaskCreatedEvent.builder()
                 .taskId(taskId).businessSource(businessSource)
-                .sourceLocation(sourceLocation).targetLocation(targetLocation).build());
+                .discId(discId).targetDriveId(targetDriveId).build());
         return task;
     }
 

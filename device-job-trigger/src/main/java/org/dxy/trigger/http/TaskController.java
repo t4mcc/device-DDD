@@ -88,13 +88,14 @@ public class TaskController {
 
     @PostMapping("/move")
     public R<TaskResult> createMove(@RequestBody MoveTaskRequest request) {
-        log.info("[创建移动任务] 请求={}", request);
+        log.info("[创建装盘任务] 请求={}", request);
+        if (request.discId() == null || request.targetDriveId() == null) {
+            return R.fail("光盘ID与目标光驱ID不能为空");
+        }
         try {
             return R.ok(createTaskUseCase.createMove(CreateMoveTaskCommand.builder()
-                    .taskId(toTaskId(request.taskId()))
-                    .businessSource(request.businessSource())
-                    .sourceLocation(toPosition(request.sourceColumn(), request.sourceLayer(), request.sourceSlot(), request.sourceDiscIndex()))
-                    .targetLocation(toPosition(request.targetColumn(), request.targetLayer(), request.targetSlot(), request.targetDiscIndex()))
+                    .discId(DiscId.builder().value(request.discId()).build())
+                    .targetDriveId(toDriveId(request.targetDriveId()))
                     .build()));
         } catch (Exception e) {
             log.error("create move task failed", e);

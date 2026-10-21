@@ -16,15 +16,19 @@ export function useDrumScene(options: DrumSceneOptions) {
 
   const isReady = ref(false);
   let animationId = 0;
+  let resizeObserver: ResizeObserver | null = null;
+  let lastWidth = 0;
+  let lastHeight = 0;
 
   function init() {
     if (!container.value) return;
 
-    const rect = container.value.getBoundingClientRect();
-    const w = rect.width || 800;
-    const h = rect.height || 500;
+    const w = container.value.clientWidth || 800;
+    const h = container.value.clientHeight || 500;
 
     renderer.setSize(w, h);
+    lastWidth = w;
+    lastHeight = h;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -110,21 +114,32 @@ export function useDrumScene(options: DrumSceneOptions) {
 
   function handleResize() {
     if (!container.value) return;
-    const rect = container.value.getBoundingClientRect();
-    camera.aspect = rect.width / rect.height;
+    const w = container.value.clientWidth;
+    const h = container.value.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    if (w === lastWidth && h === lastHeight) return;
+    lastWidth = w;
+    lastHeight = h;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(rect.width, rect.height);
+    renderer.setSize(w, h);
   }
 
   onMounted(() => {
     init();
     animate();
     window.addEventListener("resize", handleResize);
+    if (container.value) {
+      resizeObserver = new ResizeObserver(handleResize);
+      resizeObserver.observe(container.value);
+    }
   });
 
   onBeforeUnmount(() => {
     cancelAnimationFrame(animationId);
     window.removeEventListener("resize", handleResize);
+    resizeObserver?.disconnect();
+    resizeObserver = null;
     renderer.dispose();
     if (container.value && renderer.domElement.parentNode === container.value) {
       container.value.removeChild(renderer.domElement);

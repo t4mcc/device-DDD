@@ -52,6 +52,12 @@
             <span class="td-status-val drive">{{ deviceModel || "未注册" }}</span>
           </div>
           <div class="td-status-row">
+            <span class="td-status-label">激活</span>
+            <span class="td-status-val" :class="deviceActivated ? 'drive' : 'idle'">{{
+              deviceActivated ? "已激活" : "未激活"
+            }}</span>
+          </div>
+          <div class="td-status-row">
             <span class="td-status-label">滚筒</span>
             <span class="td-status-val" :class="drumState">{{
               drumState === "rotating" ? "旋转中..." : `第 ${selectedColumn + 1} 列`
@@ -96,6 +102,13 @@
                 @click="registerDevice(deviceId, deviceIp, devicePort)"
               >
                 {{ deviceReady ? "重新注册" : "注册设备" }}
+              </button>
+              <button
+                class="td-btn td-btn-ctrl td-btn-burn"
+                :disabled="loading || !deviceReady || deviceActivated"
+                @click="activateDevice"
+              >
+                {{ deviceActivated ? "已激活" : "激活设备" }}
               </button>
             </div>
           </div>
@@ -187,8 +200,9 @@
           </div>
 
           <div class="td-ctrl-group">
-            <span class="td-ctrl-title">交盘 / 刻录 / 还盘</span>
+            <span class="td-ctrl-title">一键移盘 / 交盘 / 刻录 / 还盘</span>
             <div class="td-ctrl-btns">
+              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canMoveDisc()" @click="moveDiscToDrive">一键移盘</button>
               <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canDeliver()" @click="deliverToDrive">向后交盘</button>
               <button class="td-btn td-btn-ctrl td-btn-burn" :disabled="!canBurn()" @click="startBurn">开始刻录</button>
               <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canReturn()" @click="returnDisc">归还盘匣</button>
@@ -217,7 +231,7 @@
               <li>鼠标拖拽旋转视角 / 滚轮缩放</li>
               <li>1. 选列 → 滚筒旋转对位</li>
               <li>2. 选层 → 机械手 Z 轴移动</li>
-              <li>3. 抓取 → 向后交盘 → 刻录</li>
+              <li>3. 一键移盘（盘匣 → 光驱）或抓取 → 向后交盘 → 刻录</li>
               <li>4. 归还盘匣（逆向动作）</li>
             </ul>
           </div>
@@ -271,12 +285,14 @@ const {
   errorMessage,
   backendOnline,
   deviceReady,
+  deviceActivated,
   deviceModel,
   layout,
   refresh,
   applySnapshot,
   applyEvent,
   registerDevice,
+  activateDevice,
   rotateToColumn,
   homeDrum,
   homeRobotArm,
@@ -292,6 +308,7 @@ const {
   pickDisc,
   selectDrive,
   deliverToDrive,
+  moveDiscToDrive,
   startBurn,
   returnDisc,
   resetAll,
@@ -299,6 +316,7 @@ const {
   canMoveArm,
   canPick,
   canDeliver,
+  canMoveDisc,
   canBurn,
   canReturn
 } = useDrumAnimation(drumModel);
@@ -391,7 +409,10 @@ const burnLabel = computed(() => {
     sans-serif;
   color: var(--c-t);
   background: var(--c-bg);
-  min-height: 100%;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   padding: 24px 28px;
   display: flex;
   flex-direction: column;
@@ -453,6 +474,7 @@ const burnLabel = computed(() => {
   gap: 16px;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .td-viewport {
@@ -461,12 +483,11 @@ const burnLabel = computed(() => {
   border-radius: var(--rad);
   overflow: hidden;
   position: relative;
-  min-height: 520px;
+  min-height: 0;
+  height: 100%;
 }
 .td-viewport :deep(canvas) {
   display: block;
-  width: 100% !important;
-  height: 100% !important;
 }
 .td-axis {
   position: absolute;
@@ -509,6 +530,11 @@ const burnLabel = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
 }
 
 .td-status {
@@ -746,11 +772,21 @@ const burnLabel = computed(() => {
 }
 
 @media (max-width: 900px) {
+  .td {
+    height: auto;
+    overflow: visible;
+  }
   .td-main {
     grid-template-columns: 1fr;
+    overflow: visible;
   }
   .td-viewport {
+    height: 360px;
     min-height: 360px;
+  }
+  .td-panel {
+    height: auto;
+    overflow: visible;
   }
 }
 </style>

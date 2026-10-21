@@ -175,9 +175,15 @@ public class MoveSaga implements EventListener<DeviceLockAcquiredEvent> {
         Device device = deviceRepository.load(s.getDeviceId());
         RobotArm robot = device.getRobot();
         DiscPosition sourcePos = s.getSourceLocation();
+        if (sourcePos == null) {
+            throw new IllegalStateException("光盘不在盘匣槽位，无法移盘");
+        }
         if (s.getDriveId() != null) {
-            return planner.planLoad(disc, magazine(sourcePos), robot,
-                    driveRepository.getById(s.getDriveId()), device, sourcePos);
+            Drive target = driveRepository.getById(s.getDriveId());
+            if (target == null) {
+                throw new IllegalStateException("目标光驱不存在: " + s.getDriveId().value());
+            }
+            return planner.planLoad(disc, magazine(sourcePos), robot, target, device, sourcePos);
         }
         return planner.planMove(disc, magazine(sourcePos), robot,
                 magazine(s.getHomeLocation()), device, sourcePos, s.getHomeLocation());

@@ -2,10 +2,12 @@ package org.dxy.cases.usecase;
 
 import com.google.common.eventbus.EventBus;
 import org.dxy.domain.command.task.CreateBurnTaskCommand;
+import org.dxy.domain.command.task.CreateMoveTaskCommand;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.DeviceModel;
+import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
@@ -18,6 +20,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,6 +33,7 @@ class CreateTaskUseCaseImplTest {
 
     private static final DeviceId DEV = DeviceId.builder().value(1L).build();
     private static final DriveId DRIVE = DriveId.builder().value(20L).build();
+    private static final DiscId DISC = DiscId.builder().value(10L).build();
     private static final TaskId TASK = TaskId.builder().value(100L).build();
 
     @Test
@@ -52,6 +57,31 @@ class CreateTaskUseCaseImplTest {
 
         assertEquals(TASK.value(), result.taskId());
         assertTrue(f.tasks.containsKey(TASK.value()), "激活后任务应落库");
+    }
+
+    @Test
+    void moveTaskStoresDiscAndDrive() {
+        Fixture f = new Fixture(true);
+
+        f.useCase.createMove(CreateMoveTaskCommand.builder()
+                .discId(DISC).targetDriveId(DRIVE).build());
+
+        Task task = f.tasks.get(999L);
+        assertNotNull(task, "装盘任务应落库");
+        assertEquals(DISC, task.getDiscId(), "任务应记录光盘");
+        assertEquals(DRIVE, task.getDriveId(), "任务应记录目标光驱");
+        assertNull(task.getTargetLocation(), "装盘任务不应有目标槽位");
+    }
+
+    @Test
+    void moveTaskRejectsMissingDiscOrDrive() {
+        Fixture f = new Fixture(true);
+
+        assertThrows(IllegalArgumentException.class, () -> f.useCase.createMove(
+                CreateMoveTaskCommand.builder().discId(null).targetDriveId(DRIVE).build()));
+        assertThrows(IllegalArgumentException.class, () -> f.useCase.createMove(
+                CreateMoveTaskCommand.builder().discId(DISC).targetDriveId(null).build()));
+        assertTrue(f.tasks.isEmpty(), "非法请求不应落库");
     }
 
     private static class Fixture {

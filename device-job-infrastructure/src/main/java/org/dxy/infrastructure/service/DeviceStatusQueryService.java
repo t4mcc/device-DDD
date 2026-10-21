@@ -93,6 +93,7 @@ public class DeviceStatusQueryService {
                 .port(po.getPort())
                 .model(po.getModel())
                 .status(po.getStatus())
+                .activated(po.getActivated())
                 .drumStatus(po.getDrumStatus())
                 .currentColumn(po.getCurrentColumn())
                 .lockOwnerTaskId(po.getLockOwnerTaskId())

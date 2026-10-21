@@ -17,7 +17,9 @@ public record DeviceStatusVO(
         String model,
         /** 设备状态：ONLINE / OFFLINE / ERROR */
         String status,
-        /** 转筒状态：ROTATING（旋转中）/ LOCKED（静止锁定） */
+        /** 是否已激活（未激活不能下发任务） */
+        Boolean activated,
+        /** 转筒状态：ROTATING（旋转中）、 LOCKED（静止锁定） */
         String drumStatus,
         /** 当前对准机械手的列（0 基） */
         Integer currentColumn,

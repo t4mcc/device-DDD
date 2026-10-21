@@ -89,18 +89,27 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
                 .discId(task.getDiscId())
                 .driveId(task.getDriveId())
                 .sourceLocation(positionOf(disc != null ? disc.getCurrentLocation() : null))
-                .homeLocation(task.getTaskType() == TaskType.MOVE
-                        ? task.getTargetLocation()
-                        : (disc != null ? positionOf(disc.getHomeLocation()) : null))
+                .homeLocation(homeLocationOf(task, disc))
                 .build();
 
-        log.info("[TaskDispatcher] route | taskId={}, taskType={}", taskId.value(), task.getTaskType());
+        log.info("[TaskDispatcher] route | taskId={}, taskType={}, discId={}, driveId={}",
+                taskId.value(), task.getTaskType(),
+                task.getDiscId() != null ? task.getDiscId().value() : null,
+                task.getDriveId() != null ? task.getDriveId().value() : null);
         switch (task.getTaskType()) {
             case BURN -> burnSaga.start(state);
             case SCAN -> scanSaga.start(state);
             case MIGRATE -> migrateSaga.start(state);
             case MOVE -> moveSaga.start(state);
         }
+    }
+
+    /** 装盘任务从光盘台账解析源位置，请求不再传坐标。 */
+    private DiscPosition homeLocationOf(Task task, Disc disc) {
+        if (task.getTaskType() != TaskType.MOVE) {
+            return disc != null ? positionOf(disc.getHomeLocation()) : null;
+        }
+        return null;
     }
 
     private void flush(org.dxy.domain.model.aggregate.Aggregate aggregate) {

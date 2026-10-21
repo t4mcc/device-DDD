@@ -26,7 +26,9 @@ import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.service.MoveStep;
 import org.dxy.type.constant.DiscStatus;
+import org.dxy.type.constant.DriveStatus;
 import org.dxy.type.constant.TaskStatus;
+import org.dxy.type.constant.TrayState;
 import org.dxy.type.dto.DeviceResult;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +53,7 @@ class MoveSagaTest {
             DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
     private static final DiscPosition TARGET =
             DiscPosition.builder().column(2).layer(1).slot(1).discIndex(2).build();
+    private static final DriveId DRIVE = DriveId.builder().value(20L).build();
 
     @Test
     void moveSlotToSlotCompletesByPlan() {
@@ -85,6 +88,40 @@ class MoveSagaTest {
         assertTrue(state.getLastError().contains("PLC timeout"), "应记录失败原因");
     }
 
+    @Test
+    void loadSlotToDriveCompletesByPlan() {
+        Fixture f = new Fixture(false);
+        f.runLoad();
+
+        Task finished = f.taskRepository.getById(TASK).orElseThrow();
+        assertEquals(TaskStatus.SUCCESS, finished.getStatus(), "装盘任务应完成");
+        assertNull(f.devices.get(1L).getLockOwnerTaskId(), "完成后应释放设备执行权");
+        assertNull(f.devices.get(1L).getRobot().getCarryingDiscId(), "机械手应已放盘");
+        assertEquals(DiscStatus.IN_DRIVE, f.discs.get(10L).getStatus(), "光盘应进入光驱");
+        assertEquals(DISC(), f.drives.get(DRIVE.value()).getCurrentDiscId(), "光驱应登记光盘");
+        assertEquals(TrayState.RETRACTED, f.drives.get(DRIVE.value()).getTrayState(), "光驱抽片应收回");
+        assertFalse(f.magazines.get(1L).getSlots().containsKey(SOURCE.discIndex()), "源槽位应释放");
+    }
+
+    @Test
+    void loadFailsWhenTargetDriveOccupied() {
+        Fixture f = new Fixture(false);
+        DiscId occupying = DiscId.builder().value(99L).build();
+        f.discs.put(occupying.value(), Disc.create(occupying, "DISC-99",
+                new org.dxy.domain.model.vo.DiscLocation.InDrive(DRIVE)));
+        f.drives.put(DRIVE.value(), Drive.load(DRIVE, 1L, DriveStatus.IDLE, occupying, TrayState.RETRACTED));
+
+        f.runLoad();
+
+        Task failed = f.taskRepository.getById(TASK).orElseThrow();
+        assertEquals(TaskStatus.FAILED, failed.getStatus(), "目标光驱占用应标记任务失败");
+        SagaState state = f.stateStore.get(TASK);
+        assertEquals(SagaStatus.FAILED, state.getStatus(), "Saga 状态应为 FAILED");
+        assertNull(state.getInFlightStep(), "规划期失败不应留下未完成步骤");
+        assertTrue(state.getLastError().contains("光驱内已有光盘"), "应记录目标光驱占用原因");
+        assertEquals(DiscStatus.IN_LIBRARY, f.discs.get(10L).getStatus(), "源盘不应被移动");
+    }
+
     private static DiscId DISC() {
         return DiscId.builder().value(10L).build();
     }
@@ -93,6 +130,7 @@ class MoveSagaTest {
         final Map<Long, Device> devices = new HashMap<>();
         final Map<Long, Magazine> magazines = new HashMap<>();
         final Map<Long, Disc> discs = new HashMap<>();
+        final Map<Long, Drive> drives = new HashMap<>();
         final Map<Long, Task> tasks = new HashMap<>();
 
         final TaskRepository taskRepository;
@@ -115,6 +153,7 @@ class MoveSagaTest {
             magazines.put(2L, targetMagazine);
             discs.put(10L, Disc.create(discId, "DISC-10",
                     new org.dxy.domain.model.vo.DiscLocation.InMagazineSlot(magId, SOURCE.discIndex())));
+            drives.put(DRIVE.value(), Drive.create(DRIVE, 1L));
 
             DeviceRepository deviceRepo = new DeviceRepository() {
                 public Device load(DeviceId id) { return devices.get(id.value()); }
@@ -133,9 +172,9 @@ class MoveSagaTest {
                 public List<Magazine> findAll() { return new ArrayList<>(magazines.values()); }
             };
             DriveRepository driveRepo = new DriveRepository() {
-                public Drive getById(DriveId id) { return null; }
-                public void save(Drive d) { }
-                public List<Drive> findIdle() { return List.of(); }
+                public Drive getById(DriveId id) { return drives.get(id.value()); }
+                public void save(Drive d) { drives.put(d.getDriveId().value(), d); }
+                public List<Drive> findIdle() { return new ArrayList<>(drives.values()); }
             };
             DiscRepository discRepo = new DiscRepository() {
                 public Disc getById(DiscId id) { return discs.get(id.value()); }
@@ -186,8 +225,13 @@ class MoveSagaTest {
         }
 
         void run() {
-            Task task = Task.createMove(TASK, "ORDER-1", SOURCE, TARGET);
-            task.assignDiscAndDrive(DISC(), null);
+            Task task = Task.builder()
+                    .taskId(TASK)
+                    .taskType(org.dxy.type.constant.TaskType.MOVE)
+                    .discId(DISC())
+                    .targetLocation(TARGET)
+                    .status(TaskStatus.RUNNING)
+                    .build();
             task.pullEvents();
             taskRepository.save(task);
 
@@ -198,6 +242,23 @@ class MoveSagaTest {
                     .discId(DISC())
                     .sourceLocation(SOURCE)
                     .homeLocation(TARGET)
+                    .build();
+            moveSaga.start(state);
+        }
+
+        void runLoad() {
+            Task task = Task.createMove(TASK, "ORDER-1", DISC(), DRIVE);
+            task.pullEvents();
+            taskRepository.save(task);
+
+            SagaState state = SagaState.builder()
+                    .taskId(TASK)
+                    .taskType(org.dxy.type.constant.TaskType.MOVE)
+                    .deviceId(deviceId)
+                    .discId(DISC())
+                    .driveId(DRIVE)
+                    .sourceLocation(SOURCE)
+                    .homeLocation(null)
                     .build();
             moveSaga.start(state);
         }

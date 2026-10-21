@@ -1,5 +1,6 @@
 import { post } from "@/api/deviceJob";
 import type {
+  ActivateDeviceParams,
   DeviceQuery,
   DeviceStatus,
   DiscStatus,
@@ -54,6 +55,11 @@ export const queryDiscsApi = (params: DeviceQuery) => {
 /** 注册设备（返回完整设备信息，含 layout/drives/robots，供前端渲染） */
 export const registerDeviceApi = (params: RegisterDeviceParams) => {
   return post<DeviceStatus>(`/api/devices/register`, params);
+};
+
+/** 激活/停用设备（纯状态变更，不创建任务） */
+export const activateDeviceApi = (params: ActivateDeviceParams) => {
+  return post<void>(`/api/devices/activate`, params);
 };
 
 /** 转筒旋转对位 */

@@ -3,21 +3,29 @@ package org.dxy.infrastructure.adapter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DeviceModel;
-import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.repository.DeviceProvisionPort;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
+import org.dxy.infrastructure.converter.DiscConverter;
+import org.dxy.infrastructure.converter.MagazineConverter;
 import org.dxy.infrastructure.dao.service.DiscLocationViewService;
 import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.infrastructure.dao.service.DriveLedgerViewService;
 import org.dxy.infrastructure.dao.service.MagazineService;
 import org.dxy.infrastructure.dao.service.MagazineViewService;
 import org.dxy.infrastructure.dao.service.RobotArmViewService;
+import org.dxy.type.constant.DiscStatus;
+import org.dxy.type.constant.MagazineOpenState;
 import org.dxy.type.po.DiscLocationViewPO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DriveLedgerViewPO;
@@ -29,16 +37,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.StringJoiner;
 
 /**
  * 设备建档适配器：收到型号后，按型号默认配置一次性建立全部档案（同一事务）。
  * <ul>
- *   <li>聚合表：{@code device}、{@code robot_arm}、{@code drive}、{@code magazine}、{@code disc}</li>
+ *   <li>聚合表：{@code device}、{@code drive}、{@code magazine}、{@code disc}</li>
  *   <li>台账视图：{@code robot_arm_view}、{@code drive_ledger_view}、{@code magazine_view}、{@code disc_location_view}</li>
  * </ul>
- * <p>450 盘匣 / 5400 光盘用批量写入（MyBatis-Plus saveBatch），
+ * <p>盘匣/光盘按型号配置通过领域工厂创建，再批量落库（saveBatch），
  * 避免逐条保存聚合时发布上万条领域事件。台账已建时跳过播种（幂等）。</p>
  */
 @Slf4j
@@ -47,9 +57,6 @@ import java.util.StringJoiner;
 public class DeviceProvisionAdapter implements DeviceProvisionPort {
 
     private static final int BATCH_SIZE = 500;
-    private static final long DEFAULT_ROBOT_ID = 1L;
-    private static final String MAGAZINE_CLOSED = "CLOSED";
-    private static final String DISC_IN_LIBRARY = "IN_LIBRARY";
     private static final String ROBOT_IDLE = "IDLE";
     private static final String DRIVE_IDLE = "IDLE";
     private static final String TRAY_RETRACTED = "RETRACTED";
@@ -62,6 +69,8 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
     private final DiscLocationViewService discLocationViewService;
     private final RobotArmViewService robotArmViewService;
     private final DriveLedgerViewService driveLedgerViewService;
+    private final MagazineConverter magazineConverter;
+    private final DiscConverter discConverter;
 
     @Override
     @Transactional
@@ -125,10 +134,14 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
         return device;
     }
 
+    /**
+     * 按型号配置创建盘匣与光盘（领域工厂），再批量落库。
+     * <p>不逐条走仓储保存，避免 450 盘匣 / 5400 光盘产生海量领域事件。</p>
+     */
     private void seedMagazinesAndDiscs(long deviceId, Drum drum, LocalDateTime now) {
-        List<MagazinePO> magazines = new ArrayList<>();
+        List<Magazine> magazines = new ArrayList<>();
+        List<Disc> discs = new ArrayList<>();
         List<MagazineViewPO> magazineViews = new ArrayList<>();
-        List<DiscPO> discs = new ArrayList<>();
         List<DiscLocationViewPO> discViews = new ArrayList<>();
         long magazineId = 0;
         long discId = 0;
@@ -137,57 +150,52 @@ public class DeviceProvisionAdapter implements DeviceProvisionPort {
             for (int l = 1; l <= drum.getLayers(); l++) {
                 for (int m = 1; m <= drum.getMagazinesPerLayer(); m++) {
                     magazineId++;
-                    StringJoiner slots = new StringJoiner(",");
+                    MagazineId mid = MagazineId.builder().value(magazineId).build();
+                    Map<Integer, DiscId> slots = new HashMap<>();
+                    StringJoiner slotText = new StringJoiner(",");
+
                     for (int d = 1; d <= drum.getSlotsPerMagazine(); d++) {
                         discId++;
+                        DiscId did = DiscId.builder().value(discId).build();
                         String discCode = "DISC-" + discId;
-                        String positionKey = DiscPosition.builder()
-                                .column(c).layer(l).slot(m).discIndex(d)
-                                .build().positionKey();
-                        slots.add(d + ":" + discId);
-                        discs.add(DiscPO.builder()
-                                .id(discId)
-                                .discCode(discCode)
-                                .homeMagazineId(magazineId)
-                                .homeSlotIndex(d)
-                                .currentType("IN_MAGAZINE_SLOT")
-                                .currentMagazineId(magazineId)
-                                .currentSlotIndex(d)
-                                .status(DISC_IN_LIBRARY)
-                                .deviceId(deviceId)
-                                .build());
+                        DiscLocation home = new DiscLocation.InMagazineSlot(mid, d);
+                        Disc disc = Disc.load(did, discCode, home, DiscStatus.IN_LIBRARY, home, deviceId);
+                        discs.add(disc);
+                        slots.put(d, did);
+                        slotText.add(d + ":" + discId);
                         discViews.add(DiscLocationViewPO.builder()
                                 .discId(discId)
                                 .discCode(discCode)
-                                .status(DISC_IN_LIBRARY)
+                                .status(DiscStatus.IN_LIBRARY.name())
                                 .deviceId(deviceId)
-                                .currentLocation(positionKey)
+                                .currentLocation(magazinePosition(c, l, m, d).positionKey())
                                 .updateTime(now)
                                 .build());
                     }
-                    magazines.add(MagazinePO.builder()
-                            .id(magazineId)
-                            .columnNo(c)
-                            .layerNo(l)
-                            .magazineNo(m)
-                            .openState(MAGAZINE_CLOSED)
-                            .slots(slots.toString())
-                            .build());
+
+                    Magazine magazine = Magazine.load(mid, c, l, m, MagazineOpenState.CLOSED, slots);
+                    magazines.add(magazine);
                     magazineViews.add(MagazineViewPO.builder()
                             .magazineId(magazineId)
                             .columnNo(c)
                             .layerNo(l)
-                            .openState(MAGAZINE_CLOSED)
-                            .slots(slots.toString())
+                            .openState(MagazineOpenState.CLOSED.name())
+                            .slots(slotText.toString())
                             .updateTime(now)
                             .build());
                 }
             }
         }
 
-        discService.saveBatch(discs, BATCH_SIZE);
-        magazineService.saveBatch(magazines, BATCH_SIZE);
+        discService.saveBatch(discs.stream().map(discConverter::toPO).toList(), BATCH_SIZE);
+        magazineService.saveBatch(magazines.stream().map(magazineConverter::toPO).toList(), BATCH_SIZE);
         discLocationViewService.saveBatch(discViews, BATCH_SIZE);
         magazineViewService.saveBatch(magazineViews, BATCH_SIZE);
+    }
+
+    private org.dxy.domain.model.vo.DiscPosition magazinePosition(int c, int l, int m, int d) {
+        return org.dxy.domain.model.vo.DiscPosition.builder()
+                .column(c).layer(l).slot(m).discIndex(d)
+                .build();
     }
 }

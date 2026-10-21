@@ -31,6 +31,8 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
 
     /** 单设备系统：下发任务前的激活校验针对演示设备（id=1）。 */
     private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
+    /** 装盘任务没有业务单号，使用默认来源。 */
+    private static final String DEFAULT_MOVE_SOURCE = "MANUAL";
 
     private final TaskRepository taskRepository;
     private final DeviceRepository deviceRepository;
@@ -61,8 +63,8 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
 
     @Override
     public TaskResult createMove(CreateMoveTaskCommand command) {
-        Task task = Task.createMove(resolveId(command.taskId()), command.businessSource(),
-                command.sourceLocation(), command.targetLocation());
+        Task task = Task.createMove(resolveId(null), DEFAULT_MOVE_SOURCE,
+                command.discId(), command.targetDriveId());
         return start(task);
     }
 

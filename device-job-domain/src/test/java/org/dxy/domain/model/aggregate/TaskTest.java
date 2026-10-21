@@ -2,6 +2,7 @@ package org.dxy.domain.model.aggregate;
 
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.MoveTaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
@@ -94,5 +95,31 @@ class TaskTest {
         task.complete("SUCCESS");
 
         assertThrows(IllegalStateException.class, () -> task.cancel("too late"));
+    }
+
+    @Test
+    void createMoveStoresDiscAndDrive() {
+        Task task = Task.createMove(taskId(), "ORDER-1", discId(), driveId());
+
+        assertEquals(TaskType.MOVE, task.getTaskType());
+        assertEquals(discId(), task.getDiscId());
+        assertEquals(driveId(), task.getDriveId());
+        assertNull(task.getTargetLocation());
+
+        MoveTaskCreatedEvent event = (MoveTaskCreatedEvent) task.pullEvents().get(0);
+        assertEquals(discId(), event.discId());
+        assertEquals(driveId(), event.targetDriveId());
+    }
+
+    @Test
+    void createMoveRejectsMissingDiscOrDrive() {
+        assertThrows(IllegalArgumentException.class,
+                () -> Task.createMove(taskId(), "ORDER-1", null, driveId()));
+        assertThrows(IllegalArgumentException.class,
+                () -> Task.createMove(taskId(), "ORDER-1", discId(), null));
+    }
+
+    private DiscId discId() {
+        return DiscId.builder().value(10L).build();
     }
 }

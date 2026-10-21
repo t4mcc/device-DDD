@@ -57,6 +57,8 @@ export interface DeviceStatus {
   /** 设备型号（PLC 上报） */
   model?: string;
   status: string;
+  /** 是否已激活（未激活不能下发任务） */
+  activated?: boolean;
   drumStatus: string;
   currentColumn: number;
   lockOwnerTaskId: number | null;
@@ -117,6 +119,11 @@ export interface RegisterDeviceParams {
   port: number;
 }
 
+export interface ActivateDeviceParams {
+  deviceId?: number;
+  activated: boolean;
+}
+
 // 任务命令
 export interface CreateTaskParams {
   taskId?: number;
@@ -125,16 +132,10 @@ export interface CreateTaskParams {
 }
 
 export interface MoveTaskParams {
-  taskId?: number;
-  businessSource: string;
-  sourceColumn: number;
-  sourceLayer: number;
-  sourceSlot: number;
-  sourceDiscIndex: number;
-  targetColumn: number;
-  targetLayer: number;
-  targetSlot: number;
-  targetDiscIndex: number;
+  /** 光盘 ID（后端据此解析源槽位并生成任务 ID） */
+  discId: number;
+  /** 目标光驱 ID */
+  targetDriveId: number;
 }
 
 export interface CancelTaskParams {
