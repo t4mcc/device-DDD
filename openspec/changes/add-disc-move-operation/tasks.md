@@ -29,7 +29,7 @@
 - [x] 5.2 `CreateTaskUseCaseImplTest` 改为 `discId + targetDriveId`，校验任务落库字段
 - [x] 5.3 `TaskControllerTest` 改为两个 ID，覆盖缺失 ID 拒绝
 - [x] 5.4 `MoveSagaTest`：LOAD 成功路径逐事件推进至完成；目标光驱占用时任务失败并触发补偿
-- [x] 5.5 `DiscMovePlannerTest`：LOAD 序列包含 `OPEN_SOURCE → PICK_DISC → CLOSE_SOURCE → CARRY_TO_TARGET → EJECT_TRAY → PLACE_DISC → RETRACT_TRAY`，并按对位情况增删 `ROTATE_TO_SOURCE`
+- [x] 5.5 `DiscMoveServiceTest`：LOAD 序列包含 `OPEN_SOURCE → PICK_DISC → CLOSE_SOURCE → CARRY_TO_TARGET → EJECT_TRAY → PLACE_DISC → RETRACT_TRAY`，并按对位情况增删 `ROTATE_TO_SOURCE`
 
 ## 6. 文档与验证
 

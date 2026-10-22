@@ -25,7 +25,7 @@
 
 #### Scenario: 源列未对准时生成完整序列
 
-- **WHEN** `DiscMovePlanner.planLoad` 规划一次装盘且当前转筒未对准源列
+- **WHEN** `DiscMoveService.planLoad` 规划一次装盘且当前转筒未对准源列
 - **THEN** 步骤序列为 `ROTATE_TO_SOURCE, OPEN_SOURCE, PICK_DISC, CLOSE_SOURCE, CARRY_TO_TARGET, EJECT_TRAY, PLACE_DISC, RETRACT_TRAY`
 
 #### Scenario: 源列已对准时省略旋转

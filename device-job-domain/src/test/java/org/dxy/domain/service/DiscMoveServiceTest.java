@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * 领域服务：移盘计划的跨聚合前置条件与步骤序列。
  */
-class DiscMovePlannerTest {
+class DiscMoveServiceTest {
 
     private static final TaskId TASK = TaskId.builder().value(100L).build();
     private static final DeviceId DEV = DeviceId.builder().value(1L).build();
@@ -32,7 +32,7 @@ class DiscMovePlannerTest {
     private static final DriveId DRIVE = DriveId.builder().value(20L).build();
     private static final MagazineId MAG = MagazineId.builder().value(1L).build();
 
-    private final DiscMovePlanner planner = new DiscMovePlanner();
+    private final DiscMoveService moveService = new DiscMoveService();
 
     @Test
     void loadBuildsOrderedPlanAndRotatesFirstWhenNotAligned() {
@@ -43,7 +43,7 @@ class DiscMovePlannerTest {
         Drive drive = Drive.create(DRIVE, 1L);
         Device device = device(); // currentColumn = 0
 
-        MovePlan plan = planner.planLoad(disc, magazine, robot, drive, device, source);
+        MovePlan plan = moveService.planLoad(disc, magazine, robot, drive, device, source);
 
         assertEquals(MovePlan.Kind.LOAD, plan.getKind());
         assertEquals(List.of(
@@ -66,7 +66,7 @@ class DiscMovePlannerTest {
         device.rotateDrum(TASK, 1);
         device.pullEvents();
 
-        MovePlan plan = planner.planLoad(disc, magazineContaining(source, DISC), robot,
+        MovePlan plan = moveService.planLoad(disc, magazineContaining(source, DISC), robot,
                 Drive.create(DRIVE, 1L), device, source);
 
         assertEquals(MoveStep.OPEN_SOURCE, plan.current());
@@ -80,7 +80,7 @@ class DiscMovePlannerTest {
         RobotArm robot = RobotArm.load(RobotStatus.CARRYING, DISC, null);
 
         assertThrows(IllegalStateException.class,
-                () -> planner.planLoad(disc, magazineContaining(source, DISC), robot,
+                () -> moveService.planLoad(disc, magazineContaining(source, DISC), robot,
                         Drive.create(DRIVE, 1L), device(), source));
     }
 
@@ -93,7 +93,7 @@ class DiscMovePlannerTest {
         targetMagazine.occupySlot(TASK, target.discIndex(), DiscId.builder().value(99L).build());
 
         assertThrows(IllegalStateException.class,
-                () -> planner.planMove(disc, magazineContaining(source, DISC),
+                () -> moveService.planMove(disc, magazineContaining(source, DISC),
                         RobotArm.create(), targetMagazine, device(), source, target));
     }
 
@@ -103,7 +103,7 @@ class DiscMovePlannerTest {
         DiscPosition target = DiscPosition.builder().column(2).layer(2).slot(1).discIndex(3).build();
         Disc disc = Disc.create(DISC, "DISC-10", new DiscLocation.InMagazineSlot(MAG, source.discIndex()));
 
-        MovePlan plan = planner.planMove(disc, magazineContaining(source, DISC),
+        MovePlan plan = moveService.planMove(disc, magazineContaining(source, DISC),
                 RobotArm.create(), Magazine.create(MAG, 2, 2, 1), device(), source, target);
 
         assertEquals(MovePlan.Kind.MOVE, plan.getKind());

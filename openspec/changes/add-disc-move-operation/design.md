@@ -1,6 +1,6 @@
 ## Context
 
-`MoveSaga` 已是事件驱动、可持久化恢复的移盘编排器，`DiscMovePlanner` 已提供 `planLoad`（槽位 → 光驱）与 `planMove`（槽位 → 槽位）。当前缺口在入口：
+`MoveSaga` 已是事件驱动、可持久化恢复的移盘编排器，`DiscMoveService` 已提供 `planLoad`（槽位 → 光驱）与 `planMove`（槽位 → 槽位）。当前缺口在入口：
 
 - 装盘请求要求调用方提供 `taskId`、`businessSource`、源槽位坐标，信息冗余；
 - `Task.createMove` 不携带 `discId` / `driveId`，`TaskDispatcher` 只能随机挑一张可用盘；
@@ -64,12 +64,12 @@
 - `CreateTaskUseCaseImplTest`：任务落库后 `discId` / `driveId` 正确。
 - `TaskControllerTest`：只映射两个 ID；缺失任一 ID 拒绝。
 - `MoveSagaTest`：LOAD 成功路径 + 目标光驱占用失败。
-- `DiscMovePlannerTest`：LOAD 序列（含/不含 `ROTATE_TO_SOURCE`）。
+- `DiscMoveServiceTest`：LOAD 序列（含/不含 `ROTATE_TO_SOURCE`）。
 
 ## Risks / Trade-offs
 
 - **[BREAKING：旧 `/api/tasks/move` 调用方]** → 当前仅前端新入口使用；如需兼容，可临时保留旧 DTO 映射到新命令，但本次不做。
-- **[discId 对应光盘不在库]** → `DiscMovePlanner` 校验 `disc.isInLibrary()`，规划期失败，不触发硬件。
+- **[discId 对应光盘不在库]** → `DiscMoveService` 校验 `disc.isInLibrary()`，规划期失败，不触发硬件。
 - **[目标光驱已有盘]** → `planLoad` 校验 `currentDiscId == null`；失败走补偿并置任务 FAILED。
 - **[源槽位与 `discId` 不一致]** → 以 `disc.currentLocation` 为准；若光盘已被取走则规划失败，避免误动其他盘。
 - **[动作中途失败]** → 依赖现有 `CompensationPolicy`；补偿失败置 `MANUAL_REQUIRED`。
@@ -85,4 +85,4 @@
 ## Open Questions
 
 - 是否还需要"库内槽位 → 槽位"移库入口？当前不提供；如需要，建议新增 `POST /api/tasks/relocate`，与本接口分离。
-- 真实硬件是否要求"先弹片、再移动机械手"？若要求，仅需调整 `DiscMovePlanner.planLoad` 的步骤顺序。
+- 真实硬件是否要求"先弹片、再移动机械手"？若要求，仅需调整 `DiscMoveService.planLoad` 的步骤顺序。

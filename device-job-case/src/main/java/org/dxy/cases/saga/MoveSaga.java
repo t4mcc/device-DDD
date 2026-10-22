@@ -34,7 +34,7 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.domain.service.DiscMovePlanner;
+import org.dxy.domain.service.DiscMoveService;
 import org.dxy.domain.service.MovePlan;
 import org.dxy.domain.service.MoveStep;
 import org.dxy.type.constant.LocationType;
@@ -47,7 +47,7 @@ import java.util.Map;
 
 /**
  * 事件驱动移盘 Saga（MOVE）。
- * <p>三层分工：聚合根守单步；{@link DiscMovePlanner} 负责跨聚合规划；
+ * <p>三层分工：聚合根守单步；{@link DiscMoveService} 负责跨聚合规划；
  * 本类负责加载聚合、执行计划、外部 IO、持久化与失败补偿。</p>
  * <p>移盘只到“把盘放进目标（槽位或光驱）”为止，不含还盘。</p>
  * <p>步骤执行采用策略模式：{@link MoveStep} → {@link StepHandler} 注册表，
@@ -59,7 +59,7 @@ import java.util.Map;
 @Component
 public class MoveSaga implements EventListener<DeviceLockAcquiredEvent> {
 
-    private final DiscMovePlanner planner = new DiscMovePlanner();
+    private final DiscMoveService moveService = new DiscMoveService();
     private final Map<MoveStep, StepHandler> stepHandlers = new EnumMap<>(MoveStep.class);
 
     private final DeviceRepository deviceRepository;
@@ -183,9 +183,9 @@ public class MoveSaga implements EventListener<DeviceLockAcquiredEvent> {
             if (target == null) {
                 throw new IllegalStateException("目标光驱不存在: " + s.getDriveId().value());
             }
-            return planner.planLoad(disc, magazine(sourcePos), robot, target, device, sourcePos);
+            return moveService.planLoad(disc, magazine(sourcePos), robot, target, device, sourcePos);
         }
-        return planner.planMove(disc, magazine(sourcePos), robot,
+        return moveService.planMove(disc, magazine(sourcePos), robot,
                 magazine(s.getHomeLocation()), device, sourcePos, s.getHomeLocation());
     }
 

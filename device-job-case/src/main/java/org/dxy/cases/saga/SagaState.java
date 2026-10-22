@@ -26,7 +26,7 @@ public class SagaState {
     private DiscPosition sourceLocation;
     private DiscPosition homeLocation;
     private TransferStep step;
-    /** 移盘计划（MOVE 任务由 DiscMovePlanner 生成，应用层按步骤执行）。 */
+    /** 移盘计划（MOVE 任务由 DiscMoveService 生成，应用层按步骤执行）。 */
     private MovePlan movePlan;
     /** 下一步待执行步骤（持久化游标，重启恢复用）。 */
     private MoveStep nextStep;

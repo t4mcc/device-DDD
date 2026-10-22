@@ -17,7 +17,7 @@ import java.util.List;
  * <p>负责跨聚合的前置条件组合校验与动作序列规划；只读取领域对象，
  * 不调用 PLC、不访问仓储、不划事务。执行由应用层负责。</p>
  */
-public class DiscMovePlanner {
+public class DiscMoveService {
 
     /** 槽位 → 光驱：装盘。 */
     public MovePlan planLoad(Disc disc, Magazine source, RobotArm robot, Drive target, Device device,

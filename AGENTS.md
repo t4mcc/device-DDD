@@ -43,7 +43,7 @@ Orchestration is **Saga + Policy**, NOT a Process Manager (see Gotchas):
 - `AbstractTransferSaga` is a non-linear event-driven flow: each `@Subscribe` handles one event and advances
   the step. The step lives in `case/saga/TransferStep` (application-layer enum, not a domain concept),
   carried in `SagaState`. `SagaStateStore` is write-through: in-memory cache + `saga_state` table
-  (so a restart can recover). `MoveSaga` is plan-driven (`DiscMovePlanner` → `MovePlan` → `MoveStep`),
+  (so a restart can recover). `MoveSaga` is plan-driven (`DiscMoveService` → `MovePlan` → `MoveStep`),
   records `inFlightStep` before each action, and advances only on the matching completion event.
 - Policies: `CompensationPolicy` (failure/cancel/complete cleanup + `AlarmService`), `StateSyncPolicy`
   (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),

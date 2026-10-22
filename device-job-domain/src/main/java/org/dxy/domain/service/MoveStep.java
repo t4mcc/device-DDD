@@ -2,7 +2,7 @@ package org.dxy.domain.service;
 
 /**
  * 移盘计划的抽象步骤（领域意图，不是 PLC 指令）。
- * <p>由 {@link DiscMovePlanner} 规划，应用层负责逐步执行。</p>
+ * <p>由 {@link DiscMoveService} 规划，应用层负责逐步执行。</p>
  */
 public enum MoveStep {
 
