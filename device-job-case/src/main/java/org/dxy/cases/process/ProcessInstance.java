@@ -39,6 +39,14 @@ public class ProcessInstance {
     @Builder.Default
     private List<CompensationEntry> compensationLog = new ArrayList<>();
     private int retryCount;
+    /** 定义允许的最大重试次数（启动时写入）。 */
+    private int maxRetries;
+    /** 是否已请求取消；在途动作完成后进入取消补偿。 */
+    private boolean cancelRequested;
     private String lastError;
+    /** 最近一次进展（转移/动作完成）时间。 */
+    private LocalDateTime lastProgressAt;
+    /** 流程截止时间；watchdog 超时后转人工。 */
+    private LocalDateTime deadline;
     private LocalDateTime updateTime;
 }

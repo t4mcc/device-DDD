@@ -7,11 +7,12 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Process Manager：唯一流程编排者。
- * <p>负责流程状态、动作执行、在途动作持久化、恢复与终态；补偿委派给
- * {@link CompensationPolicy}，不维护第二套 Saga 状态机。</p>
+ * <p>负责流程状态、动作执行、在途动作持久化、取消/超时/重试、恢复与终态；
+ * 补偿委派给 {@link CompensationPolicy}，不维护第二套 Saga 状态机。</p>
  */
 @Slf4j
 public abstract class ProcessManager {
@@ -28,17 +29,27 @@ public abstract class ProcessManager {
         this.eventBus = eventBus;
     }
 
-    protected abstract ProcessDefinition definition();
+    /** 按实例的 definitionKey 查找流程定义。 */
+    protected abstract ProcessDefinition definitionFor(ProcessInstance instance);
 
     /** 流程成功后的业务闭环（标记任务成功等）。 */
     protected abstract void onProcessCompleted(ProcessInstance instance);
 
     public void start(ProcessInstance instance) {
-        instance.setDefinitionKey(definition().key());
+        ProcessDefinition definition = definitionFor(instance);
+        if (definition == null) {
+            throw new IllegalArgumentException("未注册流程定义: " + instance.getDefinitionKey());
+        }
+        instance.setDefinitionKey(definition.key());
         if (instance.getCurrentState() == null) {
-            instance.setCurrentState(definition().initialState());
+            instance.setCurrentState(definition.initialState());
         }
         instance.setStatus(ProcessStatus.RUNNING);
+        instance.setMaxRetries(definition.maxRetries());
+        instance.setRetryCount(0);
+        instance.setCancelRequested(false);
+        instance.setLastProgressAt(LocalDateTime.now());
+        instance.setDeadline(LocalDateTime.now().plus(definition.timeout()));
         persist(instance);
         runNext(instance);
     }
@@ -60,13 +71,18 @@ public abstract class ProcessManager {
                     instance.getProcessId(), eventType);
             return;
         }
-        String next = definition().nextState(instance.getCurrentState(), eventType);
+        ProcessDefinition definition = definitionFor(instance);
+        if (definition == null) {
+            markManualRequired(instance, "未注册流程定义: " + instance.getDefinitionKey());
+            return;
+        }
+        String next = definition.nextState(instance.getCurrentState(), eventType);
         if (next == null) {
             log.warn("[ProcessManager] unexpected completion | processId={}, state={}, inFlight={}, event={}",
                     instance.getProcessId(), instance.getCurrentState(), inFlight, eventType);
             return;
         }
-        if (definition().isCompensable(inFlight)) {
+        if (definition.isCompensable(inFlight)) {
             instance.getCompensationLog().add(CompensationEntry.builder()
                     .action(inFlight)
                     .context(new ProcessContext(instance).snapshot())
@@ -74,8 +90,13 @@ public abstract class ProcessManager {
                     .build());
         }
         instance.setInFlightAction(null);
+        instance.setRetryCount(0);
         instance.setCurrentState(next);
         persist(instance);
+        if (instance.isCancelRequested()) {
+            cancelNow(instance, "取消请求已在动作边界生效");
+            return;
+        }
         runNext(instance);
     }
 
@@ -86,12 +107,17 @@ public abstract class ProcessManager {
         if (instance.getInFlightAction() != null) {
             return;
         }
-        if (definition().isTerminal(instance.getCurrentState())) {
+        ProcessDefinition definition = definitionFor(instance);
+        if (definition == null) {
+            markManualRequired(instance, "未注册流程定义: " + instance.getDefinitionKey());
+            return;
+        }
+        if (definition.isTerminal(instance.getCurrentState())) {
             finish(instance);
             return;
         }
         ProcessContext context = new ProcessContext(instance);
-        String action = definition().actionFor(instance.getCurrentState(), context);
+        String action = definition.actionFor(instance.getCurrentState(), context);
         if (action == null) {
             finish(instance);
             return;
@@ -99,14 +125,23 @@ public abstract class ProcessManager {
         instance.setInFlightAction(action);
         persist(instance);
         try {
-            definition().execute(action, context);
-            if (definition().isCompletionAction(action)) {
+            definition.execute(action, context);
+            if (definition.isCompletionAction(action)) {
                 instance.setInFlightAction(null);
                 finish(instance);
             }
         } catch (RuntimeException ex) {
             log.error("[ProcessManager] action failed | processId={}, state={}, action={}",
                     instance.getProcessId(), instance.getCurrentState(), action, ex);
+            if (definition.isRetryable(action) && instance.getRetryCount() < definition.maxRetries()) {
+                instance.setRetryCount(instance.getRetryCount() + 1);
+                instance.setInFlightAction(null);
+                persist(instance);
+                log.warn("[ProcessManager] retry action | processId={}, action={}, retry={}/{}",
+                        instance.getProcessId(), action, instance.getRetryCount(), instance.getMaxRetries());
+                runNext(instance);
+                return;
+            }
             fail(instance, "PROCESS_ACTION_FAILED:" + action, ex.getMessage());
         }
     }
@@ -128,6 +163,7 @@ public abstract class ProcessManager {
 
     protected void fail(ProcessInstance instance, String code, String reason) {
         if (instance.getStatus() == ProcessStatus.COMPLETED
+                || instance.getStatus() == ProcessStatus.CANCELLED
                 || instance.getStatus() == ProcessStatus.MANUAL_REQUIRED) {
             return;
         }
@@ -137,10 +173,10 @@ public abstract class ProcessManager {
 
         CompensationResult result;
         try {
-            result = compensationPolicy.compensate(instance);
+            result = compensationPolicy.compensate(instance, ProcessTermination.FAILURE);
         } catch (RuntimeException ex) {
             log.error("[ProcessManager] compensation crashed | processId={}", instance.getProcessId(), ex);
-            result = CompensationResult.failed(java.util.List.of("compensation crashed: " + ex.getMessage()));
+            result = CompensationResult.failed(List.of("compensation crashed: " + ex.getMessage()));
         }
 
         if (result.success()) {
@@ -152,12 +188,57 @@ public abstract class ProcessManager {
         persist(instance);
     }
 
+    /**
+     * 取消：动作中不强行打断，记录 cancelRequested，等待完成事件后进入取消补偿。
+     */
+    public void cancel(ProcessInstance instance, String reason) {
+        if (instance == null || instance.getStatus() != ProcessStatus.RUNNING) {
+            return;
+        }
+        if (instance.getInFlightAction() != null) {
+            instance.setCancelRequested(true);
+            instance.setLastError("CANCEL_REQUESTED: " + reason);
+            persist(instance);
+            log.info("[ProcessManager] cancel requested during in-flight action | processId={}, action={}",
+                    instance.getProcessId(), instance.getInFlightAction());
+            return;
+        }
+        cancelNow(instance, reason);
+    }
+
+    protected void cancelNow(ProcessInstance instance, String reason) {
+        instance.setStatus(ProcessStatus.COMPENSATING);
+        instance.setCancelRequested(true);
+        instance.setLastError("CANCELLED: " + reason);
+        persist(instance);
+
+        CompensationResult result;
+        try {
+            result = compensationPolicy.compensate(instance, ProcessTermination.CANCELLATION);
+        } catch (RuntimeException ex) {
+            log.error("[ProcessManager] cancel compensation crashed | processId={}", instance.getProcessId(), ex);
+            result = CompensationResult.failed(List.of("compensation crashed: " + ex.getMessage()));
+        }
+
+        if (result.success()) {
+            instance.setStatus(ProcessStatus.CANCELLED);
+        } else {
+            instance.setStatus(ProcessStatus.MANUAL_REQUIRED);
+            instance.setLastError("cancel compensation failed: " + result.message());
+        }
+        persist(instance);
+    }
+
     public void resume(ProcessInstance instance) {
         if (instance == null) {
             return;
         }
         if (instance.getInFlightAction() != null) {
             markManualRequired(instance, "重启时存在未完成动作: " + instance.getInFlightAction());
+            return;
+        }
+        if (instance.isCancelRequested()) {
+            cancelNow(instance, "重启前已请求取消");
             return;
         }
         instance.setStatus(ProcessStatus.RUNNING);
@@ -180,6 +261,9 @@ public abstract class ProcessManager {
     }
 
     private void persist(ProcessInstance instance) {
+        if (instance.getStatus() == ProcessStatus.RUNNING) {
+            instance.setLastProgressAt(LocalDateTime.now());
+        }
         stateStore.save(instance);
     }
 }

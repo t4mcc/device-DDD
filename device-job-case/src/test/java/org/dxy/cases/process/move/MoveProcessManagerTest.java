@@ -8,13 +8,12 @@ import org.dxy.cases.policy.CompensationPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.process.CompensationRegistry;
 import org.dxy.cases.process.ProcessInstance;
+import org.dxy.cases.process.ProcessDefinitionRegistry;
 import org.dxy.cases.process.ProcessRepository;
+import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.ProcessStateStore;
 import org.dxy.cases.process.ProcessStatus;
-import org.dxy.cases.saga.InMemorySagaStateRepository;
-import org.dxy.cases.saga.SagaState;
-import org.dxy.cases.saga.SagaStateStore;
-import org.dxy.cases.saga.SagaStatus;
+import org.dxy.cases.process.TaskProcessManager;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
@@ -106,7 +105,7 @@ class MoveProcessManagerTest {
 
         Task failed = f.taskRepository.getById(TASK).orElseThrow();
         assertEquals(TaskStatus.FAILED, failed.getStatus(), "目标光驱占用应标记任务失败");
-        assertEquals("MOVE_PLAN_INVALID", failed.getErrorCode());
+        assertEquals("PROCESS_VALIDATION_FAILED", failed.getErrorCode());
         assertNull(f.processStateStore.get(TASK.value()), "规划期失败不应创建流程实例");
         assertEquals(DiscStatus.IN_LIBRARY, f.discs.get(10L).getStatus(), "源盘不应被移动");
     }
@@ -154,7 +153,7 @@ class MoveProcessManagerTest {
 
         final TaskRepository taskRepository;
         final ProcessStateStore processStateStore;
-        final MoveProcessManager moveProcessManager;
+        final TaskProcessManager taskProcessManager;
         final DeviceId deviceId;
 
         Fixture(boolean failOnCarry) {
@@ -231,7 +230,6 @@ class MoveProcessManagerTest {
 
             EventBus bus = new EventBus();
             AlarmService alarmService = new AlarmService(bus);
-            SagaStateStore sagaStateStore = new SagaStateStore(new InMemorySagaStateRepository());
             StateSyncPolicy stateSyncPolicy = new StateSyncPolicy(discRepo, magazineRepo, driveRepo);
             DeviceStateCommandHandler handler = new DeviceStateCommandHandler(driveRepo, deviceRepo, discRepo, bus);
 
@@ -241,16 +239,17 @@ class MoveProcessManagerTest {
             new MoveCompensationRegistrar(registry, compensationActions).register();
 
             CompensationPolicy compensationPolicy = new CompensationPolicy(
-                    taskRepository, driveRepo, deviceRepo, alarmService, sagaStateStore, handler, bus, registry);
+                    taskRepository, driveRepo, deviceRepo, alarmService, handler, bus, registry);
             MoveProcessActions actions = new MoveProcessActions(
                     deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
             MoveProcessDefinition definition = new MoveProcessDefinition(actions, deviceRepo);
 
             processStateStore = new ProcessStateStore(new InMemoryProcessRepository());
-            moveProcessManager = new MoveProcessManager(processStateStore, compensationPolicy, bus, definition,
-                    deviceRepo, magazineRepo, driveRepo, discRepo, taskRepository);
+            ProcessDefinitionRegistry definitionRegistry = new ProcessDefinitionRegistry(List.of(definition));
+            taskProcessManager = new TaskProcessManager(processStateStore, compensationPolicy, bus,
+                    definitionRegistry, taskRepository);
 
-            bus.register(moveProcessManager);
+            bus.register(taskProcessManager);
             bus.register(compensationPolicy);
             bus.register(rotateEvents);
         }
@@ -260,7 +259,7 @@ class MoveProcessManagerTest {
             task.pullEvents();
             taskRepository.save(task);
 
-            SagaState state = SagaState.builder()
+            ProcessStartContext state = ProcessStartContext.builder()
                     .taskId(TASK)
                     .taskType(org.dxy.type.constant.TaskType.MOVE)
                     .deviceId(deviceId)
@@ -268,9 +267,8 @@ class MoveProcessManagerTest {
                     .driveId(DRIVE)
                     .sourceLocation(SOURCE)
                     .homeLocation(null)
-                    .status(SagaStatus.RUNNING)
                     .build();
-            moveProcessManager.start(state);
+            taskProcessManager.start(state);
         }
     }
 

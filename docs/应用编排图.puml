@@ -18,10 +18,7 @@ skinparam defaultTextAlignment center
 
 package "【应用层】任务编排" {
     Service(TaskDispatcher, "TaskDispatcher\n任务创建后按类型启动编排，\n只发命令，不代发任务终态事件")
-    Saga(BurnSaga, "BurnSaga\n刻录任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartBurn\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
-    Saga(ScanSaga, "ScanSaga\n扫描任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartScan\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
-    Saga(MigrateSaga, "MigrateSaga\n回迁任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartMigrate\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
-    Service(MoveProcessManager, "MoveProcessManager\n装盘流程（PM 唯一编排者）\n--\n状态机：CREATED→LOCKED→BOUND→ROTATED→SOURCE_OPENED\n→PICKED→SOURCE_CLOSED→CARRIED→TRAY_EJECTED→PLACED\n→TRAY_RETRACTED→COMPLETED\n动作前写穿 inFlightAction；完成事件推进\nCompensationPolicy 内置步骤级逆序补偿")
+    Service(TaskProcessManager, "TaskProcessManager\n四类长流程统一入口（PM 唯一编排者）\n--\n按 TaskType 选择定义\n取消/超时/重试/恢复\nCompensationPolicy 逆序补偿")
     Entity(ProcessInstance, "ProcessInstance（process_instance）\n--\ncurrentState / inFlightAction / status\ncontext / compensationLog\n边界恢复；inFlightAction → MANUAL_REQUIRED")
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
 }
@@ -43,121 +40,46 @@ TaskDispatcher --> AssignDiscAndDrive
 TaskDispatcher --> FindAvailableDiscAndDrive
 DiscAndDriveAssigned --> ExplicitResourcePolicy
 DiscAndDriveFound --> ResourceDiscoveryPolicy
-ExplicitResourcePolicy --> BurnSaga
-ResourceDiscoveryPolicy --> BurnSaga
-ExplicitResourcePolicy --> ScanSaga
-ResourceDiscoveryPolicy --> ScanSaga
-ExplicitResourcePolicy --> MigrateSaga
-ResourceDiscoveryPolicy --> MigrateSaga
-ExplicitResourcePolicy --> MoveProcessManager
-ResourceDiscoveryPolicy --> MoveProcessManager
+ExplicitResourcePolicy --> TaskProcessManager
+ResourceDiscoveryPolicy --> TaskProcessManager
 
 ' ── Saga 下发执行命令（按名引用领域命令）──
-BurnSaga --> AcquireDeviceLock
-ScanSaga --> AcquireDeviceLock
-MigrateSaga --> AcquireDeviceLock
-MoveProcessManager --> AcquireDeviceLock
-BurnSaga --> BindDisc
-ScanSaga --> BindDisc
-MigrateSaga --> BindDisc
-MoveProcessManager --> BindDisc
-BurnSaga --> ReserveDrive
-ScanSaga --> ReserveDrive
-MigrateSaga --> ReserveDrive
-MoveProcessManager --> ReserveDrive
-BurnSaga --> RotateDrum
-ScanSaga --> RotateDrum
-MigrateSaga --> RotateDrum
-MoveProcessManager --> RotateDrum
-BurnSaga --> PickDisc
-ScanSaga --> PickDisc
-MigrateSaga --> PickDisc
-MoveProcessManager --> PickDisc
-BurnSaga --> CarryMove
-ScanSaga --> CarryMove
-MigrateSaga --> CarryMove
-MoveProcessManager --> CarryMove
-BurnSaga --> PlaceDisc
-ScanSaga --> PlaceDisc
-MigrateSaga --> PlaceDisc
-MoveProcessManager --> PlaceDisc
-BurnSaga --> StartBurn
-ScanSaga --> StartScan
-MigrateSaga --> StartMigrate
-BurnSaga --> ReturnDisc
-ScanSaga --> ReturnDisc
-MigrateSaga --> ReturnDisc
-BurnSaga --> CompleteTask
-ScanSaga --> CompleteTask
-MigrateSaga --> CompleteTask
-MoveProcessManager --> CompleteTask
+TaskProcessManager --> AcquireDeviceLock
+TaskProcessManager --> BindDisc
+TaskProcessManager --> ReserveDrive
+TaskProcessManager --> RotateDrum
+TaskProcessManager --> PickDisc
+TaskProcessManager --> CarryMove
+TaskProcessManager --> PlaceDisc
+TaskProcessManager --> StartBurn
+TaskProcessManager --> StartScan
+TaskProcessManager --> StartMigrate
+TaskProcessManager --> ReturnDisc
+TaskProcessManager --> CompleteTask
 
 ' ── Saga 正常闭环：主动释放执行权（补偿仅兜底）──
-BurnSaga --> ReleaseDeviceLock
-ScanSaga --> ReleaseDeviceLock
-MigrateSaga --> ReleaseDeviceLock
-MoveProcessManager --> ReleaseDeviceLock
+TaskProcessManager --> ReleaseDeviceLock
 
 ' ── Saga 下发物理前置命令 ──
-BurnSaga --> OpenMagazine
-ScanSaga --> OpenMagazine
-MigrateSaga --> OpenMagazine
-MoveProcessManager --> OpenMagazine
-BurnSaga --> CloseMagazine
-ScanSaga --> CloseMagazine
-MigrateSaga --> CloseMagazine
-MoveProcessManager --> CloseMagazine
-BurnSaga --> EjectTray
-ScanSaga --> EjectTray
-MigrateSaga --> EjectTray
-MoveProcessManager --> EjectTray
-BurnSaga --> RetractTray
-ScanSaga --> RetractTray
-MigrateSaga --> RetractTray
-MoveProcessManager --> RetractTray
+TaskProcessManager --> OpenMagazine
+TaskProcessManager --> CloseMagazine
+TaskProcessManager --> EjectTray
+TaskProcessManager --> RetractTray
 
 ' ── Saga 消费事实推进流程 ──
-DeviceLockAcquired --> BurnSaga
-DeviceLockAcquired --> ScanSaga
-DeviceLockAcquired --> MigrateSaga
-DeviceLockAcquired --> MoveProcessManager
-DeviceLockRejected --> BurnSaga
-DeviceLockRejected --> ScanSaga
-DeviceLockRejected --> MigrateSaga
-DeviceLockRejected --> MoveProcessManager
-DiscBound --> BurnSaga
-DiscBound --> ScanSaga
-DiscBound --> MigrateSaga
-DiscBound --> MoveProcessManager
-DriveReserved --> BurnSaga
-DriveReserved --> ScanSaga
-DriveReserved --> MigrateSaga
-DriveReserved --> MoveProcessManager
-DrumRotated --> BurnSaga
-DrumRotated --> ScanSaga
-DrumRotated --> MigrateSaga
-DrumRotated --> MoveProcessManager
-DiscPicked --> BurnSaga
-DiscPicked --> ScanSaga
-DiscPicked --> MigrateSaga
-DiscPicked --> MoveProcessManager
-DiscMoved --> BurnSaga
-DiscMoved --> ScanSaga
-DiscMoved --> MigrateSaga
-DiscMoved --> MoveProcessManager
-DiscPlaced --> BurnSaga
-DiscPlaced --> ScanSaga
-DiscPlaced --> MigrateSaga
-DiscPlaced --> MoveProcessManager
-BurnCompleted --> BurnSaga
-ScanCompleted --> ScanSaga
-MigrationCompleted --> MigrateSaga
-ReturnStarted --> BurnSaga
-ReturnStarted --> ScanSaga
-ReturnStarted --> MigrateSaga
-DiscReturned --> BurnSaga
-DiscReturned --> ScanSaga
-DiscReturned --> MigrateSaga
+DeviceLockAcquired --> TaskProcessManager
+DeviceLockRejected --> TaskProcessManager
+DiscBound --> TaskProcessManager
+DriveReserved --> TaskProcessManager
+DrumRotated --> TaskProcessManager
+DiscPicked --> TaskProcessManager
+DiscMoved --> TaskProcessManager
+DiscPlaced --> TaskProcessManager
+BurnCompleted --> TaskProcessManager
+ScanCompleted --> TaskProcessManager
+MigrationCompleted --> TaskProcessManager
+ReturnStarted --> TaskProcessManager
+DiscReturned --> TaskProcessManager
 
 ' ── HardwareFactPolicy：外部硬件事实 → 聚合状态登记命令 ──
 BurnStarted --> HardwareFactPolicy
@@ -220,8 +142,8 @@ note bottom of AlarmService
   由操作员触发更新 AlarmView.acknowledged。
 end note
 
-MoveProcessManager --> ProcessInstance
-MoveProcessManager --> CompensationPolicy : 失败时调用一次（先逆序补偿再扫尾）
+TaskProcessManager --> ProcessInstance
+TaskProcessManager --> CompensationPolicy : 失败时调用一次（先逆序补偿再扫尾）
 
 note bottom of TaskDispatcher
   跨层引用说明：

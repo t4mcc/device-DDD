@@ -5,7 +5,8 @@ import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
-import org.dxy.cases.process.move.MoveProcessManager;
+import org.dxy.cases.process.ProcessStartContext;
+import org.dxy.cases.process.TaskProcessManager;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
@@ -26,7 +27,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 任务派发器：订阅任务创建事件，分配资源后按类型启动对应 Saga（事件驱动入口）。
+ * 任务派发器：订阅任务创建事件，分配资源后按类型启动对应 Process Manager。
  */
 @Slf4j
 @Component
@@ -36,11 +37,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
     private final TaskRepository taskRepository;
     private final DiscRepository discRepository;
     private final MagazineRepository magazineRepository;
-    private final SagaStateStore stateStore;
-    private final BurnSaga burnSaga;
-    private final ScanSaga scanSaga;
-    private final MigrateSaga migrateSaga;
-    private final MoveProcessManager moveProcessManager;
+    private final TaskProcessManager taskProcessManager;
     private final EventBus eventBus;
 
     @Subscribe
@@ -83,7 +80,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
         }
 
         Disc disc = discRepository.getById(task.getDiscId());
-        SagaState state = SagaState.builder()
+        ProcessStartContext state = ProcessStartContext.builder()
                 .taskId(task.getTaskId())
                 .taskType(task.getTaskType())
                 .deviceId(task.getDeviceId())
@@ -98,10 +95,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
                 task.getDiscId() != null ? task.getDiscId().value() : null,
                 task.getDriveId() != null ? task.getDriveId().value() : null);
         switch (task.getTaskType()) {
-            case BURN -> burnSaga.start(state);
-            case SCAN -> scanSaga.start(state);
-            case MIGRATE -> migrateSaga.start(state);
-            case MOVE -> moveProcessManager.start(state);
+            case BURN, SCAN, MIGRATE, MOVE -> taskProcessManager.start(state);
         }
     }
 

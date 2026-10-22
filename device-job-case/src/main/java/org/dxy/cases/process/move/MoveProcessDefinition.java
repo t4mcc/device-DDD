@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.cases.process.ProcessAction;
 import org.dxy.cases.process.ProcessContext;
 import org.dxy.cases.process.ProcessDefinition;
+import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.event.disc.DiscBoundEvent;
@@ -16,8 +17,10 @@ import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.port.repository.DeviceRepository;
+import org.dxy.type.constant.TaskType;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.Set;
 
 /**
@@ -43,6 +46,29 @@ public class MoveProcessDefinition implements ProcessDefinition {
     @Override
     public String key() {
         return KEY;
+    }
+
+    @Override
+    public Set<TaskType> taskTypes() {
+        return Set.of(TaskType.MOVE);
+    }
+
+    @Override
+    public Duration timeout() {
+        return Duration.ofMinutes(10);
+    }
+
+    @Override
+    public int maxRetries() {
+        return 1;
+    }
+
+    @Override
+    public boolean isRetryable(String action) {
+        return MoveProcessAction.OPEN_SOURCE.name().equals(action)
+                || MoveProcessAction.CLOSE_SOURCE.name().equals(action)
+                || MoveProcessAction.EJECT_TRAY.name().equals(action)
+                || MoveProcessAction.RETRACT_TRAY.name().equals(action);
     }
 
     @Override
@@ -117,6 +143,11 @@ public class MoveProcessDefinition implements ProcessDefinition {
     @Override
     public boolean isCompensable(String action) {
         return COMPENSABLE.contains(action);
+    }
+
+    @Override
+    public void validate(ProcessStartContext context) {
+        actions.validate(context);
     }
 
     @Override

@@ -28,6 +28,10 @@ public class ProcessInstancePO {
     private String contextJson;
     private String compensationLogJson;
     private Integer retryCount;
+    private Integer maxRetries;
+    private Boolean cancelRequested;
     private String lastError;
+    private LocalDateTime lastProgressAt;
+    private LocalDateTime deadline;
     private LocalDateTime updateTime;
 }

@@ -13,8 +13,8 @@
 - `CompensationPolicy` 同时承担跨切面扫尾（释放执行权、任务 FAILED、告警）：在同一次 `compensate(...)` 调用内，先逆序补偿，再做扫尾；PM 不再单独调用第二次。
 - 持久化：新增 `process_instance` 表（V34）承载 PM 状态与补偿日志；`saga_state` 继续服务尚未迁移的 Burn/Scan/Migrate。
 - 启动恢复：`MoveSagaRecovery` → `ProcessRecovery`，恢复 PM 实例；`inFlightAction` 非空（动作结果未知）→ `MANUAL_REQUIRED`；遗留的 MOVE `saga_state` 行在启动时标记人工处理。
-- **BREAKING**：`MoveSaga` 不再作为 Bean 存在，改由 `MoveProcessManager` 承担；`TaskDispatcher` 注入点变更。外部 HTTP/任务 API 不变。
-- 本 change 只迁移 MOVE；Burn/Scan/Migrate 继续使用 `AbstractTransferSaga`，后续按同一 PM 骨架迁移。
+- **BREAKING**：`MoveSaga`、`BurnSaga`、`ScanSaga`、`MigrateSaga` 不再作为 Bean 存在，统一由 `MoveProcessManager` / `TransferProcessManager` 承担；`TaskDispatcher` 注入点变更。外部 HTTP/任务 API 不变。
+- Burn/Scan/Migrate 也迁移到同一 PM 骨架：共用 `TransferProcessManager` + `TransferProcessDefinition`，执行阶段按任务类型选择 BURN/SCAN/MIGRATE 策略；删除 `AbstractTransferSaga`、`SagaState`、`saga_state` 读写（表暂留，仅停止使用）。
 
 ## Capabilities
 
@@ -27,9 +27,9 @@
 
 ## Impact
 
-- `device-job-case`：新增 `process/` 包（PM 骨架、`MoveProcessDefinition`、`MoveProcessManager`、`CompensationPolicy`/`CompensationRegistry`）；删除 `MoveSaga` 与未使用的 `Saga<T>` 接口，不新增平级 Saga 类；`TaskDispatcher` 改为启动 `MoveProcessManager`。
-- `device-job-app`：`MoveSagaRecovery` → `ProcessRecovery`；新增 Flyway `V34__process_instance.sql`。
-- `device-job-infrastructure`：新增 `ProcessInstancePO`、`ProcessInstanceConverter`、`ProcessInstanceMapper/Service`、`ProcessRepositoryImpl`。
+- `device-job-case`：新增 `process/` 包（PM 骨架、`MoveProcessDefinition`/`MoveProcessManager`、`TransferProcessDefinition`/`TransferProcessManager`、`CompensationPolicy`/`CompensationRegistry`）；删除 `MoveSaga`/`BurnSaga`/`ScanSaga`/`MigrateSaga`/`AbstractTransferSaga`、`SagaState`/`SagaStateStore`、未使用的 `Saga<T>`；`TaskDispatcher` 按任务类型路由到两个 PM。
+- `device-job-app`：`MoveSagaRecovery` → `ProcessRecovery`；新增 Flyway `V34__process_instance.sql`；停止读写 `saga_state`。
+- `device-job-infrastructure`：新增 `ProcessInstancePO`、`ProcessInstanceConverter`、`ProcessInstanceMapper/Service`、`ProcessRepositoryImpl`；删除 `SagaState*` 适配器。
 - `device-job-domain`：`DiscMoveService` / `MovePlan` / `MoveStep` 继续作为规划与前置校验输入；领域层不感知 PM。
-- 测试：`MoveSagaTest` → `MoveProcessManagerTest`；新增 `ProcessTransitionTest`、`CompensationLogTest`、`ProcessRecoveryTest`。
+- 测试：`MoveSagaTest` → `MoveProcessManagerTest`；`EventDrivenSagaTest` → `TransferProcessManagerTest`；新增 `ProcessTransitionTest`、`CompensationLogTest`、`ProcessRecoveryTest`。
 - 文档：更新 `AGENTS.md` 架构段、`docs/应用编排图.puml`、`docs/领域模型图.puml`；README 中旧的 Process Manager 描述仍视为过期，以本 change 的实现为准。

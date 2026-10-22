@@ -34,13 +34,25 @@
 - [x] 4.2 新增 `ProcessInstancePO`、`ProcessInstanceConverter`、`ProcessInstanceMapper/Service`、`ProcessRepositoryImpl`
 - [x] 4.3 实现 `ProcessStateStore` 写穿与 `findRunning`
 - [x] 4.4 `MoveSagaRecovery` 替换为 `ProcessRecovery`：停在状态边界恢复，`inFlightAction` 非空转人工
-- [x] 4.5 启动时把 `saga_state` 中遗留 RUNNING MOVE 行标记 `MANUAL_REQUIRED`
+- [x] 4.5 启动时把 `saga_state` 中遗留 RUNNING MOVE 行标记 `MANUAL_REQUIRED`（迁移后 `saga_state` 停用）
 - [x] 4.6 测试：状态边界恢复、动作中崩溃转人工、遗留 MOVE 行处理
 
 ## 5. 文档与验证
 
-- [x] 5.1 更新 `AGENTS.md` 架构段：PM 是唯一编排者，`CompensationPolicy` 是它的补偿协作者；框架中的 Saga = PM + 补偿能力；MOVE 已迁移，其他任务仍在旧 Saga
-- [x] 5.2 更新 `docs/应用编排图.puml` 与 `docs/领域模型图.puml`（Process Manager / ProcessInstance / CompensationAction）
+- [x] 5.1 更新 `AGENTS.md` 架构段：PM 是唯一编排者，`CompensationPolicy` 是它的补偿协作者；框架中的 Saga = PM + 补偿能力；所有任务已迁移
+- [x] 5.2 更新 `docs/应用编排图.puml` 与 `docs/领域模型图.puml`（MoveProcessManager / TransferProcessManager / ProcessInstance / CompensationPolicy）
 - [x] 5.3 运行 `.\mvnw.cmd -pl device-job-app -am clean test-compile`
 - [x] 5.4 运行 `.\mvnw.cmd -pl device-job-infrastructure -am test`
 - [ ] 5.5 后端重启后，跑一次装盘成功 + 一次人为失败，验证状态、补偿、恢复与告警
+
+## 6. Burn/Scan/Migrate 迁移
+
+- [x] 6.1 定义 `TransferProcessState` / `TransferProcessAction`
+- [x] 6.2 实现 `TransferProcessActions`：预备、装载、执行、归还
+- [x] 6.3 实现 `TransferProcessDefinition`：完整状态转移与执行阶段分流
+- [x] 6.4 实现 `TransferProcessManager` 与 BURN/SCAN/MIGRATE 执行策略
+- [x] 6.5 实现 `TransferCompensationActions` 并注册到 `CompensationRegistry`
+- [x] 6.6 `TaskDispatcher` 将 BURN/SCAN/MIGRATE 路由到 `TransferProcessManager`
+- [x] 6.7 删除 `AbstractTransferSaga`/`BurnSaga`/`ScanSaga`/`MigrateSaga` 与 `SagaState`/`saga_state` 读写
+- [x] 6.8 `EventDrivenSagaTest` 改为 `TransferProcessManagerTest`
+- [x] 6.9 测试：BURN/SCAN/MIGRATE 成功、执行失败补偿、恢复

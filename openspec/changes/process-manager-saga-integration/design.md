@@ -17,16 +17,16 @@
 - 把 MOVE 从 `MoveSaga` 迁移到 `MoveProcessManager`，保持现有动作顺序、事件与台账语义。
 - 引入步骤级补偿：PM 调用 `CompensationPolicy.compensate(instance, ...)`；该策略内部维护补偿日志、逆序执行、失败转人工。
 - `CompensationPolicy` 同时承担跨切面扫尾（释放执行权、任务 FAILED、告警），在逆序补偿后统一执行；不拆成第二个协作者。
-- PM 与旧 `AbstractTransferSaga` 共存，按任务类型路由。
+- Burn/Scan/Migrate 迁移到共享 `TransferProcessManager` + `TransferProcessDefinition`，执行阶段按任务类型选择策略。
 
 **Non-Goals:**
 
-- 本 change 不迁移 Burn/Scan/Migrate；它们继续使用 `AbstractTransferSaga`。
 - **不新增与 PM 平级的 Saga 类/接口**；删除现有未使用的 `Saga<T>`。补偿只能通过 PM 持有的 `CompensationPolicy` 触发。
 - 不新增 `TaskType`，不改外部 HTTP 任务 API。
 - 不把领域层改造成 PM；`DiscMoveService` / `MovePlan` / `MoveStep` 仍是领域规划输入。
 - 不做补偿的分布式事务/两阶段提交；补偿是本地动作 + 幂等重试。
 - 不实现管理端"流程实例查看/手动重放"页面。
+- 不物理删除 `saga_state` 表（迁移后停止读写，后续再下线）。
 
 ## Decisions
 
@@ -91,12 +91,20 @@
 - **理由**：与旧 `MoveSagaRecovery` 解耦；旧恢复只处理 MOVE。
 - **备选**：在 PM 内做启动扫描。放弃，启动监听属于 app 层职责。
 
-### 决策 8：迁移顺序
+### 决策 8：Burn/Scan/Migrate 共享 TransferProcessManager
+
+- 状态：`CREATED → LOCKED → BOUND → RESERVED → SOURCE_ROTATED → SOURCE_OPENED → SOURCE_PICKED → SOURCE_CLOSED → CARRIED_TO_DRIVE → LOAD_TRAY_EJECTED → LOAD_PLACED → LOAD_TRAY_RETRACTED → EXECUTED → RETURN_TRAY_EJECTED → RETURN_PICKED → RETURN_TRAY_RETRACTED → HOME_ROTATED → HOME_OPENED → HOME_CARRIED → HOME_PLACED → HOME_CLOSED → COMPLETED`。
+- `EXECUTE` 按 `taskType` 选择 BURN/SCAN/MIGRATE 的 `DeviceExecution` 调用与完成/失败事件。
+- 装载与归还的可补偿动作共用 `TransferCompensationActions`；执行失败时补偿回收光盘。
+- **理由**：三个任务只差执行阶段，共用状态机避免三份复制。
+- **备选**：每个任务各建一个 PM。放弃，会产生三份几乎相同的状态机。
+
+### 决策 9：迁移顺序
 
 1. 先落 PM 骨架与 `process_instance`。
-2. 迁移 MOVE（最复杂、已有 `DiscMoveService` 规划）。
-3. 保留旧 Saga 直到 Burn/Scan/Migrate 迁移完成。
-4. 后续 change 按同一 `ProcessDefinition` 迁移其余任务。
+2. 迁移 MOVE。
+3. 迁移 BURN/SCAN/MIGRATE 到 `TransferProcessManager`。
+4. 删除 `AbstractTransferSaga` / `SagaState`；`saga_state` 停止读写（表暂留）。
 
 ## Risks / Trade-offs
 
@@ -112,9 +120,11 @@
 1. 新增 `process` 包与 `process_instance` 迁移；不改变现有行为。
 2. 实现 `MoveProcessDefinition` / `MoveProcessManager` / `CompensationPolicy` / `CompensationRegistry`；删除未使用的 `Saga<T>`。
 3. `TaskDispatcher` 的 MOVE 分支切换到 `MoveProcessManager`；移除 `MoveSaga` Bean。
-4. `MoveSagaRecovery` 替换为 `ProcessRecovery`；遗留 MOVE `saga_state` 行标记人工。
-5. 更新测试、AGENTS 与编排图。
-6. 回滚：保留 `MoveSaga` 源码一个版本，若 PM 异常可通过 `TaskDispatcher` 切回；`process_instance` 表可保留不影响旧流程。
+4. 实现 `TransferProcessDefinition` / `TransferProcessManager` / `TransferCompensationActions`；BURN/SCAN/MIGRATE 分支切换。
+5. 删除 `AbstractTransferSaga` / `BurnSaga` / `ScanSaga` / `MigrateSaga` / `SagaState` / `saga_state` 读写。
+6. `MoveSagaRecovery` 替换为 `ProcessRecovery`。
+7. 更新测试、AGENTS 与编排图。
+8. 回滚：保留旧 Saga 源码一个版本（或从 Git 恢复）；`process_instance` 表可保留不影响旧流程。
 
 ## Open Questions
 

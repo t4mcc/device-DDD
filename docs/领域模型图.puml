@@ -169,12 +169,14 @@ package "【领域层】领域服务 Domain Services" {
     Entity(MovePlan, "MovePlan 移盘计划\n--\nkind: LOAD/MOVE\nsourceLocation / targetLocation\ntargetDriveId\nsteps: MoveStep[]\n(ROTATE/OPEN/PICK/CLOSE\n/CARRY/EJECT/PLACE/RETRACT)")
 }
 
-package "【应用层】流程编排（非领域，MOVE）" {
-    Service(MoveProcessManager, "MoveProcessManager 唯一编排者\n--\n显式状态机 + inFlightAction\nprocess_instance 持久化/恢复")
+package "【应用层】流程编排（非领域）" {
+    Service(TaskProcessManager, "TaskProcessManager 统一编排\n--\n按 TaskType 选择流程定义\n取消/超时/重试/恢复")
+    Entity(ProcessDefinitionRegistry, "ProcessDefinitionRegistry\n--\nMOVE → MoveProcessDefinition\nBURN/SCAN/MIGRATE → TransferProcessDefinition")
     Entity(ProcessInstance, "ProcessInstance 流程实例\n--\ncurrentState / inFlightAction / status\ncontext / compensationLog")
     Policy(CompensationPolicy, "CompensationPolicy 补偿协作者\n--\n按 compensationLog LIFO 逆序补偿\n补偿失败 → MANUAL_REQUIRED")
-    MoveProcessManager --> ProcessInstance
-    MoveProcessManager --> CompensationPolicy
+    TaskProcessManager --> ProcessDefinitionRegistry
+    TaskProcessManager --> ProcessInstance
+    TaskProcessManager --> CompensationPolicy
 }
 
 note right of Device

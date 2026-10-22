@@ -13,7 +13,7 @@ import org.dxy.cases.process.CompensationRegistry;
 import org.dxy.cases.process.CompensationResult;
 import org.dxy.cases.process.ProcessContext;
 import org.dxy.cases.process.ProcessInstance;
-import org.dxy.cases.saga.SagaStateStore;
+import org.dxy.cases.process.ProcessTermination;
 import org.dxy.domain.command.disc.MarkDiscAbnormalCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceLockRejectedEvent;
@@ -59,7 +59,6 @@ public class CompensationPolicy implements EventListener<BurnFailedEvent> {
     private final DriveRepository driveRepository;
     private final DeviceRepository deviceRepository;
     private final AlarmService alarmService;
-    private final SagaStateStore stateStore;
     private final DeviceStateCommandHandler commandHandler;
     private final EventBus eventBus;
     private final CompensationRegistry compensationRegistry;
@@ -118,13 +117,11 @@ public class CompensationPolicy implements EventListener<BurnFailedEvent> {
 
     @Subscribe
     public void on(TaskCompletedEvent event) {
-        stateStore.remove(event.taskId());
         releaseLock(event.taskId());
     }
 
     @Subscribe
     public void on(TaskCancelledEvent event) {
-        stateStore.remove(event.taskId());
         Task task = taskRepository.getById(event.taskId()).orElse(null);
         if (task != null && task.getDriveId() != null) {
             safeReleaseDrive(task.getDriveId(), event.taskId());
@@ -138,6 +135,10 @@ public class CompensationPolicy implements EventListener<BurnFailedEvent> {
      * 都会执行任务 FAILED、释放执行权与告警，保证系统不悬挂。</p>
      */
     public CompensationResult compensate(ProcessInstance instance) {
+        return compensate(instance, ProcessTermination.FAILURE);
+    }
+
+    public CompensationResult compensate(ProcessInstance instance, ProcessTermination termination) {
         if (instance == null || instance.getProcessId() == null) {
             return CompensationResult.ok();
         }
@@ -161,9 +162,24 @@ public class CompensationPolicy implements EventListener<BurnFailedEvent> {
             }
         }
         TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
-        onFailure(taskId, context.driveId(), "PROCESS_FAILED",
-                instance.getLastError() != null ? instance.getLastError() : "process failed");
+        if (termination == ProcessTermination.CANCELLATION) {
+            onCancelled(taskId, context.driveId(), instance.getLastError());
+        } else {
+            onFailure(taskId, context.driveId(), "PROCESS_FAILED",
+                    instance.getLastError() != null ? instance.getLastError() : "process failed");
+        }
         return failures.isEmpty() ? CompensationResult.ok() : CompensationResult.failed(failures);
+    }
+
+    /** 取消扫尾：释放光驱/执行权，但不把任务改为 FAILED、不发失败告警。 */
+    public void onCancelled(TaskId taskId, DriveId driveId, String reason) {
+        Optional<Task> taskOpt = taskRepository.getById(taskId);
+        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(Task::getDriveId).orElse(null);
+        if (targetDrive != null) {
+            safeReleaseDrive(targetDrive, taskId);
+        }
+        releaseLock(taskId);
+        log.info("[Compensation] cancelled | taskId={}, reason={}", taskId.value(), reason);
     }
 
     public void onFailure(TaskId taskId, DriveId driveId, String errorCode, String reason) {

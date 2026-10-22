@@ -93,3 +93,22 @@
 
 - **WHEN** 放盘动作失败且无法确认光盘在光驱内
 - **THEN** 光盘标记为异常暂态，等待人工恢复，不盲目重试
+
+### Requirement: Transfer 补偿语义
+
+系统 SHALL 为 BURN/SCAN/MIGRATE 的装载、执行与归还阶段提供逆向补偿。
+
+#### Scenario: 装载阶段失败
+
+- **WHEN** 取盘、移动到光驱或放盘阶段失败
+- **THEN** 补偿按逆序关闭盘匣、把光盘送回源槽位，并收回已弹出的抽片
+
+#### Scenario: 执行阶段失败
+
+- **WHEN** BURN/SCAN/MIGRATE 返回失败
+- **THEN** 补偿回收光驱内的光盘并送回源槽位，任务标记 FAILED
+
+#### Scenario: 归还阶段失败
+
+- **WHEN** 归还光驱/盘匣阶段失败
+- **THEN** 尽量收回抽片、关闭已打开的盘匣；无法安全恢复时转 `MANUAL_REQUIRED`

@@ -40,7 +40,11 @@ public class ProcessInstanceConverter {
                 .contextJson(write(instance.getContext()))
                 .compensationLogJson(write(instance.getCompensationLog()))
                 .retryCount(instance.getRetryCount())
+                .maxRetries(instance.getMaxRetries())
+                .cancelRequested(instance.isCancelRequested())
                 .lastError(instance.getLastError())
+                .lastProgressAt(instance.getLastProgressAt())
+                .deadline(instance.getDeadline())
                 .updateTime(instance.getUpdateTime())
                 .build();
     }
@@ -58,7 +62,11 @@ public class ProcessInstanceConverter {
                 .context(readMap(po.getContextJson()))
                 .compensationLog(readLog(po.getCompensationLogJson()))
                 .retryCount(po.getRetryCount() != null ? po.getRetryCount() : 0)
+                .maxRetries(po.getMaxRetries() != null ? po.getMaxRetries() : 0)
+                .cancelRequested(po.getCancelRequested() != null && po.getCancelRequested())
                 .lastError(po.getLastError())
+                .lastProgressAt(po.getLastProgressAt())
+                .deadline(po.getDeadline())
                 .updateTime(po.getUpdateTime())
                 .build();
     }

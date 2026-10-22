@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.process.ProcessContext;
+import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.aggregate.Device;
@@ -18,6 +19,7 @@ import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
+import org.dxy.domain.service.DiscMoveService;
 import org.dxy.type.constant.LocationType;
 import org.springframework.stereotype.Component;
 
@@ -36,6 +38,19 @@ public class MoveProcessActions {
     private final DeviceExecution deviceExecution;
     private final StateSyncPolicy stateSyncPolicy;
     private final EventBus eventBus;
+    private final DiscMoveService discMoveService = new DiscMoveService();
+
+    /** 装盘前置校验：源盘在库、目标光驱空闲、机械手空闲。 */
+    public void validate(ProcessStartContext context) {
+        Device device = deviceRepository.load(context.getDeviceId());
+        if (device == null) {
+            throw new IllegalStateException("设备不存在: " + context.getDeviceId().value());
+        }
+        Disc disc = discRepository.getById(context.getDiscId());
+        Magazine source = magazine(context.getSourceLocation());
+        Drive target = driveRepository.getById(context.getDriveId());
+        discMoveService.planLoad(disc, source, device.getRobot(), target, device, context.getSourceLocation());
+    }
 
     public void acquireLock(ProcessContext context) {
         Device device = device(context);

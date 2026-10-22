@@ -70,7 +70,7 @@ class ProcessManagerResumeTest {
         }
 
         @Override
-        protected ProcessDefinition definition() {
+        protected ProcessDefinition definitionFor(ProcessInstance instance) {
             return definition;
         }
 

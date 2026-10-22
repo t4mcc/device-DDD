@@ -104,16 +104,35 @@
 - **WHEN** 流程运行中
 - **THEN** 只有 `ProcessInstance.currentState` 作为流程进度的唯一来源，不存在第二套 Saga 状态
 
-### Requirement: 与旧 Saga 共存
+### Requirement: 所有任务由 Process Manager 驱动
 
-系统 SHALL 允许 Process Manager 与现有 `AbstractTransferSaga` 并存，按任务类型路由。
+系统 SHALL 由 PM 统一驱动 MOVE/BURN/SCAN/MIGRATE；不得再创建新的 Saga 编排类，也不得再写入 `saga_state`。
 
-#### Scenario: MOVE 走 PM
+#### Scenario: MOVE 走 MoveProcessManager
 
 - **WHEN** 收到 `MoveTaskCreatedEvent`
-- **THEN** `TaskDispatcher` 启动 `MoveProcessManager`，不启动 `MoveSaga`
+- **THEN** `TaskDispatcher` 启动 `MoveProcessManager`
 
-#### Scenario: 其他任务保持旧编排
+#### Scenario: Burn/Scan/Migrate 走 TransferProcessManager
 
 - **WHEN** 收到 BURN/SCAN/MIGRATE 任务创建事件
-- **THEN** 仍由对应 `AbstractTransferSaga` 子类处理，不写入 `process_instance`
+- **THEN** `TaskDispatcher` 启动 `TransferProcessManager`，按 `taskType` 在执行阶段选择对应策略
+
+#### Scenario: 不再写 saga_state
+
+- **WHEN** 任一任务被 PM 推进
+- **THEN** 状态只写入 `process_instance`，不写 `saga_state`
+
+### Requirement: Transfer 流程定义
+
+系统 SHALL 为 BURN/SCAN/MIGRATE 提供共享的显式状态机，装载与归还阶段复用同一套动作。
+
+#### Scenario: 装载 → 执行 → 归还
+
+- **WHEN** 任务开始且资源可用
+- **THEN** 状态按 `CREATED → LOCKED → BOUND → RESERVED → SOURCE_ROTATED → SOURCE_OPENED → SOURCE_PICKED → SOURCE_CLOSED → CARRIED_TO_DRIVE → LOAD_TRAY_EJECTED → LOAD_PLACED → LOAD_TRAY_RETRACTED → EXECUTED → RETURN_TRAY_EJECTED → RETURN_PICKED → RETURN_TRAY_RETRACTED → HOME_ROTATED → HOME_OPENED → HOME_CARRIED → HOME_PLACED → HOME_CLOSED → COMPLETED` 推进
+
+#### Scenario: 执行阶段按任务类型分流
+
+- **WHEN** 流程进入 `EXECUTE`
+- **THEN** BURN 调用 `startBurn`，SCAN 调用 `startScan`，MIGRATE 调用 `startMigrate`，并发布对应的 Completed/Failed 事件

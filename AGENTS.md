@@ -37,24 +37,25 @@ Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ Even
                                                                     └─ infrastructure: *ViewListener (read model)
 ```
 
-Orchestration is **Process Manager + Policy** for MOVE, and **Saga + Policy** for the remaining transfer tasks:
-- `case/process/ProcessManager` is the single orchestrator for MOVE: explicit state machine
-  (`MoveProcessDefinition`), persisted `ProcessInstance` (`process_instance`), `inFlightAction` protocol,
-  and startup recovery (`ProcessRecovery`). `CompensationPolicy` is its compensation collaborator:
-  it runs step-level compensation from `ProcessInstance.compensationLog` (LIFO) and then cross-cutting
-  cleanup. There is no parallel Saga class for MOVE.
-- `case/saga/TaskDispatcher` routes BURN/SCAN/MIGRATE to `BurnSaga` / `ScanSaga` / `MigrateSaga`
-  (still `AbstractTransferSaga`, `saga_state` + `TransferStep`), and MOVE to `MoveProcessManager`.
-- `AbstractTransferSaga` is a non-linear event-driven flow: each `@Subscribe` handles one event and advances
-  the step. The step lives in `case/saga/TransferStep` (application-layer enum, not a domain concept),
-  carried in `SagaState`. `SagaStateStore` is write-through: in-memory cache + `saga_state` table.
+Orchestration is **Process Manager + CompensationPolicy** for all task types:
+- `case/process/TaskProcessManager` is the single orchestrator: explicit state machine, persisted
+  `ProcessInstance` (`process_instance`), `inFlightAction` protocol, cancellation/timeout/retry, and
+  startup recovery (`ProcessRecovery`). `CompensationPolicy` is its compensation collaborator: it runs
+  step-level compensation from `ProcessInstance.compensationLog` (LIFO) and then cross-cutting cleanup.
+- `ProcessDefinitionRegistry` maps `TaskType` → definition: `MoveProcessDefinition` (MOVE) and
+  `TransferProcessDefinition` (BURN/SCAN/MIGRATE, only `EXECUTE` branches by task type).
+- `case/saga/TaskDispatcher` routes every `*TaskCreatedEvent` to `TaskProcessManager` only.
+- `ProcessWatchdog` (`@Scheduled`) marks expired instances `MANUAL_REQUIRED` (`PROCESS_TIMEOUT`);
+  `ProcessQueryController` (`/api/process/query*`) exposes read-only process state.
+- `saga_state` / `AbstractTransferSaga` / `SagaState` / `MoveProcessManager` / `TransferProcessManager`
+  are retired; do not add new Saga classes.
 - Policies: `CompensationPolicy` (step-level compensation + failure/cancel/complete cleanup + `AlarmService`), `StateSyncPolicy`
   (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),
   `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
   `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
 - `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
 
-Device execution chain (ProcessManager/Saga/handler → hardware):
+Device execution chain (ProcessManager/handler → hardware):
 
 ```
 case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructure/adapter)
@@ -103,20 +104,20 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 - **Docs are stale**: `README.md` / `README.en.md` describe an older Process Manager architecture
   (`device-job-application`, `TaskProcessManager`, `CommandDispatcher`, `ProcessCompensationConfig`,
   `ProcessStep`, `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`). Trust the source and this file.
-  The current PM lives in `case/process` and covers MOVE only.
+  The current PM lives in `case/process` and covers all task types.
 - `DefaultDeviceOperator` is a **stub** — every method returns `DeviceResult.ok()`. Replace with real hardware SDK/API calls.
 - Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault` under `/api/devices/*`)
   are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
-  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). Saga/PM-driven calls
+  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). PM-driven calls
   still ignore `DeviceResult`.
-- `AbstractTransferSaga` (BURN/SCAN/MIGRATE) still hard-codes `DEMO_DEVICE` / `DEMO_ROBOT` (id `1`);
-  MOVE uses `MoveProcessManager` and takes device/disc/drive from `SagaState` / `process_instance`.
-  Magazines are resolved by `(column, layer, slot)`; the domain carries only `CarryTarget`, and Z heights are
-  resolved in infrastructure (`AxisResolver`).
-  MOVE state is persisted to `process_instance`; `ProcessRecovery` (on `ApplicationReadyEvent`) resumes at a
-  state boundary, while a non-null `inFlightAction` (crashed mid-action) is marked `MANUAL_REQUIRED`.
-  Legacy RUNNING MOVE rows in `saga_state` are marked `MANUAL_REQUIRED` at startup.
-- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V34`), run with
+- `MoveProcessDefinition` / `TransferProcessDefinition` take device/disc/drive from `ProcessStartContext` /
+  `process_instance`; no hard-coded demo ids. Magazines are resolved by `(column, layer, slot)`; the domain
+  carries only `CarryTarget`, and Z heights are resolved in infrastructure (`AxisResolver`).
+  PM state is persisted to `process_instance` (including `lastProgressAt`/`deadline`/`maxRetries`/`cancelRequested`);
+  `ProcessRecovery` resumes at a state boundary, while a non-null `inFlightAction` (crashed mid-action) is marked
+  `MANUAL_REQUIRED`. `ProcessWatchdog` marks expired instances `MANUAL_REQUIRED` (`PROCESS_TIMEOUT`).
+  `saga_state` is retired (table remains unused).
+- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V36`), run with
   `out-of-order: true`, `validateOnMigrate: false`.
 - No CI/CD config (no `.github/`). `device-job-api` no longer exists — its DTO/PO/VO types moved to `device-job-type`.
 - Spec-driven changes live under `openspec/` (config `openspec/config.yaml`, `openspec/changes/*`); OpenSpec
