@@ -58,6 +58,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Cre
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DriveConfig.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\AllocationResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\OpenMagazineRequest.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\ProcessInstancePO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscLocationViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\MagazineViewPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\RobotStatus.java

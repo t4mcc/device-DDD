@@ -65,6 +65,7 @@ org\dxy\type\dto\device\ClearRobotFaultRequest.class
 org\dxy\type\dto\device\DeviceConfigSnapshot.class
 org\dxy\type\dto\device\TaskResult$TaskResultBuilder.class
 org\dxy\type\po\DrumViewPO$DrumViewPOBuilder.class
+org\dxy\type\po\ProcessInstancePO.class
 org\dxy\type\constant\TaskStep.class
 org\dxy\type\dto\package-info.class
 org\dxy\type\vo\MagazineStatusVO$MagazineStatusVOBuilder.class
@@ -95,6 +96,7 @@ org\dxy\type\dto\device\RotateDrumRequest.class
 org\dxy\type\dto\device\DriveConfig.class
 org\dxy\type\po\AlarmViewPO.class
 org\dxy\type\po\MagazineViewPO.class
+org\dxy\type\po\ProcessInstancePO$ProcessInstancePOBuilder.class
 org\dxy\type\po\DevicePO$DevicePOBuilder.class
 org\dxy\type\constant\TaskType.class
 org\dxy\type\po\SagaStatePO$SagaStatePOBuilder.class
