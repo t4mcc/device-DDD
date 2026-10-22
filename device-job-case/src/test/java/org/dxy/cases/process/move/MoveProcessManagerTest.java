@@ -1,16 +1,28 @@
-package org.dxy.cases.saga;
+package org.dxy.cases.process.move;
 
 import com.google.common.eventbus.EventBus;
+import com.google.common.eventbus.Subscribe;
 import org.dxy.cases.alarm.AlarmService;
 import org.dxy.cases.handler.DeviceStateCommandHandler;
 import org.dxy.cases.policy.CompensationPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
+import org.dxy.cases.process.CompensationRegistry;
+import org.dxy.cases.process.ProcessInstance;
+import org.dxy.cases.process.ProcessRepository;
+import org.dxy.cases.process.ProcessStateStore;
+import org.dxy.cases.process.ProcessStatus;
+import org.dxy.cases.saga.InMemorySagaStateRepository;
+import org.dxy.cases.saga.SagaState;
+import org.dxy.cases.saga.SagaStateStore;
+import org.dxy.cases.saga.SagaStatus;
+import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.CarryTarget;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -24,7 +36,6 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.domain.service.MoveStep;
 import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.constant.DriveStatus;
 import org.dxy.type.constant.TaskStatus;
@@ -40,53 +51,19 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * MOVE（槽位 → 槽位）：计划由领域服务生成，应用层按完成事件逐步推进。
+ * MOVE（装盘）：Process Manager 驱动状态机，CompensationPolicy 负责逆序补偿。
  */
-class MoveSagaTest {
+class MoveProcessManagerTest {
 
     private static final TaskId TASK = TaskId.builder().value(100L).build();
     private static final DiscPosition SOURCE =
             DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
-    private static final DiscPosition TARGET =
-            DiscPosition.builder().column(2).layer(1).slot(1).discIndex(2).build();
     private static final DriveId DRIVE = DriveId.builder().value(20L).build();
-
-    @Test
-    void moveSlotToSlotCompletesByPlan() {
-        Fixture f = new Fixture(false);
-        f.run();
-
-        Task finished = f.taskRepository.getById(TASK).orElseThrow();
-        assertEquals(TaskStatus.SUCCESS, finished.getStatus(), "移盘任务应完成");
-        assertNull(f.devices.get(1L).getLockOwnerTaskId(), "完成后应释放设备执行权");
-        assertNull(f.devices.get(1L).getRobot().getCarryingDiscId(), "机械手应已放盘");
-        assertEquals(DiscStatus.IN_LIBRARY, f.discs.get(10L).getStatus());
-        assertEquals(org.dxy.domain.model.vo.DiscLocation.InMagazineSlot.class,
-                f.discs.get(10L).getCurrentLocation().getClass());
-        assertEquals(new org.dxy.domain.model.vo.DiscLocation.InMagazineSlot(
-                        org.dxy.domain.model.vo.id.MagazineId.builder().value(2L).build(), TARGET.discIndex()),
-                f.discs.get(10L).getCurrentLocation(), "光盘应到达目标槽位");
-        assertEquals(DISC(), f.magazines.get(2L).getSlots().get(TARGET.discIndex()), "目标槽位应占用该光盘");
-        assertFalse(f.magazines.get(1L).getSlots().containsKey(SOURCE.discIndex()), "源槽位应释放");
-    }
-
-    @Test
-    void stepFailureTriggersCompensationAndReleasesLock() {
-        Fixture f = new Fixture(true);
-        f.run();
-
-        Task failed = f.taskRepository.getById(TASK).orElseThrow();
-        assertEquals(TaskStatus.FAILED, failed.getStatus(), "步骤失败应标记任务失败");
-        assertNull(f.devices.get(1L).getLockOwnerTaskId(), "失败后应释放设备执行权");
-        SagaState state = f.stateStore.get(TASK);
-        assertEquals(SagaStatus.FAILED, state.getStatus(), "Saga 状态应持久化为 FAILED");
-        assertEquals(MoveStep.CARRY_TO_TARGET, state.getInFlightStep(), "应记录失败步骤");
-        assertTrue(state.getLastError().contains("PLC timeout"), "应记录失败原因");
-    }
 
     @Test
     void loadSlotToDriveCompletesByPlan() {
@@ -101,6 +78,20 @@ class MoveSagaTest {
         assertEquals(DISC(), f.drives.get(DRIVE.value()).getCurrentDiscId(), "光驱应登记光盘");
         assertEquals(TrayState.RETRACTED, f.drives.get(DRIVE.value()).getTrayState(), "光驱抽片应收回");
         assertFalse(f.magazines.get(1L).getSlots().containsKey(SOURCE.discIndex()), "源槽位应释放");
+        assertNull(f.processStateStore.get(TASK.value()), "完成后流程实例应删除");
+    }
+
+    @Test
+    void loadSkipsRotateWhenAlreadyAligned() {
+        Fixture f = new Fixture(false);
+        Device device = f.devices.get(1L);
+        device.rotateDrum(TASK, SOURCE.column());
+        device.pullEvents();
+
+        f.runLoad();
+
+        assertEquals(TaskStatus.SUCCESS, f.taskRepository.getById(TASK).orElseThrow().getStatus());
+        assertEquals(0, f.rotateEvents.count, "已对准时不应再发布 DrumRotatedEvent");
     }
 
     @Test
@@ -108,22 +99,49 @@ class MoveSagaTest {
         Fixture f = new Fixture(false);
         DiscId occupying = DiscId.builder().value(99L).build();
         f.discs.put(occupying.value(), Disc.create(occupying, "DISC-99",
-                new org.dxy.domain.model.vo.DiscLocation.InDrive(DRIVE)));
+                new DiscLocation.InDrive(DRIVE)));
         f.drives.put(DRIVE.value(), Drive.load(DRIVE, 1L, DriveStatus.IDLE, occupying, TrayState.RETRACTED));
 
         f.runLoad();
 
         Task failed = f.taskRepository.getById(TASK).orElseThrow();
         assertEquals(TaskStatus.FAILED, failed.getStatus(), "目标光驱占用应标记任务失败");
-        SagaState state = f.stateStore.get(TASK);
-        assertEquals(SagaStatus.FAILED, state.getStatus(), "Saga 状态应为 FAILED");
-        assertNull(state.getInFlightStep(), "规划期失败不应留下未完成步骤");
-        assertTrue(state.getLastError().contains("光驱内已有光盘"), "应记录目标光驱占用原因");
+        assertEquals("MOVE_PLAN_INVALID", failed.getErrorCode());
+        assertNull(f.processStateStore.get(TASK.value()), "规划期失败不应创建流程实例");
         assertEquals(DiscStatus.IN_LIBRARY, f.discs.get(10L).getStatus(), "源盘不应被移动");
+    }
+
+    @Test
+    void carryFailureTriggersReverseCompensation() {
+        Fixture f = new Fixture(true);
+        f.runLoad();
+
+        Task failed = f.taskRepository.getById(TASK).orElseThrow();
+        assertEquals(TaskStatus.FAILED, failed.getStatus(), "动作失败应标记任务失败");
+        assertTrue(failed.getErrorReason().contains("PLC timeout"), "应保留失败原因");
+        assertNull(f.devices.get(1L).getLockOwnerTaskId(), "失败后应释放执行权");
+        assertNull(f.devices.get(1L).getRobot().getCarryingDiscId(), "补偿后机械手不应携盘");
+        assertEquals(DiscStatus.IN_LIBRARY, f.discs.get(10L).getStatus(), "补偿应把光盘送回盘匣");
+        assertEquals(DISC(), f.magazines.get(1L).getSlots().get(SOURCE.discIndex()), "源槽位应恢复占用");
+        assertNull(f.drives.get(DRIVE.value()).getCurrentDiscId(), "光驱不应有盘");
+
+        ProcessInstance instance = f.processStateStore.get(TASK.value());
+        assertNotNull(instance);
+        assertEquals(ProcessStatus.FAILED, instance.getStatus(), "补偿成功应落为 FAILED");
+        assertTrue(instance.getCompensationLog().size() >= 2, "应记录已完成的补偿动作");
     }
 
     private static DiscId DISC() {
         return DiscId.builder().value(10L).build();
+    }
+
+    private static class RotateCounter {
+        private int count;
+
+        @Subscribe
+        public void on(DrumRotatedEvent event) {
+            count++;
+        }
     }
 
     private static class Fixture {
@@ -132,10 +150,11 @@ class MoveSagaTest {
         final Map<Long, Disc> discs = new HashMap<>();
         final Map<Long, Drive> drives = new HashMap<>();
         final Map<Long, Task> tasks = new HashMap<>();
+        final RotateCounter rotateEvents = new RotateCounter();
 
         final TaskRepository taskRepository;
-        final SagaStateStore stateStore;
-        final MoveSaga moveSaga;
+        final ProcessStateStore processStateStore;
+        final MoveProcessManager moveProcessManager;
         final DeviceId deviceId;
 
         Fixture(boolean failOnCarry) {
@@ -144,16 +163,13 @@ class MoveSagaTest {
             DiscId discId = DISC();
 
             devices.put(1L, Device.register(deviceId, "127.0.0.1", 9000, DeviceModel.CDL_600));
-            Magazine sourceMagazine = Magazine.create(magId, SOURCE.column(), SOURCE.layer(), SOURCE.slot());
-            sourceMagazine.occupySlot(TASK, SOURCE.discIndex(), discId);
-            sourceMagazine.pullEvents();
-            magazines.put(1L, sourceMagazine);
-            Magazine targetMagazine = Magazine.create(
-                    MagazineId.builder().value(2L).build(), TARGET.column(), TARGET.layer(), TARGET.slot());
-            magazines.put(2L, targetMagazine);
-            discs.put(10L, Disc.create(discId, "DISC-10",
-                    new org.dxy.domain.model.vo.DiscLocation.InMagazineSlot(magId, SOURCE.discIndex())));
+            Magazine source = Magazine.create(magId, SOURCE.column(), SOURCE.layer(), SOURCE.slot());
+            source.occupySlot(TASK, SOURCE.discIndex(), discId);
+            source.pullEvents();
+            magazines.put(1L, source);
             drives.put(DRIVE.value(), Drive.create(DRIVE, 1L));
+            discs.put(10L, Disc.create(discId, "DISC-10",
+                    new DiscLocation.InMagazineSlot(magId, SOURCE.discIndex())));
 
             DeviceRepository deviceRepo = new DeviceRepository() {
                 public Device load(DeviceId id) { return devices.get(id.value()); }
@@ -189,61 +205,54 @@ class MoveSagaTest {
             };
             DeviceExecution deviceExecution = new DeviceExecution() {
                 public String readDeviceModel(String ip, Integer port) { return "CDL-600"; }
-                public DeviceResult rotateDrum(DeviceId deviceId, Integer column) { return DeviceResult.ok(); }
-                public DeviceResult openMagazine(MagazineId magazineId) { return DeviceResult.ok(); }
-                public DeviceResult closeMagazine(MagazineId magazineId) { return DeviceResult.ok(); }
-                public DeviceResult homeRobotArm(DeviceId deviceId) { return DeviceResult.ok(); }
-                public DeviceResult clearRobotFault(DeviceId deviceId) { return DeviceResult.ok(); }
-                public DeviceResult clearDriveFault(DriveId driveId) { return DeviceResult.ok(); }
-                public DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source) { return DeviceResult.ok(); }
-                public DeviceResult carryMove(DeviceId deviceId, CarryTarget target) {
-                    if (failOnCarry) {
+                public DeviceResult rotateDrum(DeviceId id, Integer column) { return DeviceResult.ok(); }
+                public DeviceResult openMagazine(MagazineId id) { return DeviceResult.ok(); }
+                public DeviceResult closeMagazine(MagazineId id) { return DeviceResult.ok(); }
+                public DeviceResult homeRobotArm(DeviceId id) { return DeviceResult.ok(); }
+                public DeviceResult clearRobotFault(DeviceId id) { return DeviceResult.ok(); }
+                public DeviceResult clearDriveFault(DriveId id) { return DeviceResult.ok(); }
+                public DeviceResult pickDisc(DeviceId id, DiscId disc, DiscPosition source) { return DeviceResult.ok(); }
+                public DeviceResult carryMove(DeviceId id, CarryTarget target) {
+                    if (failOnCarry && target.isDrive()) {
                         throw new IllegalStateException("PLC timeout");
                     }
                     return DeviceResult.ok();
                 }
-                public DeviceResult placeDisc(DeviceId deviceId, DiscId discId, org.dxy.type.constant.LocationType t, Long ref) { return DeviceResult.ok(); }
-                public DeviceResult ejectTray(DriveId driveId) { return DeviceResult.ok(); }
-                public DeviceResult retractTray(DriveId driveId) { return DeviceResult.ok(); }
-                public DeviceResult startBurn(DriveId driveId) { return DeviceResult.ok(); }
-                public DeviceResult startScan(DriveId driveId) { return DeviceResult.ok(); }
-                public DeviceResult startMigrate(DriveId driveId) { return DeviceResult.ok(); }
+                public DeviceResult placeDisc(DeviceId id, DiscId disc,
+                                              org.dxy.type.constant.LocationType type, Long ref) {
+                    return DeviceResult.ok();
+                }
+                public DeviceResult ejectTray(DriveId id) { return DeviceResult.ok(); }
+                public DeviceResult retractTray(DriveId id) { return DeviceResult.ok(); }
+                public DeviceResult startBurn(DriveId id) { return DeviceResult.ok(); }
+                public DeviceResult startScan(DriveId id) { return DeviceResult.ok(); }
+                public DeviceResult startMigrate(DriveId id) { return DeviceResult.ok(); }
             };
 
             EventBus bus = new EventBus();
             AlarmService alarmService = new AlarmService(bus);
-            stateStore = new SagaStateStore(new InMemorySagaStateRepository());
+            SagaStateStore sagaStateStore = new SagaStateStore(new InMemorySagaStateRepository());
             StateSyncPolicy stateSyncPolicy = new StateSyncPolicy(discRepo, magazineRepo, driveRepo);
             DeviceStateCommandHandler handler = new DeviceStateCommandHandler(driveRepo, deviceRepo, discRepo, bus);
+
+            CompensationRegistry registry = new CompensationRegistry();
+            MoveCompensationActions compensationActions = new MoveCompensationActions(
+                    deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
+            new MoveCompensationRegistrar(registry, compensationActions).register();
+
             CompensationPolicy compensationPolicy = new CompensationPolicy(
-                    taskRepository, driveRepo, deviceRepo, alarmService, stateStore, handler, bus);
-            moveSaga = new MoveSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
-                    taskRepository, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
+                    taskRepository, driveRepo, deviceRepo, alarmService, sagaStateStore, handler, bus, registry);
+            MoveProcessActions actions = new MoveProcessActions(
+                    deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
+            MoveProcessDefinition definition = new MoveProcessDefinition(actions, deviceRepo);
 
-            bus.register(moveSaga);
+            processStateStore = new ProcessStateStore(new InMemoryProcessRepository());
+            moveProcessManager = new MoveProcessManager(processStateStore, compensationPolicy, bus, definition,
+                    deviceRepo, magazineRepo, driveRepo, discRepo, taskRepository);
+
+            bus.register(moveProcessManager);
             bus.register(compensationPolicy);
-        }
-
-        void run() {
-            Task task = Task.builder()
-                    .taskId(TASK)
-                    .taskType(org.dxy.type.constant.TaskType.MOVE)
-                    .discId(DISC())
-                    .targetLocation(TARGET)
-                    .status(TaskStatus.RUNNING)
-                    .build();
-            task.pullEvents();
-            taskRepository.save(task);
-
-            SagaState state = SagaState.builder()
-                    .taskId(TASK)
-                    .taskType(org.dxy.type.constant.TaskType.MOVE)
-                    .deviceId(deviceId)
-                    .discId(DISC())
-                    .sourceLocation(SOURCE)
-                    .homeLocation(TARGET)
-                    .build();
-            moveSaga.start(state);
+            bus.register(rotateEvents);
         }
 
         void runLoad() {
@@ -259,8 +268,35 @@ class MoveSagaTest {
                     .driveId(DRIVE)
                     .sourceLocation(SOURCE)
                     .homeLocation(null)
+                    .status(SagaStatus.RUNNING)
                     .build();
-            moveSaga.start(state);
+            moveProcessManager.start(state);
+        }
+    }
+
+    private static class InMemoryProcessRepository implements ProcessRepository {
+        private final Map<Long, ProcessInstance> instances = new HashMap<>();
+
+        @Override
+        public void save(ProcessInstance instance) {
+            instances.put(instance.getProcessId(), instance);
+        }
+
+        @Override
+        public ProcessInstance load(Long processId) {
+            return instances.get(processId);
+        }
+
+        @Override
+        public void delete(Long processId) {
+            instances.remove(processId);
+        }
+
+        @Override
+        public List<ProcessInstance> findRunning() {
+            return instances.values().stream()
+                    .filter(i -> i.getStatus() == ProcessStatus.RUNNING)
+                    .toList();
         }
     }
 }

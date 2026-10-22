@@ -33,25 +33,28 @@ Subscribers annotate methods with Guava `@Subscribe`. Aggregates are pure: you p
 
 ```
 Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ EventBus
-                                                                    ├─ case: Saga / Policy / Listener
+                                                                    ├─ case: ProcessManager / Saga / Policy / Listener
                                                                     └─ infrastructure: *ViewListener (read model)
 ```
 
-Orchestration is **Saga + Policy**, NOT a Process Manager (see Gotchas):
-- `case/saga/TaskDispatcher` subscribes to `*TaskCreatedEvent`, allocates disc/drive, then routes by
-  `TaskType` to `BurnSaga` / `ScanSaga` / `MigrateSaga` / `MoveSaga` (all extend `AbstractTransferSaga`).
+Orchestration is **Process Manager + Policy** for MOVE, and **Saga + Policy** for the remaining transfer tasks:
+- `case/process/ProcessManager` is the single orchestrator for MOVE: explicit state machine
+  (`MoveProcessDefinition`), persisted `ProcessInstance` (`process_instance`), `inFlightAction` protocol,
+  and startup recovery (`ProcessRecovery`). `CompensationPolicy` is its compensation collaborator:
+  it runs step-level compensation from `ProcessInstance.compensationLog` (LIFO) and then cross-cutting
+  cleanup. There is no parallel Saga class for MOVE.
+- `case/saga/TaskDispatcher` routes BURN/SCAN/MIGRATE to `BurnSaga` / `ScanSaga` / `MigrateSaga`
+  (still `AbstractTransferSaga`, `saga_state` + `TransferStep`), and MOVE to `MoveProcessManager`.
 - `AbstractTransferSaga` is a non-linear event-driven flow: each `@Subscribe` handles one event and advances
   the step. The step lives in `case/saga/TransferStep` (application-layer enum, not a domain concept),
-  carried in `SagaState`. `SagaStateStore` is write-through: in-memory cache + `saga_state` table
-  (so a restart can recover). `MoveSaga` is plan-driven (`DiscMoveService` → `MovePlan` → `MoveStep`),
-  records `inFlightStep` before each action, and advances only on the matching completion event.
-- Policies: `CompensationPolicy` (failure/cancel/complete cleanup + `AlarmService`), `StateSyncPolicy`
+  carried in `SagaState`. `SagaStateStore` is write-through: in-memory cache + `saga_state` table.
+- Policies: `CompensationPolicy` (step-level compensation + failure/cancel/complete cleanup + `AlarmService`), `StateSyncPolicy`
   (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),
   `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
   `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
 - `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
 
-Device execution chain (Saga/handler → hardware):
+Device execution chain (ProcessManager/Saga/handler → hardware):
 
 ```
 case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructure/adapter)
@@ -60,7 +63,7 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 
 ## Task Model
 
-`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `discId`, `driveId`, `deviceId`, `robotId`,
+`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `discId`, `driveId`, `deviceId`,
 `targetLocation`, `status`, `errorCode`, `errorReason`. There is **no per-step state machine inside `Task`**.
 
 - `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`.
@@ -97,22 +100,23 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 
 ## Gotchas
 
-- **Docs are stale**: `README.md` / `README.en.md` describe a Process Manager architecture
-  (`device-job-application`, `TaskProcessManager`, `ProcessInstance`, `CommandDispatcher`, `CompensationRegistry`,
-  `ProcessCompensationConfig`, `ProcessStep`/`ProcessStatus`, `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`).
-  **None of these exist in code.** Trust the source and this file over the READMEs.
+- **Docs are stale**: `README.md` / `README.en.md` describe an older Process Manager architecture
+  (`device-job-application`, `TaskProcessManager`, `CommandDispatcher`, `ProcessCompensationConfig`,
+  `ProcessStep`, `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`). Trust the source and this file.
+  The current PM lives in `case/process` and covers MOVE only.
 - `DefaultDeviceOperator` is a **stub** — every method returns `DeviceResult.ok()`. Replace with real hardware SDK/API calls.
 - Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault` under `/api/devices/*`)
   are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
-  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). Saga-driven calls
+  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). Saga/PM-driven calls
   still ignore `DeviceResult`.
-- `AbstractTransferSaga` still hard-codes `DEMO_DEVICE` / `DEMO_ROBOT` (id `1`); `MoveSaga` takes them from
-  `Task`/`SagaState` (`CreateTaskUseCase` writes `device-job.device.id` / `device-job.robot.id`). Sagas
-  resolve magazines by `(column, layer, slot)`; the domain carries only `CarryTarget`, and Z heights are resolved
-  in infrastructure (`AxisResolver`).
-  Saga state is persisted to `saga_state`; `MoveSagaRecovery` (on `ApplicationReadyEvent`) resumes MOVE at a
-  step boundary, while a state with a non-null `inFlightStep` (crashed mid-action) is marked `MANUAL_REQUIRED`.
-- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V29`), run with
+- `AbstractTransferSaga` (BURN/SCAN/MIGRATE) still hard-codes `DEMO_DEVICE` / `DEMO_ROBOT` (id `1`);
+  MOVE uses `MoveProcessManager` and takes device/disc/drive from `SagaState` / `process_instance`.
+  Magazines are resolved by `(column, layer, slot)`; the domain carries only `CarryTarget`, and Z heights are
+  resolved in infrastructure (`AxisResolver`).
+  MOVE state is persisted to `process_instance`; `ProcessRecovery` (on `ApplicationReadyEvent`) resumes at a
+  state boundary, while a non-null `inFlightAction` (crashed mid-action) is marked `MANUAL_REQUIRED`.
+  Legacy RUNNING MOVE rows in `saga_state` are marked `MANUAL_REQUIRED` at startup.
+- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V34`), run with
   `out-of-order: true`, `validateOnMigrate: false`.
 - No CI/CD config (no `.github/`). `device-job-api` no longer exists — its DTO/PO/VO types moved to `device-job-type`.
 - Spec-driven changes live under `openspec/` (config `openspec/config.yaml`, `openspec/changes/*`); OpenSpec

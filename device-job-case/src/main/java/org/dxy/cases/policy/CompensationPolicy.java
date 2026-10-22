@@ -7,6 +7,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.alarm.AlarmService;
 import org.dxy.cases.handler.DeviceStateCommandHandler;
 import org.dxy.cases.listener.EventListener;
+import org.dxy.cases.process.CompensationAction;
+import org.dxy.cases.process.CompensationEntry;
+import org.dxy.cases.process.CompensationRegistry;
+import org.dxy.cases.process.CompensationResult;
+import org.dxy.cases.process.ProcessContext;
+import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.saga.SagaStateStore;
 import org.dxy.domain.command.disc.MarkDiscAbnormalCommand;
 import org.dxy.domain.event.DomainEvent;
@@ -32,6 +38,9 @@ import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -53,6 +62,7 @@ public class CompensationPolicy implements EventListener<BurnFailedEvent> {
     private final SagaStateStore stateStore;
     private final DeviceStateCommandHandler commandHandler;
     private final EventBus eventBus;
+    private final CompensationRegistry compensationRegistry;
 
     @Subscribe
     @Override
@@ -120,6 +130,40 @@ public class CompensationPolicy implements EventListener<BurnFailedEvent> {
             safeReleaseDrive(task.getDriveId(), event.taskId());
         }
         releaseLock(event.taskId());
+    }
+
+    /**
+     * 步骤级补偿 + 统一扫尾（Process Manager 的唯一补偿入口）。
+     * <p>按补偿日志 LIFO 逆序执行注册的补偿动作；无论补偿是否全部成功，
+     * 都会执行任务 FAILED、释放执行权与告警，保证系统不悬挂。</p>
+     */
+    public CompensationResult compensate(ProcessInstance instance) {
+        if (instance == null || instance.getProcessId() == null) {
+            return CompensationResult.ok();
+        }
+        ProcessContext context = new ProcessContext(instance);
+        List<CompensationEntry> entries = new ArrayList<>(instance.getCompensationLog());
+        Collections.reverse(entries);
+        List<String> failures = new ArrayList<>();
+        for (CompensationEntry entry : entries) {
+            Optional<CompensationAction> action = compensationRegistry.find(entry.getAction());
+            if (action.isEmpty()) {
+                log.debug("[Compensation] no action registered | processId={}, action={}",
+                        instance.getProcessId(), entry.getAction());
+                continue;
+            }
+            try {
+                action.get().compensate(context, entry);
+            } catch (Exception ex) {
+                log.error("[Compensation] action failed | processId={}, action={}",
+                        instance.getProcessId(), entry.getAction(), ex);
+                failures.add(entry.getAction() + ": " + ex.getMessage());
+            }
+        }
+        TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
+        onFailure(taskId, context.driveId(), "PROCESS_FAILED",
+                instance.getLastError() != null ? instance.getLastError() : "process failed");
+        return failures.isEmpty() ? CompensationResult.ok() : CompensationResult.failed(failures);
     }
 
     public void onFailure(TaskId taskId, DriveId driveId, String errorCode, String reason) {

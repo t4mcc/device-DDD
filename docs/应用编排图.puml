@@ -2,7 +2,7 @@
 !theme plain
 !include lib_eventstorming.puml
 
-title 滚筒型光盘设备 - 应用编排图\nDispatcher + Saga + Policy + AlarmService（消费事件 → 下发命令）
+title 滚筒型光盘设备 - 应用编排图\nDispatcher + ProcessManager/Saga + Policy + AlarmService（消费事件 → 下发命令）
 
 skinparam backgroundColor #FEFEFE
 skinparam defaultFontName "Microsoft YaHei"
@@ -21,7 +21,8 @@ package "【应用层】任务编排" {
     Saga(BurnSaga, "BurnSaga\n刻录任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartBurn\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
     Saga(ScanSaga, "ScanSaga\n扫描任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartScan\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
     Saga(MigrateSaga, "MigrateSaga\n回迁任务闭环（业务里程碑）\n--\n1. 预备：AcquireDeviceLock + BindDisc + ReserveDrive\n2. 取盘装载：机械手动作链\n3. 执行：StartMigrate\n4. 归还：ReturnDisc→homeLocation\n5. 闭环：ReleaseDeviceLock → CompleteTask\n（补偿仅失败/取消时兜底释放）")
-    Saga(MoveSaga, "MoveSaga\n移盘闭环（按计划推进，不含还盘）\n--\n1. 预备：AcquireDeviceLock + BindDisc\n2. 取计划：DiscMoveService.planLoad/planMove\n   （跨聚合前置条件 + 有序步骤）\n3. 逐步执行：调聚合行为 + DeviceExecution(PLC)\n   + 保存/发事件；完成事件推进下一步\n   场景 LOAD：槽位→光驱\n   场景 MOVE：槽位→槽位\n4. 闭环：TaskCompleted → 释放执行权（补偿仅兜底）")
+    Service(MoveProcessManager, "MoveProcessManager\n装盘流程（PM 唯一编排者）\n--\n状态机：CREATED→LOCKED→BOUND→ROTATED→SOURCE_OPENED\n→PICKED→SOURCE_CLOSED→CARRIED→TRAY_EJECTED→PLACED\n→TRAY_RETRACTED→COMPLETED\n动作前写穿 inFlightAction；完成事件推进\nCompensationPolicy 内置步骤级逆序补偿")
+    Entity(ProcessInstance, "ProcessInstance（process_instance）\n--\ncurrentState / inFlightAction / status\ncontext / compensationLog\n边界恢复；inFlightAction → MANUAL_REQUIRED")
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
 }
 
@@ -30,7 +31,7 @@ package "【应用层】资源与状态策略 Policy" {
     Policy(ResourceDiscoveryPolicy, "ResourceDiscoveryPolicy\n任务自发现空白盘与空闲驱策略")
     Policy(HardwareFactPolicy, "HardwareFactPolicy\n外部硬件事实 → 发命令更新聚合\n--\nStarted  → MarkDriveBusy\nCompleted → MarkDriveIdle\nFailed    → MarkDriveFault\nDiscMoved → UpdateRobotArmPosition\nDiscMoveFailed → MarkRobotFault")
     Policy(StateSyncPolicy, "StateSyncPolicy\n跨聚合状态同步桥梁（按事实分流）\n--\nDiscPicked.来源=槽位 → ReleaseSlot + UpdateDiscLocation\nDiscPicked.来源=光驱抽片 → ReleaseDrive + UpdateDiscLocation\nDiscPlaced.目标=槽位 → OccupySlot + UpdateDiscLocation\nDiscPlaced.目标=光驱抽片 → LoadDrive + UpdateDiscLocation\nDiscMoved → UpdateDiscLocation(携带中)\nDiscReturned → OccupySlot(原位) + UpdateDiscLocation")
-    Policy(CompensationPolicy, "CompensationPolicy\n失败/取消/兜底处理（按阶段补偿）\n--\n统一：FailTask + ReleaseDeviceLock\n光驱释放分阶段：无盘→ForceReleaseDrive；\n有盘→MarkDiscAbnormal（保留 currentDiscId）\nDiscDropped/DiscJamDetected → 标记异常 + FailTask + 释放执行权\nTaskCompleted → 仅幂等兜底 ReleaseDeviceLock")
+    Policy(CompensationPolicy, "CompensationPolicy\n步骤级补偿 + 失败/取消/兜底处理\n--\n按 compensationLog LIFO 逆序补偿：\n关闭盘匣 / 送回源槽位 / 机械手退回 / 收回抽片 / 光驱取回\n统一：FailTask + ReleaseDeviceLock\n光驱释放分阶段：无盘→ForceReleaseDrive；\n有盘→MarkDiscAbnormal（保留 currentDiscId）\nTaskCompleted → 仅幂等兜底 ReleaseDeviceLock")
 }
 
 ' ── 任务创建 → Dispatcher → 资源分配 → 启动 Saga ──
@@ -48,38 +49,38 @@ ExplicitResourcePolicy --> ScanSaga
 ResourceDiscoveryPolicy --> ScanSaga
 ExplicitResourcePolicy --> MigrateSaga
 ResourceDiscoveryPolicy --> MigrateSaga
-ExplicitResourcePolicy --> MoveSaga
-ResourceDiscoveryPolicy --> MoveSaga
+ExplicitResourcePolicy --> MoveProcessManager
+ResourceDiscoveryPolicy --> MoveProcessManager
 
 ' ── Saga 下发执行命令（按名引用领域命令）──
 BurnSaga --> AcquireDeviceLock
 ScanSaga --> AcquireDeviceLock
 MigrateSaga --> AcquireDeviceLock
-MoveSaga --> AcquireDeviceLock
+MoveProcessManager --> AcquireDeviceLock
 BurnSaga --> BindDisc
 ScanSaga --> BindDisc
 MigrateSaga --> BindDisc
-MoveSaga --> BindDisc
+MoveProcessManager --> BindDisc
 BurnSaga --> ReserveDrive
 ScanSaga --> ReserveDrive
 MigrateSaga --> ReserveDrive
-MoveSaga --> ReserveDrive
+MoveProcessManager --> ReserveDrive
 BurnSaga --> RotateDrum
 ScanSaga --> RotateDrum
 MigrateSaga --> RotateDrum
-MoveSaga --> RotateDrum
+MoveProcessManager --> RotateDrum
 BurnSaga --> PickDisc
 ScanSaga --> PickDisc
 MigrateSaga --> PickDisc
-MoveSaga --> PickDisc
+MoveProcessManager --> PickDisc
 BurnSaga --> CarryMove
 ScanSaga --> CarryMove
 MigrateSaga --> CarryMove
-MoveSaga --> CarryMove
+MoveProcessManager --> CarryMove
 BurnSaga --> PlaceDisc
 ScanSaga --> PlaceDisc
 MigrateSaga --> PlaceDisc
-MoveSaga --> PlaceDisc
+MoveProcessManager --> PlaceDisc
 BurnSaga --> StartBurn
 ScanSaga --> StartScan
 MigrateSaga --> StartMigrate
@@ -89,65 +90,65 @@ MigrateSaga --> ReturnDisc
 BurnSaga --> CompleteTask
 ScanSaga --> CompleteTask
 MigrateSaga --> CompleteTask
-MoveSaga --> CompleteTask
+MoveProcessManager --> CompleteTask
 
 ' ── Saga 正常闭环：主动释放执行权（补偿仅兜底）──
 BurnSaga --> ReleaseDeviceLock
 ScanSaga --> ReleaseDeviceLock
 MigrateSaga --> ReleaseDeviceLock
-MoveSaga --> ReleaseDeviceLock
+MoveProcessManager --> ReleaseDeviceLock
 
 ' ── Saga 下发物理前置命令 ──
 BurnSaga --> OpenMagazine
 ScanSaga --> OpenMagazine
 MigrateSaga --> OpenMagazine
-MoveSaga --> OpenMagazine
+MoveProcessManager --> OpenMagazine
 BurnSaga --> CloseMagazine
 ScanSaga --> CloseMagazine
 MigrateSaga --> CloseMagazine
-MoveSaga --> CloseMagazine
+MoveProcessManager --> CloseMagazine
 BurnSaga --> EjectTray
 ScanSaga --> EjectTray
 MigrateSaga --> EjectTray
-MoveSaga --> EjectTray
+MoveProcessManager --> EjectTray
 BurnSaga --> RetractTray
 ScanSaga --> RetractTray
 MigrateSaga --> RetractTray
-MoveSaga --> RetractTray
+MoveProcessManager --> RetractTray
 
 ' ── Saga 消费事实推进流程 ──
 DeviceLockAcquired --> BurnSaga
 DeviceLockAcquired --> ScanSaga
 DeviceLockAcquired --> MigrateSaga
-DeviceLockAcquired --> MoveSaga
+DeviceLockAcquired --> MoveProcessManager
 DeviceLockRejected --> BurnSaga
 DeviceLockRejected --> ScanSaga
 DeviceLockRejected --> MigrateSaga
-DeviceLockRejected --> MoveSaga
+DeviceLockRejected --> MoveProcessManager
 DiscBound --> BurnSaga
 DiscBound --> ScanSaga
 DiscBound --> MigrateSaga
-DiscBound --> MoveSaga
+DiscBound --> MoveProcessManager
 DriveReserved --> BurnSaga
 DriveReserved --> ScanSaga
 DriveReserved --> MigrateSaga
-DriveReserved --> MoveSaga
+DriveReserved --> MoveProcessManager
 DrumRotated --> BurnSaga
 DrumRotated --> ScanSaga
 DrumRotated --> MigrateSaga
-DrumRotated --> MoveSaga
+DrumRotated --> MoveProcessManager
 DiscPicked --> BurnSaga
 DiscPicked --> ScanSaga
 DiscPicked --> MigrateSaga
-DiscPicked --> MoveSaga
+DiscPicked --> MoveProcessManager
 DiscMoved --> BurnSaga
 DiscMoved --> ScanSaga
 DiscMoved --> MigrateSaga
-DiscMoved --> MoveSaga
+DiscMoved --> MoveProcessManager
 DiscPlaced --> BurnSaga
 DiscPlaced --> ScanSaga
 DiscPlaced --> MigrateSaga
-DiscPlaced --> MoveSaga
+DiscPlaced --> MoveProcessManager
 BurnCompleted --> BurnSaga
 ScanCompleted --> ScanSaga
 MigrationCompleted --> MigrateSaga
@@ -219,12 +220,15 @@ note bottom of AlarmService
   由操作员触发更新 AlarmView.acknowledged。
 end note
 
+MoveProcessManager --> ProcessInstance
+MoveProcessManager --> CompensationPolicy : 失败时调用一次（先逆序补偿再扫尾）
+
 note bottom of TaskDispatcher
   跨层引用说明：
   本图中的命令名与事件名（如 AcquireDeviceLock、DiscPicked、TaskCompleted）
   均为对「领域模型图」定义的引用，此处不重复定义其聚合归属与字段。
-  Saga 只编排“业务里程碑”，更细的硬件指令顺序见流程状态图/时序图。
-  Saga 不是领域概念：聚合不依赖 Saga，先有聚合不变量，才有流程编排。
+  ProcessManager/Saga 只编排“业务里程碑”，更细的硬件指令顺序见流程状态图/时序图。
+  流程编排不是领域概念：聚合不依赖 ProcessManager/Saga，先有聚合不变量，才有流程编排。
 end note
 
 @enduml

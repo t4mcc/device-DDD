@@ -5,6 +5,7 @@ import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
+import org.dxy.cases.process.move.MoveProcessManager;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
@@ -39,7 +40,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
     private final BurnSaga burnSaga;
     private final ScanSaga scanSaga;
     private final MigrateSaga migrateSaga;
-    private final MoveSaga moveSaga;
+    private final MoveProcessManager moveProcessManager;
     private final EventBus eventBus;
 
     @Subscribe
@@ -100,7 +101,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
             case BURN -> burnSaga.start(state);
             case SCAN -> scanSaga.start(state);
             case MIGRATE -> migrateSaga.start(state);
-            case MOVE -> moveSaga.start(state);
+            case MOVE -> moveProcessManager.start(state);
         }
     }
 

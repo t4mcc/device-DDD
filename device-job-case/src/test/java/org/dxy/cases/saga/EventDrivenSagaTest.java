@@ -143,7 +143,8 @@ class EventDrivenSagaTest {
         org.dxy.cases.policy.HardwareFactPolicy hardwareFactPolicy =
                 new org.dxy.cases.policy.HardwareFactPolicy(deviceStateCommandHandler);
         CompensationPolicy compensationPolicy = new CompensationPolicy(
-                taskRepo, driveRepo, deviceRepo, alarmService, stateStore, deviceStateCommandHandler, bus);
+                taskRepo, driveRepo, deviceRepo, alarmService, stateStore, deviceStateCommandHandler, bus,
+                new org.dxy.cases.process.CompensationRegistry());
 
         BurnSaga burnSaga = new BurnSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
                 taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
@@ -151,15 +152,12 @@ class EventDrivenSagaTest {
                 taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
         MigrateSaga migrateSaga = new MigrateSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
                 taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
-        MoveSaga moveSaga = new MoveSaga(deviceRepo, magazineRepo, driveRepo, discRepo,
-                taskRepo, deviceExecution, bus, stateSyncPolicy, compensationPolicy, stateStore);
         TaskDispatcher dispatcher = new TaskDispatcher(taskRepo, discRepo, magazineRepo, stateStore,
-                burnSaga, scanSaga, migrateSaga, moveSaga, bus);
+                burnSaga, scanSaga, migrateSaga, null, bus);
 
         bus.register(burnSaga);
         bus.register(scanSaga);
         bus.register(migrateSaga);
-        bus.register(moveSaga);
         bus.register(dispatcher);
         bus.register(compensationPolicy);
         bus.register(hardwareFactPolicy);
