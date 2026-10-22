@@ -4,7 +4,7 @@ import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
-import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
 import org.dxy.domain.event.device.DeviceLockRejectedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
@@ -34,14 +34,13 @@ import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
  * 四类长流程任务的统一 Process Manager。
  * <p>按 TaskType 从 {@link ProcessDefinitionRegistry} 选择流程定义；事件只负责唤醒 PM，
- * 状态推进、取消、超时、重试与补偿全部由 PM 统一处理。</p>
+ * 状态推进、取消、超时、重试由 PM 统一处理，失败/取消只做终态收敛。</p>
  */
 @Slf4j
 @Component
@@ -52,11 +51,11 @@ public class TaskProcessManager extends ProcessManager
     private final TaskRepository taskRepository;
 
     public TaskProcessManager(ProcessStateStore stateStore,
-                              CompensationPolicy compensationPolicy,
+                              TaskTerminationPolicy terminationPolicy,
                               EventBus eventBus,
                               ProcessDefinitionRegistry registry,
                               TaskRepository taskRepository) {
-        super(stateStore, compensationPolicy, eventBus);
+        super(stateStore, terminationPolicy, eventBus);
         this.registry = registry;
         this.taskRepository = taskRepository;
     }
@@ -77,7 +76,7 @@ public class TaskProcessManager extends ProcessManager
         } catch (RuntimeException ex) {
             log.error("[TaskProcessManager] validation failed | taskId={}, type={}",
                     context.getTaskId().value(), context.getTaskType(), ex);
-            compensationPolicy.onFailure(context.getTaskId(), context.getDriveId(),
+            terminationPolicy.onFailure(context.getTaskId(), context.getDriveId(),
                     "PROCESS_VALIDATION_FAILED", ex.getMessage());
             return;
         }
@@ -89,7 +88,6 @@ public class TaskProcessManager extends ProcessManager
                 .maxRetries(definition.maxRetries())
                 .cancelRequested(false)
                 .context(contextOf(context))
-                .compensationLog(new ArrayList<>())
                 .build();
         super.start(instance);
     }

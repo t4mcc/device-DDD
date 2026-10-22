@@ -26,7 +26,6 @@ public class ProcessInstancePO {
     private String inFlightAction;
     private String status;
     private String contextJson;
-    private String compensationLogJson;
     private Integer retryCount;
     private Integer maxRetries;
     private Boolean cancelRequested;

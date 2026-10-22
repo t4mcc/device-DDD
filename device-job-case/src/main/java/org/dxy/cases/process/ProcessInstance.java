@@ -6,9 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -35,9 +33,6 @@ public class ProcessInstance {
     /** 业务上下文。 */
     @Builder.Default
     private Map<String, Object> context = new HashMap<>();
-    /** 已完成的可补偿动作（LIFO 执行）。 */
-    @Builder.Default
-    private List<CompensationEntry> compensationLog = new ArrayList<>();
     private int retryCount;
     /** 定义允许的最大重试次数（启动时写入）。 */
     private int maxRetries;

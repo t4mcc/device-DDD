@@ -106,7 +106,7 @@ public class Drive extends Aggregate {
         addEvent(org.dxy.domain.event.drive.DriveForceReleasedEvent.builder()
                 .taskId(taskId)
                 .driveId(driveId)
-                .reason("compensation")
+                .reason("termination")
                 .build());
     }
 

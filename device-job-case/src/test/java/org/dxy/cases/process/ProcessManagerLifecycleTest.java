@@ -1,7 +1,7 @@
 package org.dxy.cases.process;
 
 import com.google.common.eventbus.EventBus;
-import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.junit.jupiter.api.Test;
 
@@ -10,14 +10,12 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * PM 生命周期：边界取消、在途取消等待、有界重试。
@@ -36,7 +34,7 @@ class ProcessManagerLifecycleTest {
         f.manager.cancel(instance, "operator");
 
         assertEquals(ProcessStatus.CANCELLED, f.store.get(TASK.value()).getStatus());
-        verify(f.policy).compensate(eq(instance), eq(ProcessTermination.CANCELLATION));
+        verify(f.policy).onCancelled(eq(TASK), any(), eq("operator"));
     }
 
     @Test
@@ -50,12 +48,12 @@ class ProcessManagerLifecycleTest {
 
         assertTrue(instance.isCancelRequested());
         assertEquals(ProcessStatus.RUNNING, instance.getStatus());
-        verify(f.policy, never()).compensate(any(), any());
+        verify(f.policy, never()).onCancelled(any(), any(), any());
 
         f.manager.complete(TASK);
 
         assertEquals(ProcessStatus.CANCELLED, f.store.get(TASK.value()).getStatus());
-        verify(f.policy).compensate(eq(instance), eq(ProcessTermination.CANCELLATION));
+        verify(f.policy).onCancelled(eq(TASK), any(), eq("取消请求已在动作边界生效"));
     }
 
     @Test
@@ -68,7 +66,7 @@ class ProcessManagerLifecycleTest {
 
         assertEquals(ProcessStatus.FAILED, f.store.get(TASK.value()).getStatus());
         assertEquals(1, f.store.get(TASK.value()).getRetryCount());
-        verify(f.policy).compensate(eq(instance), eq(ProcessTermination.FAILURE));
+        verify(f.policy).onFailure(eq(TASK), any(), eq("PROCESS_ACTION_FAILED:DO_WORK"), eq("boom"));
     }
 
     @Test
@@ -81,7 +79,7 @@ class ProcessManagerLifecycleTest {
 
         assertEquals(ProcessStatus.FAILED, f.store.get(TASK.value()).getStatus());
         assertEquals(0, f.store.get(TASK.value()).getRetryCount());
-        verify(f.policy).compensate(eq(instance), eq(ProcessTermination.FAILURE));
+        verify(f.policy).onFailure(eq(TASK), any(), eq("PROCESS_ACTION_FAILED:DO_WORK"), eq("boom"));
     }
 
     private static class TestDefinition implements ProcessDefinition {
@@ -105,7 +103,6 @@ class ProcessManagerLifecycleTest {
         }
         public boolean isTerminal(String currentState) { return "DONE".equals(currentState); }
         public boolean isCompletionAction(String action) { return false; }
-        public boolean isCompensable(String action) { return false; }
         public boolean isRetryable(String action) { return retryable; }
         public int maxRetries() { return maxRetries; }
         public void execute(String action, ProcessContext context) {
@@ -119,7 +116,7 @@ class ProcessManagerLifecycleTest {
     private static class TestProcessManager extends ProcessManager {
         private final TestDefinition definition;
 
-        TestProcessManager(ProcessStateStore store, CompensationPolicy policy, EventBus bus, TestDefinition definition) {
+        TestProcessManager(ProcessStateStore store, TaskTerminationPolicy policy, EventBus bus, TestDefinition definition) {
             super(store, policy, bus);
             this.definition = definition;
         }
@@ -143,12 +140,11 @@ class ProcessManagerLifecycleTest {
     }
 
     private static class Fixture {
-        final CompensationPolicy policy = mock(CompensationPolicy.class);
+        final TaskTerminationPolicy policy = mock(TaskTerminationPolicy.class);
         final ProcessStateStore store = new ProcessStateStore(new InMemoryProcessRepository());
         final TestProcessManager manager;
 
         Fixture(int failures, boolean retryable, int maxRetries) {
-            when(policy.compensate(any(), any())).thenReturn(CompensationResult.ok());
             manager = new TestProcessManager(store, policy, new EventBus(),
                     new TestDefinition(failures, retryable, maxRetries));
         }

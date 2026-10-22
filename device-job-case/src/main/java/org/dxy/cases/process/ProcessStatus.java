@@ -7,7 +7,6 @@ package org.dxy.cases.process;
  */
 public enum ProcessStatus {
     RUNNING,
-    COMPENSATING,
     FAILED,
     CANCELLED,
     MANUAL_REQUIRED,

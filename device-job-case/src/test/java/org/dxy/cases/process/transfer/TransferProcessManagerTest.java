@@ -3,17 +3,16 @@ package org.dxy.cases.process.transfer;
 import com.google.common.eventbus.EventBus;
 import org.dxy.cases.alarm.AlarmService;
 import org.dxy.cases.handler.DeviceStateCommandHandler;
-import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.cases.policy.HardwareFactPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
-import org.dxy.cases.process.CompensationRegistry;
 import org.dxy.cases.process.ProcessDefinitionRegistry;
 import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.process.ProcessRepository;
 import org.dxy.cases.process.ProcessStateStore;
 import org.dxy.cases.process.ProcessStatus;
 import org.dxy.cases.process.TaskProcessManager;
-import org.dxy.cases.saga.TaskDispatcher;
+import org.dxy.cases.dispatch.TaskDispatcher;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
@@ -152,12 +151,8 @@ class TransferProcessManagerTest {
         DeviceStateCommandHandler handler = new DeviceStateCommandHandler(driveRepo, deviceRepo, discRepo, bus);
         HardwareFactPolicy hardwareFactPolicy = new HardwareFactPolicy(handler);
 
-        CompensationRegistry registry = new CompensationRegistry();
-        TransferCompensationActions compensationActions = new TransferCompensationActions(
-                deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
-        new TransferCompensationRegistrar(registry, compensationActions).register();
-        CompensationPolicy compensationPolicy = new CompensationPolicy(
-                taskRepo, driveRepo, deviceRepo, alarmService, handler, bus, registry);
+        TaskTerminationPolicy terminationPolicy = new TaskTerminationPolicy(
+                taskRepo, driveRepo, deviceRepo, alarmService, handler, bus);
 
         TransferProcessActions actions = new TransferProcessActions(
                 deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
@@ -165,13 +160,13 @@ class TransferProcessManagerTest {
         ProcessStateStore processStateStore = new ProcessStateStore(new InMemoryProcessRepository());
         ProcessDefinitionRegistry definitionRegistry = new ProcessDefinitionRegistry(List.of(definition));
         TaskProcessManager taskProcessManager = new TaskProcessManager(
-                processStateStore, compensationPolicy, bus, definitionRegistry, taskRepo);
+                processStateStore, terminationPolicy, bus, definitionRegistry, taskRepo);
         TaskDispatcher dispatcher = new TaskDispatcher(taskRepo, discRepo, magazineRepo,
                 taskProcessManager, bus);
 
         bus.register(taskProcessManager);
         bus.register(dispatcher);
-        bus.register(compensationPolicy);
+        bus.register(terminationPolicy);
         bus.register(hardwareFactPolicy);
 
         Task task = Task.createBurn(TASK, "ORDER-1", DRIVE);

@@ -2,7 +2,7 @@
 !theme plain
 !include lib_eventstorming.puml
 
-title 滚筒型光盘设备 - 应用编排图\nDispatcher + ProcessManager/Saga + Policy + AlarmService（消费事件 → 下发命令）
+title 滚筒型光盘设备 - 应用编排图\nDispatcher + ProcessManager + Policy + AlarmService（消费事件 → 下发命令）
 
 skinparam backgroundColor #FEFEFE
 skinparam defaultFontName "Microsoft YaHei"
@@ -18,8 +18,8 @@ skinparam defaultTextAlignment center
 
 package "【应用层】任务编排" {
     Service(TaskDispatcher, "TaskDispatcher\n任务创建后按类型启动编排，\n只发命令，不代发任务终态事件")
-    Service(TaskProcessManager, "TaskProcessManager\n四类长流程统一入口（PM 唯一编排者）\n--\n按 TaskType 选择定义\n取消/超时/重试/恢复\nCompensationPolicy 逆序补偿")
-    Entity(ProcessInstance, "ProcessInstance（process_instance）\n--\ncurrentState / inFlightAction / status\ncontext / compensationLog\n边界恢复；inFlightAction → MANUAL_REQUIRED")
+    Service(TaskProcessManager, "TaskProcessManager\n四类长流程统一入口（PM 唯一编排者）\n--\n按 TaskType 选择定义\n取消/超时/重试/恢复\n失败/取消只做终态收敛")
+    Entity(ProcessInstance, "ProcessInstance（process_instance）\n--\ncurrentState / inFlightAction / status\ncontext\n边界恢复；inFlightAction → MANUAL_REQUIRED")
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
 }
 
@@ -28,10 +28,10 @@ package "【应用层】资源与状态策略 Policy" {
     Policy(ResourceDiscoveryPolicy, "ResourceDiscoveryPolicy\n任务自发现空白盘与空闲驱策略")
     Policy(HardwareFactPolicy, "HardwareFactPolicy\n外部硬件事实 → 发命令更新聚合\n--\nStarted  → MarkDriveBusy\nCompleted → MarkDriveIdle\nFailed    → MarkDriveFault\nDiscMoved → UpdateRobotArmPosition\nDiscMoveFailed → MarkRobotFault")
     Policy(StateSyncPolicy, "StateSyncPolicy\n跨聚合状态同步桥梁（按事实分流）\n--\nDiscPicked.来源=槽位 → ReleaseSlot + UpdateDiscLocation\nDiscPicked.来源=光驱抽片 → ReleaseDrive + UpdateDiscLocation\nDiscPlaced.目标=槽位 → OccupySlot + UpdateDiscLocation\nDiscPlaced.目标=光驱抽片 → LoadDrive + UpdateDiscLocation\nDiscMoved → UpdateDiscLocation(携带中)\nDiscReturned → OccupySlot(原位) + UpdateDiscLocation")
-    Policy(CompensationPolicy, "CompensationPolicy\n步骤级补偿 + 失败/取消/兜底处理\n--\n按 compensationLog LIFO 逆序补偿：\n关闭盘匣 / 送回源槽位 / 机械手退回 / 收回抽片 / 光驱取回\n统一：FailTask + ReleaseDeviceLock\n光驱释放分阶段：无盘→ForceReleaseDrive；\n有盘→MarkDiscAbnormal（保留 currentDiscId）\nTaskCompleted → 仅幂等兜底 ReleaseDeviceLock")
+    Policy(TaskTerminationPolicy, "TaskTerminationPolicy\n失败/取消/完成/人工终态收敛\n--\n不执行逆序补偿\n统一：FailTask + ReleaseDeviceLock\n光驱释放分阶段：无盘→ForceReleaseDrive；\n有盘→MarkDiscAbnormal（保留 currentDiscId）\nTaskCompleted → 仅幂等兜底 ReleaseDeviceLock")
 }
 
-' ── 任务创建 → Dispatcher → 资源分配 → 启动 Saga ──
+' ── 任务创建 → Dispatcher → 资源分配 → 启动流程 ──
 BurnTaskCreated --> TaskDispatcher
 ScanTaskCreated --> TaskDispatcher
 MigrateTaskCreated --> TaskDispatcher
@@ -43,7 +43,7 @@ DiscAndDriveFound --> ResourceDiscoveryPolicy
 ExplicitResourcePolicy --> TaskProcessManager
 ResourceDiscoveryPolicy --> TaskProcessManager
 
-' ── Saga 下发执行命令（按名引用领域命令）──
+' ── ProcessManager 下发执行命令（按名引用领域命令）──
 TaskProcessManager --> AcquireDeviceLock
 TaskProcessManager --> BindDisc
 TaskProcessManager --> ReserveDrive
@@ -57,16 +57,16 @@ TaskProcessManager --> StartMigrate
 TaskProcessManager --> ReturnDisc
 TaskProcessManager --> CompleteTask
 
-' ── Saga 正常闭环：主动释放执行权（补偿仅兜底）──
+' ── ProcessManager 正常闭环：主动释放执行权（失败仅做终态收敛）──
 TaskProcessManager --> ReleaseDeviceLock
 
-' ── Saga 下发物理前置命令 ──
+' ── ProcessManager 下发物理前置命令 ──
 TaskProcessManager --> OpenMagazine
 TaskProcessManager --> CloseMagazine
 TaskProcessManager --> EjectTray
 TaskProcessManager --> RetractTray
 
-' ── Saga 消费事实推进流程 ──
+' ── ProcessManager 消费事实推进流程 ──
 DeviceLockAcquired --> TaskProcessManager
 DeviceLockRejected --> TaskProcessManager
 DiscBound --> TaskProcessManager
@@ -111,24 +111,24 @@ StateSyncPolicy --> LoadDrive
 StateSyncPolicy --> ReleaseDrive
 StateSyncPolicy --> UpdateDiscLocation
 
-' ── CompensationPolicy：失败 → 补偿（含锁释放与告警）──
-DiscBindingFailed --> CompensationPolicy
-DriveReservationFailed --> CompensationPolicy
-DeviceLockRejected --> CompensationPolicy
-DiscMoveFailed --> CompensationPolicy
-DiscDropped --> CompensationPolicy
-DiscJamDetected --> CompensationPolicy
-BurnFailed --> CompensationPolicy
-ScanFailed --> CompensationPolicy
-MigrationFailed --> CompensationPolicy
-ReturnFailed --> CompensationPolicy
-TaskCompleted --> CompensationPolicy : 兜底释放（幂等）
-TaskCancelled --> CompensationPolicy : 释放已占资源
-CompensationPolicy --> FailTask
-CompensationPolicy --> ForceReleaseDrive : 仅光驱内确认无盘时
-CompensationPolicy --> MarkDiscAbnormal : 有盘则标记异常暂态
-CompensationPolicy --> ReleaseDeviceLock : 失败/取消/兜底释放
-CompensationPolicy --> AlarmService
+' ── TaskTerminationPolicy：失败/取消 → 终态收敛（含锁释放与告警）──
+DiscBindingFailed --> TaskTerminationPolicy
+DriveReservationFailed --> TaskTerminationPolicy
+DeviceLockRejected --> TaskTerminationPolicy
+DiscMoveFailed --> TaskTerminationPolicy
+DiscDropped --> TaskTerminationPolicy
+DiscJamDetected --> TaskTerminationPolicy
+BurnFailed --> TaskTerminationPolicy
+ScanFailed --> TaskTerminationPolicy
+MigrationFailed --> TaskTerminationPolicy
+ReturnFailed --> TaskTerminationPolicy
+TaskCompleted --> TaskTerminationPolicy : 兜底释放（幂等）
+TaskCancelled --> TaskTerminationPolicy : 释放已占资源
+TaskTerminationPolicy --> FailTask
+TaskTerminationPolicy --> ForceReleaseDrive : 仅光驱内确认无盘时
+TaskTerminationPolicy --> MarkDiscAbnormal : 有盘则标记异常暂态
+TaskTerminationPolicy --> ReleaseDeviceLock : 失败/取消/兜底释放
+TaskTerminationPolicy --> AlarmService
 TaskFailed --> AlarmService
 DiscDropped --> AlarmService : 掉盘告警
 DiscJamDetected --> AlarmService : 卡盘告警
@@ -143,14 +143,15 @@ note bottom of AlarmService
 end note
 
 TaskProcessManager --> ProcessInstance
-TaskProcessManager --> CompensationPolicy : 失败时调用一次（先逆序补偿再扫尾）
+TaskProcessManager --> TaskTerminationPolicy : 失败/取消/人工终态时收敛
 
 note bottom of TaskDispatcher
   跨层引用说明：
   本图中的命令名与事件名（如 AcquireDeviceLock、DiscPicked、TaskCompleted）
   均为对「领域模型图」定义的引用，此处不重复定义其聚合归属与字段。
-  ProcessManager/Saga 只编排“业务里程碑”，更细的硬件指令顺序见流程状态图/时序图。
-  流程编排不是领域概念：聚合不依赖 ProcessManager/Saga，先有聚合不变量，才有流程编排。
+  ProcessManager 只编排“业务里程碑”，更细的硬件指令顺序见流程状态图/时序图。
+  流程编排不是领域概念：聚合不依赖 ProcessManager，先有聚合不变量，才有流程编排。
+  失败/取消不做逆序补偿，只做任务终态、资源释放与告警；物理现场由人工处理。
 end note
 
 @enduml

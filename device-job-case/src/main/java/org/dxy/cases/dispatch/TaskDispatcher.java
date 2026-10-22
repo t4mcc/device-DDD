@@ -1,4 +1,4 @@
-package org.dxy.cases.saga;
+package org.dxy.cases.dispatch;
 
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;

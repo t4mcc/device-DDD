@@ -4,19 +4,16 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.cases.process.CompensationEntry;
 import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.process.ProcessStatus;
 import org.dxy.type.po.ProcessInstancePO;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
- * ProcessInstance ↔ ProcessInstancePO（context/补偿日志以 JSON 存储）。
+ * ProcessInstance ↔ ProcessInstancePO（context 以 JSON 存储）。
  */
 @Slf4j
 @Component
@@ -24,8 +21,6 @@ import java.util.Map;
 public class ProcessInstanceConverter {
 
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
-    };
-    private static final TypeReference<List<CompensationEntry>> LOG_TYPE = new TypeReference<>() {
     };
 
     private final ObjectMapper objectMapper;
@@ -38,7 +33,6 @@ public class ProcessInstanceConverter {
                 .inFlightAction(instance.getInFlightAction())
                 .status(instance.getStatus() != null ? instance.getStatus().name() : null)
                 .contextJson(write(instance.getContext()))
-                .compensationLogJson(write(instance.getCompensationLog()))
                 .retryCount(instance.getRetryCount())
                 .maxRetries(instance.getMaxRetries())
                 .cancelRequested(instance.isCancelRequested())
@@ -60,7 +54,6 @@ public class ProcessInstanceConverter {
                 .inFlightAction(po.getInFlightAction())
                 .status(po.getStatus() != null ? ProcessStatus.valueOf(po.getStatus()) : ProcessStatus.RUNNING)
                 .context(readMap(po.getContextJson()))
-                .compensationLog(readLog(po.getCompensationLogJson()))
                 .retryCount(po.getRetryCount() != null ? po.getRetryCount() : 0)
                 .maxRetries(po.getMaxRetries() != null ? po.getMaxRetries() : 0)
                 .cancelRequested(po.getCancelRequested() != null && po.getCancelRequested())
@@ -88,18 +81,6 @@ public class ProcessInstanceConverter {
         } catch (Exception ex) {
             log.warn("[ProcessInstanceConverter] context 解析失败", ex);
             return new HashMap<>();
-        }
-    }
-
-    private List<CompensationEntry> readLog(String json) {
-        if (json == null || json.isBlank()) {
-            return new ArrayList<>();
-        }
-        try {
-            return objectMapper.readValue(json, LOG_TYPE);
-        } catch (Exception ex) {
-            log.warn("[ProcessInstanceConverter] compensationLog 解析失败", ex);
-            return new ArrayList<>();
         }
     }
 }

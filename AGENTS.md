@@ -16,7 +16,7 @@ Industrial optical-disc task scheduler: event-driven, no polling. Package root `
 |--------|------|
 | `device-job-type` | Shared constants/enums, DTOs, POs (`*PO`), VOs, `R`, `DeviceResult` |
 | `device-job-domain` | Aggregates (`Task`, `Disc`, `Drive`, `Magazine`, `Device`) + child entities (`Drum`, `RobotArm`), commands, events, port interfaces |
-| `device-job-case` | Application layer (package `org.dxy.cases`): incoming-port `*UseCase` + impls, **Sagas**, **Policies**, command handlers, listeners, `AlarmService` |
+| `device-job-case` | Application layer (package `org.dxy.cases`): incoming-port `*UseCase` + impls, **Process Manager**, **Policies**, command handlers, listeners, `AlarmService` |
 | `device-job-infrastructure` | Adapters, repositories, MyBatis-Plus mappers/services, `*ViewListener` read-model projections, `ws/` WebSocket channel, device drivers |
 | `device-job-trigger` | HTTP controllers: `TaskController`, `DeviceController`, `DeviceQueryController` |
 | `device-job-app` | Spring Boot main + config (`GuavaConfig`, `WebSocketConfig`, `MybatisPlusConfig`, `JacksonConfig`, `CorsConfig`) + Flyway migrations |
@@ -29,27 +29,32 @@ Industrial optical-disc task scheduler: event-driven, no polling. Package root `
 Single Guava `EventBus`. `GuavaConfig` registers **every** `EventListener<? extends DomainEvent>` bean
 after all singletons are ready (`SmartInitializingSingleton`) — to avoid the listener↔EventBus cycle.
 Subscribers annotate methods with Guava `@Subscribe`. Aggregates are pure: you publish by
-`aggregate.pullEvents()` then `eventBus.post(event)` (this "flush" pattern is repeated in Sagas/Policies/handlers).
+`aggregate.pullEvents()` then `eventBus.post(event)` (this "flush" pattern is repeated in policies/handlers).
 
 ```
 Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ EventBus
-                                                                    ├─ case: ProcessManager / Saga / Policy / Listener
+                                                                    ├─ case: ProcessManager / Policy / Listener
                                                                     └─ infrastructure: *ViewListener (read model)
 ```
 
-Orchestration is **Process Manager + CompensationPolicy** for all task types:
+Orchestration is **Process Manager + terminal cleanup** for all task types:
 - `case/process/TaskProcessManager` is the single orchestrator: explicit state machine, persisted
   `ProcessInstance` (`process_instance`), `inFlightAction` protocol, cancellation/timeout/retry, and
-  startup recovery (`ProcessRecovery`). `CompensationPolicy` is its compensation collaborator: it runs
-  step-level compensation from `ProcessInstance.compensationLog` (LIFO) and then cross-cutting cleanup.
+  startup recovery (`ProcessRecovery`). It advances on **per-atomic-step events** (`DrumRotated`,
+  `DiscPicked`, `DiscMoved`, `DiscPlaced`, ...), not on a move-flow completion event.
+  `TaskTerminationPolicy` only marks the task terminal and releases resources; there is **no reverse
+  compensation** (no LIFO replay of completed actions).
+- Failure/cancel go directly to `FAILED` / `CANCELLED`; `ProcessStatus` has no `COMPENSATING`.
+  Unknown/in-flight results still become `MANUAL_REQUIRED`.
 - `ProcessDefinitionRegistry` maps `TaskType` → definition: `MoveProcessDefinition` (MOVE) and
   `TransferProcessDefinition` (BURN/SCAN/MIGRATE, only `EXECUTE` branches by task type).
-- `case/saga/TaskDispatcher` routes every `*TaskCreatedEvent` to `TaskProcessManager` only.
+  Their actions (`MoveProcessActions` / `TransferProcessActions`) call `DeviceExecution` atomically;
+  there is no separate move-flow layer in the current branch.
+- `case/dispatch/TaskDispatcher` routes every `*TaskCreatedEvent` to `TaskProcessManager` only.
 - `ProcessWatchdog` (`@Scheduled`) marks expired instances `MANUAL_REQUIRED` (`PROCESS_TIMEOUT`);
   `ProcessQueryController` (`/api/process/query*`) exposes read-only process state.
-- `saga_state` / `AbstractTransferSaga` / `SagaState` / `MoveProcessManager` / `TransferProcessManager`
-  are retired; do not add new Saga classes.
-- Policies: `CompensationPolicy` (step-level compensation + failure/cancel/complete cleanup + `AlarmService`), `StateSyncPolicy`
+- `MoveProcessManager` / `TransferProcessManager` are retired; do not add Saga or compensation classes.
+- Policies: `TaskTerminationPolicy` (terminal cleanup + `AlarmService`), `StateSyncPolicy`
   (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),
   `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
   `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
@@ -91,20 +96,30 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 
 ## Commands
 
-- `mvn compile` / `mvn test` — build all modules.
-- Single test: `mvn -pl device-job-domain test -Dtest=TaskTest`.
-- `mvn` may not be on `PATH`; use the Maven wrapper `.\mvnw.cmd` (works; Java 17 required).
-- Dev run: `cd device-job-app; .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev` (port 8081; `mvn` is not on
-  `PATH` — use the wrapper `.\mvnw.cmd`, Maven 3.9.9, which downloads to `~/.m2/wrapper`).
-  Dev DB `jdbc:mysql://127.0.0.1:3306/device-job` (`root`/`123456`); Flyway auto-migrates on startup.
+- From repo root: `.\mvnw.cmd clean test` — build/test all modules. `mvn` is **not** on `PATH`;
+  always use the wrapper (`Maven 3.9.9`, Java 17 required).
+- Single test: `.\mvnw.cmd -pl device-job-domain -am test "-Dtest=TaskTest"`.
+  Quote `-D...` arguments in PowerShell; add `-am` when dependent modules changed.
+- After deleting/renaming classes, run `clean test-compile`: incremental compilation can retain
+  stale `target/classes` and hide broken references.
+- Dev run: first `.\mvnw.cmd -pl device-job-app -am -DskipTests install`, then
+  `.\mvnw.cmd -pl device-job-app spring-boot:run "-Dspring-boot.run.profiles=dev"`
+  (port 8081; wrapper is at repo root, not inside `device-job-app`). Dev DB
+  `jdbc:mysql://127.0.0.1:3306/device-job` (`root`/`123456`); Flyway auto-migrates on startup.
 - Frontend: `cd device-job-ui; npm install; npm run dev` (port 8848).
 
 ## Gotchas
 
-- **Docs are stale**: `README.md` / `README.en.md` describe an older Process Manager architecture
-  (`device-job-application`, `TaskProcessManager`, `CommandDispatcher`, `ProcessCompensationConfig`,
-  `ProcessStep`, `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`). Trust the source and this file.
+- **Docs are stale**: `README.md` / `README.en.md` describe an older layout
+  (`device-job-application`, `CommandDispatcher`, `ProcessCompensationConfig`, `ProcessStep`,
+  `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`). Trust the source and this file.
   The current PM lives in `case/process` and covers all task types.
+- **Current branch is post-rollback (`v2`)**: `MoveProcessDefinition` / `TransferProcessDefinition`
+  call `MoveProcessActions` / `TransferProcessActions`, which invoke `DeviceExecution` directly.
+  There is no `DeviceAtomicPort`, `DiscMoveFlow`, `MoveRequestedEvent`, or L0/L1/L2 move-flow split.
+  `openspec/changes/complete-layered-move-flows/` and
+  `openspec/changes/clarify-capability-execution-granularity/` are empty leftover directories after
+  the rollback; do not implement from them or assume those classes exist.
 - `DefaultDeviceOperator` is a **stub** — every method returns `DeviceResult.ok()`. Replace with real hardware SDK/API calls.
 - Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault` under `/api/devices/*`)
   are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
@@ -116,8 +131,10 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
   PM state is persisted to `process_instance` (including `lastProgressAt`/`deadline`/`maxRetries`/`cancelRequested`);
   `ProcessRecovery` resumes at a state boundary, while a non-null `inFlightAction` (crashed mid-action) is marked
   `MANUAL_REQUIRED`. `ProcessWatchdog` marks expired instances `MANUAL_REQUIRED` (`PROCESS_TIMEOUT`).
-  `saga_state` is retired (table remains unused).
-- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V36`), run with
+- **No automatic recovery on failure**: confirmed failures leave the physical state where it stopped
+  (e.g. robot carrying a disc, magazine open); the task is `FAILED`, the lock is released, and the
+  drive/disc is flagged for manual handling. Do not reintroduce LIFO compensation without a new spec.
+- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V37`), run with
   `out-of-order: true`, `validateOnMigrate: false`.
 - No CI/CD config (no `.github/`). `device-job-api` no longer exists — its DTO/PO/VO types moved to `device-job-type`.
 - Spec-driven changes live under `openspec/` (config `openspec/config.yaml`, `openspec/changes/*`); OpenSpec

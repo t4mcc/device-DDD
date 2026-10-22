@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -83,15 +82,6 @@ class MoveProcessDefinitionTest {
         MoveProcessDefinition definition = definition(0);
         assertNull(definition.nextState(MoveProcessState.SOURCE_OPENED.name(), name(TrayRetractedEvent.class)));
         assertNull(definition.nextState("UNKNOWN_STATE", name(MagazineOpenedEvent.class)));
-    }
-
-    @Test
-    void onlyPhysicalActionsAreCompensable() {
-        MoveProcessDefinition definition = definition(0);
-        assertTrue(definition.isCompensable(MoveProcessAction.PICK_DISC.name()));
-        assertTrue(definition.isCompensable(MoveProcessAction.EJECT_TRAY.name()));
-        assertFalse(definition.isCompensable(MoveProcessAction.ROTATE_TO_SOURCE.name()));
-        assertFalse(definition.isCompensable(MoveProcessAction.ACQUIRE_LOCK.name()));
     }
 
     private MoveProcessDefinition definition(int currentColumn) {

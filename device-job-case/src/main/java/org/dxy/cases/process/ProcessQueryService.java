@@ -1,7 +1,6 @@
 package org.dxy.cases.process;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.type.vo.CompensationEntryView;
 import org.dxy.type.vo.ProcessInstanceView;
 import org.springframework.stereotype.Service;
 
@@ -32,12 +31,6 @@ public class ProcessQueryService {
         if (instance == null) {
             return null;
         }
-        List<CompensationEntryView> log = instance.getCompensationLog().stream()
-                .map(entry -> CompensationEntryView.builder()
-                        .action(entry.getAction())
-                        .completedAt(entry.getCompletedAt())
-                        .build())
-                .toList();
         return ProcessInstanceView.builder()
                 .processId(instance.getProcessId())
                 .definitionKey(instance.getDefinitionKey())
@@ -46,7 +39,6 @@ public class ProcessQueryService {
                 .inFlightAction(instance.getInFlightAction())
                 .cancelRequested(instance.isCancelRequested())
                 .lastError(instance.getLastError())
-                .compensationLog(log)
                 .lastProgressAt(instance.getLastProgressAt())
                 .deadline(instance.getDeadline())
                 .updateTime(instance.getUpdateTime())

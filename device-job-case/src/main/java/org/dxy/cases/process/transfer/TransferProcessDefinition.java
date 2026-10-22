@@ -32,16 +32,6 @@ public class TransferProcessDefinition implements ProcessDefinition {
 
     private static final String KEY = "TRANSFER";
 
-    private static final Set<String> COMPENSABLE = Set.of(
-            TransferProcessAction.OPEN_SOURCE.name(),
-            TransferProcessAction.PICK_DISC.name(),
-            TransferProcessAction.CARRY_TO_DRIVE.name(),
-            TransferProcessAction.EJECT_TRAY_LOAD.name(),
-            TransferProcessAction.PLACE_TO_DRIVE.name(),
-            TransferProcessAction.OPEN_HOME.name(),
-            TransferProcessAction.EJECT_TRAY_RETURN.name()
-    );
-
     private final TransferProcessActions actions;
 
     @Override
@@ -150,11 +140,6 @@ public class TransferProcessDefinition implements ProcessDefinition {
     @Override
     public boolean isCompletionAction(String action) {
         return TransferProcessAction.COMPLETE.name().equals(action);
-    }
-
-    @Override
-    public boolean isCompensable(String action) {
-        return COMPENSABLE.contains(action);
     }
 
     @Override

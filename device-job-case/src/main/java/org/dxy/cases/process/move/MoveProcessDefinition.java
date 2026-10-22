@@ -32,14 +32,6 @@ public class MoveProcessDefinition implements ProcessDefinition {
 
     private static final String KEY = "MOVE";
 
-    private static final Set<String> COMPENSABLE = Set.of(
-            MoveProcessAction.OPEN_SOURCE.name(),
-            MoveProcessAction.PICK_DISC.name(),
-            MoveProcessAction.CARRY_TO_TARGET.name(),
-            MoveProcessAction.EJECT_TRAY.name(),
-            MoveProcessAction.PLACE_DISC.name()
-    );
-
     private final MoveProcessActions actions;
     private final DeviceRepository deviceRepository;
 
@@ -138,11 +130,6 @@ public class MoveProcessDefinition implements ProcessDefinition {
     @Override
     public boolean isCompletionAction(String action) {
         return MoveProcessAction.COMPLETE.name().equals(action);
-    }
-
-    @Override
-    public boolean isCompensable(String action) {
-        return COMPENSABLE.contains(action);
     }
 
     @Override

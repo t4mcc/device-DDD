@@ -10,7 +10,7 @@ import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * 取消任务：发布 TaskCancelled 事件；资源释放与执行权释放由 CompensationPolicy 订阅处理。
+ * 取消任务：发布 TaskCancelled 事件；资源释放与执行权释放由 TaskTerminationPolicy 订阅处理。
  */
 @Slf4j
 @Component

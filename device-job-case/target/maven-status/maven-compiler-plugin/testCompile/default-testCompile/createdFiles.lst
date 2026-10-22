@@ -10,6 +10,7 @@ org\dxy\cases\process\move\MoveProcessManagerTest$Fixture$1.class
 org\dxy\cases\process\TaskProcessManagerRoutingTest.class
 org\dxy\cases\process\move\MoveProcessManagerTest$Fixture$2.class
 org\dxy\cases\process\ProcessManagerLifecycleTest.class
+org\dxy\cases\policy\TaskTerminationPolicyTest.class
 org\dxy\cases\process\ProcessQueryServiceTest$InMemoryProcessRepository.class
 org\dxy\cases\process\move\MoveProcessManagerTest$Fixture.class
 org\dxy\cases\process\transfer\TransferProcessManagerTest$2.class

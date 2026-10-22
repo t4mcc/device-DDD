@@ -56,9 +56,6 @@ public interface ProcessDefinition {
     /** 该动作执行后流程直接完成（无需等待完成事件）。 */
     boolean isCompletionAction(String action);
 
-    /** 该动作成功后是否写入补偿日志。 */
-    boolean isCompensable(String action);
-
     /** 执行动作；动作内部通过领域事件驱动后续推进。 */
     void execute(String action, ProcessContext context);
 

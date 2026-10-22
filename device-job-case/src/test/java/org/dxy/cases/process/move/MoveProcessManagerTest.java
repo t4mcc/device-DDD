@@ -4,9 +4,8 @@ import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import org.dxy.cases.alarm.AlarmService;
 import org.dxy.cases.handler.DeviceStateCommandHandler;
-import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
-import org.dxy.cases.process.CompensationRegistry;
 import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.process.ProcessDefinitionRegistry;
 import org.dxy.cases.process.ProcessRepository;
@@ -55,7 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * MOVE（装盘）：Process Manager 驱动状态机，CompensationPolicy 负责逆序补偿。
+ * MOVE（装盘）：Process Manager 驱动状态机，失败只做终态收敛，不做逆序补偿。
  */
 class MoveProcessManagerTest {
 
@@ -111,7 +110,7 @@ class MoveProcessManagerTest {
     }
 
     @Test
-    void carryFailureTriggersReverseCompensation() {
+    void carryFailureStopsWithoutReverseCompensation() {
         Fixture f = new Fixture(true);
         f.runLoad();
 
@@ -119,15 +118,14 @@ class MoveProcessManagerTest {
         assertEquals(TaskStatus.FAILED, failed.getStatus(), "动作失败应标记任务失败");
         assertTrue(failed.getErrorReason().contains("PLC timeout"), "应保留失败原因");
         assertNull(f.devices.get(1L).getLockOwnerTaskId(), "失败后应释放执行权");
-        assertNull(f.devices.get(1L).getRobot().getCarryingDiscId(), "补偿后机械手不应携盘");
-        assertEquals(DiscStatus.IN_LIBRARY, f.discs.get(10L).getStatus(), "补偿应把光盘送回盘匣");
-        assertEquals(DISC(), f.magazines.get(1L).getSlots().get(SOURCE.discIndex()), "源槽位应恢复占用");
+        assertEquals(DISC(), f.devices.get(1L).getRobot().getCarryingDiscId(), "不补偿时机械手仍携盘");
+        assertEquals(DiscStatus.CARRIED, f.discs.get(10L).getStatus(), "不补偿时光盘仍在机械手");
+        assertFalse(f.magazines.get(1L).getSlots().containsKey(SOURCE.discIndex()), "源槽位保持已释放");
         assertNull(f.drives.get(DRIVE.value()).getCurrentDiscId(), "光驱不应有盘");
 
         ProcessInstance instance = f.processStateStore.get(TASK.value());
         assertNotNull(instance);
-        assertEquals(ProcessStatus.FAILED, instance.getStatus(), "补偿成功应落为 FAILED");
-        assertTrue(instance.getCompensationLog().size() >= 2, "应记录已完成的补偿动作");
+        assertEquals(ProcessStatus.FAILED, instance.getStatus(), "失败应直接落为 FAILED");
     }
 
     private static DiscId DISC() {
@@ -233,24 +231,19 @@ class MoveProcessManagerTest {
             StateSyncPolicy stateSyncPolicy = new StateSyncPolicy(discRepo, magazineRepo, driveRepo);
             DeviceStateCommandHandler handler = new DeviceStateCommandHandler(driveRepo, deviceRepo, discRepo, bus);
 
-            CompensationRegistry registry = new CompensationRegistry();
-            MoveCompensationActions compensationActions = new MoveCompensationActions(
-                    deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
-            new MoveCompensationRegistrar(registry, compensationActions).register();
-
-            CompensationPolicy compensationPolicy = new CompensationPolicy(
-                    taskRepository, driveRepo, deviceRepo, alarmService, handler, bus, registry);
+            TaskTerminationPolicy terminationPolicy = new TaskTerminationPolicy(
+                    taskRepository, driveRepo, deviceRepo, alarmService, handler, bus);
             MoveProcessActions actions = new MoveProcessActions(
                     deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
             MoveProcessDefinition definition = new MoveProcessDefinition(actions, deviceRepo);
 
             processStateStore = new ProcessStateStore(new InMemoryProcessRepository());
             ProcessDefinitionRegistry definitionRegistry = new ProcessDefinitionRegistry(List.of(definition));
-            taskProcessManager = new TaskProcessManager(processStateStore, compensationPolicy, bus,
+            taskProcessManager = new TaskProcessManager(processStateStore, terminationPolicy, bus,
                     definitionRegistry, taskRepository);
 
             bus.register(taskProcessManager);
-            bus.register(compensationPolicy);
+            bus.register(terminationPolicy);
             bus.register(rotateEvents);
         }
 

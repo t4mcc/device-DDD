@@ -1,7 +1,7 @@
 package org.dxy.cases.process;
 
 import com.google.common.eventbus.EventBus;
-import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskType;
@@ -27,7 +27,7 @@ class TaskProcessManagerRoutingTest {
         ProcessStateStore store = new ProcessStateStore(new InMemoryProcessRepository());
         TaskRepository taskRepository = mock(TaskRepository.class);
         TaskProcessManager manager = new TaskProcessManager(
-                store, mock(CompensationPolicy.class), new EventBus(), registry, taskRepository);
+                store, mock(TaskTerminationPolicy.class), new EventBus(), registry, taskRepository);
 
         TaskId taskId = TaskId.builder().value(100L).build();
         manager.start(ProcessStartContext.builder()
@@ -53,7 +53,6 @@ class TaskProcessManagerRoutingTest {
         public String actionFor(String currentState, ProcessContext context) { return "NOOP"; }
         public boolean isTerminal(String currentState) { return false; }
         public boolean isCompletionAction(String action) { return false; }
-        public boolean isCompensable(String action) { return false; }
         public void execute(String action, ProcessContext context) { }
     }
 

@@ -2,30 +2,29 @@ package org.dxy.cases.process;
 
 import com.google.common.eventbus.EventBus;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * Process Manager：唯一流程编排者。
  * <p>负责流程状态、动作执行、在途动作持久化、取消/超时/重试、恢复与终态；
- * 补偿委派给 {@link CompensationPolicy}，不维护第二套 Saga 状态机。</p>
+ * 失败/取消只做终态收敛，不执行逆序补偿。</p>
  */
 @Slf4j
 public abstract class ProcessManager {
 
     protected final ProcessStateStore stateStore;
-    protected final CompensationPolicy compensationPolicy;
+    protected final TaskTerminationPolicy terminationPolicy;
     protected final EventBus eventBus;
 
     protected ProcessManager(ProcessStateStore stateStore,
-                             CompensationPolicy compensationPolicy,
+                             TaskTerminationPolicy terminationPolicy,
                              EventBus eventBus) {
         this.stateStore = stateStore;
-        this.compensationPolicy = compensationPolicy;
+        this.terminationPolicy = terminationPolicy;
         this.eventBus = eventBus;
     }
 
@@ -81,13 +80,6 @@ public abstract class ProcessManager {
             log.warn("[ProcessManager] unexpected completion | processId={}, state={}, inFlight={}, event={}",
                     instance.getProcessId(), instance.getCurrentState(), inFlight, eventType);
             return;
-        }
-        if (definition.isCompensable(inFlight)) {
-            instance.getCompensationLog().add(CompensationEntry.builder()
-                    .action(inFlight)
-                    .context(new ProcessContext(instance).snapshot())
-                    .completedAt(LocalDateTime.now())
-                    .build());
         }
         instance.setInFlightAction(null);
         instance.setRetryCount(0);
@@ -167,29 +159,21 @@ public abstract class ProcessManager {
                 || instance.getStatus() == ProcessStatus.MANUAL_REQUIRED) {
             return;
         }
-        instance.setStatus(ProcessStatus.COMPENSATING);
+        instance.setStatus(ProcessStatus.FAILED);
         instance.setLastError(code + ": " + reason);
         persist(instance);
 
-        CompensationResult result;
+        TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
+        DriveId driveId = new ProcessContext(instance).driveId();
         try {
-            result = compensationPolicy.compensate(instance, ProcessTermination.FAILURE);
+            terminationPolicy.onFailure(taskId, driveId, code, reason);
         } catch (RuntimeException ex) {
-            log.error("[ProcessManager] compensation crashed | processId={}", instance.getProcessId(), ex);
-            result = CompensationResult.failed(List.of("compensation crashed: " + ex.getMessage()));
+            log.error("[ProcessManager] termination failed | processId={}", instance.getProcessId(), ex);
         }
-
-        if (result.success()) {
-            instance.setStatus(ProcessStatus.FAILED);
-        } else {
-            instance.setStatus(ProcessStatus.MANUAL_REQUIRED);
-            instance.setLastError("compensation failed: " + result.message());
-        }
-        persist(instance);
     }
 
     /**
-     * 取消：动作中不强行打断，记录 cancelRequested，等待完成事件后进入取消补偿。
+     * 取消：动作中不强行打断，记录 cancelRequested，等待完成事件后直接进入终态。
      */
     public void cancel(ProcessInstance instance, String reason) {
         if (instance == null || instance.getStatus() != ProcessStatus.RUNNING) {
@@ -207,26 +191,18 @@ public abstract class ProcessManager {
     }
 
     protected void cancelNow(ProcessInstance instance, String reason) {
-        instance.setStatus(ProcessStatus.COMPENSATING);
+        instance.setStatus(ProcessStatus.CANCELLED);
         instance.setCancelRequested(true);
         instance.setLastError("CANCELLED: " + reason);
         persist(instance);
 
-        CompensationResult result;
+        TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
+        DriveId driveId = new ProcessContext(instance).driveId();
         try {
-            result = compensationPolicy.compensate(instance, ProcessTermination.CANCELLATION);
+            terminationPolicy.onCancelled(taskId, driveId, reason);
         } catch (RuntimeException ex) {
-            log.error("[ProcessManager] cancel compensation crashed | processId={}", instance.getProcessId(), ex);
-            result = CompensationResult.failed(List.of("compensation crashed: " + ex.getMessage()));
+            log.error("[ProcessManager] cancel termination failed | processId={}", instance.getProcessId(), ex);
         }
-
-        if (result.success()) {
-            instance.setStatus(ProcessStatus.CANCELLED);
-        } else {
-            instance.setStatus(ProcessStatus.MANUAL_REQUIRED);
-            instance.setLastError("cancel compensation failed: " + result.message());
-        }
-        persist(instance);
     }
 
     public void resume(ProcessInstance instance) {
@@ -253,7 +229,7 @@ public abstract class ProcessManager {
         TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
         DriveId driveId = new ProcessContext(instance).driveId();
         try {
-            compensationPolicy.onFailure(taskId, driveId, "MANUAL_REQUIRED", reason);
+            terminationPolicy.onManualRequired(taskId, driveId, reason);
         } catch (RuntimeException ex) {
             log.error("[ProcessManager] manual-required cleanup failed | processId={}",
                     instance.getProcessId(), ex);

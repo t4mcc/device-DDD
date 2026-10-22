@@ -1,7 +1,7 @@
 package org.dxy.cases.process;
 
 import com.google.common.eventbus.EventBus;
-import org.dxy.cases.policy.CompensationPolicy;
+import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.junit.jupiter.api.Test;
 
@@ -45,7 +45,7 @@ class ProcessManagerResumeTest {
         f.manager.resume(instance);
 
         assertEquals(ProcessStatus.MANUAL_REQUIRED, f.store.get(TASK.value()).getStatus());
-        verify(f.compensationPolicy).onFailure(eq(TASK), any(), eq("MANUAL_REQUIRED"), any());
+        verify(f.terminationPolicy).onManualRequired(eq(TASK), any(), any());
     }
 
     private static class TestDefinition implements ProcessDefinition {
@@ -57,7 +57,6 @@ class ProcessManagerResumeTest {
         }
         public boolean isTerminal(String currentState) { return "COMPLETED".equals(currentState); }
         public boolean isCompletionAction(String action) { return "COMPLETE".equals(action); }
-        public boolean isCompensable(String action) { return false; }
         public void execute(String action, ProcessContext context) { }
     }
 
@@ -65,7 +64,7 @@ class ProcessManagerResumeTest {
         private final ProcessDefinition definition = new TestDefinition();
         private boolean completed;
 
-        TestProcessManager(ProcessStateStore store, CompensationPolicy policy, EventBus bus) {
+        TestProcessManager(ProcessStateStore store, TaskTerminationPolicy policy, EventBus bus) {
             super(store, policy, bus);
         }
 
@@ -81,10 +80,10 @@ class ProcessManagerResumeTest {
     }
 
     private static class Fixture {
-        final CompensationPolicy compensationPolicy = mock(CompensationPolicy.class);
+        final TaskTerminationPolicy terminationPolicy = mock(TaskTerminationPolicy.class);
         final ProcessStateStore store = new ProcessStateStore(new InMemoryProcessRepository());
         final TestProcessManager manager =
-                new TestProcessManager(store, compensationPolicy, new EventBus());
+                new TestProcessManager(store, terminationPolicy, new EventBus());
 
         ProcessInstance instance(String inFlightAction) {
             Map<String, Object> context = new HashMap<>();

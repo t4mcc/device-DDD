@@ -32,8 +32,6 @@ class ProcessQueryServiceTest {
                 .inFlightAction("CARRY_TO_TARGET")
                 .status(ProcessStatus.RUNNING)
                 .context(context)
-                .compensationLog(List.of(CompensationEntry.builder()
-                        .action("PICK_DISC").completedAt(LocalDateTime.now()).build()))
                 .lastProgressAt(LocalDateTime.now())
                 .build();
         store.save(instance);
@@ -44,9 +42,6 @@ class ProcessQueryServiceTest {
         assertEquals("MOVE", view.definitionKey());
         assertEquals("CARRY_TO_TARGET", view.inFlightAction());
         assertEquals("RUNNING", view.status());
-        assertEquals(1, view.compensationLog().size());
-        assertEquals("PICK_DISC", view.compensationLog().get(0).action());
-
         assertEquals(1, service.runningByDevice(1L).size());
         assertEquals(0, service.runningByDevice(2L).size());
         assertNull(service.byTaskId(999L));

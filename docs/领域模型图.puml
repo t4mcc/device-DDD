@@ -11,7 +11,7 @@ skinparam wrapWidth 220
 skinparam defaultTextAlignment center
 
 ' ============================================================
-' 领域层不依赖 Saga / Policy / Dispatcher / 读模型。
+' 领域层不依赖 ProcessManager / Policy / Dispatcher / 读模型。
 ' 先有聚合不变量，才有流程编排；本图只表达领域语言。
 ' 命令是领域语言的一部分，随聚合边界归属领域层。
 ' 修订依据：ddd-fans 指南「事件命令完备 / 聚合完备」三准则。
@@ -31,7 +31,7 @@ package "【领域层】命令 Commands" {
     Command(CreateMigrateTask, "CreateMigrateTask\n创建回迁任务\n--\n任务ID\n业务来源\n目标光驱ID(可空)\n--\n1. 任务必须符合回迁场景\n2. 盘/驱可显式指定或自发现\n3. 成功后发布 MigrateTaskCreated")
     Command(CreateMoveTask, "CreateMoveTask\n创建单纯移动任务\n--\n任务ID\n业务来源\n源位置\n目标位置\n--\n目标位置存入 Task.targetLocation\n场景由源/目标元数据判定\n成功后发布 MoveTaskCreated")
     Command(AcquireDeviceLock, "AcquireDeviceLock\n申请设备执行权\n--\n任务ID\n设备ID(可空，缺省由任务解析)\n--\n1. 设备级软件互斥\n2. 锁空闲才授予，失败发 DeviceLockRejected\n3. 成功后 Device 发布 DeviceLockAcquired")
-    Command(ReleaseDeviceLock, "ReleaseDeviceLock\n释放设备执行权\n--\n任务ID\n--\n正常路径：闭环前主动释放；\n失败/取消/兜底：由补偿释放。\n清空 lockOwnerTaskId 并发 DeviceLockReleased，幂等")
+    Command(ReleaseDeviceLock, "ReleaseDeviceLock\n释放设备执行权\n--\n任务ID\n--\n正常路径：闭环前主动释放；\n失败/取消/终态：由 TaskTerminationPolicy 释放。\n清空 lockOwnerTaskId 并发 DeviceLockReleased，幂等")
     Command(AssignDiscAndDrive, "AssignDiscAndDrive\n指定光盘与光驱分配\n--\n任务ID\n光盘ID\n目标光驱ID\n--\n1. 指定光盘存在且在库\n2. 指定光驱空闲\n3. 成功后由Task发布 DiscAndDriveAssigned")
     Query(FindAvailableDiscAndDrive, "FindAvailableDiscAndDrive\n查询可用光盘与光驱\n--\n任务ID\n设备ID\n--\n只读查询（Query，不改聚合，不发事件）\n信息取自 Disc/Drive 台账读模型；\n返回候选后由 Task 记录并发布 DiscAndDriveFound")
     Command(RegisterDisc, "RegisterDisc\n光盘入库登记\n--\n光盘ID\n光盘编码\n归还原位(homeLocation)\n--\n1. 光盘编码唯一\n2. 固化 homeLocation（入库后不变）\n3. 成功后发布 DiscRegistered")
@@ -52,10 +52,10 @@ package "【领域层】命令 Commands" {
     Command(CompleteTask, "CompleteTask\n完成任务\n--\n任务ID\n结果\n--\n闭环后发起，\n成功后由 Task 发布 TaskCompleted")
     Command(PauseTask, "PauseTask\n暂停任务\n--\n任务ID\n原因\n--\n执行中任务可暂停，\n成功后发布 TaskPaused")
     Command(ResumeTask, "ResumeTask\n恢复任务\n--\n任务ID\n--\n已暂停任务可恢复，\n成功后发布 TaskResumed")
-    Command(FailTask, "FailTask\n任务失败登记\n--\n任务ID\n错误码\n原因\n--\n由补偿发起，\n成功后由 Task 发布 TaskFailed")
-    Command(CancelTask, "CancelTask\n取消任务\n--\n任务ID\n原因\n--\n1. 未闭环任务可取消\n2. 已占资源与执行权由补偿释放\n3. 成功后发布 TaskCancelled")
+    Command(FailTask, "FailTask\n任务失败登记\n--\n任务ID\n错误码\n原因\n--\n由任务终态收敛发起，\n成功后由 Task 发布 TaskFailed")
+    Command(CancelTask, "CancelTask\n取消任务\n--\n任务ID\n原因\n--\n1. 未闭环任务可取消\n2. 已占资源与执行权由 TaskTerminationPolicy 释放\n3. 成功后发布 TaskCancelled")
     Command(RecoverDisc, "RecoverDisc\n异常暂态恢复\n--\n光盘ID\n新位置\n处理人\n--\n仅由操作员发起：人工处置\n掉盘/卡盘后恢复光盘状态，\n成功后发布 DiscRecovered")
-    Command(ForceReleaseDrive, "ForceReleaseDrive\n失败兜底强制释放光驱\n--\n任务ID\n光驱ID\n--\n由补偿发起，\n区别于正常离驱 ReleaseDrive，\n清空 currentDiscId 并发布 DriveForceReleased")
+    Command(ForceReleaseDrive, "ForceReleaseDrive\n失败兜底强制释放光驱\n--\n任务ID\n光驱ID\n--\n由 TaskTerminationPolicy 发起，\n区别于正常离驱 ReleaseDrive，\n清空 currentDiscId 并发布 DriveForceReleased")
     Command(UpdateDiscLocation, "UpdateDiscLocation\n光盘位置/状态登记\n--\n任务ID\n光盘ID\n新状态\n新位置\n--\n由抓盘/放盘/移动/归还事实触发，\n成功后发布 DiscLocationUpdated，\n保证 Disc 台账与物理事实一致")
     Command(OccupySlot, "OccupySlot\n盘匣槽位占用登记\n--\n任务ID\n盘匣ID\n槽位\n光盘ID\n--\n规则6槽位唯一校验，\n由 DiscPlaced(入槽位)/DiscReturned 触发\n成功后发布 SlotOccupied")
     Command(ReleaseSlot, "ReleaseSlot\n盘匣槽位释放登记\n--\n任务ID\n盘匣ID\n槽位\n--\n由 DiscPicked(来源=槽位) 触发，\n成功后发布 SlotReleased")
@@ -74,7 +74,7 @@ package "【领域层】命令 Commands" {
     Command(MarkRobotFault, "MarkRobotFault\n机械手故障登记\n--\n机械手ID\n原因\n--\n由硬件事实策略依 DiscMoveFailed 事实发起\n成功后发布 RobotFaulted")
     Command(MarkDriveIdle, "MarkDriveIdle\n光驱空闲登记\n--\n光驱ID\n任务ID(可空)\n--\n由硬件事实策略依 *Completed 事实发起\n成功后发布 DriveFreed")
     Command(MarkDriveFault, "MarkDriveFault\n光驱故障登记\n--\n光驱ID\n任务ID(可空)\n原因\n--\n由硬件事实策略依 *Failed 事实发起\n成功后发布 DriveFaulted")
-    Command(MarkDiscAbnormal, "MarkDiscAbnormal\n光盘异常暂态登记\n--\n光盘ID\n任务ID\n原因\n--\n由补偿发起\n成功后发布 DiscLocationUpdated(异常暂态)\n不触碰 Drive.currentDiscId（台账不撒谎）")
+    Command(MarkDiscAbnormal, "MarkDiscAbnormal\n光盘异常暂态登记\n--\n光盘ID\n任务ID\n原因\n--\n由 TaskTerminationPolicy 发起\n成功后发布 DiscLocationUpdated(异常暂态)\n不触碰 Drive.currentDiscId（台账不撒谎）")
 }
 
 package "【领域层】领域事件 Domain Events（聚合发布）" {
@@ -172,11 +172,11 @@ package "【领域层】领域服务 Domain Services" {
 package "【应用层】流程编排（非领域）" {
     Service(TaskProcessManager, "TaskProcessManager 统一编排\n--\n按 TaskType 选择流程定义\n取消/超时/重试/恢复")
     Entity(ProcessDefinitionRegistry, "ProcessDefinitionRegistry\n--\nMOVE → MoveProcessDefinition\nBURN/SCAN/MIGRATE → TransferProcessDefinition")
-    Entity(ProcessInstance, "ProcessInstance 流程实例\n--\ncurrentState / inFlightAction / status\ncontext / compensationLog")
-    Policy(CompensationPolicy, "CompensationPolicy 补偿协作者\n--\n按 compensationLog LIFO 逆序补偿\n补偿失败 → MANUAL_REQUIRED")
+    Entity(ProcessInstance, "ProcessInstance 流程实例\n--\ncurrentState / inFlightAction / status\ncontext")
+    Policy(TaskTerminationPolicy, "TaskTerminationPolicy 终态收敛\n--\n失败/取消/完成/人工终态\n释放资源；不执行逆序补偿")
     TaskProcessManager --> ProcessDefinitionRegistry
     TaskProcessManager --> ProcessInstance
-    TaskProcessManager --> CompensationPolicy
+    TaskProcessManager --> TaskTerminationPolicy
 }
 
 note right of Device
@@ -263,7 +263,7 @@ note bottom of Task
   · 失败类事件（DeviceRegistrationFailed/DiscBindingFailed/
     DriveReservationFailed/ReturnFailed）保留为「命令被拒」事实，可选。
   说明：本图只表达领域语言（聚合/值对象/命令/领域事件/不变量），
-  不含任何流程编排（Saga/Policy/Dispatcher），也不含读模型投影。
+  不含任何流程编排（Policy/Dispatcher），也不含读模型投影。
   命令随聚合边界归属领域层；外部硬件事实事件由适配器发布，
   本图仅登记其存在与归属。
 end note
