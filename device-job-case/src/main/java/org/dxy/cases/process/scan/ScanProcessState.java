@@ -1,12 +1,9 @@
-package org.dxy.cases.process.transfer;
+package org.dxy.cases.process.scan;
 
 import org.dxy.cases.process.ProcessState;
 
-/**
- * BURN/SCAN/MIGRATE 共享流程状态：装载 → 执行 → 归还。
- */
-public enum TransferProcessState implements ProcessState {
-
+/** SCAN 流程状态：装载 → 扫描 → 归还。 */
+public enum ScanProcessState implements ProcessState {
     CREATED,
     LOCKED,
     BOUND,

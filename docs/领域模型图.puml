@@ -170,13 +170,19 @@ package "【领域层】领域服务 Domain Services" {
 }
 
 package "【应用层】流程编排（非领域）" {
-    Service(TaskProcessManager, "TaskProcessManager 统一编排\n--\n按 TaskType 选择流程定义\n取消/超时/重试/恢复")
-    Entity(ProcessDefinitionRegistry, "ProcessDefinitionRegistry\n--\nMOVE → MoveProcessDefinition\nBURN/SCAN/MIGRATE → TransferProcessDefinition")
+    Service(ProcessManager, "ProcessManager 生命周期基类\n--\n持久化/取消/超时/重试/恢复")
+    Service(MoveProcessManager, "MoveProcessManager\n--\nMoveProcessDefinition")
+    Service(BurnProcessManager, "BurnProcessManager\n--\nBurnProcessDefinition")
+    Service(ScanProcessManager, "ScanProcessManager\n--\nScanProcessDefinition")
+    Service(MigrateProcessManager, "MigrateProcessManager\n--\nMigrateProcessDefinition")
     Entity(ProcessInstance, "ProcessInstance 流程实例\n--\ncurrentState / inFlightAction / status\ncontext")
     Policy(TaskTerminationPolicy, "TaskTerminationPolicy 终态收敛\n--\n失败/取消/完成/人工终态\n释放资源；不执行逆序补偿")
-    TaskProcessManager --> ProcessDefinitionRegistry
-    TaskProcessManager --> ProcessInstance
-    TaskProcessManager --> TaskTerminationPolicy
+    MoveProcessManager --> ProcessManager
+    BurnProcessManager --> ProcessManager
+    ScanProcessManager --> ProcessManager
+    MigrateProcessManager --> ProcessManager
+    ProcessManager --> ProcessInstance
+    ProcessManager --> TaskTerminationPolicy
 }
 
 note right of Device

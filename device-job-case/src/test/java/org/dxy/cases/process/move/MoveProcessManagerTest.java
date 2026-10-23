@@ -7,12 +7,10 @@ import org.dxy.cases.handler.DeviceStateCommandHandler;
 import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.process.ProcessInstance;
-import org.dxy.cases.process.ProcessDefinitionRegistry;
 import org.dxy.cases.process.ProcessRepository;
 import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.ProcessStateStore;
 import org.dxy.cases.process.ProcessStatus;
-import org.dxy.cases.process.TaskProcessManager;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
@@ -151,7 +149,7 @@ class MoveProcessManagerTest {
 
         final TaskRepository taskRepository;
         final ProcessStateStore processStateStore;
-        final TaskProcessManager taskProcessManager;
+        final MoveProcessManager moveProcessManager;
         final DeviceId deviceId;
 
         Fixture(boolean failOnCarry) {
@@ -238,11 +236,10 @@ class MoveProcessManagerTest {
             MoveProcessDefinition definition = new MoveProcessDefinition(actions, deviceRepo);
 
             processStateStore = new ProcessStateStore(new InMemoryProcessRepository());
-            ProcessDefinitionRegistry definitionRegistry = new ProcessDefinitionRegistry(List.of(definition));
-            taskProcessManager = new TaskProcessManager(processStateStore, terminationPolicy, bus,
-                    definitionRegistry, taskRepository);
+            moveProcessManager = new MoveProcessManager(processStateStore, terminationPolicy, bus,
+                    definition, taskRepository);
 
-            bus.register(taskProcessManager);
+            bus.register(moveProcessManager);
             bus.register(terminationPolicy);
             bus.register(rotateEvents);
         }
@@ -261,7 +258,7 @@ class MoveProcessManagerTest {
                     .sourceLocation(SOURCE)
                     .homeLocation(null)
                     .build();
-            taskProcessManager.start(state);
+            moveProcessManager.start(state);
         }
     }
 

@@ -18,7 +18,11 @@ skinparam defaultTextAlignment center
 
 package "【应用层】任务编排" {
     Service(TaskDispatcher, "TaskDispatcher\n任务创建后按类型启动编排，\n只发命令，不代发任务终态事件")
-    Service(TaskProcessManager, "TaskProcessManager\n四类长流程统一入口（PM 唯一编排者）\n--\n按 TaskType 选择定义\n取消/超时/重试/恢复\n失败/取消只做终态收敛")
+    Service(ProcessManager, "ProcessManager（生命周期基类）\n--\n持久化/取消/超时/重试/终态收敛\n不直接对应任务类型")
+    Service(MoveProcessManager, "MoveProcessManager\n仅处理 MOVE\n--\nMoveProcessDefinition")
+    Service(BurnProcessManager, "BurnProcessManager\n仅处理 BURN\n--\nBurnProcessDefinition")
+    Service(ScanProcessManager, "ScanProcessManager\n仅处理 SCAN\n--\nScanProcessDefinition")
+    Service(MigrateProcessManager, "MigrateProcessManager\n仅处理 MIGRATE\n--\nMigrateProcessDefinition")
     Entity(ProcessInstance, "ProcessInstance（process_instance）\n--\ncurrentState / inFlightAction / status\ncontext\n边界恢复；inFlightAction → MANUAL_REQUIRED")
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
 }
@@ -40,46 +44,54 @@ TaskDispatcher --> AssignDiscAndDrive
 TaskDispatcher --> FindAvailableDiscAndDrive
 DiscAndDriveAssigned --> ExplicitResourcePolicy
 DiscAndDriveFound --> ResourceDiscoveryPolicy
-ExplicitResourcePolicy --> TaskProcessManager
-ResourceDiscoveryPolicy --> TaskProcessManager
+ExplicitResourcePolicy --> ProcessManager
+ResourceDiscoveryPolicy --> ProcessManager
+TaskDispatcher --> MoveProcessManager
+TaskDispatcher --> BurnProcessManager
+TaskDispatcher --> ScanProcessManager
+TaskDispatcher --> MigrateProcessManager
+MoveProcessManager --> ProcessManager
+BurnProcessManager --> ProcessManager
+ScanProcessManager --> ProcessManager
+MigrateProcessManager --> ProcessManager
 
 ' ── ProcessManager 下发执行命令（按名引用领域命令）──
-TaskProcessManager --> AcquireDeviceLock
-TaskProcessManager --> BindDisc
-TaskProcessManager --> ReserveDrive
-TaskProcessManager --> RotateDrum
-TaskProcessManager --> PickDisc
-TaskProcessManager --> CarryMove
-TaskProcessManager --> PlaceDisc
-TaskProcessManager --> StartBurn
-TaskProcessManager --> StartScan
-TaskProcessManager --> StartMigrate
-TaskProcessManager --> ReturnDisc
-TaskProcessManager --> CompleteTask
+ProcessManager --> AcquireDeviceLock
+ProcessManager --> BindDisc
+ProcessManager --> ReserveDrive
+ProcessManager --> RotateDrum
+ProcessManager --> PickDisc
+ProcessManager --> CarryMove
+ProcessManager --> PlaceDisc
+ProcessManager --> StartBurn
+ProcessManager --> StartScan
+ProcessManager --> StartMigrate
+ProcessManager --> ReturnDisc
+ProcessManager --> CompleteTask
 
 ' ── ProcessManager 正常闭环：主动释放执行权（失败仅做终态收敛）──
-TaskProcessManager --> ReleaseDeviceLock
+ProcessManager --> ReleaseDeviceLock
 
 ' ── ProcessManager 下发物理前置命令 ──
-TaskProcessManager --> OpenMagazine
-TaskProcessManager --> CloseMagazine
-TaskProcessManager --> EjectTray
-TaskProcessManager --> RetractTray
+ProcessManager --> OpenMagazine
+ProcessManager --> CloseMagazine
+ProcessManager --> EjectTray
+ProcessManager --> RetractTray
 
 ' ── ProcessManager 消费事实推进流程 ──
-DeviceLockAcquired --> TaskProcessManager
-DeviceLockRejected --> TaskProcessManager
-DiscBound --> TaskProcessManager
-DriveReserved --> TaskProcessManager
-DrumRotated --> TaskProcessManager
-DiscPicked --> TaskProcessManager
-DiscMoved --> TaskProcessManager
-DiscPlaced --> TaskProcessManager
-BurnCompleted --> TaskProcessManager
-ScanCompleted --> TaskProcessManager
-MigrationCompleted --> TaskProcessManager
-ReturnStarted --> TaskProcessManager
-DiscReturned --> TaskProcessManager
+DeviceLockAcquired --> ProcessManager
+DeviceLockRejected --> ProcessManager
+DiscBound --> ProcessManager
+DriveReserved --> ProcessManager
+DrumRotated --> ProcessManager
+DiscPicked --> ProcessManager
+DiscMoved --> ProcessManager
+DiscPlaced --> ProcessManager
+BurnCompleted --> ProcessManager
+ScanCompleted --> ProcessManager
+MigrationCompleted --> ProcessManager
+ReturnStarted --> ProcessManager
+DiscReturned --> ProcessManager
 
 ' ── HardwareFactPolicy：外部硬件事实 → 聚合状态登记命令 ──
 BurnStarted --> HardwareFactPolicy
@@ -142,8 +154,8 @@ note bottom of AlarmService
   由操作员触发更新 AlarmView.acknowledged。
 end note
 
-TaskProcessManager --> ProcessInstance
-TaskProcessManager --> TaskTerminationPolicy : 失败/取消/人工终态时收敛
+ProcessManager --> ProcessInstance
+ProcessManager --> TaskTerminationPolicy : 失败/取消/人工终态时收敛
 
 note bottom of TaskDispatcher
   跨层引用说明：

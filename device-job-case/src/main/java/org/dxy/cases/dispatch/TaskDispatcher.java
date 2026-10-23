@@ -6,7 +6,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.cases.process.ProcessStartContext;
-import org.dxy.cases.process.TaskProcessManager;
+import org.dxy.cases.process.burn.BurnProcessManager;
+import org.dxy.cases.process.migrate.MigrateProcessManager;
+import org.dxy.cases.process.move.MoveProcessManager;
+import org.dxy.cases.process.scan.ScanProcessManager;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
@@ -37,7 +40,10 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
     private final TaskRepository taskRepository;
     private final DiscRepository discRepository;
     private final MagazineRepository magazineRepository;
-    private final TaskProcessManager taskProcessManager;
+    private final MoveProcessManager moveProcessManager;
+    private final BurnProcessManager burnProcessManager;
+    private final ScanProcessManager scanProcessManager;
+    private final MigrateProcessManager migrateProcessManager;
     private final EventBus eventBus;
 
     @Subscribe
@@ -95,7 +101,10 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
                 task.getDiscId() != null ? task.getDiscId().value() : null,
                 task.getDriveId() != null ? task.getDriveId().value() : null);
         switch (task.getTaskType()) {
-            case BURN, SCAN, MIGRATE, MOVE -> taskProcessManager.start(state);
+            case BURN -> burnProcessManager.start(state);
+            case SCAN -> scanProcessManager.start(state);
+            case MIGRATE -> migrateProcessManager.start(state);
+            case MOVE -> moveProcessManager.start(state);
         }
     }
 

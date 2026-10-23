@@ -1,12 +1,9 @@
-package org.dxy.cases.process.transfer;
+package org.dxy.cases.process.migrate;
 
 import org.dxy.cases.process.ProcessAction;
 
-/**
- * BURN/SCAN/MIGRATE 共享流程动作。
- */
-public enum TransferProcessAction implements ProcessAction {
-
+/** MIGRATE 流程动作。 */
+public enum MigrateProcessAction implements ProcessAction {
     ACQUIRE_LOCK,
     BIND_DISC,
     RESERVE_DRIVE,

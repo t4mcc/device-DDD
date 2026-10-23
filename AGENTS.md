@@ -37,23 +37,27 @@ Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ Even
                                                                     └─ infrastructure: *ViewListener (read model)
 ```
 
-Orchestration is **Process Manager + terminal cleanup** for all task types:
-- `case/process/TaskProcessManager` is the single orchestrator: explicit state machine, persisted
-  `ProcessInstance` (`process_instance`), `inFlightAction` protocol, cancellation/timeout/retry, and
-  startup recovery (`ProcessRecovery`). It advances on **per-atomic-step events** (`DrumRotated`,
-  `DiscPicked`, `DiscMoved`, `DiscPlaced`, ...), not on a move-flow completion event.
-  `TaskTerminationPolicy` only marks the task terminal and releases resources; there is **no reverse
-  compensation** (no LIFO replay of completed actions).
-- Failure/cancel go directly to `FAILED` / `CANCELLED`; `ProcessStatus` has no `COMPENSATING`.
-  Unknown/in-flight results still become `MANUAL_REQUIRED`.
-- `ProcessDefinitionRegistry` maps `TaskType` → definition: `MoveProcessDefinition` (MOVE) and
-  `TransferProcessDefinition` (BURN/SCAN/MIGRATE, only `EXECUTE` branches by task type).
-  Their actions (`MoveProcessActions` / `TransferProcessActions`) call `DeviceExecution` atomically;
-  there is no separate move-flow layer in the current branch.
-- `case/dispatch/TaskDispatcher` routes every `*TaskCreatedEvent` to `TaskProcessManager` only.
-- `ProcessWatchdog` (`@Scheduled`) marks expired instances `MANUAL_REQUIRED` (`PROCESS_TIMEOUT`);
-  `ProcessQueryController` (`/api/process/query*`) exposes read-only process state.
-- `MoveProcessManager` / `TransferProcessManager` are retired; do not add Saga or compensation classes.
+Orchestration is **four independent Process Managers + terminal cleanup**:
+- `case/process/move/MoveProcessManager` (MOVE), `burn/BurnProcessManager`,
+  `scan/ScanProcessManager`, `migrate/MigrateProcessManager` share only the
+  `ProcessManager` lifecycle base and `TransferLoadReturnSupport` mechanical helper.
+- Each PM owns one definition, state enum and action enum; there is no shared
+  `TransferProcessDefinition` and no `switch (taskType)` execution branch.
+- Every PM persists `ProcessInstance` (`process_instance`) with its own
+  `definitionKey` (`MOVE` / `BURN` / `SCAN` / `MIGRATE`), `inFlightAction`,
+  cancellation/timeout/retry, and startup recovery (`ProcessRecovery`).
+- PMs advance on **per-atomic-step events** (`DrumRotated`, `DiscPicked`,
+  `DiscMoved`, `DiscPlaced`, ...). Public events are broadcast to all PMs, so each
+  PM must ignore instances whose `definitionKey` is not its own.
+- `TaskTerminationPolicy` only marks the task terminal and releases resources;
+  there is **no reverse compensation** (no LIFO replay of completed actions).
+- Failure/cancel go directly to `FAILED` / `CANCELLED`; `ProcessStatus` has no
+  `COMPENSATING`. Unknown/in-flight results still become `MANUAL_REQUIRED`.
+- `case/dispatch/TaskDispatcher` routes each `*TaskCreatedEvent` directly to the
+  matching PM; `ProcessDefinitionRegistry` and the old `TaskProcessManager` are removed.
+- `ProcessWatchdog` (`@Scheduled`) marks expired instances `MANUAL_REQUIRED`
+  (`PROCESS_TIMEOUT`); `ProcessQueryController` (`/api/process/query*`) exposes
+  read-only process state.
 - Policies: `TaskTerminationPolicy` (terminal cleanup + `AlarmService`), `StateSyncPolicy`
   (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),
   `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
@@ -113,10 +117,10 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 - **Docs are stale**: `README.md` / `README.en.md` describe an older layout
   (`device-job-application`, `CommandDispatcher`, `ProcessCompensationConfig`, `ProcessStep`,
   `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`). Trust the source and this file.
-  The current PM lives in `case/process` and covers all task types.
-- **Current branch is post-rollback (`v2`)**: `MoveProcessDefinition` / `TransferProcessDefinition`
-  call `MoveProcessActions` / `TransferProcessActions`, which invoke `DeviceExecution` directly.
-  There is no `DeviceAtomicPort`, `DiscMoveFlow`, `MoveRequestedEvent`, or L0/L1/L2 move-flow split.
+  The current PMs live in `case/process/{move,burn,scan,migrate}`.
+- **Current branch is post-rollback (`v2`)**: four PMs call their own action classes,
+  which invoke `DeviceExecution` directly. There is no `DeviceAtomicPort`,
+  `DiscMoveFlow`, `MoveRequestedEvent`, or L0/L1/L2 move-flow split.
   `openspec/changes/complete-layered-move-flows/` and
   `openspec/changes/clarify-capability-execution-granularity/` are empty leftover directories after
   the rollback; do not implement from them or assume those classes exist.
@@ -125,7 +129,8 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
   are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
   happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). PM-driven calls
   still ignore `DeviceResult`.
-- `MoveProcessDefinition` / `TransferProcessDefinition` take device/disc/drive from `ProcessStartContext` /
+- `MoveProcessDefinition` / `BurnProcessDefinition` / `ScanProcessDefinition` /
+  `MigrateProcessDefinition` take device/disc/drive from `ProcessStartContext` /
   `process_instance`; no hard-coded demo ids. Magazines are resolved by `(column, layer, slot)`; the domain
   carries only `CarryTarget`, and Z heights are resolved in infrastructure (`AxisResolver`).
   PM state is persisted to `process_instance` (including `lastProgressAt`/`deadline`/`maxRetries`/`cancelRequested`);
@@ -134,7 +139,7 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 - **No automatic recovery on failure**: confirmed failures leave the physical state where it stopped
   (e.g. robot carrying a disc, magazine open); the task is `FAILED`, the lock is released, and the
   drive/disc is flagged for manual handling. Do not reintroduce LIFO compensation without a new spec.
-- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V37`), run with
+- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V38`), run with
   `out-of-order: true`, `validateOnMigrate: false`.
 - No CI/CD config (no `.github/`). `device-job-api` no longer exists — its DTO/PO/VO types moved to `device-job-type`.
 - Spec-driven changes live under `openspec/` (config `openspec/config.yaml`, `openspec/changes/*`); OpenSpec

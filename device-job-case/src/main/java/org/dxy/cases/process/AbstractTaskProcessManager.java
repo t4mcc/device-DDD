@@ -5,6 +5,7 @@ import com.google.common.eventbus.Subscribe;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.cases.policy.TaskTerminationPolicy;
+import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
 import org.dxy.domain.event.device.DeviceLockRejectedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
@@ -14,12 +15,6 @@ import org.dxy.domain.event.drive.DriveReservationFailedEvent;
 import org.dxy.domain.event.drive.DriveReservedEvent;
 import org.dxy.domain.event.drive.TrayEjectedEvent;
 import org.dxy.domain.event.drive.TrayRetractedEvent;
-import org.dxy.domain.event.exec.BurnCompletedEvent;
-import org.dxy.domain.event.exec.BurnFailedEvent;
-import org.dxy.domain.event.exec.MigrationCompletedEvent;
-import org.dxy.domain.event.exec.MigrationFailedEvent;
-import org.dxy.domain.event.exec.ScanCompletedEvent;
-import org.dxy.domain.event.exec.ScanFailedEvent;
 import org.dxy.domain.event.magazine.MagazineClosedEvent;
 import org.dxy.domain.event.magazine.MagazineOpenedEvent;
 import org.dxy.domain.event.robot.DiscDropAbnormalEvent;
@@ -32,50 +27,53 @@ import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 四类长流程任务的统一 Process Manager。
- * <p>按 TaskType 从 {@link ProcessDefinitionRegistry} 选择流程定义；事件只负责唤醒 PM，
- * 状态推进、取消、超时、重试由 PM 统一处理，失败/取消只做终态收敛。</p>
+ * 单一任务类型的 Process Manager 基类：公共机械事件、取消、失败和任务完成闭环。
+ * <p>每个具体 PM 只持有一个流程定义，并通过 definitionKey 过滤属于其他 PM 的事件。</p>
  */
 @Slf4j
-@Component
-public class TaskProcessManager extends ProcessManager
+public abstract class AbstractTaskProcessManager extends ProcessManager
         implements EventListener<DeviceLockAcquiredEvent> {
 
-    private final ProcessDefinitionRegistry registry;
+    private final ProcessDefinition definition;
     private final TaskRepository taskRepository;
 
-    public TaskProcessManager(ProcessStateStore stateStore,
-                              TaskTerminationPolicy terminationPolicy,
-                              EventBus eventBus,
-                              ProcessDefinitionRegistry registry,
-                              TaskRepository taskRepository) {
+    protected AbstractTaskProcessManager(ProcessStateStore stateStore,
+                                         TaskTerminationPolicy terminationPolicy,
+                                         EventBus eventBus,
+                                         ProcessDefinition definition,
+                                         TaskRepository taskRepository) {
         super(stateStore, terminationPolicy, eventBus);
-        this.registry = registry;
+        this.definition = definition;
         this.taskRepository = taskRepository;
+    }
+
+    public String definitionKey() {
+        return definition.key();
     }
 
     @Override
     protected ProcessDefinition definitionFor(ProcessInstance instance) {
-        return registry.forKey(instance.getDefinitionKey());
+        if (instance == null || !definition.key().equals(instance.getDefinitionKey())) {
+            return null;
+        }
+        return definition;
     }
 
-    /** 统一启动入口：按 TaskType 选择流程定义。 */
     public void start(ProcessStartContext context) {
-        ProcessDefinition definition = registry.forTaskType(context.getTaskType());
-        if (definition == null) {
-            throw new IllegalArgumentException("未注册流程定义: " + context.getTaskType());
+        if (context.getTaskType() != null && !definition.taskTypes().contains(context.getTaskType())) {
+            throw new IllegalArgumentException("流程定义 " + definition.key()
+                    + " 不支持任务类型: " + context.getTaskType());
         }
         try {
             definition.validate(context);
         } catch (RuntimeException ex) {
-            log.error("[TaskProcessManager] validation failed | taskId={}, type={}",
-                    context.getTaskId().value(), context.getTaskType(), ex);
+            log.error("[{}] validation failed | taskId={}, type={}",
+                    getClass().getSimpleName(), context.getTaskId().value(), context.getTaskType(), ex);
             terminationPolicy.onFailure(context.getTaskId(), context.getDriveId(),
                     "PROCESS_VALIDATION_FAILED", ex.getMessage());
             return;
@@ -100,12 +98,10 @@ public class TaskProcessManager extends ProcessManager
         }
         task.complete("SUCCESS");
         taskRepository.update(task);
-        for (org.dxy.domain.event.DomainEvent event : task.pullEvents()) {
+        for (DomainEvent event : task.pullEvents()) {
             eventBus.post(event);
         }
     }
-
-    // ── 完成事件 → 唤醒 PM ──────────────────────────────────────
 
     @Override
     @Subscribe
@@ -164,31 +160,12 @@ public class TaskProcessManager extends ProcessManager
     }
 
     @Subscribe
-    public void on(BurnCompletedEvent event) {
-        onCompleted(event.taskId(), event.getClass().getSimpleName());
-    }
-
-    @Subscribe
-    public void on(ScanCompletedEvent event) {
-        onCompleted(event.taskId(), event.getClass().getSimpleName());
-    }
-
-    @Subscribe
-    public void on(MigrationCompletedEvent event) {
-        onCompleted(event.taskId(), event.getClass().getSimpleName());
-    }
-
-    // ── 取消 ────────────────────────────────────────────────────
-
-    @Subscribe
     public void on(TaskCancelledEvent event) {
         ProcessInstance instance = stateStore.get(event.taskId().value());
-        if (instance != null) {
+        if (instance != null && definitionFor(instance) != null) {
             cancel(instance, event.reason());
         }
     }
-
-    // ── 失败事件 → 结束流程并补偿 ───────────────────────────────
 
     @Subscribe
     public void on(DeviceLockRejectedEvent event) {
@@ -207,21 +184,6 @@ public class TaskProcessManager extends ProcessManager
     }
 
     @Subscribe
-    public void on(BurnFailedEvent event) {
-        failByTask(event.taskId(), event.errorCode(), event.reason());
-    }
-
-    @Subscribe
-    public void on(ScanFailedEvent event) {
-        failByTask(event.taskId(), event.errorCode(), event.reason());
-    }
-
-    @Subscribe
-    public void on(MigrationFailedEvent event) {
-        failByTask(event.taskId(), event.errorCode(), event.reason());
-    }
-
-    @Subscribe
     public void on(ReturnFailedEvent event) {
         failByTask(event.taskId(), event.errorCode(), event.reason());
     }
@@ -236,9 +198,10 @@ public class TaskProcessManager extends ProcessManager
         failByTask(event.taskId(), event.errorCode(), "掉盘/卡盘: " + event.abnormalPosition());
     }
 
-    private void failByTask(TaskId taskId, String code, String reason) {
+    protected void failByTask(TaskId taskId, String code, String reason) {
         ProcessInstance instance = stateStore.get(taskId.value());
-        if (instance == null || instance.getStatus() != ProcessStatus.RUNNING) {
+        if (instance == null || definitionFor(instance) == null
+                || instance.getStatus() != ProcessStatus.RUNNING) {
             return;
         }
         fail(instance, code, reason);

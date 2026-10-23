@@ -1,10 +1,10 @@
 package org.dxy.app.recovery;
 
 import org.dxy.cases.process.ProcessInstance;
+import org.dxy.cases.process.ProcessManager;
 import org.dxy.cases.process.ProcessRepository;
 import org.dxy.cases.process.ProcessStateStore;
 import org.dxy.cases.process.ProcessStatus;
-import org.dxy.cases.process.TaskProcessManager;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +14,7 @@ import java.util.Map;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * 启动恢复：process_instance 边界恢复。
@@ -33,9 +34,10 @@ class ProcessRecoveryTest {
                 .status(ProcessStatus.RUNNING)
                 .build();
         processStore.save(instance);
-        TaskProcessManager manager = mock(TaskProcessManager.class);
+        ProcessManager manager = mock(ProcessManager.class);
+        when(manager.supports(instance)).thenReturn(true);
 
-        new ProcessRecovery(processStore, manager).recover();
+        new ProcessRecovery(processStore, List.of(manager)).recover();
 
         verify(manager).resume(instance);
     }

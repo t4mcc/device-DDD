@@ -9,7 +9,7 @@ import org.dxy.domain.model.vo.id.TaskId;
 import java.time.LocalDateTime;
 
 /**
- * Process Manager：唯一流程编排者。
+ * Process Manager 生命周期基类。
  * <p>负责流程状态、动作执行、在途动作持久化、取消/超时/重试、恢复与终态；
  * 失败/取消只做终态收敛，不执行逆序补偿。</p>
  */
@@ -30,6 +30,11 @@ public abstract class ProcessManager {
 
     /** 按实例的 definitionKey 查找流程定义。 */
     protected abstract ProcessDefinition definitionFor(ProcessInstance instance);
+
+    /** 当前 PM 是否负责该实例；用于多 PM 共享 EventBus 时过滤事件。 */
+    public boolean supports(ProcessInstance instance) {
+        return definitionFor(instance) != null;
+    }
 
     /** 流程成功后的业务闭环（标记任务成功等）。 */
     protected abstract void onProcessCompleted(ProcessInstance instance);
@@ -72,7 +77,6 @@ public abstract class ProcessManager {
         }
         ProcessDefinition definition = definitionFor(instance);
         if (definition == null) {
-            markManualRequired(instance, "未注册流程定义: " + instance.getDefinitionKey());
             return;
         }
         String next = definition.nextState(instance.getCurrentState(), eventType);

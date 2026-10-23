@@ -1,4 +1,4 @@
-package org.dxy.cases.process.transfer;
+package org.dxy.cases.process.transfer.support;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
@@ -6,15 +6,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.process.ProcessContext;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.exec.BurnCompletedEvent;
-import org.dxy.domain.event.exec.BurnFailedEvent;
-import org.dxy.domain.event.exec.BurnStartedEvent;
-import org.dxy.domain.event.exec.MigrationCompletedEvent;
-import org.dxy.domain.event.exec.MigrationFailedEvent;
-import org.dxy.domain.event.exec.MigrationStartedEvent;
-import org.dxy.domain.event.exec.ScanCompletedEvent;
-import org.dxy.domain.event.exec.ScanFailedEvent;
-import org.dxy.domain.event.exec.ScanStartedEvent;
 import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
@@ -28,17 +19,16 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.type.constant.LocationType;
-import org.dxy.type.constant.TaskType;
-import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
 /**
- * BURN/SCAN/MIGRATE 共享动作：预备、装载、执行、归还。
+ * BURN/SCAN/MIGRATE 共用的机械装载/归还步骤。
+ * <p>只包含锁、绑定、预留、取放盘等机械动作；不包含任务类型分支或执行阶段。</p>
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TransferProcessActions {
+public class TransferLoadReturnSupport {
 
     private final DeviceRepository deviceRepository;
     private final MagazineRepository magazineRepository;
@@ -129,41 +119,6 @@ public class TransferProcessActions {
         save(drive);
     }
 
-    /** 执行阶段：按 taskType 分流到 BURN/SCAN/MIGRATE。 */
-    public void execute(ProcessContext context) {
-        TaskType taskType = taskType(context);
-        DeviceResult result = switch (taskType) {
-            case BURN -> {
-                DeviceResult r = deviceExecution.startBurn(context.driveId());
-                eventBus.post(BurnStartedEvent.builder()
-                        .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                        .discId(context.discId()).driveId(context.driveId()).build());
-                yield r;
-            }
-            case SCAN -> {
-                DeviceResult r = deviceExecution.startScan(context.driveId());
-                eventBus.post(ScanStartedEvent.builder()
-                        .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                        .discId(context.discId()).driveId(context.driveId()).build());
-                yield r;
-            }
-            case MIGRATE -> {
-                DeviceResult r = deviceExecution.startMigrate(context.driveId());
-                eventBus.post(MigrationStartedEvent.builder()
-                        .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                        .discId(context.discId()).driveId(context.driveId()).build());
-                yield r;
-            }
-            default -> throw new IllegalStateException("不支持的任务类型: " + taskType);
-        };
-
-        if (result.isSuccess()) {
-            postCompleted(context, taskType);
-        } else {
-            postFailed(context, taskType, result);
-        }
-    }
-
     public void ejectTrayReturn(ProcessContext context) {
         Drive drive = drive(context);
         drive.ejectTray(context.taskId());
@@ -216,53 +171,6 @@ public class TransferProcessActions {
         stateSyncPolicy.onDiscPlacedToSlot(context.taskId(), context.discId(), magazine, context.homeLocation());
         magazine.close(context.taskId());
         save(magazine);
-    }
-
-    public void complete(ProcessContext context) {
-        // 完成由 PM 统一处理
-    }
-
-    private void postCompleted(ProcessContext context, TaskType taskType) {
-        switch (taskType) {
-            case BURN -> eventBus.post(BurnCompletedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId()).result("SUCCESS").build());
-            case SCAN -> eventBus.post(ScanCompletedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId()).result("SUCCESS").build());
-            case MIGRATE -> eventBus.post(MigrationCompletedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId()).result("SUCCESS").build());
-            default -> throw new IllegalStateException("不支持的任务类型: " + taskType);
-        }
-    }
-
-    private void postFailed(ProcessContext context, TaskType taskType, DeviceResult result) {
-        String code = result.getErrorCode() != null ? result.getErrorCode() : "EXECUTE_FAILED";
-        String reason = result.getMessage() != null ? result.getMessage() : "执行失败";
-        switch (taskType) {
-            case BURN -> eventBus.post(BurnFailedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId())
-                    .errorCode(code).reason(reason).build());
-            case SCAN -> eventBus.post(ScanFailedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId())
-                    .errorCode(code).reason(reason).build());
-            case MIGRATE -> eventBus.post(MigrationFailedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId())
-                    .errorCode(code).reason(reason).build());
-            default -> throw new IllegalStateException("不支持的任务类型: " + taskType);
-        }
-    }
-
-    private TaskType taskType(ProcessContext context) {
-        String value = context.stringValue("taskType");
-        if (value == null) {
-            throw new IllegalStateException("缺少 taskType");
-        }
-        return TaskType.valueOf(value);
     }
 
     private Device device(ProcessContext context) {

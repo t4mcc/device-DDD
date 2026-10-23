@@ -6,12 +6,17 @@ import org.dxy.cases.handler.DeviceStateCommandHandler;
 import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.cases.policy.HardwareFactPolicy;
 import org.dxy.cases.policy.StateSyncPolicy;
-import org.dxy.cases.process.ProcessDefinitionRegistry;
+import org.dxy.cases.process.burn.BurnProcessActions;
+import org.dxy.cases.process.burn.BurnProcessDefinition;
+import org.dxy.cases.process.burn.BurnProcessManager;
+import org.dxy.cases.process.migrate.MigrateProcessManager;
+import org.dxy.cases.process.move.MoveProcessManager;
+import org.dxy.cases.process.scan.ScanProcessManager;
+import org.dxy.cases.process.transfer.support.TransferLoadReturnSupport;
 import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.process.ProcessRepository;
 import org.dxy.cases.process.ProcessStateStore;
 import org.dxy.cases.process.ProcessStatus;
-import org.dxy.cases.process.TaskProcessManager;
 import org.dxy.cases.dispatch.TaskDispatcher;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
@@ -51,9 +56,10 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
 
 /**
- * BURN：TaskDispatcher → TransferProcessManager 全事件驱动完成装载/执行/归还。
+ * BURN：TaskDispatcher → BurnProcessManager 全事件驱动完成装载/刻录/归还。
  */
 class TransferProcessManagerTest {
 
@@ -154,17 +160,18 @@ class TransferProcessManagerTest {
         TaskTerminationPolicy terminationPolicy = new TaskTerminationPolicy(
                 taskRepo, driveRepo, deviceRepo, alarmService, handler, bus);
 
-        TransferProcessActions actions = new TransferProcessActions(
+        TransferLoadReturnSupport support = new TransferLoadReturnSupport(
                 deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
-        TransferProcessDefinition definition = new TransferProcessDefinition(actions);
+        BurnProcessActions actions = new BurnProcessActions(support, deviceExecution, bus);
+        BurnProcessDefinition definition = new BurnProcessDefinition(actions);
         ProcessStateStore processStateStore = new ProcessStateStore(new InMemoryProcessRepository());
-        ProcessDefinitionRegistry definitionRegistry = new ProcessDefinitionRegistry(List.of(definition));
-        TaskProcessManager taskProcessManager = new TaskProcessManager(
-                processStateStore, terminationPolicy, bus, definitionRegistry, taskRepo);
+        BurnProcessManager burnProcessManager = new BurnProcessManager(
+                processStateStore, terminationPolicy, bus, definition, taskRepo);
         TaskDispatcher dispatcher = new TaskDispatcher(taskRepo, discRepo, magazineRepo,
-                taskProcessManager, bus);
+                mock(MoveProcessManager.class), burnProcessManager,
+                mock(ScanProcessManager.class), mock(MigrateProcessManager.class), bus);
 
-        bus.register(taskProcessManager);
+        bus.register(burnProcessManager);
         bus.register(dispatcher);
         bus.register(terminationPolicy);
         bus.register(hardwareFactPolicy);
