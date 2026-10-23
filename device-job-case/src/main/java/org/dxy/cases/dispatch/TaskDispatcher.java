@@ -8,7 +8,7 @@ import org.dxy.cases.listener.EventListener;
 import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.burn.BurnProcessManager;
 import org.dxy.cases.process.migrate.MigrateProcessManager;
-import org.dxy.cases.process.move.MoveProcessManager;
+import org.dxy.cases.process.move.MoveTaskHandler;
 import org.dxy.cases.process.scan.ScanProcessManager;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 任务派发器：订阅任务创建事件，分配资源后按类型启动对应 Process Manager。
+ * 任务派发器：订阅任务创建事件，分配资源后按类型启动对应流程。
  */
 @Slf4j
 @Component
@@ -40,7 +40,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
     private final TaskRepository taskRepository;
     private final DiscRepository discRepository;
     private final MagazineRepository magazineRepository;
-    private final MoveProcessManager moveProcessManager;
+    private final MoveTaskHandler moveTaskHandler;
     private final BurnProcessManager burnProcessManager;
     private final ScanProcessManager scanProcessManager;
     private final MigrateProcessManager migrateProcessManager;
@@ -104,7 +104,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
             case BURN -> burnProcessManager.start(state);
             case SCAN -> scanProcessManager.start(state);
             case MIGRATE -> migrateProcessManager.start(state);
-            case MOVE -> moveProcessManager.start(state);
+            case MOVE -> moveTaskHandler.handle(taskId);
         }
     }
 

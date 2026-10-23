@@ -1,225 +1,368 @@
 package org.dxy.domain.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.service.DiscMoveContext;
-import org.dxy.domain.service.DiscMovePlanner;
-import org.dxy.domain.service.DiscMoveResult;
-import org.dxy.domain.service.DiscMoveService;
-import org.dxy.domain.service.MovePlan;
-import org.dxy.domain.service.MoveStep;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
-import org.dxy.domain.port.repository.DiscRepository;
-import org.dxy.domain.port.repository.DeviceRepository;
-import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.port.repository.MagazineRepository;
+import org.dxy.domain.service.DiscMoveContext;
+import org.dxy.domain.service.DiscMoveResult;
+import org.dxy.domain.service.DiscMoveService;
+import org.dxy.domain.service.MoveStep;
 import org.dxy.type.constant.LocationType;
+import org.dxy.type.constant.RobotStatus;
+import org.dxy.type.constant.DiscStatus;
 import org.dxy.type.dto.DeviceResult;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 移盘领域服务默认实现：把“移盘 / 还盘”业务意图解析为 {@link MovePlan}，
- * 再按顺序组合盘匣、机械手、光驱的原子能力并驱动聚合状态。
- *
- * <p>只处理连续移盘场景；单独操作盘匣弹出、机械手取盘、光驱弹出等原子能力时，
- * 应直接调用对应聚合方法，不要经过本服务。</p>
+ * 移盘领域服务实现：按密封上下文的方向直接执行，旋转在执行时实时判断。
  */
 @RequiredArgsConstructor
 public class DiscMoveServiceImpl implements DiscMoveService {
 
-    private final DiscMovePlanner planner;
-    private final DiscRepository discRepository;
-    private final DeviceRepository deviceRepository;
-    private final MagazineRepository magazineRepository;
-    private final DriveRepository driveRepository;
     private final DeviceExecution deviceExecution;
 
     @Override
-    public DiscMoveResult move(DiscId discId, DiscLocation from, DiscLocation to) {
-        if (discId == null || from == null || to == null) {
-            return failure("INVALID_MOVE_REQUEST", "缺少 discId/from/to");
+    public DiscMoveResult move(DiscMoveContext context) {
+        if (context == null) {
+            return failure("INVALID_MOVE_REQUEST", "缺少移盘上下文");
         }
-        Disc disc = discRepository.getById(discId);
-        if (disc == null) {
-            return failure("DISC_NOT_FOUND", "光盘不存在: " + discId.value());
-        }
-        Device device = deviceRepository.load(DeviceId.builder().value(disc.getDeviceId()).build());
-        if (device == null) {
-            return failure("DEVICE_NOT_FOUND", "设备不存在: " + disc.getDeviceId());
-        }
-        try {
-            if (from instanceof DiscLocation.InMagazineSlot sourceLoc
-                    && to instanceof DiscLocation.InDrive driveLoc) {
-                Magazine source = magazineRepository.getById(sourceLoc.magazineId());
-                Drive drive = driveRepository.getById(driveLoc.driveId());
-                DiscPosition sourcePos = source.toPosition(sourceLoc.slotIndex());
-                MovePlan plan = planner.planLoad(disc, source, device.getRobot(), drive, device, sourcePos);
-                DiscMoveContext context = new DiscMoveContext(null, device, source, null,
-                        drive, disc, sourcePos, null);
-                return executeMove(plan, context, deviceExecution);
-            }
-            if (from instanceof DiscLocation.InDrive driveLoc
-                    && to instanceof DiscLocation.InMagazineSlot targetLoc) {
-                Drive drive = driveRepository.getById(driveLoc.driveId());
-                Magazine target = magazineRepository.getById(targetLoc.magazineId());
-                DiscPosition targetPos = target.toPosition(targetLoc.slotIndex());
-                MovePlan plan = planner.planReturn(disc, drive, target, device, targetPos);
-                DiscMoveContext context = new DiscMoveContext(null, device, null,
-                        target, drive, disc, null, targetPos);
-                return executeReturn(plan, context, deviceExecution);
-            }
-            if (from instanceof DiscLocation.InMagazineSlot sourceLoc
-                    && to instanceof DiscLocation.InMagazineSlot targetLoc) {
-                Magazine source = magazineRepository.getById(sourceLoc.magazineId());
-                Magazine target = magazineRepository.getById(targetLoc.magazineId());
-                DiscPosition sourcePos = source.toPosition(sourceLoc.slotIndex());
-                DiscPosition targetPos = target.toPosition(targetLoc.slotIndex());
-                MovePlan plan = planner.planMove(disc, source, device.getRobot(), target, device,
-                        sourcePos, targetPos);
-                DiscMoveContext context = new DiscMoveContext(null, device, source, target,
-                        null, disc, sourcePos, targetPos);
-                return executeMove(plan, context, deviceExecution);
-            }
-            return failure("UNSUPPORTED_MOVE", "不支持的移盘方向: " + from + " -> " + to);
-        } catch (RuntimeException ex) {
-            return failure("MOVE_FAILED", ex.getMessage());
-        }
-    }
-
-    DiscMoveResult executeMove(MovePlan plan, DiscMoveContext context,
-                               DeviceExecution deviceExecution) {
-        return execute(plan, context, deviceExecution, false);
-    }
-
-    DiscMoveResult executeReturn(MovePlan plan, DiscMoveContext context,
-                                 DeviceExecution deviceExecution) {
-        return execute(plan, context, deviceExecution, true);
-    }
-
-    private DiscMoveResult execute(MovePlan plan, DiscMoveContext context,
-                                   DeviceExecution deviceExecution, boolean returning) {
-        List<MoveStep> completed = new ArrayList<>();
-        List<DomainEvent> events = new ArrayList<>();
-        for (MoveStep step : plan.getSteps()) {
-            try {
-                DeviceResult result = apply(step, context, deviceExecution, returning);
-                if (!result.isSuccess()) {
-                    return failure(step, completed, events, context,
-                            result.getErrorCode() != null ? result.getErrorCode() : "MOVE_STEP_FAILED",
-                            result.getMessage() != null ? result.getMessage() : "移盘步骤失败");
-                }
-                completed.add(step);
-                collectEvents(context, events);
-            } catch (RuntimeException ex) {
-                return failure(step, completed, events, context, "MOVE_STEP_FAILED",
-                        step + ": " + ex.getMessage());
-            }
-        }
-        return new DiscMoveResult(true, List.copyOf(completed), null, List.copyOf(events), null, null);
-    }
-
-    private DeviceResult apply(MoveStep step, DiscMoveContext context,
-                               DeviceExecution deviceExecution, boolean returning) {
-        return switch (step) {
-            case ROTATE_TO_SOURCE -> {
-                DiscPosition source = require(context.sourcePosition(), "源槽位");
-                yield applyIfSuccess(
-                        deviceExecution.rotateDrum(context.device().getDeviceId(), source.column()),
-                        () -> context.device().rotateDrum(context.taskId(), source.column()));
-            }
-            case OPEN_SOURCE -> {
-                Magazine source = require(context.sourceMagazine(), "源盘匣");
-                yield applyIfSuccess(deviceExecution.openMagazine(source.getMagazineId()),
-                        () -> source.open(context.taskId()));
-            }
-            case PICK_DISC -> {
-                Disc disc = require(context.disc(), "光盘");
-                DiscPosition source = require(context.sourcePosition(), "源槽位");
-                yield applyIfSuccess(
-                        deviceExecution.pickDisc(context.device().getDeviceId(), disc.getDiscId(), source),
-                        () -> context.device().pickDisc(context.taskId(), disc.getDiscId(), source));
-            }
-            case PICK_FROM_DRIVE -> {
-                Disc disc = require(context.disc(), "光盘");
-                yield applyIfSuccess(
-                        deviceExecution.pickDisc(context.device().getDeviceId(), disc.getDiscId(), null),
-                        () -> context.device().pickDisc(context.taskId(), disc.getDiscId(), null));
-            }
-            case CLOSE_SOURCE -> {
-                Magazine source = require(context.sourceMagazine(), "源盘匣");
-                yield applyIfSuccess(deviceExecution.closeMagazine(source.getMagazineId()),
-                        () -> source.close(context.taskId()));
-            }
-            case CARRY_TO_TARGET -> {
-                CarryTarget target = carryTarget(context, returning);
-                yield applyIfSuccess(
-                        deviceExecution.carryMove(context.device().getDeviceId(), target),
-                        () -> context.device().carryMove(context.taskId(), context.disc().getDiscId(), target));
-            }
-            case EJECT_TRAY -> {
-                Drive drive = require(context.drive(), "目标光驱");
-                yield applyIfSuccess(deviceExecution.ejectTray(drive.getDriveId()),
-                        () -> drive.ejectTray(context.taskId()));
-            }
-            case PLACE_DISC -> {
-                boolean toDrive = !returning && context.drive() != null;
-                Long targetRef = toDrive
-                        ? context.drive().getDriveId().value()
-                        : (long) require(context.targetPosition(), "目标槽位").discIndex();
-                LocationType type = toDrive ? LocationType.DRIVE : LocationType.SLOT;
-                yield applyIfSuccess(
-                        deviceExecution.placeDisc(context.device().getDeviceId(),
-                                context.disc().getDiscId(), type, targetRef),
-                        () -> context.device().placeDisc(context.taskId(), context.disc().getDiscId(), type, targetRef));
-            }
-            case RETRACT_TRAY -> {
-                Drive drive = require(context.drive(), "目标光驱");
-                yield applyIfSuccess(deviceExecution.retractTray(drive.getDriveId()),
-                        () -> drive.retractTray(context.taskId()));
-            }
-            case ROTATE_TO_TARGET -> {
-                DiscPosition target = require(context.targetPosition(), "目标槽位");
-                yield applyIfSuccess(
-                        deviceExecution.rotateDrum(context.device().getDeviceId(), target.column()),
-                        () -> context.device().rotateDrum(context.taskId(), target.column()));
-            }
-            case OPEN_TARGET -> {
-                Magazine target = require(context.targetMagazine(), "目标盘匣");
-                yield applyIfSuccess(deviceExecution.openMagazine(target.getMagazineId()),
-                        () -> target.open(context.taskId()));
-            }
-            case CLOSE_TARGET -> {
-                Magazine target = require(context.targetMagazine(), "目标盘匣");
-                yield applyIfSuccess(deviceExecution.closeMagazine(target.getMagazineId()),
-                        () -> target.close(context.taskId()));
-            }
+        return switch (direction(context)) {
+            case SLOT_TO_DRIVE -> slotToDrive((DiscMoveContext.SlotToDrive) context);
+            case SLOT_TO_SLOT -> slotToSlot((DiscMoveContext.SlotToSlot) context);
+            case DRIVE_TO_SLOT -> driveToSlot((DiscMoveContext.DriveToSlot) context);
         };
     }
 
-    private DeviceResult applyIfSuccess(DeviceResult result, Runnable action) {
-        if (result.isSuccess()) {
-            action.run();
+    private Direction direction(DiscMoveContext context) {
+        if (context instanceof DiscMoveContext.SlotToDrive) {
+            return Direction.SLOT_TO_DRIVE;
         }
-        return result;
+        if (context instanceof DiscMoveContext.SlotToSlot) {
+            return Direction.SLOT_TO_SLOT;
+        }
+        if (context instanceof DiscMoveContext.DriveToSlot) {
+            return Direction.DRIVE_TO_SLOT;
+        }
+        throw new IllegalArgumentException("未知移盘上下文: " + context.getClass());
     }
 
-    private CarryTarget carryTarget(DiscMoveContext context, boolean returning) {
-        if (!returning && context.drive() != null) {
-            return CarryTarget.toDrive(context.device().getDeviceId(), context.drive().getDriveId());
+    private DiscMoveResult slotToDrive(DiscMoveContext.SlotToDrive context) {
+        List<MoveStep> completed = new ArrayList<>();
+        List<DomainEvent> events = new ArrayList<>();
+        try {
+            validateCommon(context.disc(), context.device());
+            require(context.sourceMagazine() != null, "源盘匣不存在");
+            require(context.from() != null, "源槽位缺失");
+            require(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getStatus());
+            require(containsDisc(context.sourceMagazine(), context.from().slotIndex(), context.disc()),
+                    "源槽位没有该光盘");
+            require(context.targetDrive() != null, "目标光驱不存在");
+            require(context.targetDrive().getCurrentDiscId() == null, "光驱内已有光盘");
+
+            DiscPosition from = context.sourceMagazine().toPosition(context.from().slotIndex());
+            rotateIfNeeded(context.device(), from.column(), context.taskId(),
+                    MoveStep.ROTATE_TO_SOURCE, completed, events);
+            openMagazine(context.sourceMagazine(), context.taskId(), MoveStep.OPEN_SOURCE, completed, events);
+            pickDisc(context.device(), context.disc(), context.sourceMagazine(), context.from().slotIndex(),
+                    from, context.taskId(), MoveStep.PICK_DISC, completed, events);
+            closeMagazine(context.sourceMagazine(), context.taskId(), MoveStep.CLOSE_SOURCE, completed, events);
+            carryToDrive(context.device(), context.disc(), context.targetDrive(), context.taskId(),
+                    MoveStep.CARRY_TO_TARGET, completed, events);
+            ejectTray(context.targetDrive(), context.taskId(), MoveStep.EJECT_TRAY, completed, events);
+            placeToDrive(context.device(), context.disc(), context.targetDrive(), context.taskId(),
+                    MoveStep.PLACE_DISC, completed, events);
+            retractTray(context.targetDrive(), context.taskId(), MoveStep.RETRACT_TRAY, completed, events);
+            return success(completed, events);
+        } catch (MoveStepException ex) {
+            compensate(completed, context, events);
+            return failure(ex.step, completed, events, ex.code, ex.getMessage());
+        } catch (RuntimeException ex) {
+            compensate(completed, context, events);
+            return failure(null, completed, events, "MOVE_FAILED", ex.getMessage());
         }
-        return CarryTarget.toSlot(context.device().getDeviceId(),
-                require(context.targetPosition(), "目标槽位"));
+    }
+
+    private DiscMoveResult slotToSlot(DiscMoveContext.SlotToSlot context) {
+        List<MoveStep> completed = new ArrayList<>();
+        List<DomainEvent> events = new ArrayList<>();
+        try {
+            validateCommon(context.disc(), context.device());
+            require(context.sourceMagazine() != null, "源盘匣不存在");
+            require(context.targetMagazine() != null, "目标盘匣不存在");
+            require(context.from() != null, "源槽位缺失");
+            require(context.to() != null, "目标槽位缺失");
+            require(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getStatus());
+            require(containsDisc(context.sourceMagazine(), context.from().slotIndex(), context.disc()),
+                    "源槽位没有该光盘");
+            require(targetSlotFree(context.targetMagazine(), context.to().slotIndex(), context.disc()),
+                    "目标槽位已被占用");
+
+            DiscPosition from = context.sourceMagazine().toPosition(context.from().slotIndex());
+            DiscPosition to = context.targetMagazine().toPosition(context.to().slotIndex());
+            rotateIfNeeded(context.device(), from.column(), context.taskId(),
+                    MoveStep.ROTATE_TO_SOURCE, completed, events);
+            openMagazine(context.sourceMagazine(), context.taskId(), MoveStep.OPEN_SOURCE, completed, events);
+            pickDisc(context.device(), context.disc(), context.sourceMagazine(), context.from().slotIndex(),
+                    from, context.taskId(), MoveStep.PICK_DISC, completed, events);
+            closeMagazine(context.sourceMagazine(), context.taskId(), MoveStep.CLOSE_SOURCE, completed, events);
+            carryToSlot(context.device(), context.disc(), to, context.taskId(),
+                    MoveStep.CARRY_TO_TARGET, completed, events);
+            rotateIfNeeded(context.device(), to.column(), context.taskId(),
+                    MoveStep.ROTATE_TO_TARGET, completed, events);
+            openMagazine(context.targetMagazine(), context.taskId(), MoveStep.OPEN_TARGET, completed, events);
+            placeToSlot(context.device(), context.disc(), context.targetMagazine(), context.to().slotIndex(), to,
+                    context.taskId(), MoveStep.PLACE_DISC, completed, events);
+            closeMagazine(context.targetMagazine(), context.taskId(), MoveStep.CLOSE_TARGET, completed, events);
+            return success(completed, events);
+        } catch (MoveStepException ex) {
+            compensate(completed, context, events);
+            return failure(ex.step, completed, events, ex.code, ex.getMessage());
+        } catch (RuntimeException ex) {
+            compensate(completed, context, events);
+            return failure(null, completed, events, "MOVE_FAILED", ex.getMessage());
+        }
+    }
+
+    private DiscMoveResult driveToSlot(DiscMoveContext.DriveToSlot context) {
+        List<MoveStep> completed = new ArrayList<>();
+        List<DomainEvent> events = new ArrayList<>();
+        try {
+            validateCommon(context.disc(), context.device());
+            require(context.sourceDrive() != null, "源光驱不存在");
+            require(context.targetMagazine() != null, "目标盘匣不存在");
+            require(context.to() != null, "目标槽位缺失");
+            require(context.disc().getCurrentLocation() instanceof DiscLocation.InDrive,
+                    "光盘不在光驱内");
+            require(targetSlotFree(context.targetMagazine(), context.to().slotIndex(), context.disc()),
+                    "目标槽位已被占用");
+
+            DiscPosition to = context.targetMagazine().toPosition(context.to().slotIndex());
+            ejectTray(context.sourceDrive(), context.taskId(), MoveStep.EJECT_TRAY, completed, events);
+            pickFromDrive(context.device(), context.disc(), context.sourceDrive(), context.taskId(),
+                    MoveStep.PICK_FROM_DRIVE, completed, events);
+            retractTray(context.sourceDrive(), context.taskId(), MoveStep.RETRACT_TRAY, completed, events);
+            carryToSlot(context.device(), context.disc(), to, context.taskId(),
+                    MoveStep.CARRY_TO_TARGET, completed, events);
+            rotateIfNeeded(context.device(), to.column(), context.taskId(),
+                    MoveStep.ROTATE_TO_TARGET, completed, events);
+            openMagazine(context.targetMagazine(), context.taskId(), MoveStep.OPEN_TARGET, completed, events);
+            placeToSlot(context.device(), context.disc(), context.targetMagazine(), context.to().slotIndex(), to,
+                    context.taskId(), MoveStep.PLACE_DISC, completed, events);
+            closeMagazine(context.targetMagazine(), context.taskId(), MoveStep.CLOSE_TARGET, completed, events);
+            return success(completed, events);
+        } catch (MoveStepException ex) {
+            compensate(completed, context, events);
+            return failure(ex.step, completed, events, ex.code, ex.getMessage());
+        } catch (RuntimeException ex) {
+            compensate(completed, context, events);
+            return failure(null, completed, events, "MOVE_FAILED", ex.getMessage());
+        }
+    }
+
+    private void rotateIfNeeded(Device device, int column, TaskId taskId,
+                                MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
+        if (device.isAlignedTo(column)) {
+            return;
+        }
+        ensureSuccess(deviceExecution.rotateDrum(device.getDeviceId(), column), step);
+        device.rotateDrum(taskId, column);
+        complete(step, completed, events, device);
+    }
+
+    private void openMagazine(Magazine magazine, TaskId taskId, MoveStep step,
+                              List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.openMagazine(magazine.getMagazineId()), step);
+        magazine.open(taskId);
+        complete(step, completed, events, magazine);
+    }
+
+    private void closeMagazine(Magazine magazine, TaskId taskId, MoveStep step,
+                               List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.closeMagazine(magazine.getMagazineId()), step);
+        magazine.close(taskId);
+        complete(step, completed, events, magazine);
+    }
+
+    private void pickDisc(Device device, Disc disc, Magazine sourceMagazine, int slotIndex,
+                          DiscPosition source, TaskId taskId,
+                          MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.pickDisc(device.getDeviceId(), disc.getDiscId(), source), step);
+        device.pickDisc(taskId, disc.getDiscId(), source);
+        sourceMagazine.releaseSlot(taskId, slotIndex);
+        disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
+        complete(step, completed, events, device, disc, sourceMagazine);
+    }
+
+    private void pickFromDrive(Device device, Disc disc, Drive sourceDrive, TaskId taskId,
+                               MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.pickDisc(device.getDeviceId(), disc.getDiscId(), null), step);
+        device.pickDisc(taskId, disc.getDiscId(), null);
+        sourceDrive.release(taskId);
+        disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
+        complete(step, completed, events, device, disc, sourceDrive);
+    }
+
+    private void carryToDrive(Device device, Disc disc, Drive drive, TaskId taskId,
+                              MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
+        CarryTarget target = CarryTarget.toDrive(device.getDeviceId(), drive.getDriveId());
+        ensureSuccess(deviceExecution.carryMove(device.getDeviceId(), target), step);
+        device.carryMove(taskId, disc.getDiscId(), target);
+        complete(step, completed, events, device);
+    }
+
+    private void carryToSlot(Device device, Disc disc, DiscPosition target, TaskId taskId,
+                             MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
+        CarryTarget carryTarget = CarryTarget.toSlot(device.getDeviceId(), target);
+        ensureSuccess(deviceExecution.carryMove(device.getDeviceId(), carryTarget), step);
+        device.carryMove(taskId, disc.getDiscId(), carryTarget);
+        complete(step, completed, events, device);
+    }
+
+    private void ejectTray(Drive drive, TaskId taskId, MoveStep step,
+                           List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.ejectTray(drive.getDriveId()), step);
+        drive.ejectTray(taskId);
+        complete(step, completed, events, drive);
+    }
+
+    private void retractTray(Drive drive, TaskId taskId, MoveStep step,
+                             List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.retractTray(drive.getDriveId()), step);
+        drive.retractTray(taskId);
+        complete(step, completed, events, drive);
+    }
+
+    private void placeToDrive(Device device, Disc disc, Drive drive, TaskId taskId,
+                              MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.placeDisc(device.getDeviceId(), disc.getDiscId(),
+                LocationType.DRIVE, drive.getDriveId().value()), step);
+        device.placeDisc(taskId, disc.getDiscId(), LocationType.DRIVE, drive.getDriveId().value());
+        drive.loadDisc(taskId, disc.getDiscId());
+        disc.updateLocation(taskId, DiscStatus.IN_DRIVE, new DiscLocation.InDrive(drive.getDriveId()));
+        complete(step, completed, events, device, disc, drive);
+    }
+
+    private void placeToSlot(Device device, Disc disc, Magazine targetMagazine, int slotIndex,
+                             DiscPosition target, TaskId taskId,
+                             MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
+        ensureSuccess(deviceExecution.placeDisc(device.getDeviceId(), disc.getDiscId(),
+                LocationType.SLOT, (long) target.discIndex()), step);
+        device.placeDisc(taskId, disc.getDiscId(), LocationType.SLOT, (long) target.discIndex());
+        targetMagazine.occupySlot(taskId, slotIndex, disc.getDiscId());
+        disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,
+                new DiscLocation.InMagazineSlot(targetMagazine.getMagazineId(), slotIndex));
+        complete(step, completed, events, device, disc, targetMagazine);
+    }
+
+    private void complete(MoveStep step, List<MoveStep> completed, List<DomainEvent> events,
+                          Object... aggregates) {
+        completed.add(step);
+        for (Object aggregate : aggregates) {
+            if (aggregate instanceof Aggregate a) {
+                events.addAll(a.pullEvents());
+            }
+        }
+    }
+
+    private void compensate(List<MoveStep> completed, DiscMoveContext context, List<DomainEvent> events) {
+        for (int i = completed.size() - 1; i >= 0; i--) {
+            MoveStep step = completed.get(i);
+            try {
+                if (step == MoveStep.OPEN_SOURCE) {
+                    Magazine source = sourceMagazine(context);
+                    if (source != null) {
+                        deviceExecution.closeMagazine(source.getMagazineId());
+                    }
+                } else if (step == MoveStep.OPEN_TARGET) {
+                    Magazine target = targetMagazine(context);
+                    if (target != null) {
+                        deviceExecution.closeMagazine(target.getMagazineId());
+                    }
+                } else if (step == MoveStep.EJECT_TRAY) {
+                    Drive drive = drive(context);
+                    if (drive != null) {
+                        deviceExecution.retractTray(drive.getDriveId());
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // 就地补偿尽力而为；失败保留现场等待人工处理
+            }
+        }
+    }
+
+    private Magazine sourceMagazine(DiscMoveContext context) {
+        if (context instanceof DiscMoveContext.SlotToDrive c) {
+            return c.sourceMagazine();
+        }
+        if (context instanceof DiscMoveContext.SlotToSlot c) {
+            return c.sourceMagazine();
+        }
+        return null;
+    }
+
+    private Magazine targetMagazine(DiscMoveContext context) {
+        if (context instanceof DiscMoveContext.SlotToSlot c) {
+            return c.targetMagazine();
+        }
+        if (context instanceof DiscMoveContext.DriveToSlot c) {
+            return c.targetMagazine();
+        }
+        return null;
+    }
+
+    private Drive drive(DiscMoveContext context) {
+        if (context instanceof DiscMoveContext.SlotToDrive c) {
+            return c.targetDrive();
+        }
+        if (context instanceof DiscMoveContext.DriveToSlot c) {
+            return c.sourceDrive();
+        }
+        return null;
+    }
+
+    private void validateCommon(Disc disc, Device device) {
+        require(disc != null, "光盘不存在");
+        require(device != null, "设备不存在");
+        RobotArm robot = device.getRobot();
+        require(robot != null, "机械手不存在");
+        require(robot.getCarryingDiscId() == null, "机械手已携带光盘");
+        require(robot.getStatus() == RobotStatus.IDLE, "机械手不在空闲状态: " + robot.getStatus());
+    }
+
+    private boolean containsDisc(Magazine source, int slotIndex, Disc disc) {
+        return disc.getDiscId() != null
+                && disc.getDiscId().equals(source.getSlots().get(slotIndex));
+    }
+
+    private boolean targetSlotFree(Magazine target, int slotIndex, Disc disc) {
+        var occupant = target.getSlots().get(slotIndex);
+        return occupant == null || occupant.equals(disc.getDiscId());
+    }
+
+    private void ensureSuccess(DeviceResult result, MoveStep step) {
+        if (result == null || !result.isSuccess()) {
+            String code = result != null && result.getErrorCode() != null
+                    ? result.getErrorCode() : "MOVE_STEP_FAILED";
+            String message = result != null && result.getMessage() != null
+                    ? result.getMessage() : "移盘步骤失败";
+            throw new MoveStepException(step, code, message);
+        }
+    }
+
+    private DiscMoveResult success(List<MoveStep> completed, List<DomainEvent> events) {
+        return new DiscMoveResult(true, List.copyOf(completed), null, List.copyOf(events), null, null);
     }
 
     private DiscMoveResult failure(String code, String message) {
@@ -227,31 +370,28 @@ public class DiscMoveServiceImpl implements DiscMoveService {
     }
 
     private DiscMoveResult failure(MoveStep step, List<MoveStep> completed, List<DomainEvent> events,
-                                   DiscMoveContext context, String code, String message) {
-        collectEvents(context, events);
+                                   String code, String message) {
         return new DiscMoveResult(false, List.copyOf(completed), step, List.copyOf(events), code, message);
     }
 
-    private void collectEvents(DiscMoveContext context, List<DomainEvent> events) {
-        events.addAll(context.device().pullEvents());
-        if (context.sourceMagazine() != null) {
-            events.addAll(context.sourceMagazine().pullEvents());
-        }
-        if (context.targetMagazine() != null) {
-            events.addAll(context.targetMagazine().pullEvents());
-        }
-        if (context.drive() != null) {
-            events.addAll(context.drive().pullEvents());
-        }
-        if (context.disc() != null) {
-            events.addAll(context.disc().pullEvents());
+    private void require(boolean condition, String message) {
+        if (!condition) {
+            throw new IllegalArgumentException(message);
         }
     }
 
-    private <T> T require(T value, String name) {
-        if (value == null) {
-            throw new IllegalStateException("缺少" + name);
+    private enum Direction {
+        SLOT_TO_DRIVE, SLOT_TO_SLOT, DRIVE_TO_SLOT
+    }
+
+    private static class MoveStepException extends RuntimeException {
+        private final MoveStep step;
+        private final String code;
+
+        private MoveStepException(MoveStep step, String code, String message) {
+            super(message);
+            this.step = step;
+            this.code = code;
         }
-        return value;
     }
 }

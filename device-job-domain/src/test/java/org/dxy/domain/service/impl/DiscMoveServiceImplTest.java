@@ -5,6 +5,7 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
@@ -14,27 +15,25 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
-import org.dxy.domain.port.repository.DiscRepository;
-import org.dxy.domain.port.repository.DeviceRepository;
-import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.service.DiscMoveContext;
-import org.dxy.domain.service.DiscMovePlanner;
 import org.dxy.domain.service.DiscMoveResult;
-import org.dxy.domain.service.MovePlan;
-import org.dxy.domain.service.MoveStep;
+import org.dxy.type.constant.DiscStatus;
+import org.dxy.type.constant.DriveStatus;
 import org.dxy.type.constant.LocationType;
+import org.dxy.type.constant.RobotStatus;
 import org.dxy.type.dto.DeviceResult;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -56,41 +55,46 @@ class DiscMoveServiceImplTest {
             .column(6).layer(7).slot(8).discIndex(9).build();
 
     private final Device device = mock(Device.class);
+    private final RobotArm robot = mock(RobotArm.class);
     private final Magazine source = mock(Magazine.class);
     private final Magazine target = mock(Magazine.class);
     private final Drive drive = mock(Drive.class);
     private final Disc disc = mock(Disc.class);
     private final DeviceExecution execution = mock(DeviceExecution.class);
-    private final DiscMovePlanner planner = mock(DiscMovePlanner.class);
-    private final DiscRepository discRepository = mock(DiscRepository.class);
-    private final DeviceRepository deviceRepository = mock(DeviceRepository.class);
-    private final MagazineRepository magazineRepository = mock(MagazineRepository.class);
-    private final DriveRepository driveRepository = mock(DriveRepository.class);
-    private final DiscMoveServiceImpl service = new DiscMoveServiceImpl(
-            planner, discRepository, deviceRepository, magazineRepository, driveRepository, execution);
+    private final DiscMoveServiceImpl service = new DiscMoveServiceImpl(execution);
 
     DiscMoveServiceImplTest() {
         when(device.getDeviceId()).thenReturn(DEVICE);
+        when(device.getRobot()).thenReturn(robot);
+        when(robot.getStatus()).thenReturn(RobotStatus.IDLE);
+        when(robot.getCarryingDiscId()).thenReturn(null);
         when(source.getMagazineId()).thenReturn(SOURCE_MAG);
         when(target.getMagazineId()).thenReturn(TARGET_MAG);
+        when(source.toPosition(SOURCE.discIndex())).thenReturn(SOURCE);
+        when(target.toPosition(TARGET.discIndex())).thenReturn(TARGET);
+        when(source.getSlots()).thenReturn(Map.of(SOURCE.discIndex(), DISC));
+        when(target.getSlots()).thenReturn(Map.of());
         when(drive.getDriveId()).thenReturn(DRIVE);
+        when(drive.getStatus()).thenReturn(DriveStatus.IDLE);
         when(disc.getDiscId()).thenReturn(DISC);
+        when(disc.isInLibrary()).thenReturn(true);
+        when(disc.getCurrentLocation()).thenReturn(new DiscLocation.InDrive(DRIVE));
         when(device.pullEvents()).thenReturn(List.of());
+        when(source.pullEvents()).thenReturn(List.of());
+        when(target.pullEvents()).thenReturn(List.of());
+        when(drive.pullEvents()).thenReturn(List.of());
+        when(disc.pullEvents()).thenReturn(List.of());
     }
 
     @Test
-    void moveExecutesAtomicStepsInOrder() {
+    void slotToDriveExecutesStepsAndRotatesAtRuntime() {
         allOk();
-        MovePlan plan = MovePlan.of(MovePlan.Kind.LOAD, SOURCE, null, DRIVE, List.of(
-                MoveStep.ROTATE_TO_SOURCE, MoveStep.OPEN_SOURCE, MoveStep.PICK_DISC,
-                MoveStep.CLOSE_SOURCE, MoveStep.CARRY_TO_TARGET, MoveStep.EJECT_TRAY,
-                MoveStep.PLACE_DISC, MoveStep.RETRACT_TRAY));
+        when(device.isAlignedTo(SOURCE.column())).thenReturn(false);
 
-        DiscMoveResult result = service.executeMove(plan, context(), execution);
+        DiscMoveResult result = service.move(slotToDriveContext());
 
         assertTrue(result.success());
         assertNull(result.failedStep());
-        assertEquals(8, result.completedSteps().size());
         InOrder order = inOrder(execution);
         order.verify(execution).rotateDrum(DEVICE, SOURCE.column());
         order.verify(execution).openMagazine(SOURCE_MAG);
@@ -100,17 +104,18 @@ class DiscMoveServiceImplTest {
         order.verify(execution).ejectTray(DRIVE);
         order.verify(execution).placeDisc(DEVICE, DISC, LocationType.DRIVE, DRIVE.value());
         order.verify(execution).retractTray(DRIVE);
+        verify(source).releaseSlot(TASK, SOURCE.discIndex());
+        verify(drive).loadDisc(TASK, DISC);
+        verify(disc).updateLocation(TASK, DiscStatus.IN_DRIVE, new DiscLocation.InDrive(DRIVE));
     }
 
     @Test
-    void slotMoveUsesTargetMagazineSteps() {
+    void slotToSlotExecutesStepsAndRotatesForTarget() {
         allOk();
-        MovePlan plan = MovePlan.of(MovePlan.Kind.MOVE, SOURCE, TARGET, null, List.of(
-                MoveStep.OPEN_SOURCE, MoveStep.PICK_DISC, MoveStep.CLOSE_SOURCE,
-                MoveStep.CARRY_TO_TARGET, MoveStep.ROTATE_TO_TARGET,
-                MoveStep.OPEN_TARGET, MoveStep.PLACE_DISC, MoveStep.CLOSE_TARGET));
+        when(device.isAlignedTo(SOURCE.column())).thenReturn(true);
+        when(device.isAlignedTo(TARGET.column())).thenReturn(false);
 
-        DiscMoveResult result = service.executeMove(plan, slotContext(), execution);
+        DiscMoveResult result = service.move(slotToSlotContext());
 
         assertTrue(result.success());
         InOrder order = inOrder(execution);
@@ -122,63 +127,35 @@ class DiscMoveServiceImplTest {
         order.verify(execution).openMagazine(TARGET_MAG);
         order.verify(execution).placeDisc(DEVICE, DISC, LocationType.SLOT, (long) TARGET.discIndex());
         order.verify(execution).closeMagazine(TARGET_MAG);
+        verify(source).releaseSlot(TASK, SOURCE.discIndex());
+        verify(target).occupySlot(TASK, TARGET.discIndex(), DISC);
+        verify(disc).updateLocation(TASK, DiscStatus.IN_LIBRARY,
+                new DiscLocation.InMagazineSlot(TARGET_MAG, TARGET.discIndex()));
     }
 
     @Test
-    void failureStopsAndKeepsCompletedSteps() {
+    void failureStopsAndCompensatesOpenedMagazines() {
         when(execution.rotateDrum(DEVICE, SOURCE.column())).thenReturn(DeviceResult.ok());
         when(execution.openMagazine(SOURCE_MAG)).thenReturn(DeviceResult.ok());
-        when(execution.pickDisc(DEVICE, DISC, SOURCE)).thenReturn(DeviceResult.fail("E_PICK", "卡盘"));
-        MovePlan plan = MovePlan.of(MovePlan.Kind.LOAD, SOURCE, null, DRIVE, List.of(
-                MoveStep.ROTATE_TO_SOURCE, MoveStep.OPEN_SOURCE, MoveStep.PICK_DISC,
-                MoveStep.CLOSE_SOURCE, MoveStep.CARRY_TO_TARGET, MoveStep.EJECT_TRAY,
-                MoveStep.PLACE_DISC, MoveStep.RETRACT_TRAY));
+        when(execution.pickDisc(DEVICE, DISC, SOURCE)).thenReturn(DeviceResult.fail("E_PICK", "鍗＄洏"));
+        when(device.isAlignedTo(SOURCE.column())).thenReturn(false);
 
-        DiscMoveResult result = service.executeMove(plan, context(), execution);
+        DiscMoveResult result = service.move(slotToDriveContext());
 
         assertFalse(result.success());
-        assertEquals(MoveStep.PICK_DISC, result.failedStep());
+        assertEquals(org.dxy.domain.service.MoveStep.PICK_DISC, result.failedStep());
         assertEquals("E_PICK", result.errorCode());
-        assertEquals(2, result.completedSteps().size());
-        verify(execution, never()).closeMagazine(any());
         verify(execution, never()).carryMove(any(), any());
+        verify(execution).closeMagazine(SOURCE_MAG);
     }
 
     @Test
-    void successfulStepsCollectDomainEvents() {
+    void driveToSlotExecutesReturnSteps() {
         allOk();
-        DomainEvent event = mock(DomainEvent.class);
-        when(device.pullEvents()).thenReturn(List.of(event));
-        MovePlan plan = MovePlan.of(MovePlan.Kind.LOAD, SOURCE, null, DRIVE,
-                List.of(MoveStep.OPEN_SOURCE));
+        when(disc.getCurrentLocation()).thenReturn(new DiscLocation.InDrive(DRIVE));
+        when(device.isAlignedTo(TARGET.column())).thenReturn(true);
 
-        DiscMoveResult result = service.executeMove(plan, context(), execution);
-
-        assertTrue(result.success());
-        assertEquals(1, result.events().size());
-    }
-
-    @Test
-    void alignedPlanSkipsRotate() {
-        allOk();
-        MovePlan plan = MovePlan.of(MovePlan.Kind.LOAD, SOURCE, null, DRIVE,
-                List.of(MoveStep.OPEN_SOURCE, MoveStep.PICK_DISC, MoveStep.CLOSE_SOURCE));
-
-        DiscMoveResult result = service.executeMove(plan, context(), execution);
-
-        assertTrue(result.success());
-        verify(execution, never()).rotateDrum(any(), any());
-    }
-
-    @Test
-    void returnDiscExecutesDriveToSlot() {
-        allOk();
-        MovePlan plan = MovePlan.of(MovePlan.Kind.RETURN, null, TARGET, DRIVE, List.of(
-                MoveStep.EJECT_TRAY, MoveStep.PICK_FROM_DRIVE, MoveStep.RETRACT_TRAY,
-                MoveStep.CARRY_TO_TARGET, MoveStep.ROTATE_TO_TARGET,
-                MoveStep.OPEN_TARGET, MoveStep.PLACE_DISC, MoveStep.CLOSE_TARGET));
-
-        DiscMoveResult result = service.executeReturn(plan, context(), execution);
+        DiscMoveResult result = service.move(driveToSlotContext());
 
         assertTrue(result.success());
         InOrder order = inOrder(execution);
@@ -186,39 +163,44 @@ class DiscMoveServiceImplTest {
         order.verify(execution).pickDisc(DEVICE, DISC, null);
         order.verify(execution).retractTray(DRIVE);
         order.verify(execution).carryMove(DEVICE, CarryTarget.toSlot(DEVICE, TARGET));
-        order.verify(execution).rotateDrum(DEVICE, TARGET.column());
         order.verify(execution).openMagazine(TARGET_MAG);
         order.verify(execution).placeDisc(DEVICE, DISC, LocationType.SLOT, (long) TARGET.discIndex());
         order.verify(execution).closeMagazine(TARGET_MAG);
+        verify(drive).release(TASK);
+        verify(target).occupySlot(TASK, TARGET.discIndex(), DISC);
+        verify(disc).updateLocation(TASK, DiscStatus.IN_LIBRARY,
+                new DiscLocation.InMagazineSlot(TARGET_MAG, TARGET.discIndex()));
     }
 
     @Test
-    void moveResolvesBusinessIntent() {
-        DiscLocation.InMagazineSlot from = new DiscLocation.InMagazineSlot(SOURCE_MAG, SOURCE.discIndex());
-        DiscLocation.InDrive to = new DiscLocation.InDrive(DRIVE);
-        MovePlan plan = MovePlan.of(MovePlan.Kind.LOAD, SOURCE, null, DRIVE,
-                List.of(MoveStep.OPEN_SOURCE));
-        when(discRepository.getById(DISC)).thenReturn(disc);
-        when(disc.getDeviceId()).thenReturn(1L);
-        when(deviceRepository.load(any())).thenReturn(device);
-        when(magazineRepository.getById(SOURCE_MAG)).thenReturn(source);
-        when(driveRepository.getById(DRIVE)).thenReturn(drive);
-        when(source.toPosition(SOURCE.discIndex())).thenReturn(SOURCE);
-        when(planner.planLoad(any(), any(), any(), any(), any(), any())).thenReturn(plan);
-        when(execution.openMagazine(SOURCE_MAG)).thenReturn(DeviceResult.ok());
+    void successfulStepsReturnDomainEvents() {
+        allOk();
+        DomainEvent event = mock(DomainEvent.class);
+        when(device.pullEvents()).thenReturn(List.of(event));
+        when(device.isAlignedTo(SOURCE.column())).thenReturn(true);
 
-        DiscMoveResult result = service.move(DISC, from, to);
+        DiscMoveResult result = service.move(slotToDriveContext());
 
         assertTrue(result.success());
-        assertEquals(1, result.completedSteps().size());
+        assertTrue(result.events().size() > 0);
     }
 
-    private DiscMoveContext context() {
-        return new DiscMoveContext(TASK, device, source, target, drive, disc, SOURCE, TARGET);
+    private DiscMoveContext.SlotToDrive slotToDriveContext() {
+        return new DiscMoveContext.SlotToDrive(TASK, disc, device, source,
+                new DiscLocation.InMagazineSlot(SOURCE_MAG, SOURCE.discIndex()), drive,
+                new DiscLocation.InDrive(DRIVE));
     }
 
-    private DiscMoveContext slotContext() {
-        return new DiscMoveContext(TASK, device, source, target, null, disc, SOURCE, TARGET);
+    private DiscMoveContext.SlotToSlot slotToSlotContext() {
+        return new DiscMoveContext.SlotToSlot(TASK, disc, device, source,
+                new DiscLocation.InMagazineSlot(SOURCE_MAG, SOURCE.discIndex()), target,
+                new DiscLocation.InMagazineSlot(TARGET_MAG, TARGET.discIndex()));
+    }
+
+    private DiscMoveContext.DriveToSlot driveToSlotContext() {
+        return new DiscMoveContext.DriveToSlot(TASK, disc, device, drive,
+                new DiscLocation.InDrive(DRIVE), target,
+                new DiscLocation.InMagazineSlot(TARGET_MAG, TARGET.discIndex()));
     }
 
     private void allOk() {
@@ -231,7 +213,7 @@ class DiscMoveServiceImplTest {
         when(execution.ejectTray(any())).thenReturn(DeviceResult.ok());
         when(execution.placeDisc(any(), any(), any(), any())).thenReturn(DeviceResult.ok());
         when(execution.retractTray(any())).thenReturn(DeviceResult.ok());
+        when(device.isAlignedTo(anyInt())).thenReturn(false);
     }
 }
-
 

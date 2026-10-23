@@ -1,8 +1,8 @@
 package org.dxy.domain.service;
 
 /**
- * 移盘计划的抽象步骤（领域意图，不是 PLC 指令）。
- * <p>由 {@link DiscMoveService} 规划，应用层负责逐步执行。</p>
+ * 移盘执行步骤（领域意图，不是 PLC 指令）。
+ * <p>由 {@link DiscMoveService} 在对应方向中直接执行并记录。</p>
  */
 public enum MoveStep {
 
@@ -14,6 +14,7 @@ public enum MoveStep {
 
     /** 机械手从源槽位抓取光盘。 */
     PICK_DISC,
+
     PICK_FROM_DRIVE,
 
     /** 关闭源盘匣（抓盘完成后）。 */

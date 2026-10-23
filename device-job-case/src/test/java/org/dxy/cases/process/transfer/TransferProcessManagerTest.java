@@ -10,7 +10,7 @@ import org.dxy.cases.process.burn.BurnProcessActions;
 import org.dxy.cases.process.burn.BurnProcessDefinition;
 import org.dxy.cases.process.burn.BurnProcessManager;
 import org.dxy.cases.process.migrate.MigrateProcessManager;
-import org.dxy.cases.process.move.MoveProcessManager;
+import org.dxy.cases.process.move.MoveTaskHandler;
 import org.dxy.cases.process.scan.ScanProcessManager;
 import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.process.ProcessRepository;
@@ -58,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 
 /**
- * BURN：TaskDispatcher → BurnProcessManager 全事件驱动完成装载/刻录/归还。
+ * BURN锛歍askDispatcher 鈫?BurnProcessManager 鍏ㄤ簨浠堕┍鍔ㄥ畬鎴愯杞?鍒诲綍/褰掕繕銆?
  */
 class TransferProcessManagerTest {
 
@@ -166,7 +166,7 @@ class TransferProcessManagerTest {
         BurnProcessManager burnProcessManager = new BurnProcessManager(
                 processStateStore, terminationPolicy, bus, definition, taskRepo);
         TaskDispatcher dispatcher = new TaskDispatcher(taskRepo, discRepo, magazineRepo,
-                mock(MoveProcessManager.class), burnProcessManager,
+                mock(MoveTaskHandler.class), burnProcessManager,
                 mock(ScanProcessManager.class), mock(MigrateProcessManager.class), bus);
 
         bus.register(burnProcessManager);
@@ -180,15 +180,15 @@ class TransferProcessManagerTest {
         task.pullEvents().forEach(bus::post);
 
         Task finished = taskRepo.getById(TASK).orElseThrow();
-        assertEquals(TaskStatus.SUCCESS, finished.getStatus(), "任务应由 PM 事件驱动完成");
+        assertEquals(TaskStatus.SUCCESS, finished.getStatus(), "浠诲姟搴旂敱 PM 浜嬩欢椹卞姩瀹屾垚");
         assertEquals(DISC, finished.getDiscId());
-        assertNull(devices.get(1L).getLockOwnerTaskId(), "任务终态后执行权应释放");
+        assertNull(devices.get(1L).getLockOwnerTaskId(), "浠诲姟缁堟€佸悗鎵ц鏉冨簲閲婃斁");
         assertNull(devices.get(1L).getRobot().getCarryingDiscId(), "机械手应已放盘");
         assertEquals(org.dxy.type.constant.DriveStatus.IDLE, drives.get(20L).getStatus(),
-                "归还离驱后光驱应回到 IDLE");
-        assertNotNull(devices.get(1L).getRobot().getCurrentTarget(), "机械手目标位置应由 DiscMoved 更新");
-        assertEquals(1, devices.get(1L).getDrum().getCurrentColumn(), "转筒应已回到源列");
-        assertNull(processStateStore.get(TASK.value()), "完成后流程实例应删除");
+                "褰掕繕绂婚┍鍚庡厜椹卞簲鍥炲埌 IDLE");
+        assertNotNull(devices.get(1L).getRobot().getCurrentTarget(), "鏈烘鎵嬬洰鏍囦綅缃簲鐢?DiscMoved 鏇存柊");
+        assertEquals(1, devices.get(1L).getDrum().getCurrentColumn(), "杞瓛搴斿凡鍥炲埌婧愬垪");
+        assertNull(processStateStore.get(TASK.value()), "瀹屾垚鍚庢祦绋嬪疄渚嬪簲鍒犻櫎");
     }
 
     private static class InMemoryProcessRepository implements ProcessRepository {

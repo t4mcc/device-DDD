@@ -5,10 +5,10 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\comma
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\ResourceDiscoveryPolicy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\support\HardwareResults.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CreateTaskUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\move\MoveTaskHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessState.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\AbstractTaskProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\ClearDriveFaultUseCaseImpl.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\move\MoveProcessAction.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\ExplicitResourcePolicy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessState.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RegisterDeviceUseCaseImpl.java
@@ -29,15 +29,12 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\migra
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessActions.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessState.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\HomeRobotArmUseCase.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\move\MoveProcessActions.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessInstance.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RotateDrumUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RotateDrumUseCaseImpl.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\move\MoveProcessState.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\HomeRobotArmUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\PickDiscManualUseCaseImpl.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\move\MoveProcessDefinition.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessDefinition.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessManager.java
@@ -68,7 +65,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\SetDe
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\HardwareFactPolicy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CancelTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessManager.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\move\MoveProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\ClearRobotFaultUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CreateTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RegisterDeviceUseCase.java

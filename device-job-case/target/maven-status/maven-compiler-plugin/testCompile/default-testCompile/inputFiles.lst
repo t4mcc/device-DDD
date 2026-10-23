@@ -1,12 +1,11 @@
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\transfer\TransferExecutionActionsTest.java
+D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\move\MoveTaskHandlerTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\transfer\TransferProcessManagerTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\usecase\EjectTrayUseCaseImplTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\usecase\CreateTaskUseCaseImplTest.java
-D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\move\MoveProcessDefinitionTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\ProcessManagerIsolationTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\policy\TaskTerminationPolicyTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\ProcessManagerLifecycleTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\ProcessManagerResumeTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\ProcessQueryServiceTest.java
 D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\dispatch\TaskDispatcherRoutingTest.java
-D:\javaDemo\device-job\device-job-case\src\test\java\org\dxy\cases\process\move\MoveProcessManagerTest.java

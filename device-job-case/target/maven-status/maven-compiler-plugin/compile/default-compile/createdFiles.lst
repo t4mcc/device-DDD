@@ -1,15 +1,14 @@
-org\dxy\cases\process\move\MoveProcessDefinition.class
 org\dxy\cases\process\migrate\MigrateProcessAction.class
 org\dxy\cases\process\ProcessStateStore.class
 org\dxy\cases\process\burn\BurnProcessDefinition$1.class
 org\dxy\cases\usecase\RetractTrayUseCaseImpl.class
+org\dxy\cases\process\move\MoveTaskHandler.class
 org\dxy\cases\policy\StateSyncPolicy.class
 org\dxy\cases\process\ProcessInstance.class
 org\dxy\cases\usecase\MoveRobotArmUseCaseImpl.class
 org\dxy\cases\process\migrate\MigrateProcessActions.class
 org\dxy\cases\process\migrate\MigrateProcessDefinition$1.class
 org\dxy\cases\support\HardwareResults.class
-org\dxy\cases\process\move\MoveProcessManager.class
 org\dxy\cases\port\in\command\ClearRobotFaultUseCase.class
 org\dxy\cases\process\ProcessStartContext$ProcessStartContextBuilder.class
 org\dxy\cases\port\in\command\HomeDrumUseCase.class
@@ -18,11 +17,9 @@ org\dxy\cases\usecase\PlaceDiscManualUseCaseImpl.class
 org\dxy\cases\usecase\PickDiscManualUseCaseImpl.class
 org\dxy\cases\process\ProcessState.class
 org\dxy\cases\port\in\command\RegisterDeviceUseCase.class
-org\dxy\cases\process\move\MoveProcessAction.class
 org\dxy\cases\process\scan\ScanProcessAction.class
 org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.class
 org\dxy\cases\port\in\command\PlaceDiscManualUseCase.class
-org\dxy\cases\process\move\MoveProcessActions.class
 org\dxy\cases\process\ProcessStartContext.class
 org\dxy\cases\port\in\command\RetractTrayUseCase.class
 org\dxy\cases\process\ProcessQueryService.class
@@ -50,7 +47,6 @@ org\dxy\cases\process\scan\ScanProcessManager.class
 org\dxy\cases\port\in\command\PickDiscManualUseCase.class
 org\dxy\cases\handler\DeviceStateCommandHandler.class
 org\dxy\cases\usecase\CloseMagazineUseCaseImpl.class
-org\dxy\cases\process\move\MoveProcessDefinition$1.class
 org\dxy\cases\process\ProcessStatus.class
 org\dxy\cases\usecase\HomeDrumUseCaseImpl.class
 org\dxy\cases\port\in\command\ClearDriveFaultUseCase.class
@@ -68,7 +64,6 @@ org\dxy\cases\port\in\command\EjectTrayUseCase.class
 org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.class
 org\dxy\cases\process\scan\ScanProcessState.class
 org\dxy\cases\usecase\CreateTaskUseCaseImpl.class
-org\dxy\cases\process\move\MoveProcessState.class
 org\dxy\cases\usecase\RecoverDiscUseCaseImpl.class
 org\dxy\cases\port\in\command\MoveRobotArmUseCase.class
 org\dxy\cases\usecase\HomeRobotArmUseCaseImpl.class

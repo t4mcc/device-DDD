@@ -4,12 +4,11 @@
 
 ## What Changes
 
-- 新增 `DiscMoveService` 接口（`org.dxy.domain.service`），只表达业务意图：`move(DiscId discId, DiscLocation from, DiscLocation to)`。
-- 新增 `DiscMoveServiceImpl` 实现：解析光盘/设备/盘匣/光驱，调用 `DiscMovePlanner` 生成 `MovePlan`，再按计划执行。
+- 新增 `DiscMoveService` 接口（`org.dxy.domain.service`），只接收应用层已加载的 `DiscMoveContext`：`move(DiscMoveContext context)`。
+- 新增 `DiscMoveServiceImpl` 实现：按密封上下文方向直接执行步骤，旋转在执行时实时判断，失败时就地补偿。
 - 移盘与还盘统一由 `move` 表达：槽位 → 光驱、槽位 → 槽位、光驱 → 槽位。
-- 返回 `DiscMoveResult`：成功/失败、已完成步骤、失败步骤、产生的领域事件；实现只读仓储，不保存、不发布事件、不开启事务。
-- 应用层后续可改为调用该领域服务；本次先建立领域能力与契约测试，不改变现有 PM 的逐事件状态推进。
-- 应用层后续可改为调用该领域服务；本次先建立领域能力与契约测试，不改变现有 PM 的逐事件状态推进。
+- 返回 `DiscMoveResult`：成功/失败、已完成步骤、失败步骤、产生的领域事件；实现不访问 Repository、不保存、不发布事件、不开启事务。
+- 应用层 MOVE 任务直接调用该领域服务：`TaskDispatcher` → `MoveTaskHandler` → `DiscMoveService`，不再经过 `MoveProcessManager`。
 - 不改变 HTTP API、领域事件、数据库或前端协议。
 
 ## Capabilities
@@ -24,8 +23,9 @@
 
 ## Impact
 
-- `device-job-domain`：新增 `DiscMoveService`、`DiscMoveServiceImpl`、`DiscMoveContext`、`DiscMoveResult`；`DiscMovePlanner` 负责规划，复用 `MovePlan`/`MoveStep`。
-- `device-job-case`：本次不强制改造现有 actions；后续接入时由应用层调用领域服务。
-- 测试：新增领域服务单元测试，覆盖装盘/槽位移动、原子能力顺序、失败中止与事件产出。
-- 文档：`AGENTS.md`、领域模型图增加移盘领域服务说明。
+- `device-job-domain`：新增 `DiscMoveService`、`DiscMoveServiceImpl`、`DiscMoveContext`、`DiscMoveResult`；复用 `MoveStep` 记录执行结果。
+- `device-job-case`：新增 `MoveTaskHandler`，由 `TaskDispatcher` 直接调用；删除 MOVE Process Manager 及其定义/状态/动作类。
+- `device-job-app`：新增 `DomainServiceConfig`，把领域服务 `DiscMoveServiceImpl` 注册为 Bean。
+- 测试：新增领域服务单元测试，覆盖装盘/槽位移动、原子能力顺序、失败中止与事件产出；新增 `MoveTaskHandlerTest` 覆盖成功/失败终态。
+- 文档：`AGENTS.md`、应用/领域模型图同步 MOVE 直连领域服务。
 - 无 API、数据库、前端变更。

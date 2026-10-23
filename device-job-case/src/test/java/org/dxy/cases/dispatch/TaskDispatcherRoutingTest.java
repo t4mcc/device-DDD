@@ -4,7 +4,7 @@ import com.google.common.eventbus.EventBus;
 import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.burn.BurnProcessManager;
 import org.dxy.cases.process.migrate.MigrateProcessManager;
-import org.dxy.cases.process.move.MoveProcessManager;
+import org.dxy.cases.process.move.MoveTaskHandler;
 import org.dxy.cases.process.scan.ScanProcessManager;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
@@ -29,7 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** 任务派发：按 TaskType 选择独立 PM。 */
+/** 浠诲姟娲惧彂锛氭寜 TaskType 閫夋嫨鐙珛 PM銆?*/
 class TaskDispatcherRoutingTest {
 
     private static final TaskId TASK = TaskId.builder().value(100L).build();
@@ -40,12 +40,12 @@ class TaskDispatcherRoutingTest {
     private final TaskRepository taskRepository = mock(TaskRepository.class);
     private final DiscRepository discRepository = mock(DiscRepository.class);
     private final MagazineRepository magazineRepository = mock(MagazineRepository.class);
-    private final MoveProcessManager moveManager = mock(MoveProcessManager.class);
+    private final MoveTaskHandler moveHandler = mock(MoveTaskHandler.class);
     private final BurnProcessManager burnManager = mock(BurnProcessManager.class);
     private final ScanProcessManager scanManager = mock(ScanProcessManager.class);
     private final MigrateProcessManager migrateManager = mock(MigrateProcessManager.class);
     private final TaskDispatcher dispatcher = new TaskDispatcher(taskRepository, discRepository,
-            magazineRepository, moveManager, burnManager, scanManager, migrateManager, new EventBus());
+            magazineRepository, moveHandler, burnManager, scanManager, migrateManager, new EventBus());
 
     @Test
     void routesBurnToBurnManager() {
@@ -69,10 +69,10 @@ class TaskDispatcherRoutingTest {
     }
 
     @Test
-    void routesMoveToMoveManager() {
+    void routesMoveToHandler() {
         given(Task.createMove(TASK, "ORDER", DISC, DRIVE));
         dispatcher.on(MoveTaskCreatedEvent.builder().taskId(TASK).targetDriveId(DRIVE).build());
-        verify(moveManager).start(any(ProcessStartContext.class));
+        verify(moveHandler).handle(TASK);
     }
 
     private void given(Task task) {

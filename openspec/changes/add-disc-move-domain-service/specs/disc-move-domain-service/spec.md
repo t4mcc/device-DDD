@@ -2,7 +2,7 @@
 
 ### Requirement: 领域层提供移盘服务接口与实现
 
-系统 SHALL 在 `org.dxy.domain.service` 提供 `DiscMoveService` 接口，并在 `org.dxy.domain.service.impl` 提供 `DiscMoveServiceImpl` 实现；接口只表达业务意图，接收 `discId`、源位置、目标位置。
+系统 SHALL 在 `org.dxy.domain.service` 提供 `DiscMoveService` 接口，并在 `org.dxy.domain.service.impl` 提供 `DiscMoveServiceImpl` 实现；接口接收应用层已加载的 `DiscMoveContext`，不接收 ID、不注入 Repository。
 
 #### Scenario: 服务位置
 
@@ -12,16 +12,21 @@
 #### Scenario: 只表达业务意图
 
 - **WHEN** 查看 `DiscMoveService` 接口
-- **THEN** 只有一个方法 `move(DiscId discId, DiscLocation from, DiscLocation to)`
+- **THEN** 只有一个方法 `move(DiscMoveContext context)`
 
 #### Scenario: 移盘方法
 
 - **WHEN** 调用 `move`
-- **THEN** 由实现解析聚合、规划并执行槽位 → 光驱、槽位 → 槽位或光驱 → 槽位
+- **THEN** 由实现根据上下文中的聚合/位置直接执行槽位 → 光驱、槽位 → 槽位或光驱 → 槽位
+
+#### Scenario: 密封上下文表达方向
+
+- **WHEN** 查看 `DiscMoveContext`
+- **THEN** 它是 sealed interface，只允许 `SlotToDrive`（槽位 → 光驱）、`SlotToSlot`（槽位 → 槽位）、`DriveToSlot`（光驱 → 槽位）三种记录
 
 #### Scenario: 还盘也是 move
 
-- **WHEN** `from` 是光驱、`to` 是槽位
+- **WHEN** 上下文是 `DiscMoveContext.DriveToSlot`
 - **THEN** 同一个 `move` 方法执行还盘，不增加独立接口方法
 
 ### Requirement: 原子能力按固定顺序组合
@@ -61,12 +66,12 @@
 
 ### Requirement: 实现不负责持久化和事件发布
 
-系统 SHALL 让 `DiscMoveServiceImpl` 只读取聚合/仓储并驱动设备端口；不得保存聚合、发布事件或开启事务。
+系统 SHALL 让 `DiscMoveServiceImpl` 只接收已加载的聚合上下文并驱动设备端口；不得访问 Repository、保存聚合、发布事件或开启事务。
 
-#### Scenario: 只读仓储
+#### Scenario: 不访问仓储
 
 - **WHEN** 检查实现依赖
-- **THEN** 可以注入 Repository 读取光盘/设备/盘匣/光驱，但不调用 save/update/delete
+- **THEN** 只注入 `DeviceExecution`，不注入规划器或 Repository
 
 #### Scenario: 事件返回
 
@@ -75,7 +80,7 @@
 
 ### Requirement: 失败立即停止
 
-系统 SHALL 在任一步骤失败时停止后续原子动作，返回失败结果，不执行逆向补偿。
+系统 SHALL 在任一步骤失败时停止后续原子动作，返回失败结果，不执行 LIFO 反向流程。
 
 #### Scenario: 硬件失败
 
@@ -90,35 +95,55 @@
 #### Scenario: 不反向恢复
 
 - **WHEN** 步骤失败
-- **THEN** 领域服务不关闭已打开盘匣、不送回光盘、不收回抽片
+- **THEN** 领域服务不回送光盘、不重放已完成步骤；仅就地收尾，如关闭已打开盘匣、收回已弹出抽片
 
-### Requirement: 规划与执行业务意图分离
+### Requirement: 按方向直接执行
 
-系统 SHALL 由 `DiscMovePlanner` 负责前置校验和 `MovePlan` 规划，由 `DiscMoveServiceImpl` 在 `move(discId, from, to)` 内部调用规划器并执行；接口不暴露 `MovePlan`/`DiscMoveContext`/`DeviceExecution`。
+系统 SHALL 让 `DiscMoveServiceImpl` 按密封上下文方向直接执行固定步骤；不引入 `MovePlan`、cursor 或独立规划器。
 
-#### Scenario: 接口不暴露实现细节
+#### Scenario: 接口只暴露上下文
 
 - **WHEN** 查看 `DiscMoveService` 接口
-- **THEN** 只看到 `DiscId`、`DiscLocation` 和 `DiscMoveResult`
+- **THEN** 只看到 `DiscMoveContext` 和 `DiscMoveResult`
 
-#### Scenario: 实现使用规划器
+#### Scenario: 方向分支
 
 - **WHEN** `DiscMoveServiceImpl.move` 执行
-- **THEN** 根据 `from`/`to` 解析聚合，调用 `DiscMovePlanner` 生成 `MovePlan` 后执行
+- **THEN** 按 `SlotToDrive` / `SlotToSlot` / `DriveToSlot` 直接进入对应步骤序列
 
-#### Scenario: 步骤类型
+#### Scenario: 实时旋转
 
-- **WHEN** 执行 `MovePlan`
-- **THEN** 按 `MoveStep` 的枚举顺序执行对应原子能力
+- **WHEN** 执行到需要转筒对位的步骤
+- **THEN** 实时读取 `Device.isAlignedTo(column)`，只有未对准时才调用 `rotateDrum`
 
-### Requirement: 不改动现有流程
+#### Scenario: 就地补偿
 
-系统 SHALL 在本次变更中只新增领域服务与契约测试，不改变现有 Process Manager、HTTP API、领域事件或数据库。
+- **WHEN** 任一步骤失败
+- **THEN** 停止后续步骤，并按已完成步骤关闭已打开盘匣、收回已弹出抽片
 
-#### Scenario: PM 保持不变
+### Requirement: MOVE 接入领域服务
 
-- **WHEN** 运行现有 BURN/SCAN/MIGRATE/MOVE 流程
-- **THEN** 仍使用现有 actions，行为不变
+系统 SHALL 让 MOVE 任务由 `MoveTaskHandler` 直接调用 `DiscMoveService`，不创建 `ProcessInstance`；BURN/SCAN/MIGRATE 流程保持不变。
+
+#### Scenario: MOVE 路由
+
+- **WHEN** `TaskDispatcher` 收到 `MoveTaskCreatedEvent`
+- **THEN** 调用 `MoveTaskHandler.handle(taskId)`，由处理器加载聚合并调用 `DiscMoveService.move`
+
+#### Scenario: 成功终态
+
+- **WHEN** `DiscMoveService` 返回成功
+- **THEN** 处理器完成任务、发布事件并释放设备锁
+
+#### Scenario: 失败终态
+
+- **WHEN** `DiscMoveService` 返回失败
+- **THEN** 处理器交给 `TaskTerminationPolicy` 收敛任务终态与资源
+
+#### Scenario: 其他流程保持不变
+
+- **WHEN** 运行 BURN/SCAN/MIGRATE 流程
+- **THEN** 仍使用各自 Process Manager，行为不变
 
 #### Scenario: API 保持不变
 

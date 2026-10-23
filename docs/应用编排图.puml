@@ -19,12 +19,16 @@ skinparam defaultTextAlignment center
 package "【应用层】任务编排" {
     Service(TaskDispatcher, "TaskDispatcher\n任务创建后按类型启动编排，\n只发命令，不代发任务终态事件")
     Service(ProcessManager, "ProcessManager（生命周期基类）\n--\n持久化/取消/超时/重试/终态收敛\n不直接对应任务类型")
-    Service(MoveProcessManager, "MoveProcessManager\n仅处理 MOVE\n--\nMoveProcessDefinition")
+    Service(MoveTaskHandler, "MoveTaskHandler\n仅处理 MOVE\n--\n加载聚合 → DiscMoveService\n不创建 ProcessInstance")
     Service(BurnProcessManager, "BurnProcessManager\n仅处理 BURN\n--\nBurnProcessDefinition")
     Service(ScanProcessManager, "ScanProcessManager\n仅处理 SCAN\n--\nScanProcessDefinition")
     Service(MigrateProcessManager, "MigrateProcessManager\n仅处理 MIGRATE\n--\nMigrateProcessDefinition")
     Entity(ProcessInstance, "ProcessInstance（process_instance）\n--\ncurrentState / inFlightAction / status\ncontext\n边界恢复；inFlightAction → MANUAL_REQUIRED")
     Service(AlarmService, "AlarmService\n消费失败事件并发出告警")
+}
+
+package "【领域层】领域服务（按名引用）" {
+    Service(DiscMoveService, "DiscMoveService\n--\nmove(DiscMoveContext)")
 }
 
 package "【应用层】资源与状态策略 Policy" {
@@ -46,14 +50,14 @@ DiscAndDriveAssigned --> ExplicitResourcePolicy
 DiscAndDriveFound --> ResourceDiscoveryPolicy
 ExplicitResourcePolicy --> ProcessManager
 ResourceDiscoveryPolicy --> ProcessManager
-TaskDispatcher --> MoveProcessManager
+TaskDispatcher --> MoveTaskHandler
 TaskDispatcher --> BurnProcessManager
 TaskDispatcher --> ScanProcessManager
 TaskDispatcher --> MigrateProcessManager
-MoveProcessManager --> ProcessManager
 BurnProcessManager --> ProcessManager
 ScanProcessManager --> ProcessManager
 MigrateProcessManager --> ProcessManager
+MoveTaskHandler ..> DiscMoveService : 领域服务
 
 ' ── ProcessManager 下发执行命令（按名引用领域命令）──
 ProcessManager --> AcquireDeviceLock
@@ -164,6 +168,13 @@ note bottom of TaskDispatcher
   ProcessManager 只编排“业务里程碑”，更细的硬件指令顺序见流程状态图/时序图。
   流程编排不是领域概念：聚合不依赖 ProcessManager，先有聚合不变量，才有流程编排。
   失败/取消不做逆序补偿，只做任务终态、资源释放与告警；物理现场由人工处理。
+end note
+
+note bottom of ProcessManager
+  执行粒度：
+  · 单聚合原子动作：用例/actions 调聚合方法 + DeviceExecution 端口。
+  · 跨聚合规则：DiscMoveService（移盘/还盘等），不访问 Repository/EventBus/事务。
+  · 多领域服务：MOVE 由 MoveTaskHandler 直接串联 DiscMoveService；BURN/SCAN/MIGRATE 由 ProcessManager 串联（加载聚合、事务、权限、追踪、幂等、事件发布）。
 end note
 
 @enduml

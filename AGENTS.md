@@ -26,6 +26,18 @@ Industrial optical-disc task scheduler: event-driven, no polling. Package root `
 
 ## Architecture
 
+### 执行粒度原则
+
+1. **单聚合原子动作 → 调聚合方法（+ 端口发指令）**
+   - 例：弹出盘匣、关闭光驱、机械手取盘。
+   - 由用例/actions 负责“先端口成功，再聚合方法”，不为单个原子动作新增领域服务。
+2. **跨聚合有编排规则 → 领域服务**
+   - 例：移盘、还盘、刻录。
+   - 领域服务可以依赖领域端口（如 `DeviceExecution`），但不访问仓储、不发布事件、不管理事务。
+3. **多领域服务按用例串联 → 应用层用例/Process Manager 编排**
+   - 例：刻录流程 = 移盘 → 刻录 → 还盘。
+   - 应用层负责加载聚合、事务边界、权限、追踪、幂等键、事件发布和终态收敛。
+
 Single Guava `EventBus`. `GuavaConfig` registers **every** `EventListener<? extends DomainEvent>` bean
 after all singletons are ready (`SmartInitializingSingleton`) — to avoid the listener↔EventBus cycle.
 Subscribers annotate methods with Guava `@Subscribe`. Aggregates are pure: you publish by
@@ -37,15 +49,17 @@ Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ Even
                                                                     └─ infrastructure: *ViewListener (read model)
 ```
 
-Orchestration is **four independent Process Managers + terminal cleanup**:
-- `case/process/move/MoveProcessManager` (MOVE), `burn/BurnProcessManager`,
-  `scan/ScanProcessManager`, `migrate/MigrateProcessManager` share only the
+Orchestration is **MOVE direct domain service + three long-running PMs + terminal cleanup**:
+- `case/dispatch/TaskDispatcher` routes MOVE to `MoveTaskHandler`, which loads aggregates,
+  builds `DiscMoveContext.SlotToDrive`, calls `DiscMoveService.move`, updates the task and publishes events.
+  MOVE does **not** create a `process_instance` or use a Process Manager.
+- `burn/BurnProcessManager`, `scan/ScanProcessManager`, `migrate/MigrateProcessManager` share only the
   `ProcessManager` lifecycle base; each transfer flow owns its complete actions
   implementation (`BurnProcessActions` / `ScanProcessActions` / `MigrateProcessActions`).
-- Each PM owns one definition, state enum and action enum; there is no shared
+- Each transfer PM owns one definition, state enum and action enum; there is no shared
   `TransferProcessDefinition` and no `switch (taskType)` execution branch.
-- Every PM persists `ProcessInstance` (`process_instance`) with its own
-  `definitionKey` (`MOVE` / `BURN` / `SCAN` / `MIGRATE`), `inFlightAction`,
+- Transfer PMs persist `ProcessInstance` (`process_instance`) with their own
+  `definitionKey` (`BURN` / `SCAN` / `MIGRATE`), `inFlightAction`,
   cancellation/timeout/retry, and startup recovery (`ProcessRecovery`).
 - PMs advance on **per-atomic-step events** (`DrumRotated`, `DiscPicked`,
   `DiscMoved`, `DiscPlaced`, ...). Public events are broadcast to all PMs, so each
@@ -54,17 +68,17 @@ Orchestration is **four independent Process Managers + terminal cleanup**:
   there is **no reverse compensation** (no LIFO replay of completed actions).
 - Failure/cancel go directly to `FAILED` / `CANCELLED`; `ProcessStatus` has no
   `COMPENSATING`. Unknown/in-flight results still become `MANUAL_REQUIRED`.
-- `case/dispatch/TaskDispatcher` routes each `*TaskCreatedEvent` directly to the
-  matching PM; `ProcessDefinitionRegistry` and the old `TaskProcessManager` are removed.
+- `TaskDispatcher` routes each `*TaskCreatedEvent` to the matching PM, except MOVE;
+  `ProcessDefinitionRegistry` and the old `TaskProcessManager` are removed.
 - `ProcessWatchdog` (`@Scheduled`) marks expired instances `MANUAL_REQUIRED`
   (`PROCESS_TIMEOUT`); `ProcessQueryController` (`/api/process/query*`) exposes
   read-only process state.
 - Policies: `TaskTerminationPolicy` (terminal cleanup + `AlarmService`), `StateSyncPolicy`
-  (keeps Disc/Drive/Magazine ledgers consistent — read-model projection cannot replace this),
-  `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
+  (keeps Disc/Drive/Magazine ledgers consistent for transfer actions/manual use cases — read-model
+  projection cannot replace this), `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
   `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
 - `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
-- Domain move: `DiscMovePlanner` plans `MovePlan`; `DiscMoveService` (interface) exposes only `move(discId, from, to)`; `DiscMoveServiceImpl` (`org.dxy.domain.service.impl`) resolves aggregates/plans, executes through `DeviceExecution`, updates aggregates and returns events. It does not save aggregates/EventBus/transactions. The existing PMs do not call it yet.
+- Domain move: `DiscMoveService` (interface) exposes only `move(DiscMoveContext)` where the sealed context is `SlotToDrive` / `SlotToSlot` / `DriveToSlot`; `DiscMoveServiceImpl` (`org.dxy.domain.service.impl`) switches on the direction, executes steps directly, checks rotation at execution time and does best-effort inline compensation. It uses `DeviceExecution`, updates aggregates and returns events; the application layer loads aggregates and builds the context. It does not access Repository/EventBus/transactions. MOVE uses it directly via `MoveTaskHandler`; transfer PMs do not call it yet.
 
 Device execution chain (ProcessManager/handler → hardware):
 
@@ -119,25 +133,27 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 - **Docs are stale**: `README.md` / `README.en.md` describe an older layout
   (`device-job-application`, `CommandDispatcher`, `ProcessCompensationConfig`, `ProcessStep`,
   `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`). Trust the source and this file.
-  The current PMs live in `case/process/{move,burn,scan,migrate}`.
-- **Current branch is post-rollback (`v2`)**: four PMs call their own action classes,
-  which invoke `DeviceExecution` directly. There is no `DeviceAtomicPort`,
-  `DiscMoveFlow`, `MoveRequestedEvent`, or L0/L1/L2 move-flow split.
+  The current transfer PMs live in `case/process/{burn,scan,migrate}`; MOVE uses
+  `case/process/move/MoveTaskHandler`.
+- **Current branch is post-rollback (`v2`)**: three transfer PMs call their own action classes,
+  which invoke `DeviceExecution` directly; MOVE calls `DiscMoveService` directly and has no PM.
+  There is no `DeviceAtomicPort`, `DiscMoveFlow`, `MoveRequestedEvent`, or L0/L1/L2 move-flow split.
   `openspec/changes/complete-layered-move-flows/` and
   `openspec/changes/clarify-capability-execution-granularity/` are empty leftover directories after
   the rollback; do not implement from them or assume those classes exist.
 - `DefaultDeviceOperator` is a **stub** — every method returns `DeviceResult.ok()`. Replace with real hardware SDK/API calls.
 - Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault` under `/api/devices/*`)
   are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
-  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). PM-driven calls
-  still ignore `DeviceResult`.
-- `MoveProcessDefinition` / `BurnProcessDefinition` / `ScanProcessDefinition` /
-  `MigrateProcessDefinition` take device/disc/drive from `ProcessStartContext` /
-  `process_instance`; no hard-coded demo ids. Magazines are resolved by `(column, layer, slot)`; the domain
+  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). Transfer PM actions
+  still ignore `DeviceResult`; `DiscMoveService` does not.
+- `BurnProcessDefinition` / `ScanProcessDefinition` / `MigrateProcessDefinition` take
+  device/disc/drive from `ProcessStartContext` / `process_instance`; no hard-coded demo ids.
+  Magazines are resolved by `(column, layer, slot)`; the domain
   carries only `CarryTarget`, and Z heights are resolved in infrastructure (`AxisResolver`).
   PM state is persisted to `process_instance` (including `lastProgressAt`/`deadline`/`maxRetries`/`cancelRequested`);
   `ProcessRecovery` resumes at a state boundary, while a non-null `inFlightAction` (crashed mid-action) is marked
   `MANUAL_REQUIRED`. `ProcessWatchdog` marks expired instances `MANUAL_REQUIRED` (`PROCESS_TIMEOUT`).
+  Existing `MOVE` rows in `process_instance` are no longer resumed and require manual handling.
 - **No automatic recovery on failure**: confirmed failures leave the physical state where it stopped
   (e.g. robot carrying a disc, magazine open); the task is `FAILED`, the lock is released, and the
   drive/disc is flagged for manual handling. Do not reintroduce LIFO compensation without a new spec.
