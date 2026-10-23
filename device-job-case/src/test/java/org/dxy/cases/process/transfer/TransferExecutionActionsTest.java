@@ -1,6 +1,7 @@
 package org.dxy.cases.process.transfer;
 
 import com.google.common.eventbus.EventBus;
+import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.process.ProcessContext;
 import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.process.burn.BurnProcessAction;
@@ -15,9 +16,12 @@ import org.dxy.cases.process.scan.ScanProcessAction;
 import org.dxy.cases.process.scan.ScanProcessActions;
 import org.dxy.cases.process.scan.ScanProcessDefinition;
 import org.dxy.cases.process.scan.ScanProcessState;
-import org.dxy.cases.process.transfer.support.TransferLoadReturnSupport;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.DeviceExecution;
+import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DeviceRepository;
+import org.dxy.domain.port.repository.DriveRepository;
+import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.DeviceResult;
 import org.junit.jupiter.api.Test;
@@ -34,7 +38,11 @@ import static org.mockito.Mockito.when;
 class TransferExecutionActionsTest {
 
     private static final DriveId DRIVE = DriveId.builder().value(20L).build();
-    private final TransferLoadReturnSupport support = mock(TransferLoadReturnSupport.class);
+    private final DeviceRepository deviceRepository = mock(DeviceRepository.class);
+    private final MagazineRepository magazineRepository = mock(MagazineRepository.class);
+    private final DriveRepository driveRepository = mock(DriveRepository.class);
+    private final DiscRepository discRepository = mock(DiscRepository.class);
+    private final StateSyncPolicy stateSyncPolicy = mock(StateSyncPolicy.class);
     private final DeviceExecution execution = mock(DeviceExecution.class);
     private final EventBus bus = new EventBus();
     private final ProcessContext context = new ProcessContext(ProcessInstance.builder()
@@ -44,7 +52,8 @@ class TransferExecutionActionsTest {
 
     @Test
     void burnDefinitionExecutesBurn() {
-        BurnProcessActions actions = new BurnProcessActions(support, execution, bus);
+        BurnProcessActions actions = new BurnProcessActions(deviceRepository, magazineRepository,
+                driveRepository, discRepository, execution, stateSyncPolicy, bus);
         BurnProcessDefinition definition = new BurnProcessDefinition(actions);
         when(execution.startBurn(DRIVE)).thenReturn(DeviceResult.ok());
 
@@ -59,7 +68,8 @@ class TransferExecutionActionsTest {
 
     @Test
     void scanDefinitionExecutesScan() {
-        ScanProcessActions actions = new ScanProcessActions(support, execution, bus);
+        ScanProcessActions actions = new ScanProcessActions(deviceRepository, magazineRepository,
+                driveRepository, discRepository, execution, stateSyncPolicy, bus);
         ScanProcessDefinition definition = new ScanProcessDefinition(actions);
         when(execution.startScan(DRIVE)).thenReturn(DeviceResult.ok());
 
@@ -74,7 +84,8 @@ class TransferExecutionActionsTest {
 
     @Test
     void migrateDefinitionExecutesMigrate() {
-        MigrateProcessActions actions = new MigrateProcessActions(support, execution, bus);
+        MigrateProcessActions actions = new MigrateProcessActions(deviceRepository, magazineRepository,
+                driveRepository, discRepository, execution, stateSyncPolicy, bus);
         MigrateProcessDefinition definition = new MigrateProcessDefinition(actions);
         when(execution.startMigrate(DRIVE)).thenReturn(DeviceResult.ok());
 

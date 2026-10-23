@@ -20,7 +20,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\Proce
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessAction.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\alarm\AlarmService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessDefinition.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\transfer\support\TransferLoadReturnSupport.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\PickDiscManualUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessAction.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CancelTaskUseCaseImpl.java

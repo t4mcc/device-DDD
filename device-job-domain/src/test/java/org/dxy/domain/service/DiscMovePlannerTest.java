@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * 领域服务：移盘计划的跨聚合前置条件与步骤序列。
  */
-class DiscMoveServiceTest {
+class DiscMovePlannerTest {
 
     private static final TaskId TASK = TaskId.builder().value(100L).build();
     private static final DeviceId DEV = DeviceId.builder().value(1L).build();
@@ -32,7 +32,7 @@ class DiscMoveServiceTest {
     private static final DriveId DRIVE = DriveId.builder().value(20L).build();
     private static final MagazineId MAG = MagazineId.builder().value(1L).build();
 
-    private final DiscMoveService moveService = new DiscMoveService();
+    private final DiscMovePlanner moveService = new DiscMovePlanner();
 
     @Test
     void loadBuildsOrderedPlanAndRotatesFirstWhenNotAligned() {

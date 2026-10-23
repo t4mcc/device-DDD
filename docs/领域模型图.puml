@@ -165,8 +165,9 @@ package "【领域层】聚合根与值对象" {
 }
 
 package "【领域层】领域服务 Domain Services" {
-    Service(DiscMoveService, "DiscMoveService 移盘规划（跨聚合）\n--\nplanLoad / planMove\n校验：转筒对位、槽位占用、机械手空闲、光驱无盘\n产出：MovePlan（有序 MoveStep）\n只读领域对象；不碰 PLC/仓储/事务")
-    Entity(MovePlan, "MovePlan 移盘计划\n--\nkind: LOAD/MOVE\nsourceLocation / targetLocation\ntargetDriveId\nsteps: MoveStep[]\n(ROTATE/OPEN/PICK/CLOSE\n/CARRY/EJECT/PLACE/RETRACT)")
+    Service(DiscMovePlanner, "DiscMovePlanner 移盘规划（跨聚合）\n--\nplanLoad / planMove / planReturn\n校验：转筒对位、槽位占用、机械手空闲、光驱无盘\n产出：MovePlan（有序 MoveStep）\n只读领域对象；不碰 PLC/仓储/事务")
+    Service(DiscMoveService, "DiscMoveService 移盘/还盘接口\n--\nmove(discId, from, to)\nDiscMoveServiceImpl 实现\n按 MoveStep 调用 DeviceExecution 原子能力\n更新聚合并返回事件\n不碰仓储/EventBus/事务")
+    Entity(MovePlan, "MovePlan 移盘计划\n--\nkind: LOAD/MOVE/RETURN\nsourceLocation / targetLocation\ntargetDriveId\nsteps: MoveStep[]\n(ROTATE/OPEN/PICK/CLOSE\n/CARRY/EJECT/PLACE/RETRACT)")
 }
 
 package "【应用层】流程编排（非领域）" {
@@ -290,12 +291,17 @@ Device *-- Drum
 Device *-- RobotArm
 
 ' ── 领域服务（跨聚合规划，只产出计划）──
+DiscMovePlanner ..> Disc
+DiscMovePlanner ..> Magazine
+DiscMovePlanner ..> RobotArm
+DiscMovePlanner ..> Drive
+DiscMovePlanner ..> Device
+DiscMovePlanner --> MovePlan : 产出
+DiscMoveService --> MovePlan : 消费
 DiscMoveService ..> Disc
 DiscMoveService ..> Magazine
-DiscMoveService ..> RobotArm
 DiscMoveService ..> Drive
 DiscMoveService ..> Device
-DiscMoveService --> MovePlan : 产出
 
 CreateBurnTask --> Task
 CreateScanTask --> Task

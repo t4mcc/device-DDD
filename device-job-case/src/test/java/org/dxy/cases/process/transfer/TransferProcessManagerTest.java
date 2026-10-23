@@ -12,7 +12,6 @@ import org.dxy.cases.process.burn.BurnProcessManager;
 import org.dxy.cases.process.migrate.MigrateProcessManager;
 import org.dxy.cases.process.move.MoveProcessManager;
 import org.dxy.cases.process.scan.ScanProcessManager;
-import org.dxy.cases.process.transfer.support.TransferLoadReturnSupport;
 import org.dxy.cases.process.ProcessInstance;
 import org.dxy.cases.process.ProcessRepository;
 import org.dxy.cases.process.ProcessStateStore;
@@ -160,9 +159,8 @@ class TransferProcessManagerTest {
         TaskTerminationPolicy terminationPolicy = new TaskTerminationPolicy(
                 taskRepo, driveRepo, deviceRepo, alarmService, handler, bus);
 
-        TransferLoadReturnSupport support = new TransferLoadReturnSupport(
+        BurnProcessActions actions = new BurnProcessActions(
                 deviceRepo, magazineRepo, driveRepo, discRepo, deviceExecution, stateSyncPolicy, bus);
-        BurnProcessActions actions = new BurnProcessActions(support, deviceExecution, bus);
         BurnProcessDefinition definition = new BurnProcessDefinition(actions);
         ProcessStateStore processStateStore = new ProcessStateStore(new InMemoryProcessRepository());
         BurnProcessManager burnProcessManager = new BurnProcessManager(

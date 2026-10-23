@@ -40,7 +40,8 @@ Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ Even
 Orchestration is **four independent Process Managers + terminal cleanup**:
 - `case/process/move/MoveProcessManager` (MOVE), `burn/BurnProcessManager`,
   `scan/ScanProcessManager`, `migrate/MigrateProcessManager` share only the
-  `ProcessManager` lifecycle base and `TransferLoadReturnSupport` mechanical helper.
+  `ProcessManager` lifecycle base; each transfer flow owns its complete actions
+  implementation (`BurnProcessActions` / `ScanProcessActions` / `MigrateProcessActions`).
 - Each PM owns one definition, state enum and action enum; there is no shared
   `TransferProcessDefinition` and no `switch (taskType)` execution branch.
 - Every PM persists `ProcessInstance` (`process_instance`) with its own
@@ -63,6 +64,7 @@ Orchestration is **four independent Process Managers + terminal cleanup**:
   `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
   `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
 - `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
+- Domain move: `DiscMovePlanner` plans `MovePlan`; `DiscMoveService` (interface) exposes only `move(discId, from, to)`; `DiscMoveServiceImpl` (`org.dxy.domain.service.impl`) resolves aggregates/plans, executes through `DeviceExecution`, updates aggregates and returns events. It does not save aggregates/EventBus/transactions. The existing PMs do not call it yet.
 
 Device execution chain (ProcessManager/handler → hardware):
 

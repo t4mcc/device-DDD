@@ -14,6 +14,7 @@ public enum MoveStep {
 
     /** 机械手从源槽位抓取光盘。 */
     PICK_DISC,
+    PICK_FROM_DRIVE,
 
     /** 关闭源盘匣（抓盘完成后）。 */
     CLOSE_SOURCE,

@@ -18,7 +18,9 @@ public final class MovePlan {
         /** 槽位 → 光驱（把盘放进光驱） */
         LOAD,
         /** 槽位 → 槽位（库内移库） */
-        MOVE
+        MOVE,
+        /** 光驱 → 槽位（把盘还回盘匣） */
+        RETURN
     }
 
     private final Kind kind;

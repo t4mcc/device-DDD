@@ -84,4 +84,3 @@ org\dxy\cases\process\scan\ScanProcessActions.class
 org\dxy\cases\port\in\command\RotateDrumUseCase.class
 org\dxy\cases\process\ProcessManager.class
 org\dxy\cases\process\ProcessRepository.class
-org\dxy\cases\process\transfer\support\TransferLoadReturnSupport.class
