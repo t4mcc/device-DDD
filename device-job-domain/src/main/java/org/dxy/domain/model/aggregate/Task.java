@@ -14,6 +14,7 @@ import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
+import org.dxy.domain.event.task.TaskStartedEvent;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -139,8 +140,20 @@ public class Task extends Aggregate {
                 .taskType(taskType)
                 .driveId(driveId)
                 .targetLocation(targetLocation)
-                .status(TaskStatus.RUNNING)
+                .status(TaskStatus.PENDING)
                 .build();
+    }
+
+    /** 调度器接收任务后进入执行中；重复调度保持幂等。 */
+    public void start() {
+        if (status != TaskStatus.PENDING) {
+            return;
+        }
+        this.status = TaskStatus.RUNNING;
+        addEvent(TaskStartedEvent.builder()
+                .taskId(taskId)
+                .taskType(taskType)
+                .build());
     }
 
     /** 指定任务执行的设备（应用层在创建任务时写入）。 */
@@ -167,12 +180,18 @@ public class Task extends Aggregate {
     }
 
     public void complete(String result) {
+        if (status == TaskStatus.PENDING) {
+            start();
+        }
         this.status = TaskStatus.SUCCESS;
         addEvent(TaskCompletedEvent.builder()
                 .taskId(taskId).taskType(taskType).result(result).build());
     }
 
     public void fail(String errorCode, String errorReason) {
+        if (status == TaskStatus.PENDING) {
+            start();
+        }
         this.status = TaskStatus.FAILED;
         this.errorCode = errorCode;
         this.errorReason = errorReason;

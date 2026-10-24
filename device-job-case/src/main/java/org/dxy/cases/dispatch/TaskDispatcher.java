@@ -26,6 +26,7 @@ import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
 import org.springframework.stereotype.Component;
 
@@ -79,6 +80,11 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
         Task task = taskRepository.getById(taskId).orElse(null);
         if (task == null) {
             return;
+        }
+        if (task.getStatus() == TaskStatus.PENDING) {
+            task.start();
+            taskRepository.update(task);
+            flush(task);
         }
         switch (task.getTaskType()) {
             case OPEN_MAGAZINE, CLOSE_MAGAZINE, PICK_DISC, PLACE_DISC, EJECT_TRAY, RETRACT_TRAY -> {

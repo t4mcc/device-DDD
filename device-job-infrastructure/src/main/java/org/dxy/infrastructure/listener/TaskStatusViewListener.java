@@ -21,6 +21,7 @@ import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
+import org.dxy.domain.event.task.TaskStartedEvent;
 import org.dxy.infrastructure.dao.mapper.TaskStatusViewMapper;
 import org.dxy.type.po.TaskStatusViewPO;
 import org.springframework.stereotype.Component;
@@ -44,7 +45,7 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
             po.setTaskType("BURN");
             po.setBusinessSource(event.businessSource());
             po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
-            po.setStatus("RUNNING");
+            po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
         });
     }
@@ -55,7 +56,7 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
             po.setTaskType("SCAN");
             po.setBusinessSource(event.businessSource());
             po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
-            po.setStatus("RUNNING");
+            po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
         });
     }
@@ -66,7 +67,7 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
             po.setTaskType("MIGRATE");
             po.setBusinessSource(event.businessSource());
             po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
-            po.setStatus("RUNNING");
+            po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
         });
     }
@@ -76,7 +77,7 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
         upsert(event.taskId().value(), po -> {
             po.setTaskType("MOVE");
             po.setBusinessSource(event.businessSource());
-            po.setStatus("RUNNING");
+            po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
         });
     }
@@ -88,9 +89,14 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
             po.setBusinessSource(event.businessSource());
             po.setDiscId(event.discId() != null ? event.discId().value() : null);
             po.setDriveId(event.driveId() != null ? event.driveId().value() : null);
-            po.setStatus("RUNNING");
+            po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
         });
+    }
+
+    @Subscribe
+    public void on(TaskStartedEvent event) {
+        upsert(event.taskId().value(), po -> po.setStatus("RUNNING"));
     }
 
     @Subscribe

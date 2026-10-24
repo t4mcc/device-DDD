@@ -4,6 +4,8 @@ package org.dxy.type.constant;
  * 任务生命周期状态（事件风暴 Task.status）。
  */
 public enum TaskStatus {
+    /** 待调度 */
+    PENDING,
     /** 执行中 */
     RUNNING,
     /** 成功 */

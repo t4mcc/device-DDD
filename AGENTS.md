@@ -94,9 +94,9 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 `targetLocation`, `status`, `errorCode`, `errorReason`. There is **no per-step state machine inside `Task`**.
 
 - `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`, `OPEN_MAGAZINE`, `CLOSE_MAGAZINE`, `PICK_DISC`, `PLACE_DISC`, `EJECT_TRAY`, `RETRACT_TRAY`.
-- `TaskStatus`: `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`.
+- `TaskStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`; creation is `PENDING`, `TaskDispatcher` calls `Task.start()` before routing.
 - `TaskStep` (read-model milestone): `PREPARE`, `LOAD`, `EXECUTE`, `RETURN`, `CLOSED` — distinct from `TransferStep`.
-- Creational factories: `Task.createBurn/createScan/createMigrate/createMove` (each emits its `*TaskCreatedEvent`).
+- Creational factories: `Task.createBurn/createScan/createMigrate/createMove/createDeviceAction` (each emits its `*TaskCreatedEvent`).
 
 ## Read Model (CQRS)
 
