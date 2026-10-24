@@ -11,6 +11,7 @@ org\dxy\type\dto\device\DeviceConnection$DeviceConnectionBuilder.class
 org\dxy\type\po\DevicePO.class
 org\dxy\type\constant\FlowType.class
 org\dxy\type\vo\RobotStatusVO.class
+org\dxy\type\dto\task\DeviceActionTaskRequest.class
 org\dxy\type\vo\DeviceLayoutVO$DeviceLayoutVOBuilder.class
 org\dxy\type\po\RobotArmViewPO.class
 org\dxy\type\dto\device\MagazineConfig.class

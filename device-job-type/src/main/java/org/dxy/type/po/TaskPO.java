@@ -22,6 +22,8 @@ public class TaskPO {
 
     private String taskType;
 
+    private Long magazineId;
+
     private Long discId;
 
     private Long driveId;

@@ -1,4 +1,5 @@
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\HomeDrumUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\device\DeviceActionTaskHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\package-info.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\listener\EventListener.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CloseMagazineUseCase.java
@@ -16,6 +17,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\comma
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessStateStore.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessStatus.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\ClearDriveFaultUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CreateDeviceActionTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessContext.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessAction.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\alarm\AlarmService.java
@@ -38,6 +40,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\PickD
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessDefinition.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessManager.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CreateDeviceActionTaskUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\migrate\MigrateProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\StateSyncPolicy.java

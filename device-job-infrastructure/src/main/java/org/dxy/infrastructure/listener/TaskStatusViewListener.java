@@ -14,6 +14,7 @@ import org.dxy.domain.event.exec.ScanStartedEvent;
 import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.ReturnStartedEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.DeviceActionTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
 import org.dxy.domain.event.task.ScanTaskCreatedEvent;
@@ -75,6 +76,18 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
         upsert(event.taskId().value(), po -> {
             po.setTaskType("MOVE");
             po.setBusinessSource(event.businessSource());
+            po.setStatus("RUNNING");
+            po.setCurrentStep("PREPARE");
+        });
+    }
+
+    @Subscribe
+    public void on(DeviceActionTaskCreatedEvent event) {
+        upsert(event.taskId().value(), po -> {
+            po.setTaskType(event.taskType() != null ? event.taskType().name() : null);
+            po.setBusinessSource(event.businessSource());
+            po.setDiscId(event.discId() != null ? event.discId().value() : null);
+            po.setDriveId(event.driveId() != null ? event.driveId().value() : null);
             po.setStatus("RUNNING");
             po.setCurrentStep("PREPARE");
         });

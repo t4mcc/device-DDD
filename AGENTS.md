@@ -79,6 +79,7 @@ Orchestration is **MOVE direct domain service + three long-running PMs + termina
   `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
 - `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
 - Domain move: `DiscMoveService` (interface) exposes only `move(DiscMoveContext)` where the sealed context is `SlotToDrive` / `SlotToSlot` / `DriveToSlot`; `DiscMoveServiceImpl` (`org.dxy.domain.service.impl`) switches on the direction, executes steps directly, checks rotation at execution time and does best-effort inline compensation. It uses `DeviceExecution`, updates aggregates and returns events; the application layer loads aggregates and builds the context. It does not access Repository/EventBus/transactions. MOVE uses it directly via `MoveTaskHandler`; transfer PMs do not call it yet.
+- Single device action tasks: `TaskDispatcher` routes `TaskType` device-action values to `DeviceActionTaskHandler`, which locks the device, calls the matching manual use case, writes task success/failure and releases the lock; no `process_instance`.
 
 Device execution chain (ProcessManager/handler → hardware):
 
@@ -89,10 +90,10 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 
 ## Task Model
 
-`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `discId`, `driveId`, `deviceId`,
+`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `magazineId`, `discId`, `driveId`, `deviceId`,
 `targetLocation`, `status`, `errorCode`, `errorReason`. There is **no per-step state machine inside `Task`**.
 
-- `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`.
+- `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`, `OPEN_MAGAZINE`, `CLOSE_MAGAZINE`, `PICK_DISC`, `PLACE_DISC`, `EJECT_TRAY`, `RETRACT_TRAY`.
 - `TaskStatus`: `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`.
 - `TaskStep` (read-model milestone): `PREPARE`, `LOAD`, `EXECUTE`, `RETURN`, `CLOSED` — distinct from `TransferStep`.
 - Creational factories: `Task.createBurn/createScan/createMigrate/createMove` (each emits its `*TaskCreatedEvent`).

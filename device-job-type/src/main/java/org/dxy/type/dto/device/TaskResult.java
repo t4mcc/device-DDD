@@ -6,6 +6,8 @@ import lombok.Builder;
 public record TaskResult(
         Long taskId,
         String taskType,
-        String status
+        String status,
+        String errorCode,
+        String errorReason
 ) {
 }

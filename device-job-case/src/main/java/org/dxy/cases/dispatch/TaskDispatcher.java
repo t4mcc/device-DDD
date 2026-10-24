@@ -7,11 +7,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.burn.BurnProcessManager;
+import org.dxy.cases.process.device.DeviceActionTaskHandler;
 import org.dxy.cases.process.migrate.MigrateProcessManager;
 import org.dxy.cases.process.move.MoveTaskHandler;
 import org.dxy.cases.process.scan.ScanProcessManager;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.DeviceActionTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
 import org.dxy.domain.event.task.ScanTaskCreatedEvent;
@@ -41,6 +43,7 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
     private final DiscRepository discRepository;
     private final MagazineRepository magazineRepository;
     private final MoveTaskHandler moveTaskHandler;
+    private final DeviceActionTaskHandler deviceActionTaskHandler;
     private final BurnProcessManager burnProcessManager;
     private final ScanProcessManager scanProcessManager;
     private final MigrateProcessManager migrateProcessManager;
@@ -67,10 +70,23 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
         route(event.taskId());
     }
 
+    @Subscribe
+    public void on(DeviceActionTaskCreatedEvent event) {
+        route(event.taskId());
+    }
+
     private void route(TaskId taskId) {
         Task task = taskRepository.getById(taskId).orElse(null);
         if (task == null) {
             return;
+        }
+        switch (task.getTaskType()) {
+            case OPEN_MAGAZINE, CLOSE_MAGAZINE, PICK_DISC, PLACE_DISC, EJECT_TRAY, RETRACT_TRAY -> {
+                deviceActionTaskHandler.handle(taskId);
+                return;
+            }
+            default -> {
+            }
         }
         if (task.getDiscId() == null) {
             List<Disc> available = discRepository.findAvailable();
@@ -105,6 +121,8 @@ public class TaskDispatcher implements EventListener<BurnTaskCreatedEvent> {
             case SCAN -> scanProcessManager.start(state);
             case MIGRATE -> migrateProcessManager.start(state);
             case MOVE -> moveTaskHandler.handle(taskId);
+            case OPEN_MAGAZINE, CLOSE_MAGAZINE, PICK_DISC, PLACE_DISC, EJECT_TRAY, RETRACT_TRAY ->
+                    deviceActionTaskHandler.handle(taskId);
         }
     }
 

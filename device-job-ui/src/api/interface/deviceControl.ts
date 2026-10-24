@@ -138,6 +138,26 @@ export interface MoveTaskParams {
   targetDriveId: number;
 }
 
+export type DeviceActionTaskType =
+  | "OPEN_MAGAZINE"
+  | "CLOSE_MAGAZINE"
+  | "PICK_DISC"
+  | "PLACE_DISC"
+  | "EJECT_TRAY"
+  | "RETRACT_TRAY";
+
+export interface DeviceActionTaskParams {
+  taskType: DeviceActionTaskType;
+  deviceId: number;
+  magazineId?: number;
+  discId?: number;
+  driveId?: number;
+  targetColumn?: number;
+  targetLayer?: number;
+  targetSlot?: number;
+  targetDiscIndex?: number;
+}
+
 export interface CancelTaskParams {
   taskId: number;
   reason?: string;

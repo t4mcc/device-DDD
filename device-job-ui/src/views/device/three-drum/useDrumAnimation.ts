@@ -5,20 +5,15 @@ import {
   activateDeviceApi,
   clearDriveFaultApi,
   clearRobotFaultApi,
-  closeMagazineApi,
-  ejectTrayApi,
   homeDrumApi,
   homeRobotArmApi,
   moveRobotArmApi,
-  openMagazineApi,
-  pickDiscApi,
-  placeDiscApi,
   queryDeviceStatusApi,
   registerDeviceApi,
-  retractTrayApi,
   rotateDrumApi
 } from "@/api/modules/deviceControl";
-import { createBurnTaskApi, createMoveTaskApi } from "@/api/modules/taskControl";
+import { createBurnTaskApi, createDeviceActionTaskApi, createMoveTaskApi } from "@/api/modules/taskControl";
+import type { TaskResult } from "@/api/modules/taskControl";
 import type { DeviceStatus } from "@/api/interface/deviceControl";
 
 export type DrumState = "idle" | "rotating";
@@ -88,6 +83,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const key = `${selectedColumn.value}-${selectedLayer.value}-${selectedSlot.value}-${selectedDisc.value}`;
     return occupiedSlotDiscIds.value[key] ?? null;
   });
+  const carriedDiscId = ref<number | null>(null);
 
   // 后端交互态
   const loading = ref(false);
@@ -168,6 +164,25 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     } catch (e: unknown) {
       const err = e as { msg?: string; message?: string };
       errorMessage.value = err?.msg || err?.message || "操作失败";
+      backendOnline.value = false;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function runTask(action: () => Promise<TaskResult>) {
+    if (loading.value) return;
+    loading.value = true;
+    errorMessage.value = "";
+    try {
+      const result = await action();
+      backendOnline.value = true;
+      if (result.status === "FAILED" || result.status === "CANCELLED") {
+        errorMessage.value = result.errorReason || result.errorCode || "任务执行失败";
+      }
+    } catch (e: unknown) {
+      const err = e as { msg?: string; message?: string };
+      errorMessage.value = err?.msg || err?.message || "任务下发失败";
       backendOnline.value = false;
     } finally {
       loading.value = false;
@@ -313,6 +328,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       }
       case "DISC_PICKED": {
         discLocation.value = "arm";
+        carriedDiscId.value = payload.discId != null ? Number(payload.discId) : carriedDiscId.value;
         // 后端给出实际取盘的列/层/匣/位（positionKey: 列-层-匣-位）
         const parts = String(payload.sourceLocation ?? "")
           .split("-")
@@ -325,6 +341,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       }
       case "DISC_PLACED":
         discLocation.value = String(payload.targetType ?? "") === "DRIVE" ? "drive" : "magazine";
+        carriedDiscId.value = null;
         break;
       case "TRAY_EJECTED": {
         const idx = Number(payload.driveId) - 1;
@@ -484,12 +501,12 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const column = selectedColumn.value;
     const layer = selectedLayer.value;
     const slot = selectedSlot.value;
-    void run(
-      () => openMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }),
-      () => {
-        animateMagazine(column, layer, slot, true);
-        openMagazines.value = Array.from(new Set([...openMagazines.value, magazineKey(column, layer, slot)]));
-      }
+    void runTask(() =>
+      createDeviceActionTaskApi({
+        taskType: "OPEN_MAGAZINE",
+        deviceId: DEVICE_ID,
+        magazineId: magazineIdOf(column, layer, slot)
+      })
     );
   }
 
@@ -497,39 +514,36 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const column = selectedColumn.value;
     const layer = selectedLayer.value;
     const slot = selectedSlot.value;
-    void run(
-      () => closeMagazineApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }),
-      () => {
-        animateMagazine(column, layer, slot, false);
-        openMagazines.value = openMagazines.value.filter(k => k !== magazineKey(column, layer, slot));
-      }
+    void runTask(() =>
+      createDeviceActionTaskApi({
+        taskType: "CLOSE_MAGAZINE",
+        deviceId: DEVICE_ID,
+        magazineId: magazineIdOf(column, layer, slot)
+      })
     );
   }
 
-  /** 弹出抽片：成功后托盘滑出 + 指示灯转琥珀 */
+  /** 弹出抽片：任务执行成功后由 WebSocket 事件驱动动画 */
   function ejectTray() {
     const index = selectedDrive.value;
-    void run(
-      () => ejectTrayApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
-      () => {
-        animateDriveTray(index, true);
-        model.value?.setDriveLed(index, 0xe5a93a, 0.9);
-        openTrays.value = Array.from(new Set([...openTrays.value, index]));
-      }
+    void runTask(() =>
+      createDeviceActionTaskApi({
+        taskType: "EJECT_TRAY",
+        deviceId: DEVICE_ID,
+        driveId: index + 1
+      })
     );
   }
 
-  /** 收回抽片：成功后托盘滑回 + 指示灯恢复（有盘为绿，无盘熄灭） */
+  /** 收回抽片：任务执行成功后由 WebSocket 事件驱动动画 */
   function retractTray() {
     const index = selectedDrive.value;
-    void run(
-      () => retractTrayApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
-      () => {
-        animateDriveTray(index, false);
-        const loaded = loadedDrives.value.includes(index);
-        model.value?.setDriveLed(index, loaded ? 0x5ab06a : 0x333333, loaded ? 0.8 : 0);
-        openTrays.value = openTrays.value.filter(i => i !== index);
-      }
+    void runTask(() =>
+      createDeviceActionTaskApi({
+        taskType: "RETRACT_TRAY",
+        deviceId: DEVICE_ID,
+        driveId: index + 1
+      })
     );
   }
 
@@ -608,17 +622,15 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const aligned = Math.abs(model.value.getDrumAngle() - drumAngleForColumn(selectedColumn.value)) < 0.01;
     if (!aligned) return;
 
-    void run(
-      () =>
-        pickDiscApi({
-          deviceId: DEVICE_ID,
-          robotId: ROBOT_ID,
-          column: selectedColumn.value + 1,
-          layer: selectedLayer.value + 1,
-          slot: selectedSlot.value + 1,
-          discIndex: selectedDisc.value + 1
-        }),
-      () => applyGrab()
+    const discId = selectedDiscId.value;
+    if (discId == null) return;
+
+    void runTask(() =>
+      createDeviceActionTaskApi({
+        taskType: "PICK_DISC",
+        deviceId: DEVICE_ID,
+        discId
+      })
     );
   }
 
@@ -694,15 +706,15 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   /** 向后交盘到选中光驱 */
   function deliverToDrive() {
     if (!model.value || armState.value !== "idle" || discLocation.value !== "arm" || loading.value) return;
-    void run(
-      () =>
-        placeDiscApi({
-          deviceId: DEVICE_ID,
-          robotId: ROBOT_ID,
-          targetType: "DRIVE",
-          driveId: selectedDrive.value + 1
-        }),
-      () => applyDeliver()
+    const discId = carriedDiscId.value ?? selectedDiscId.value;
+    if (discId == null) return;
+    void runTask(() =>
+      createDeviceActionTaskApi({
+        taskType: "PLACE_DISC",
+        deviceId: DEVICE_ID,
+        discId,
+        driveId: selectedDrive.value + 1
+      })
     );
   }
 
@@ -779,13 +791,22 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
-  /** 归还盘匣：后端按光盘原位归还，成功后再播归还动画 */
+  /** 归还盘匣：后端按光盘原位归还，动画由 WebSocket 事件驱动 */
   function returnDisc() {
     if (!model.value || armState.value !== "idle" || discLocation.value !== "drive" || loading.value) return;
     if (burnState.value === "burning") return;
-    void run(
-      () => placeDiscApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID, targetType: "SLOT" }),
-      () => applyReturn()
+    const discId = carriedDiscId.value ?? selectedDiscId.value;
+    if (discId == null) return;
+    void runTask(() =>
+      createDeviceActionTaskApi({
+        taskType: "PLACE_DISC",
+        deviceId: DEVICE_ID,
+        discId,
+        targetColumn: selectedColumn.value + 1,
+        targetLayer: selectedLayer.value + 1,
+        targetSlot: selectedSlot.value + 1,
+        targetDiscIndex: selectedDisc.value + 1
+      })
     );
   }
 

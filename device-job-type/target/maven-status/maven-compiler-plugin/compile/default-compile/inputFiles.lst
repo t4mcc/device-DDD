@@ -17,6 +17,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Tas
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RecoverDiscRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\TaskType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\PlaceDiscRequest.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\DeviceActionTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\FailType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceResourceSyncRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\PickDiscRequest.java

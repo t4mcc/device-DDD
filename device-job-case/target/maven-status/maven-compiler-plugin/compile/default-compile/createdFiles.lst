@@ -12,6 +12,7 @@ org\dxy\cases\support\HardwareResults.class
 org\dxy\cases\port\in\command\ClearRobotFaultUseCase.class
 org\dxy\cases\process\ProcessStartContext$ProcessStartContextBuilder.class
 org\dxy\cases\port\in\command\HomeDrumUseCase.class
+org\dxy\cases\usecase\CreateDeviceActionTaskUseCaseImpl.class
 org\dxy\cases\process\burn\BurnProcessManager.class
 org\dxy\cases\usecase\PlaceDiscManualUseCaseImpl.class
 org\dxy\cases\usecase\PickDiscManualUseCaseImpl.class
@@ -45,6 +46,7 @@ org\dxy\cases\process\AbstractTaskProcessManager.class
 org\dxy\cases\listener\EventListener.class
 org\dxy\cases\process\scan\ScanProcessManager.class
 org\dxy\cases\port\in\command\PickDiscManualUseCase.class
+org\dxy\cases\process\device\DeviceActionTaskHandler.class
 org\dxy\cases\handler\DeviceStateCommandHandler.class
 org\dxy\cases\usecase\CloseMagazineUseCaseImpl.class
 org\dxy\cases\process\ProcessStatus.class
@@ -52,6 +54,7 @@ org\dxy\cases\usecase\HomeDrumUseCaseImpl.class
 org\dxy\cases\port\in\command\ClearDriveFaultUseCase.class
 org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.class
 org\dxy\cases\port\in\command\HomeRobotArmUseCase.class
+org\dxy\cases\process\device\DeviceActionTaskHandler$1.class
 org\dxy\cases\process\ProcessInstance$ProcessInstanceBuilder.class
 org\dxy\cases\usecase\RegisterDeviceUseCaseImpl.class
 org\dxy\cases\process\scan\ScanProcessDefinition$1.class
@@ -70,6 +73,7 @@ org\dxy\cases\usecase\HomeRobotArmUseCaseImpl.class
 org\dxy\cases\process\ProcessContext.class
 org\dxy\cases\usecase\ClearDriveFaultUseCaseImpl.class
 org\dxy\cases\usecase\EjectTrayUseCaseImpl.class
+org\dxy\cases\port\in\command\CreateDeviceActionTaskUseCase.class
 org\dxy\cases\process\ProcessAction.class
 org\dxy\cases\process\ProcessDefinition.class
 org\dxy\cases\port\in\command\OpenMagazineUseCase.class

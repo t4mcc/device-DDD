@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.DeviceActionTaskCreatedEvent;
 import org.dxy.domain.event.task.DiscAndDriveAssignedEvent;
 import org.dxy.domain.event.task.DiscAndDriveFoundEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
@@ -17,6 +18,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -32,8 +34,10 @@ public class Task extends Aggregate {
 
     /** 任务ID */
     private TaskId taskId;
-    /** 任务类型：刻录/扫描/回迁/移动 */
+    /** 任务类型 */
     private TaskType taskType;
+    /** 单步动作目标盘匣（仅盘匣动作） */
+    private MagazineId magazineId;
     /** 关联光盘（资源分配后写入） */
     private DiscId discId;
     /** 目标光驱（可空） */
@@ -79,6 +83,53 @@ public class Task extends Aggregate {
         task.addEvent(MoveTaskCreatedEvent.builder()
                 .taskId(taskId).businessSource(businessSource)
                 .discId(discId).targetDriveId(targetDriveId).build());
+        return task;
+    }
+
+    public static Task createDeviceAction(TaskId taskId, String businessSource, TaskType taskType,
+                                          DeviceId deviceId, MagazineId magazineId, DiscId discId,
+                                          DriveId driveId, DiscPosition targetLocation) {
+        if (taskType == null || deviceId == null) {
+            throw new IllegalArgumentException("任务类型与设备ID不能为空");
+        }
+        switch (taskType) {
+            case OPEN_MAGAZINE, CLOSE_MAGAZINE -> {
+                if (magazineId == null) {
+                    throw new IllegalArgumentException("盘匣动作必须指定盘匣ID");
+                }
+            }
+            case PICK_DISC -> {
+                if (discId == null) {
+                    throw new IllegalArgumentException("取盘动作必须指定光盘ID");
+                }
+            }
+            case PLACE_DISC -> {
+                if (discId == null || (driveId == null && targetLocation == null)) {
+                    throw new IllegalArgumentException("放盘动作必须指定光盘ID和放盘目标");
+                }
+            }
+            case EJECT_TRAY, RETRACT_TRAY -> {
+                if (driveId == null) {
+                    throw new IllegalArgumentException("光驱动作必须指定光驱ID");
+                }
+            }
+            default -> {
+            }
+        }
+        Task task = base(taskId, taskType, driveId, targetLocation);
+        task.magazineId = magazineId;
+        task.discId = discId;
+        task.deviceId = deviceId;
+        task.addEvent(DeviceActionTaskCreatedEvent.builder()
+                .taskId(taskId)
+                .businessSource(businessSource)
+                .taskType(taskType)
+                .deviceId(deviceId)
+                .magazineId(magazineId)
+                .discId(discId)
+                .driveId(driveId)
+                .targetLocation(targetLocation)
+                .build());
         return task;
     }
 

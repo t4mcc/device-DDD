@@ -3,6 +3,7 @@ import type {
   AcknowledgeAlarmParams,
   CancelTaskParams,
   CreateTaskParams,
+  DeviceActionTaskParams,
   MoveTaskParams,
   RecoverDiscParams
 } from "@/api/interface/deviceControl";
@@ -13,6 +14,8 @@ export interface TaskResult {
   taskId: number;
   taskType: string;
   status: string;
+  errorCode?: string | null;
+  errorReason?: string | null;
 }
 
 /** 创建刻录任务 */
@@ -33,6 +36,11 @@ export const createMigrateTaskApi = (params: CreateTaskParams) => {
 /** 创建单纯移动任务 */
 export const createMoveTaskApi = (params: MoveTaskParams) => {
   return post<TaskResult>(`/api/tasks/move`, params);
+};
+
+/** 创建单步设备动作任务 */
+export const createDeviceActionTaskApi = (params: DeviceActionTaskParams) => {
+  return post<TaskResult>(`/api/tasks/device-action`, params);
 };
 
 /** 取消任务 */
