@@ -2,171 +2,123 @@
 
 ## Language
 
-- 所有回复请使用中文
+- 所有回复使用中文
 - 代码注释使用中文；类名/方法名/变量名保持英文
 
 ## Project
 
-Java 17 / Spring Boot 3.5 / Maven multi-module DDD + hexagonal architecture.
-Industrial optical-disc task scheduler: event-driven, no polling. Package root `org.dxy`.
+Java 17 / Spring Boot 3.5.0 / Maven multi-module DDD + hexagonal architecture.
+工业光盘任务调度系统：事件驱动、无轮询。Package root `org.dxy`。
 
 ## Modules
 
 | Module | Role |
 |--------|------|
-| `device-job-type` | Shared constants/enums, DTOs, POs (`*PO`), VOs, `R`, `DeviceResult` |
-| `device-job-domain` | Aggregates (`Task`, `Disc`, `Drive`, `Magazine`, `Device`) + child entities (`Drum`, `RobotArm`), commands, events, port interfaces |
-| `device-job-case` | Application layer (package `org.dxy.cases`): incoming-port `*UseCase` + impls, **Process Manager**, **Policies**, command handlers, listeners, `AlarmService` |
-| `device-job-infrastructure` | Adapters, repositories, MyBatis-Plus mappers/services, `*ViewListener` read-model projections, `ws/` WebSocket channel, device drivers |
-| `device-job-trigger` | HTTP controllers: `TaskController`, `DeviceController`, `DeviceQueryController` |
-| `device-job-app` | Spring Boot main + config (`GuavaConfig`, `WebSocketConfig`, `MybatisPlusConfig`, `JacksonConfig`, `CorsConfig`) + Flyway migrations |
-| `device-job-admin` | Independent RuoYi admin (Shiro); not part of the DDD core |
+| `device-job-type` | 常量/枚举、请求 DTO、`*PO`、VO、`R`、`DeviceResult` |
+| `device-job-domain` | 聚合（`Task`、`Disc`、`Drive`、`Magazine`、`Device`）、子实体、命令、事件、端口、`TaskSpec` |
+| `device-job-case` | 应用层：`*UseCase`、`TaskCreationStrategy`、`TaskScheduler`、`TaskExecutor`、Policies、Process Managers |
+| `device-job-infrastructure` | Adapter、Repository、MyBatis-Plus、`*ViewListener` 读模型、WebSocket、设备驱动 |
+| `device-job-trigger` | `TaskController`、`DeviceController`、`DeviceQueryController` |
+| `device-job-app` | Spring Boot main、配置、Flyway migrations |
+| `device-job-admin` | 独立 RuoYi admin；不属于 DDD core |
 
-`device-job-ui` is a Vue 3 / Vite frontend (Geeker-Admin based), not a Maven module.
+`device-job-ui` 是 Vue 3 / Vite 前端，不是 Maven module。
 
 ## Architecture
 
 ### 执行粒度原则
 
-1. **单聚合原子动作 → 调聚合方法（+ 端口发指令）**
-   - 例：弹出盘匣、关闭光驱、机械手取盘。
-   - 由用例/actions 负责“先端口成功，再聚合方法”，不为单个原子动作新增领域服务。
-2. **跨聚合有编排规则 → 领域服务**
-   - 例：移盘、还盘、刻录。
-   - 领域服务可以依赖领域端口（如 `DeviceExecution`），但不访问仓储、不发布事件、不管理事务。
-3. **多领域服务按用例串联 → 应用层用例/Process Manager 编排**
-   - 例：刻录流程 = 移盘 → 刻录 → 还盘。
-   - 应用层负责加载聚合、事务边界、权限、追踪、幂等键、事件发布和终态收敛。
+1. **单聚合原子动作 → 聚合方法 + `DeviceExecution` 端口**
+2. **跨聚合规则 → 领域服务**（如 `DiscMoveService`），不访问 Repository/EventBus/事务
+3. **多领域服务编排 → 应用层**（`TaskScheduler` / `TaskExecutor` / UseCase）
 
-Single Guava `EventBus`. `GuavaConfig` registers **every** `EventListener<? extends DomainEvent>` bean
-after all singletons are ready (`SmartInitializingSingleton`) — to avoid the listener↔EventBus cycle.
-Subscribers annotate methods with Guava `@Subscribe`. Aggregates are pure: you publish by
-`aggregate.pullEvents()` then `eventBus.post(event)` (this "flush" pattern is repeated in policies/handlers).
+Single Guava `EventBus`。`GuavaConfig` 在所有 singleton 就绪后注册每个 `EventListener` bean；
+订阅方法用 `@Subscribe`。聚合只通过 `pullEvents()` + `eventBus.post` 发布事件。
 
-```
-Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ EventBus
-                                                                    ├─ case: ProcessManager / Policy / Listener
-                                                                    └─ infrastructure: *ViewListener (read model)
-```
+### 任务调度与执行
 
-Orchestration is **one task scheduler + per-type executors + terminal cleanup**:
-- `case/dispatch/TaskScheduler` is the only scheduling entry. It subscribes to every
-  `*TaskCreatedEvent` and terminal event, selects the next `PENDING` task per
-  `deviceId`, marks it `RUNNING`, and dispatches through `TaskExecutorRegistry`.
-- Every `TaskType` uses the same `TaskExecutor` contract. `TaskExecutorRegistry` maps
-  `TaskType` to one executor; there is no "single-step task" vs "process task" branch.
-- `MoveTaskExecutor` delegates to `MoveTaskHandler`, which calls `DiscMoveService`; MOVE has no `process_instance`.
-- `BurnTaskExecutor` / `ScanTaskExecutor` / `MigrateTaskExecutor` wrap the existing
-  `BurnProcessManager` / `ScanProcessManager` / `MigrateProcessManager`. PMs remain internal
-  step engines, not task categories or scheduling entries.
-- `TaskDispatcher` no longer exists.
-- Transfer PMs persist `ProcessInstance` (`process_instance`) with their own
-  `definitionKey` (`BURN` / `SCAN` / `MIGRATE`), `inFlightAction`,
-  cancellation/timeout/retry, and startup recovery (`ProcessRecovery`).
-- PMs advance on **per-atomic-step events** (`DrumRotated`, `DiscPicked`,
-  `DiscMoved`, `DiscPlaced`, ...). Public events are broadcast to all PMs, so each
-  PM must ignore instances whose `definitionKey` is not its own.
-- `TaskTerminationPolicy` only marks the task terminal and releases resources;
-  there is **no reverse compensation** (no LIFO replay of completed actions).
-- Failure/cancel go directly to `FAILED` / `CANCELLED`; `ProcessStatus` has no
-  `COMPENSATING`. Unknown/in-flight results still become `MANUAL_REQUIRED`.
-- `TaskScheduler` also re-queues `PENDING` tasks on startup; `ProcessRecovery` resumes
-  running PM instances.
-- `ProcessWatchdog` (`@Scheduled`) marks expired instances `MANUAL_REQUIRED`
-  (`PROCESS_TIMEOUT`); `ProcessQueryController` (`/api/process/query*`) exposes
-  read-only process state.
-- Policies: `TaskTerminationPolicy` (terminal cleanup + `AlarmService`), `StateSyncPolicy`
-  (keeps Disc/Drive/Magazine ledgers consistent for transfer actions/manual use cases — read-model
-  projection cannot replace this), `HardwareFactPolicy` (hardware facts → `DeviceStateCommandHandler` commands),
-  `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
-- `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
-- Domain move: `DiscMoveService` (interface) exposes only `move(DiscMoveContext)` where the sealed context is `SlotToDrive` / `SlotToSlot` / `DriveToSlot`; `DiscMoveServiceImpl` (`org.dxy.domain.service.impl`) switches on the direction, executes steps directly, checks rotation at execution time and does best-effort inline compensation. It uses `DeviceExecution`, updates aggregates and returns events; the application layer loads aggregates and builds the context. It does not access Repository/EventBus/transactions. MOVE uses it directly via `MoveTaskHandler`; transfer PMs do not call it yet.
-- Device action executors (`OpenMagazineTaskExecutor`, `CloseMagazineTaskExecutor`,
-  `PickDiscTaskExecutor`, `PlaceDiscTaskExecutor`, `EjectTrayTaskExecutor`,
-  `RetractTrayTaskExecutor`, `RotateDrumTaskExecutor`, `HomeDrumTaskExecutor`,
-  `MoveRobotArmTaskExecutor`, `HomeRobotArmTaskExecutor`, `ClearRobotFaultTaskExecutor`,
-  `ClearDriveFaultTaskExecutor`) all implement `TaskExecutor`. `DeviceController` only exposes
-  register/activate; device control is task-based.
+- `case/dispatch/TaskScheduler` 是唯一调度入口：订阅所有 `*TaskCreatedEvent` 和终态事件，
+  按 `deviceId` 取下一个 `PENDING` 任务，标记 `RUNNING`，通过 `TaskExecutorRegistry` 执行。
+- `TaskScheduler` 按设备串行：同一设备已有 `RUNNING` 任务时，新任务保持 `PENDING`。
+  物理 `Device` 锁仍由各执行器获取/释放。
+- 所有 `TaskType` 使用同一个 `TaskExecutor` 契约：`supports(TaskType)` + `execute(Task)`。
+- `MoveTaskExecutor` 委托 `MoveTaskHandler` → `DiscMoveService`；MOVE 不写 `process_instance`。
+- `BurnTaskExecutor` / `ScanTaskExecutor` / `MigrateTaskExecutor` 包装现有 PM；
+  PM 只作为执行器内部步骤引擎，不再是任务分类或调度入口。
+- 六个原设备动作执行器（开/关盘匣、取/放盘、弹出/收回抽片）复用 `DeviceActionTaskHandler`；
+  转筒、机械手、清故障执行器直接调用对应手动 UseCase。
+- `TaskDispatcher` 已删除，不要再引入按任务类别的调度分支。
+- `TaskScheduler` 的 Bean 名固定为 `deviceTaskScheduler`，避免与 Spring `@EnableScheduling` 的 `taskScheduler` 冲突。
+- `TaskScheduler` 启动时重新排队 `PENDING` 任务；`ProcessRecovery` 恢复 RUNNING PM 实例。
+- Transfer PM 持久化 `ProcessInstance`（`process_instance`），带 `inFlightAction`、deadline、retry。
+  `inFlightAction` 非空的崩溃实例转 `MANUAL_REQUIRED`，不自动重放硬件动作。
+- `ProcessWatchdog` 定期标记超时 PM 实例；`ProcessQueryController` 提供只读查询。
+- `TaskTerminationPolicy` 只做任务终态和资源释放；**没有 LIFO 反向补偿**。
+- Policies：`TaskTerminationPolicy`、`StateSyncPolicy`、`HardwareFactPolicy`、
+  `ResourceDiscoveryPolicy`、`ExplicitResourcePolicy`。
+- `DeviceStateCommandHandler` 是唯一设备/资源状态命令处理器。
 
-Device execution chain (ProcessManager/handler → hardware):
+### 任务创建
 
-```
-case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructure/adapter)
-        → DeviceOperator (infrastructure/device) → DefaultDeviceOperator (stub)
-```
+- `CreateTaskUseCase.create(CreateTaskCommand)` 是唯一创建入口。
+- 用例生成 `TaskId`、校验设备激活、解析宿主设备、选择策略、保存并发布事件。
+- `TaskCreationStrategyRegistry` 按 `TaskType` 选择 16 个 `TaskCreationStrategy` 之一。
+- 策略只调用对应 `TaskFactory.createXxx`；`TaskFactory` 是唯一任务构造器，`Task` 没有静态创建方法。
+- `CreateTaskCommand` 不携带 `taskId`；ID 只能在应用层生成。
+- `TaskController` 每种任务一个 typed request DTO 和一个端点；没有 `/api/tasks/device-action`。
+- `DeviceController` 只保留 register/activate；所有设备控制都走任务接口，禁止新增同步控制端点。
 
-## Task Model
+### Task Model
 
-`Task` (domain aggregate) is a thin VIP: `taskId`, `spec`, `deviceId`, `status`, `errorCode`, `errorReason`.
-`spec` is a sealed `TaskSpec` (`BurnSpec` / `ScanSpec` / `MigrateSpec` / `MoveSpec` / device-action specs) and owns all type-specific resources. There is **no per-step state machine inside `Task`** and no flat `discId`/`driveId`/`magazineId`/`targetLocation` fields.
+`Task` 只保留：`taskId`、`spec`、`deviceId`、`status`、`errorCode`、`errorReason`。
+`spec` 是 sealed `TaskSpec`，资源全部是 ID（`DiscId`/`DriveId`/`MagazineId`/`DeviceId`）；
+**不要把其他聚合对象引用写入 TaskSpec**。
 
-- `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`, `OPEN_MAGAZINE`, `CLOSE_MAGAZINE`, `PICK_DISC`, `PLACE_DISC`, `EJECT_TRAY`, `RETRACT_TRAY`, `ROTATE_DRUM`, `HOME_DRUM`, `MOVE_ROBOT_ARM`, `HOME_ROBOT_ARM`, `CLEAR_ROBOT_FAULT`, `CLEAR_DRIVE_FAULT`. `TaskController` exposes one typed endpoint per type.
-- `TaskStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`; creation is `PENDING`, `TaskScheduler` calls `Task.start()` before executing.
-- `TaskStep` (read-model milestone): `PREPARE`, `LOAD`, `EXECUTE`, `RETURN`, `CLOSED` — distinct from `TransferStep`.
-- Creational factory: `TaskFactory` exposes one method per `TaskType` and emits the corresponding `*TaskCreatedEvent`; `Task` has no static creation methods. `CreateTaskUseCase.create(CreateTaskCommand)` is the single creation entry and selects a `TaskCreationStrategy` via `TaskCreationStrategyRegistry`.
+- `TaskType`：BURN/SCAN/MIGRATE/MOVE、OPEN/CLOSE_MAGAZINE、PICK/PLACE_DISC、
+  EJECT/RETRACT_TRAY、ROTATE/HOME_DRUM、MOVE/HOME_ROBOT_ARM、CLEAR_ROBOT/DRIVE_FAULT。
+- `TaskStatus`：`PENDING → RUNNING → SUCCESS/FAILED/CANCELLED`；创建即 `PENDING`，
+  `TaskScheduler` 调用 `Task.start()`。
+- `TaskStep` 是读模型里程碑：PREPARE/LOAD/EXECUTE/RETURN/CLOSED。
+- 每个设备任务使用独立 `*TaskCreatedEvent`（如 `OpenMagazineTaskCreatedEvent`）；不存在通用 `DeviceActionTaskCreatedEvent`。
 
-## Read Model (CQRS)
+### Persistence / Read Model
 
-`infrastructure/listener/*ViewListener` (e.g. `TaskStatusViewListener`, `DriveLedgerViewListener`,
-`DiscLocationViewListener`, `AlarmViewListener`) project events into `*ViewPO` tables via MyBatis-Plus mappers
-(`*ViewMapper`), upserting by business key. Query side: `DeviceQueryController` + `dao/service/*ViewService`.
+- `task` / `process_instance` / 读模型表通过 MyBatis-Plus 持久化。
+- Flyway migrations 在 `device-job-app/src/main/resources/db/migration`，当前到 `V40`。
+- `TaskConverter` 负责 `TaskSpec` ↔ `TaskPO`；`TaskStatusViewListener` 等投影领域事件到 `*ViewPO`。
+- `POST /api/devices/query/status` 与 `query/*` 用于首屏/降级；实时设备状态必须走 WebSocket。
 
-## Real-time device channel (WebSocket)
+### WebSocket
 
-- Device motion is **pushed, never polled**: frontend must not use `setInterval` for device state.
-  `three-drum` subscribes `ws://<host>/ws/devices` (native WebSocket + JSON, no STOMP/SockJS).
-- Server side: `infrastructure/ws/` — `DeviceWebSocketHandler`, `DeviceSubscriptionRegistry`
-  (sessions + per-device isolation + heartbeat), `DeviceEventStreamPublisher` (EventBus → `event` messages
-  + 150 ms coalesced `snapshot`), `DeviceEventMapper`, `DeviceIdResolver`; wiring in `app/config/WebSocketConfig`.
-- Messages: `event` (per-event, drives animation) and `snapshot` (full `DeviceStatusVO`, same shape as
-  `POST /api/devices/query/status`). Longs are serialized as strings by `JacksonConfig`.
-- `query/*` HTTP endpoints stay as initial-load / fallback when the channel is down.
+- `ws://<host>/ws/devices`，原生 WebSocket + JSON，无 STOMP/SockJS。
+- `event` 驱动动画，`snapshot` 是完整 `DeviceStatusVO`；前端不要用 `setInterval` 轮询设备状态。
+- 服务端：`infrastructure/ws/`；wiring 在 `app/config/WebSocketConfig`。
 
 ## Commands
 
-- From repo root: `.\mvnw.cmd clean test` — build/test all modules. `mvn` is **not** on `PATH`;
-  always use the wrapper (`Maven 3.9.9`, Java 17 required).
-- Single test: `.\mvnw.cmd -pl device-job-domain -am test "-Dtest=TaskTest"`.
-  Quote `-D...` arguments in PowerShell; add `-am` when dependent modules changed.
-- After deleting/renaming classes, run `clean test-compile`: incremental compilation can retain
-  stale `target/classes` and hide broken references.
-- Dev run: first `.\mvnw.cmd -pl device-job-app -am -DskipTests install`, then
-  `.\mvnw.cmd -pl device-job-app spring-boot:run "-Dspring-boot.run.profiles=dev"`
-  (port 8081; wrapper is at repo root, not inside `device-job-app`). Dev DB
-  `jdbc:mysql://127.0.0.1:3306/device-job` (`root`/`123456`); Flyway auto-migrates on startup.
-- Frontend: `cd device-job-ui; npm install; npm run dev` (port 8848).
+- **当前阶段：除非用户明确要求，不运行、不修改任何测试。**
+- 构建（不跑测试）：`.\mvnw.cmd -pl device-job-app -am -DskipTests compile`
+- 全量构建：`.\mvnw.cmd clean test`。`mvn` 不在 PATH，必须用 wrapper（Maven 3.9.9 / Java 17）。
+- 单测：`.\mvnw.cmd -pl device-job-domain -am test "-Dtest=TaskTest"`；PowerShell 中给 `-D...` 加引号。
+- 删除/重命名类后执行 `clean test-compile`，避免 `target/classes` 残留导致假编译通过。
+- Dev run：先 `.\mvnw.cmd -pl device-job-app -am -DskipTests install`，再
+  `.\mvnw.cmd -pl device-job-app spring-boot:run "-Dspring-boot.run.profiles=dev"`（8081）。
+- Dev DB：`jdbc:mysql://127.0.0.1:3306/device-job`，`root`/`123456`；Flyway 启动自动迁移。
+- 前端：`cd device-job-ui; npm install; npm run dev`（8848）。
 
 ## Gotchas
 
-- **Docs are stale**: `README.md` / `README.en.md` describe an older layout
-  (`device-job-application`, `CommandDispatcher`, `ProcessCompensationConfig`, `ProcessStep`,
-  `TaskReadSyncListener`, `TaskReadPO`, `ComposeTask`). Trust the source and this file.
-  The current transfer PMs live in `case/process/{burn,scan,migrate}`; MOVE uses
-  `case/process/move/MoveTaskHandler`.
-- **Current branch is post-rollback (`v2`)**: three transfer PMs call their own action classes,
-  which invoke `DeviceExecution` directly; MOVE calls `DiscMoveService` directly and has no PM.
-  There is no `DeviceAtomicPort`, `DiscMoveFlow`, `MoveRequestedEvent`, or L0/L1/L2 move-flow split.
-  `openspec/changes/complete-layered-move-flows/` and
-  `openspec/changes/clarify-capability-execution-granularity/` are empty leftover directories after
-  the rollback; do not implement from them or assume those classes exist.
-- `DefaultDeviceOperator` is a **stub** — every method returns `DeviceResult.ok()`. Replace with real hardware SDK/API calls.
-- Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault`) are
-  **synchronous internally** and convert the hardware outcome with `HardwareResults.ensure`, so state
-  change + events happen only on hardware success. They are now invoked by task executors, not by
-  `/api/devices/*` control endpoints. Transfer PM actions still ignore `DeviceResult`; `DiscMoveService` does not.
-- `BurnProcessDefinition` / `ScanProcessDefinition` / `MigrateProcessDefinition` take
-  device/disc/drive from `ProcessStartContext` / `process_instance`; no hard-coded demo ids.
-  Magazines are resolved by `(column, layer, slot)`; the domain
-  carries only `CarryTarget`, and Z heights are resolved in infrastructure (`AxisResolver`).
-  PM state is persisted to `process_instance` (including `lastProgressAt`/`deadline`/`maxRetries`/`cancelRequested`);
-  `ProcessRecovery` resumes at a state boundary, while a non-null `inFlightAction` (crashed mid-action) is marked
-  `MANUAL_REQUIRED`. `ProcessWatchdog` marks expired instances `MANUAL_REQUIRED` (`PROCESS_TIMEOUT`).
-  Existing `MOVE` rows in `process_instance` are no longer resumed and require manual handling.
-- **No automatic recovery on failure**: confirmed failures leave the physical state where it stopped
-  (e.g. robot carrying a disc, magazine open); the task is `FAILED`, the lock is released, and the
-  drive/disc is flagged for manual handling. Do not reintroduce LIFO compensation without a new spec.
-- Flyway migrations live in `device-job-app/src/main/resources/db/migration` (`V1`..`V38`), run with
-  `out-of-order: true`, `validateOnMigrate: false`.
-- No CI/CD config (no `.github/`). `device-job-api` no longer exists — its DTO/PO/VO types moved to `device-job-type`.
-- Spec-driven changes live under `openspec/` (config `openspec/config.yaml`, `openspec/changes/*`); OpenSpec
-  skills are in `.opencode/skills/openspec-*`.
+- **README 过期**：`README.md` / `README.en.md` 描述旧模块（`device-job-application`、`CommandDispatcher`、
+  `ProcessStep`、`TaskReadSyncListener` 等）。以源码和本文件为准。
+- `DefaultDeviceOperator` 是 stub，所有方法返回 `DeviceResult.ok()`；接真实硬件时替换。
+- 手动设备 UseCase（`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault`）内部同步，
+  硬件成功后才更新聚合/发事件；它们现在只由任务执行器调用，没有同步 HTTP 控制入口。
+- `DiscMoveService` 直接执行移盘步骤，旋转实时判断，失败只做就地收尾；不要重新引入 LIFO 补偿。
+- `MOVE` 不再使用 `process_instance`；历史 MOVE 行需要人工处理。
+- 新增任务类型时必须同时补：`TaskType`、`TaskSpec`、`TaskFactory` 方法、`TaskCreationStrategy`、
+  `TaskExecutor`、typed request DTO、`TaskController` 端点。
+- 资源只能通过 ID 关联；TaskSpec 不持有其他聚合对象。
+- 不要给 `CreateTaskCommand` 加 `taskId`，也不要在 Controller 生成任务 ID。
+- `businessSource` 已移除，不要重新引入。
+- 没有 CI/CD（无 `.github/`）；`device-job-api` 已不存在，DTO/PO/VO 在 `device-job-type`。
+- OpenSpec：`openspec/changes/*`；skills 在 `.opencode/skills/openspec-*`。

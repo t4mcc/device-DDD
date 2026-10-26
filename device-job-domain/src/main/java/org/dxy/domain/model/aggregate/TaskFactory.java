@@ -1,9 +1,20 @@
 package org.dxy.domain.model.aggregate;
 
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
-import org.dxy.domain.event.task.DeviceActionTaskCreatedEvent;
+import org.dxy.domain.event.task.ClearDriveFaultTaskCreatedEvent;
+import org.dxy.domain.event.task.ClearRobotFaultTaskCreatedEvent;
+import org.dxy.domain.event.task.CloseMagazineTaskCreatedEvent;
+import org.dxy.domain.event.task.EjectTrayTaskCreatedEvent;
+import org.dxy.domain.event.task.HomeDrumTaskCreatedEvent;
+import org.dxy.domain.event.task.HomeRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
+import org.dxy.domain.event.task.MoveRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
+import org.dxy.domain.event.task.OpenMagazineTaskCreatedEvent;
+import org.dxy.domain.event.task.PickDiscTaskCreatedEvent;
+import org.dxy.domain.event.task.PlaceDiscTaskCreatedEvent;
+import org.dxy.domain.event.task.RetractTrayTaskCreatedEvent;
+import org.dxy.domain.event.task.RotateDrumTaskCreatedEvent;
 import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.model.aggregate.spec.BurnSpec;
 import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
@@ -63,119 +74,107 @@ public final class TaskFactory {
         MoveSpec spec = new MoveSpec(discId, driveId);
         Task task = base(taskId, spec);
         task.addEvent(MoveTaskCreatedEvent.builder()
-                .taskId(taskId)
-                .discId(spec.discId()).targetDriveId(spec.driveId()).build());
+                .taskId(taskId).discId(discId).targetDriveId(driveId).build());
         return task;
     }
 
     public static Task createOpenMagazine(TaskId taskId, DeviceId deviceId, MagazineId magazineId) {
-        OpenMagazineSpec spec = new OpenMagazineSpec(magazineId);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new OpenMagazineSpec(magazineId));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).magazineId(magazineId).build());
+        task.addEvent(OpenMagazineTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).magazineId(magazineId).build());
         return task;
     }
 
     public static Task createCloseMagazine(TaskId taskId, DeviceId deviceId, MagazineId magazineId) {
-        CloseMagazineSpec spec = new CloseMagazineSpec(magazineId);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new CloseMagazineSpec(magazineId));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).magazineId(magazineId).build());
+        task.addEvent(CloseMagazineTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).magazineId(magazineId).build());
         return task;
     }
 
     public static Task createPickDisc(TaskId taskId, DeviceId deviceId, DiscId discId) {
-        PickDiscSpec spec = new PickDiscSpec(discId);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new PickDiscSpec(discId));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).discId(discId).build());
+        task.addEvent(PickDiscTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).discId(discId).build());
         return task;
     }
 
     public static Task createPlaceDisc(TaskId taskId, DeviceId deviceId, DiscId discId,
                                        DriveId driveId, DiscPosition targetLocation) {
-        PlaceDiscSpec spec = new PlaceDiscSpec(discId, driveId, targetLocation);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new PlaceDiscSpec(discId, driveId, targetLocation));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId)
-                .discId(discId).driveId(driveId).targetLocation(targetLocation).build());
+        task.addEvent(PlaceDiscTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).discId(discId)
+                .driveId(driveId).targetLocation(targetLocation).build());
         return task;
     }
 
     public static Task createEjectTray(TaskId taskId, DeviceId deviceId, DriveId driveId) {
-        EjectTraySpec spec = new EjectTraySpec(driveId);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new EjectTraySpec(driveId));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).driveId(driveId).build());
+        task.addEvent(EjectTrayTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).driveId(driveId).build());
         return task;
     }
 
     public static Task createRetractTray(TaskId taskId, DeviceId deviceId, DriveId driveId) {
-        RetractTraySpec spec = new RetractTraySpec(driveId);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new RetractTraySpec(driveId));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).driveId(driveId).build());
+        task.addEvent(RetractTrayTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).driveId(driveId).build());
         return task;
     }
 
     public static Task createRotateDrum(TaskId taskId, DeviceId deviceId, Integer targetColumn) {
-        RotateDrumSpec spec = new RotateDrumSpec(targetColumn);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new RotateDrumSpec(targetColumn));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).build());
+        task.addEvent(RotateDrumTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).targetColumn(targetColumn).build());
         return task;
     }
 
     public static Task createHomeDrum(TaskId taskId, DeviceId deviceId) {
-        HomeDrumSpec spec = new HomeDrumSpec();
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new HomeDrumSpec());
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).build());
+        task.addEvent(HomeDrumTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).build());
         return task;
     }
 
     public static Task createMoveRobotArm(TaskId taskId, DeviceId deviceId,
                                           Integer targetLayer, Integer targetSlot) {
-        MoveRobotArmSpec spec = new MoveRobotArmSpec(targetLayer, targetSlot);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new MoveRobotArmSpec(targetLayer, targetSlot));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).build());
+        task.addEvent(MoveRobotArmTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId)
+                .targetLayer(targetLayer).targetSlot(targetSlot).build());
         return task;
     }
 
     public static Task createHomeRobotArm(TaskId taskId, DeviceId deviceId) {
-        HomeRobotArmSpec spec = new HomeRobotArmSpec();
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new HomeRobotArmSpec());
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).build());
+        task.addEvent(HomeRobotArmTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).build());
         return task;
     }
 
     public static Task createClearRobotFault(TaskId taskId, DeviceId deviceId) {
-        ClearRobotFaultSpec spec = new ClearRobotFaultSpec();
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new ClearRobotFaultSpec());
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).build());
+        task.addEvent(ClearRobotFaultTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).build());
         return task;
     }
 
     public static Task createClearDriveFault(TaskId taskId, DeviceId deviceId, DriveId driveId) {
-        ClearDriveFaultSpec spec = new ClearDriveFaultSpec(driveId);
-        Task task = base(taskId, spec);
+        Task task = base(taskId, new ClearDriveFaultSpec(driveId));
         task.assignExecutor(deviceId);
-        task.addEvent(DeviceActionTaskCreatedEvent.builder()
-                .taskId(taskId).taskType(spec.type()).deviceId(deviceId).driveId(driveId).build());
+        task.addEvent(ClearDriveFaultTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).driveId(driveId).build());
         return task;
     }
 

@@ -14,14 +14,27 @@ import org.dxy.domain.event.exec.ScanStartedEvent;
 import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.ReturnStartedEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
-import org.dxy.domain.event.task.DeviceActionTaskCreatedEvent;
+import org.dxy.domain.event.task.ClearDriveFaultTaskCreatedEvent;
+import org.dxy.domain.event.task.ClearRobotFaultTaskCreatedEvent;
+import org.dxy.domain.event.task.CloseMagazineTaskCreatedEvent;
+import org.dxy.domain.event.task.EjectTrayTaskCreatedEvent;
+import org.dxy.domain.event.task.HomeDrumTaskCreatedEvent;
+import org.dxy.domain.event.task.HomeRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
+import org.dxy.domain.event.task.MoveRobotArmTaskCreatedEvent;
+import org.dxy.domain.event.task.OpenMagazineTaskCreatedEvent;
+import org.dxy.domain.event.task.PickDiscTaskCreatedEvent;
+import org.dxy.domain.event.task.PlaceDiscTaskCreatedEvent;
+import org.dxy.domain.event.task.RetractTrayTaskCreatedEvent;
+import org.dxy.domain.event.task.RotateDrumTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
 import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.event.task.TaskStartedEvent;
+import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.type.constant.TaskType;
 import org.dxy.infrastructure.dao.mapper.TaskStatusViewMapper;
 import org.dxy.type.po.TaskStatusViewPO;
 import org.springframework.stereotype.Component;
@@ -79,14 +92,66 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
     }
 
     @Subscribe
-    public void on(DeviceActionTaskCreatedEvent event) {
-        upsert(event.taskId().value(), po -> {
-            po.setTaskType(event.taskType() != null ? event.taskType().name() : null);
-            po.setDiscId(event.discId() != null ? event.discId().value() : null);
-            po.setDriveId(event.driveId() != null ? event.driveId().value() : null);
-            po.setStatus("PENDING");
-            po.setCurrentStep("PREPARE");
-        });
+    public void on(OpenMagazineTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.OPEN_MAGAZINE, null, null);
+    }
+
+    @Subscribe
+    public void on(CloseMagazineTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.CLOSE_MAGAZINE, null, null);
+    }
+
+    @Subscribe
+    public void on(PickDiscTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.PICK_DISC,
+                event.discId() != null ? event.discId().value() : null, null);
+    }
+
+    @Subscribe
+    public void on(PlaceDiscTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.PLACE_DISC,
+                event.discId() != null ? event.discId().value() : null,
+                event.driveId() != null ? event.driveId().value() : null);
+    }
+
+    @Subscribe
+    public void on(EjectTrayTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.EJECT_TRAY, null, event.driveId().value());
+    }
+
+    @Subscribe
+    public void on(RetractTrayTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.RETRACT_TRAY, null, event.driveId().value());
+    }
+
+    @Subscribe
+    public void on(RotateDrumTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.ROTATE_DRUM, null, null);
+    }
+
+    @Subscribe
+    public void on(HomeDrumTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.HOME_DRUM, null, null);
+    }
+
+    @Subscribe
+    public void on(MoveRobotArmTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.MOVE_ROBOT_ARM, null, null);
+    }
+
+    @Subscribe
+    public void on(HomeRobotArmTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.HOME_ROBOT_ARM, null, null);
+    }
+
+    @Subscribe
+    public void on(ClearRobotFaultTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.CLEAR_ROBOT_FAULT, null, null);
+    }
+
+    @Subscribe
+    public void on(ClearDriveFaultTaskCreatedEvent event) {
+        deviceActionCreated(event.taskId(), TaskType.CLEAR_DRIVE_FAULT, null, event.driveId().value());
     }
 
     @Subscribe
@@ -191,6 +256,16 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
 
     private String appendAction(String existing, String action) {
         return existing == null || existing.isBlank() ? action : existing + "|" + action;
+    }
+
+    private void deviceActionCreated(TaskId taskId, TaskType taskType, Long discId, Long driveId) {
+        upsert(taskId.value(), po -> {
+            po.setTaskType(taskType.name());
+            po.setDiscId(discId);
+            po.setDriveId(driveId);
+            po.setStatus("PENDING");
+            po.setCurrentStep("PREPARE");
+        });
     }
 
     private void upsert(Long taskId, java.util.function.Consumer<TaskStatusViewPO> mutator) {

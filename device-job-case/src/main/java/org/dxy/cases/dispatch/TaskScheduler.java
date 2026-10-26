@@ -9,9 +9,20 @@ import org.dxy.cases.execution.TaskExecutorRegistry;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
-import org.dxy.domain.event.task.DeviceActionTaskCreatedEvent;
+import org.dxy.domain.event.task.ClearDriveFaultTaskCreatedEvent;
+import org.dxy.domain.event.task.ClearRobotFaultTaskCreatedEvent;
+import org.dxy.domain.event.task.CloseMagazineTaskCreatedEvent;
+import org.dxy.domain.event.task.EjectTrayTaskCreatedEvent;
+import org.dxy.domain.event.task.HomeDrumTaskCreatedEvent;
+import org.dxy.domain.event.task.HomeRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
+import org.dxy.domain.event.task.MoveRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
+import org.dxy.domain.event.task.OpenMagazineTaskCreatedEvent;
+import org.dxy.domain.event.task.PickDiscTaskCreatedEvent;
+import org.dxy.domain.event.task.PlaceDiscTaskCreatedEvent;
+import org.dxy.domain.event.task.RetractTrayTaskCreatedEvent;
+import org.dxy.domain.event.task.RotateDrumTaskCreatedEvent;
 import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
@@ -22,7 +33,6 @@ import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskStatus;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
-
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
@@ -33,7 +43,7 @@ import java.util.Set;
  * 统一任务调度器：所有 TaskType 都按宿主设备逐个调度。
  */
 @Slf4j
-@Component
+@Component("deviceTaskScheduler")
 @RequiredArgsConstructor
 public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
 
@@ -63,7 +73,62 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
     }
 
     @Subscribe
-    public void on(DeviceActionTaskCreatedEvent event) {
+    public void on(OpenMagazineTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(CloseMagazineTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(PickDiscTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(PlaceDiscTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(EjectTrayTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(RetractTrayTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(RotateDrumTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(HomeDrumTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(MoveRobotArmTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(HomeRobotArmTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(ClearRobotFaultTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(ClearDriveFaultTaskCreatedEvent event) {
         schedule(event.taskId());
     }
 
@@ -94,7 +159,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
         devices.forEach(this::scheduleDevice);
     }
 
-    public void schedule(TaskId taskId) {
+    private void schedule(TaskId taskId) {
         Task task = taskRepository.getById(taskId).orElse(null);
         if (task == null || task.getDeviceId() == null) {
             return;
