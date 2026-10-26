@@ -15,7 +15,6 @@ import org.dxy.type.constant.TaskType;
  */
 @Builder
 public record CreateTaskCommand(
-
         TaskType taskType,
         DeviceId deviceId,
         DiscId discId,

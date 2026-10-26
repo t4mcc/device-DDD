@@ -103,7 +103,7 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 - `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`, `OPEN_MAGAZINE`, `CLOSE_MAGAZINE`, `PICK_DISC`, `PLACE_DISC`, `EJECT_TRAY`, `RETRACT_TRAY`, `ROTATE_DRUM`, `HOME_DRUM`, `MOVE_ROBOT_ARM`, `HOME_ROBOT_ARM`, `CLEAR_ROBOT_FAULT`, `CLEAR_DRIVE_FAULT`. `TaskController` exposes one typed endpoint per type.
 - `TaskStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`; creation is `PENDING`, `TaskScheduler` calls `Task.start()` before executing.
 - `TaskStep` (read-model milestone): `PREPARE`, `LOAD`, `EXECUTE`, `RETURN`, `CLOSED` — distinct from `TransferStep`.
-- Creational factory: `TaskFactory` exposes one method per `TaskType` and emits the corresponding `*TaskCreatedEvent`; `Task` has no static creation methods. `CreateTaskUseCase.create(CreateTaskCommand)` is the single creation entry.
+- Creational factory: `TaskFactory` exposes one method per `TaskType` and emits the corresponding `*TaskCreatedEvent`; `Task` has no static creation methods. `CreateTaskUseCase.create(CreateTaskCommand)` is the single creation entry and selects a `TaskCreationStrategy` via `TaskCreationStrategyRegistry`.
 
 ## Read Model (CQRS)
 
