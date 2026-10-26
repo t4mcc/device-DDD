@@ -1,11 +1,7 @@
 import { ref, reactive, computed, type Ref } from "vue";
 import type { DrumModel, DrumLayout } from "./useDrumModel";
-import { DRUM, drumAngleForColumn, driveY, magazineY } from "./useDrumModel";
-import {
-  activateDeviceApi,
-  queryDeviceStatusApi,
-  registerDeviceApi
-} from "@/api/modules/deviceControl";
+import { DRUM, drumAngleForColumn, magazineY } from "./useDrumModel";
+import { activateDeviceApi, queryDeviceStatusApi, registerDeviceApi } from "@/api/modules/deviceControl";
 import {
   createBurnTaskApi,
   createClearDriveFaultTaskApi,
@@ -29,10 +25,6 @@ export type DrumState = "idle" | "rotating";
 export type ArmState = "idle" | "moving" | "grabbing" | "releasing";
 export type DiscLocation = "magazine" | "arm" | "drive";
 export type BurnState = "idle" | "burning" | "done";
-
-const DRUM_REACH = 0.7;
-const DRIVE_REACH = -2.0;
-const DISC_ON_ARM_Z = 0.2;
 
 // 演示约定：单设备/单机械手；光驱ID = 序号(1基)；盘匣ID 默认 1
 const DEVICE_ID = 1;
@@ -444,45 +436,21 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     );
   }
 
-  function applyArmHome() {
-    if (!model.value) return;
-    selectedMagazine.value = 0;
-    armState.value = "moving";
-    const start = model.value.getArmY();
-    const target = magazineY(0, 0);
-    tween(
-      500,
-      p => {
-        model.value!.setArmY(start + (target - start) * easeInOutCubic(p));
-      },
-      () => {
-        armState.value = "idle";
-        refreshHighlight();
-      }
-    );
-  }
-
   // ── 机构控制（调后端） ──
 
   function rotateToColumn(column: number) {
     if (!canRotate()) return;
-    void runTask(() =>
-      createRotateDrumTaskApi({ deviceId: DEVICE_ID, column })
-    );
+    void runTask(() => createRotateDrumTaskApi({ deviceId: DEVICE_ID, column }));
   }
 
   function homeDrum() {
     if (!canRotate()) return;
-    void runTask(() =>
-      createHomeDrumTaskApi({ deviceId: DEVICE_ID })
-    );
+    void runTask(() => createHomeDrumTaskApi({ deviceId: DEVICE_ID }));
   }
 
   function homeRobotArm() {
     if (armState.value !== "idle" || discLocation.value === "arm") return;
-    void runTask(() =>
-      createHomeRobotArmTaskApi({ deviceId: DEVICE_ID })
-    );
+    void runTask(() => createHomeRobotArmTaskApi({ deviceId: DEVICE_ID }));
   }
 
   /** 抽片滑出/滑回动画（命令成功或收到推送时播放） */
@@ -505,47 +473,35 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const column = selectedColumn.value;
     const layer = selectedLayer.value;
     const slot = selectedSlot.value;
-    void runTask(() =>
-      createOpenMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) })
-    );
+    void runTask(() => createOpenMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }));
   }
 
   function closeMagazine() {
     const column = selectedColumn.value;
     const layer = selectedLayer.value;
     const slot = selectedSlot.value;
-    void runTask(() =>
-      createCloseMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) })
-    );
+    void runTask(() => createCloseMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }));
   }
 
   /** 弹出抽片：任务执行成功后由 WebSocket 事件驱动动画 */
   function ejectTray() {
     const index = selectedDrive.value;
-    void runTask(() =>
-      createEjectTrayTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 })
-    );
+    void runTask(() => createEjectTrayTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 }));
   }
 
   /** 收回抽片：任务执行成功后由 WebSocket 事件驱动动画 */
   function retractTray() {
     const index = selectedDrive.value;
-    void runTask(() =>
-      createRetractTrayTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 })
-    );
+    void runTask(() => createRetractTrayTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 }));
   }
 
   function clearRobotFault() {
-    void runTask(() =>
-      createClearRobotFaultTaskApi({ deviceId: DEVICE_ID })
-    );
+    void runTask(() => createClearRobotFaultTaskApi({ deviceId: DEVICE_ID }));
   }
 
   function clearDriveFault() {
     const index = selectedDrive.value;
-    void runTask(() =>
-      createClearDriveFaultTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 })
-    );
+    void runTask(() => createClearDriveFaultTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 }));
   }
 
   // ── 机械手动作（全部走后端同步命令：成功才播本地动画） ──
@@ -557,9 +513,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     if (index < 0 || index >= magazineCount.value) return;
     const layer = Math.floor(index / DRUM.MAGAZINES_PER_LAYER) + 1;
     const slot = (index % DRUM.MAGAZINES_PER_LAYER) + 1;
-    void runTask(() =>
-      createMoveRobotArmTaskApi({ deviceId: DEVICE_ID, layer, slot })
-    );
+    void runTask(() => createMoveRobotArmTaskApi({ deviceId: DEVICE_ID, layer, slot }));
   }
 
   /** 按层移动：一次跨 5 个盘匣（保持当前匣内序号） */
@@ -567,25 +521,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const targetLayer = selectedLayer.value + delta;
     if (targetLayer < 0 || targetLayer >= layout.layers) return;
     moveArmToMagazine(targetLayer * DRUM.MAGAZINES_PER_LAYER + selectedSlot.value);
-  }
-
-  function applyArmMove(index: number) {
-    if (!model.value) return;
-    selectedMagazine.value = index;
-    armState.value = "moving";
-    const start = model.value.getArmY();
-    const target = magazineY(Math.floor(index / DRUM.MAGAZINES_PER_LAYER), index % DRUM.MAGAZINES_PER_LAYER);
-
-    tween(
-      300,
-      p => {
-        model.value!.setArmY(start + (target - start) * easeInOutCubic(p));
-      },
-      () => {
-        armState.value = "idle";
-        refreshHighlight();
-      }
-    );
   }
 
   /** 选择盘匣内的第几张光盘 */
@@ -605,55 +540,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const discId = selectedDiscId.value;
     if (discId == null) return;
 
-    void runTask(() =>
-      createPickDiscTaskApi({ deviceId: DEVICE_ID, discId })
-    );
-  }
-
-  function applyGrab() {
-    if (!model.value) return;
-    // 对准选中的盘匣（同层 5 个盘匣垂直层叠）
-    const targetY = magazineY(selectedLayer.value, selectedSlot.value);
-    if (Math.abs(model.value.getArmY() - targetY) > 0.01) {
-      armState.value = "moving";
-      const startY = model.value.getArmY();
-      tween(
-        300,
-        p => model.value!.setArmY(startY + (targetY - startY) * easeInOutCubic(p)),
-        () => gripChain()
-      );
-      return;
-    }
-    gripChain();
-  }
-
-  function gripChain() {
-    if (!model.value) return;
-    armState.value = "grabbing";
-    model.value.setGripperOpen(true);
-
-    tween(
-      350,
-      p => model.value!.setGripperExtended(DRUM_REACH * easeInOutCubic(p)),
-      () => {
-        model.value!.setGripperOpen(false);
-        setTimeout(() => {
-          if (!model.value) return;
-          model.value.setDiscVisible(true);
-          model.value.setDiscPosition(0, model.value.getArmY(), DRUM_REACH);
-          tween(
-            350,
-            p => model.value!.setGripperExtended(DRUM_REACH * (1 - easeInOutCubic(p))),
-            () => {
-              model.value!.setDiscPosition(0, model.value!.getArmY(), DISC_ON_ARM_Z);
-              discLocation.value = "arm";
-              armState.value = "idle";
-              refreshHighlight();
-            }
-          );
-        }, 200);
-      }
-    );
+    void runTask(() => createPickDiscTaskApi({ deviceId: DEVICE_ID, discId }));
   }
 
   function selectDrive(index: number) {
@@ -684,50 +571,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     if (!model.value || armState.value !== "idle" || discLocation.value !== "arm" || loading.value) return;
     const discId = carriedDiscId.value ?? selectedDiscId.value;
     if (discId == null) return;
-    void runTask(() =>
-      createPlaceDiscTaskApi({ deviceId: DEVICE_ID, discId, driveId: selectedDrive.value + 1 })
-    );
-  }
-
-  function applyDeliver() {
-    if (!model.value) return;
-    armState.value = "moving";
-    const startY = model.value.getArmY();
-    const targetY = driveY(selectedDrive.value);
-
-    tween(
-      650,
-      p => {
-        const y = startY + (targetY - startY) * easeInOutCubic(p);
-        model.value!.setArmY(y);
-        model.value!.setDiscPosition(0, y, DISC_ON_ARM_Z);
-      },
-      () => {
-        model.value!.setGripperOpen(true);
-        tween(
-          350,
-          p => model.value!.setGripperExtended(DRIVE_REACH * easeInOutCubic(p)),
-          () => {
-            model.value!.setDiscVisible(false);
-            tween(
-              350,
-              p => model.value!.setGripperExtended(DRIVE_REACH * (1 - easeInOutCubic(p))),
-              () => {
-                if (!model.value) return;
-                model.value.setGripperOpen(false);
-                discLocation.value = "drive";
-                if (!loadedDrives.value.includes(selectedDrive.value)) {
-                  loadedDrives.value = [...loadedDrives.value, selectedDrive.value];
-                }
-                model.value.setDiscVisible(true);
-                model.value.setDiscPosition(0, driveY(selectedDrive.value), model.value.drumCenterZ - 6.4);
-                armState.value = "idle";
-              }
-            );
-          }
-        );
-      }
-    );
+    void runTask(() => createPlaceDiscTaskApi({ deviceId: DEVICE_ID, discId, driveId: selectedDrive.value + 1 }));
   }
 
   function applyBurnAnimation() {
@@ -759,10 +603,11 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const discId = selectedDiscId.value;
     if (discId == null) return;
     void run(
-      () => createBurnTaskApi({
-        discId,
-        targetDriveId: selectedDrive.value + 1
-      }),
+      () =>
+        createBurnTaskApi({
+          discId,
+          targetDriveId: selectedDrive.value + 1
+        }),
       () => applyBurnAnimation()
     );
   }
@@ -782,98 +627,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
         targetSlot: selectedSlot.value + 1,
         targetDiscIndex: selectedDisc.value + 1
       })
-    );
-  }
-
-  function applyReturn() {
-    if (!model.value) return;
-    armState.value = "moving";
-    const startY = model.value.getArmY();
-    const driveTargetY = driveY(selectedDrive.value);
-
-    tween(
-      450,
-      p => model.value!.setArmY(startY + (driveTargetY - startY) * easeInOutCubic(p)),
-      () => {
-        model.value!.setGripperOpen(true);
-        tween(
-          350,
-          p => model.value!.setGripperExtended(DRIVE_REACH * easeInOutCubic(p)),
-          () => {
-            model.value!.setGripperOpen(false);
-            setTimeout(() => {
-              if (!model.value) return;
-              model.value.setDiscVisible(true);
-              model.value.setDiscPosition(0, driveTargetY, DRIVE_REACH);
-              tween(
-                350,
-                p => model.value!.setGripperExtended(DRIVE_REACH * (1 - easeInOutCubic(p))),
-                () => {
-                  if (!model.value) return;
-                  model.value.setDriveLed(selectedDrive.value, 0x333333, 0);
-                  loadedDrives.value = loadedDrives.value.filter(i => i !== selectedDrive.value);
-                  moveArmBackToMagazine();
-                }
-              );
-            }, 200);
-          }
-        );
-      }
-    );
-  }
-
-  function moveArmBackToMagazine() {
-    if (!model.value) return;
-    const startY = model.value.getArmY();
-    const targetY = magazineY(selectedLayer.value, selectedSlot.value);
-    tween(
-      650,
-      p => {
-        const y = startY + (targetY - startY) * easeInOutCubic(p);
-        model.value!.setArmY(y);
-        model.value!.setDiscPosition(0, y, DISC_ON_ARM_Z);
-      },
-      () => {
-        if (!model.value) return;
-        const targetAngle = drumAngleForColumn(selectedColumn.value);
-        if (Math.abs(model.value.getDrumAngle() - targetAngle) > 0.01) {
-          drumState.value = "rotating";
-          const a0 = model.value.getDrumAngle();
-          tween(
-            600,
-            p => model.value!.setDrumAngle(a0 + (targetAngle - a0) * easeInOutCubic(p)),
-            () => {
-              drumState.value = "idle";
-              placeIntoMagazine();
-            }
-          );
-        } else {
-          placeIntoMagazine();
-        }
-      }
-    );
-  }
-
-  function placeIntoMagazine() {
-    if (!model.value) return;
-    model.value.setGripperOpen(true);
-    tween(
-      350,
-      p => model.value!.setGripperExtended(DRUM_REACH * easeInOutCubic(p)),
-      () => {
-        model.value!.setDiscVisible(false);
-        tween(
-          350,
-          p => model.value!.setGripperExtended(DRUM_REACH * (1 - easeInOutCubic(p))),
-          () => {
-            if (!model.value) return;
-            model.value.setGripperOpen(false);
-            discLocation.value = "magazine";
-            armState.value = "idle";
-            refreshHighlight();
-          }
-        );
-      }
     );
   }
 
@@ -900,12 +653,8 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     }
     refreshHighlight();
 
-    void runTask(() =>
-      createHomeDrumTaskApi({ deviceId: DEVICE_ID })
-    );
-    void runTask(() =>
-      createHomeRobotArmTaskApi({ deviceId: DEVICE_ID })
-    );
+    void runTask(() => createHomeDrumTaskApi({ deviceId: DEVICE_ID }));
+    void runTask(() => createHomeRobotArmTaskApi({ deviceId: DEVICE_ID }));
   }
 
   const canRotate = () =>
