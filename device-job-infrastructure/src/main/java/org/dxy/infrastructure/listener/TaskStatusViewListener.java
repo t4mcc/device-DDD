@@ -43,7 +43,6 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
     public void on(BurnTaskCreatedEvent event) {
         upsert(event.taskId().value(), po -> {
             po.setTaskType("BURN");
-            po.setBusinessSource(event.businessSource());
             po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
             po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
@@ -54,7 +53,6 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
     public void on(ScanTaskCreatedEvent event) {
         upsert(event.taskId().value(), po -> {
             po.setTaskType("SCAN");
-            po.setBusinessSource(event.businessSource());
             po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
             po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
@@ -65,7 +63,6 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
     public void on(MigrateTaskCreatedEvent event) {
         upsert(event.taskId().value(), po -> {
             po.setTaskType("MIGRATE");
-            po.setBusinessSource(event.businessSource());
             po.setDriveId(event.targetDriveId() != null ? event.targetDriveId().value() : null);
             po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
@@ -76,7 +73,6 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
     public void on(MoveTaskCreatedEvent event) {
         upsert(event.taskId().value(), po -> {
             po.setTaskType("MOVE");
-            po.setBusinessSource(event.businessSource());
             po.setStatus("PENDING");
             po.setCurrentStep("PREPARE");
         });
@@ -86,7 +82,6 @@ public class TaskStatusViewListener implements EventListener<BurnTaskCreatedEven
     public void on(DeviceActionTaskCreatedEvent event) {
         upsert(event.taskId().value(), po -> {
             po.setTaskType(event.taskType() != null ? event.taskType().name() : null);
-            po.setBusinessSource(event.businessSource());
             po.setDiscId(event.discId() != null ? event.discId().value() : null);
             po.setDriveId(event.driveId() != null ? event.driveId().value() : null);
             po.setStatus("PENDING");

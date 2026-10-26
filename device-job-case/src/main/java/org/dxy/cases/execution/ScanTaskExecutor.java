@@ -1,0 +1,26 @@
+package org.dxy.cases.execution;
+
+import lombok.RequiredArgsConstructor;
+import org.dxy.cases.process.context.TaskExecutionContextFactory;
+import org.dxy.cases.process.scan.ScanProcessManager;
+import org.dxy.domain.model.aggregate.Task;
+import org.dxy.type.constant.TaskType;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class ScanTaskExecutor implements TaskExecutor {
+
+    private final ScanProcessManager processManager;
+    private final TaskExecutionContextFactory contextFactory;
+
+    @Override
+    public boolean supports(TaskType taskType) {
+        return taskType == TaskType.SCAN;
+    }
+
+    @Override
+    public void execute(Task task) {
+        processManager.start(contextFactory.build(task));
+    }
+}

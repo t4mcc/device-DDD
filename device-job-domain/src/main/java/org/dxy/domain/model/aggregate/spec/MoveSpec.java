@@ -1,0 +1,25 @@
+package org.dxy.domain.model.aggregate.spec;
+
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.type.constant.TaskType;
+
+public record MoveSpec(DiscId discId, DriveId driveId) implements DiscDriveSpec {
+
+    public MoveSpec {
+        if (discId == null || driveId == null) {
+            throw new IllegalArgumentException("移盘任务必须指定光盘ID和目标光驱ID");
+        }
+    }
+
+    @Override
+    public TaskType type() {
+        return TaskType.MOVE;
+    }
+
+    @Override
+    public MoveSpec assign(DiscId discId, DriveId driveId) {
+        return new MoveSpec(discId != null ? discId : this.discId,
+                driveId != null ? driveId : this.driveId);
+    }
+}

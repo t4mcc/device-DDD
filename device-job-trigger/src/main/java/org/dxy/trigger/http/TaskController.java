@@ -4,23 +4,19 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.AcknowledgeAlarmUseCase;
 import org.dxy.cases.port.in.command.CancelTaskUseCase;
-import org.dxy.cases.port.in.command.CreateDeviceActionTaskUseCase;
 import org.dxy.cases.port.in.command.CreateTaskUseCase;
 import org.dxy.cases.port.in.command.RecoverDiscUseCase;
 import org.dxy.domain.command.alarm.AcknowledgeAlarmCommand;
 import org.dxy.domain.command.disc.RecoverDiscCommand;
 import org.dxy.domain.command.task.CancelTaskCommand;
-import org.dxy.domain.command.task.CreateBurnTaskCommand;
-import org.dxy.domain.command.task.CreateDeviceActionTaskCommand;
-import org.dxy.domain.command.task.CreateMigrateTaskCommand;
-import org.dxy.domain.command.task.CreateMoveTaskCommand;
-import org.dxy.domain.command.task.CreateScanTaskCommand;
+import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.dxy.type.dto.task.AcknowledgeAlarmRequest;
 import org.dxy.type.dto.task.CancelTaskRequest;
@@ -32,8 +28,7 @@ import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 任务相关接口。
- * <p>统一以 {@code @RequestBody} 接收请求；request DTO 位于 device-job-type 模块。</p>
+ * 任务接口：所有任务类型共用创建入口。
  */
 @Slf4j
 @RestController
@@ -42,7 +37,6 @@ import org.springframework.web.bind.annotation.*;
 public class TaskController {
 
     private final CreateTaskUseCase createTaskUseCase;
-    private final CreateDeviceActionTaskUseCase createDeviceActionTaskUseCase;
     private final CancelTaskUseCase cancelTaskUseCase;
     private final RecoverDiscUseCase recoverDiscUseCase;
     private final AcknowledgeAlarmUseCase acknowledgeAlarmUseCase;
@@ -51,10 +45,11 @@ public class TaskController {
     public R<TaskResult> createBurn(@RequestBody CreateTaskRequest request) {
         log.info("[创建刻录任务] 请求={}", request);
         try {
-            return R.ok(createTaskUseCase.createBurn(CreateBurnTaskCommand.builder()
+            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
-                    .businessSource(request.businessSource())
-                    .targetDriveId(toDriveId(request.targetDriveId()))
+                    .taskType(TaskType.BURN)
+                    .discId(toDiscId(request.discId()))
+                    .driveId(toDriveId(request.targetDriveId()))
                     .build()));
         } catch (Exception e) {
             log.error("create burn task failed", e);
@@ -66,10 +61,11 @@ public class TaskController {
     public R<TaskResult> createScan(@RequestBody CreateTaskRequest request) {
         log.info("[创建扫描任务] 请求={}", request);
         try {
-            return R.ok(createTaskUseCase.createScan(CreateScanTaskCommand.builder()
+            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
-                    .businessSource(request.businessSource())
-                    .targetDriveId(toDriveId(request.targetDriveId()))
+                    .taskType(TaskType.SCAN)
+                    .discId(toDiscId(request.discId()))
+                    .driveId(toDriveId(request.targetDriveId()))
                     .build()));
         } catch (Exception e) {
             log.error("create scan task failed", e);
@@ -81,10 +77,11 @@ public class TaskController {
     public R<TaskResult> createMigrate(@RequestBody CreateTaskRequest request) {
         log.info("[创建回迁任务] 请求={}", request);
         try {
-            return R.ok(createTaskUseCase.createMigrate(CreateMigrateTaskCommand.builder()
+            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                     .taskId(toTaskId(request.taskId()))
-                    .businessSource(request.businessSource())
-                    .targetDriveId(toDriveId(request.targetDriveId()))
+                    .taskType(TaskType.MIGRATE)
+                    .discId(toDiscId(request.discId()))
+                    .driveId(toDriveId(request.targetDriveId()))
                     .build()));
         } catch (Exception e) {
             log.error("create migrate task failed", e);
@@ -99,9 +96,10 @@ public class TaskController {
             return R.fail("光盘ID与目标光驱ID不能为空");
         }
         try {
-            return R.ok(createTaskUseCase.createMove(CreateMoveTaskCommand.builder()
+            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                    .taskType(TaskType.MOVE)
                     .discId(DiscId.builder().value(request.discId()).build())
-                    .targetDriveId(toDriveId(request.targetDriveId()))
+                    .driveId(toDriveId(request.targetDriveId()))
                     .build()));
         } catch (Exception e) {
             log.error("create move task failed", e);
@@ -114,7 +112,7 @@ public class TaskController {
         log.info("[创建单步设备动作任务] 请求={}", request);
         try {
             validateDeviceAction(request);
-            return R.ok(createDeviceActionTaskUseCase.create(CreateDeviceActionTaskCommand.builder()
+            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                     .taskType(request.taskType())
                     .deviceId(toDeviceId(request.deviceId()))
                     .magazineId(toMagazineId(request.magazineId()))
@@ -170,6 +168,46 @@ public class TaskController {
         return R.ok();
     }
 
+    private void validateDeviceAction(DeviceActionTaskRequest request) {
+        if (request.taskType() == null) {
+            throw new IllegalArgumentException("任务类型不能为空");
+        }
+        if (request.deviceId() == null) {
+            throw new IllegalArgumentException("设备ID不能为空");
+        }
+        TaskType taskType = request.taskType();
+        if (taskType == TaskType.OPEN_MAGAZINE || taskType == TaskType.CLOSE_MAGAZINE) {
+            if (request.magazineId() == null) {
+                throw new IllegalArgumentException("盘匣动作必须指定盘匣ID");
+            }
+            return;
+        }
+        if (taskType == TaskType.PICK_DISC) {
+            if (request.discId() == null) {
+                throw new IllegalArgumentException("取盘动作必须指定光盘ID");
+            }
+            return;
+        }
+        if (taskType == TaskType.PLACE_DISC) {
+            if (request.discId() == null) {
+                throw new IllegalArgumentException("放盘动作必须指定光盘ID");
+            }
+            if (request.driveId() == null
+                    && toPosition(request.targetColumn(), request.targetLayer(),
+                    request.targetSlot(), request.targetDiscIndex()) == null) {
+                throw new IllegalArgumentException("放盘动作必须指定光驱ID或目标槽位");
+            }
+            return;
+        }
+        if (taskType == TaskType.EJECT_TRAY || taskType == TaskType.RETRACT_TRAY) {
+            if (request.driveId() == null) {
+                throw new IllegalArgumentException("光驱动作必须指定光驱ID");
+            }
+            return;
+        }
+        throw new IllegalArgumentException("不支持的任务类型: " + taskType);
+    }
+
     private TaskId toTaskId(Long taskId) {
         return taskId == null ? null : TaskId.builder().value(taskId).build();
     }
@@ -184,43 +222,6 @@ public class TaskController {
 
     private DiscId toDiscId(Long discId) {
         return discId == null ? null : DiscId.builder().value(discId).build();
-    }
-
-    private void validateDeviceAction(DeviceActionTaskRequest request) {
-        if (request.taskType() == null) {
-            throw new IllegalArgumentException("任务类型不能为空");
-        }
-        if (request.deviceId() == null) {
-            throw new IllegalArgumentException("设备ID不能为空");
-        }
-        switch (request.taskType()) {
-            case OPEN_MAGAZINE, CLOSE_MAGAZINE -> {
-                if (request.magazineId() == null) {
-                    throw new IllegalArgumentException("盘匣动作必须指定盘匣ID");
-                }
-            }
-            case PICK_DISC -> {
-                if (request.discId() == null) {
-                    throw new IllegalArgumentException("取盘动作必须指定光盘ID");
-                }
-            }
-            case PLACE_DISC -> {
-                if (request.discId() == null) {
-                    throw new IllegalArgumentException("放盘动作必须指定光盘ID");
-                }
-                if (request.driveId() == null
-                        && toPosition(request.targetColumn(), request.targetLayer(),
-                        request.targetSlot(), request.targetDiscIndex()) == null) {
-                    throw new IllegalArgumentException("放盘动作必须指定光驱ID或目标槽位");
-                }
-            }
-            case EJECT_TRAY, RETRACT_TRAY -> {
-                if (request.driveId() == null) {
-                    throw new IllegalArgumentException("光驱动作必须指定光驱ID");
-                }
-            }
-            default -> throw new IllegalArgumentException("不支持的任务类型: " + request.taskType());
-        }
     }
 
     private DriveId toDriveId(Long driveId) {

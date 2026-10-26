@@ -20,6 +20,13 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
+import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
+import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
+import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
+import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
+import org.dxy.domain.model.aggregate.spec.RetractTraySpec;
+import org.dxy.domain.model.aggregate.spec.TaskSpec;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -27,7 +34,6 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.type.constant.TaskType;
 import org.dxy.type.constant.LocationType;
 import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
@@ -54,13 +60,8 @@ public class DeviceActionTaskHandler {
         if (task == null) {
             return;
         }
-        TaskType action = task.getTaskType();
-        if (action == null || task.getDeviceId() == null) {
-            failTask(task, "INVALID_DEVICE_ACTION", "任务缺少动作类型或设备ID");
-            return;
-        }
-        if (!hasRequiredTarget(task, action)) {
-            failTask(task, "INVALID_DEVICE_ACTION_PARAMS", "任务缺少动作所需的目标");
+        if (task.getSpec() == null || task.getDeviceId() == null) {
+            failTask(task, "INVALID_DEVICE_ACTION", "任务缺少 spec 或设备ID");
             return;
         }
         Device device = deviceRepository.load(task.getDeviceId());
@@ -79,9 +80,9 @@ public class DeviceActionTaskHandler {
 
         DeviceResult result;
         try {
-            result = execute(task, action);
+            result = execute(task);
         } catch (RuntimeException e) {
-            log.error("[DeviceActionTask] 执行异常 | taskId={}, action={}", taskId.value(), action, e);
+            log.error("[DeviceActionTask] 执行异常 | taskId={}, taskType={}", taskId.value(), task.getTaskType(), e);
             result = DeviceResult.fail("DEVICE_ACTION_FAILED", e.getMessage());
         }
 
@@ -99,30 +100,38 @@ public class DeviceActionTaskHandler {
         releaseLock(task);
     }
 
-    private DeviceResult execute(Task task, TaskType action) {
+    private DeviceResult execute(Task task) {
+        TaskSpec spec = task.getSpec();
         TaskId taskId = task.getTaskId();
-        return switch (action) {
-            case OPEN_MAGAZINE -> openMagazineUseCase.execute(OpenMagazineCommand.builder()
-                    .taskId(taskId).magazineId(task.getMagazineId()).build());
-            case CLOSE_MAGAZINE -> closeMagazineUseCase.execute(CloseMagazineCommand.builder()
-                    .taskId(taskId).magazineId(task.getMagazineId()).build());
-            case EJECT_TRAY -> ejectTrayUseCase.execute(EjectTrayCommand.builder()
-                    .taskId(taskId).driveId(task.getDriveId()).build());
-            case RETRACT_TRAY -> retractTrayUseCase.execute(RetractTrayCommand.builder()
-                    .taskId(taskId).driveId(task.getDriveId()).build());
-            case PICK_DISC -> pickDisc(task);
-            case PLACE_DISC -> placeDisc(task);
-            default -> DeviceResult.fail("INVALID_DEVICE_ACTION", "不支持的任务类型: " + action);
-        };
+        if (spec instanceof OpenMagazineSpec s) {
+            return openMagazineUseCase.execute(OpenMagazineCommand.builder()
+                    .taskId(taskId).magazineId(s.magazineId()).build());
+        }
+        if (spec instanceof CloseMagazineSpec s) {
+            return closeMagazineUseCase.execute(CloseMagazineCommand.builder()
+                    .taskId(taskId).magazineId(s.magazineId()).build());
+        }
+        if (spec instanceof EjectTraySpec s) {
+            return ejectTrayUseCase.execute(EjectTrayCommand.builder()
+                    .taskId(taskId).driveId(s.driveId()).build());
+        }
+        if (spec instanceof RetractTraySpec s) {
+            return retractTrayUseCase.execute(RetractTrayCommand.builder()
+                    .taskId(taskId).driveId(s.driveId()).build());
+        }
+        if (spec instanceof PickDiscSpec s) {
+            return pickDisc(task, s);
+        }
+        if (spec instanceof PlaceDiscSpec s) {
+            return placeDisc(task, s);
+        }
+        return DeviceResult.fail("INVALID_DEVICE_ACTION", "不支持的任务类型: " + task.getTaskType());
     }
 
-    private DeviceResult pickDisc(Task task) {
-        if (task.getDiscId() == null) {
-            return DeviceResult.fail("DISC_NOT_FOUND", "任务缺少光盘ID");
-        }
-        Disc disc = discRepository.getById(task.getDiscId());
+    private DeviceResult pickDisc(Task task, PickDiscSpec spec) {
+        Disc disc = discRepository.getById(spec.discId());
         if (disc == null) {
-            return DeviceResult.fail("DISC_NOT_FOUND", "光盘不存在: " + task.getDiscId().value());
+            return DeviceResult.fail("DISC_NOT_FOUND", "光盘不存在: " + spec.discId().value());
         }
         if (!(disc.getCurrentLocation() instanceof DiscLocation.InMagazineSlot slot)) {
             return DeviceResult.fail("INVALID_SOURCE", "光盘不在盘匣槽位: " + disc.getCurrentLocation());
@@ -142,24 +151,14 @@ public class DeviceActionTaskHandler {
                 .build());
     }
 
-    private DeviceResult placeDisc(Task task) {
-        boolean toDrive = task.getDriveId() != null;
+    private DeviceResult placeDisc(Task task, PlaceDiscSpec spec) {
+        boolean toDrive = spec.driveId() != null;
         return placeDiscManualUseCase.execute(PlaceDiscManualCommand.builder()
                 .deviceId(task.getDeviceId())
                 .taskId(task.getTaskId())
                 .targetType(toDrive ? LocationType.DRIVE : LocationType.SLOT)
-                .targetRef(toDrive ? task.getDriveId().value() : null)
+                .targetRef(toDrive ? spec.driveId().value() : null)
                 .build());
-    }
-
-    private boolean hasRequiredTarget(Task task, TaskType action) {
-        return switch (action) {
-            case OPEN_MAGAZINE, CLOSE_MAGAZINE -> task.getMagazineId() != null;
-            case PICK_DISC -> task.getDiscId() != null;
-            case PLACE_DISC -> task.getDriveId() != null || task.getTargetLocation() != null;
-            case EJECT_TRAY, RETRACT_TRAY -> task.getDriveId() != null;
-            default -> false;
-        };
     }
 
     private void releaseLock(Task task) {

@@ -1,6 +1,18 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.spec.BurnSpec;
+import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
+import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
+import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
+import org.dxy.domain.model.aggregate.spec.MigrateSpec;
+import org.dxy.domain.model.aggregate.spec.MoveSpec;
+import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
+import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
+import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
+import org.dxy.domain.model.aggregate.spec.RetractTraySpec;
+import org.dxy.domain.model.aggregate.spec.ScanSpec;
+import org.dxy.domain.model.aggregate.spec.TaskSpec;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -13,19 +25,20 @@ import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Component;
 
 /**
- * 转换器：Task 聚合 ↔ TaskPO
+ * 转换器：Task 聚合 ↔ TaskPO。
  */
 @Component
 public class TaskConverter {
 
     public TaskPO toPO(Task task) {
-        DiscPosition target = task.getTargetLocation();
+        TaskSpec spec = task.getSpec();
+        DiscPosition target = targetLocation(spec);
         return TaskPO.builder()
                 .id(task.getTaskId().value())
                 .taskType(task.getTaskType() != null ? task.getTaskType().name() : null)
-                .magazineId(task.getMagazineId() != null ? task.getMagazineId().value() : null)
-                .discId(task.getDiscId() != null ? task.getDiscId().value() : null)
-                .driveId(task.getDriveId() != null ? task.getDriveId().value() : null)
+                .magazineId(magazineId(spec))
+                .discId(discId(spec))
+                .driveId(driveId(spec))
                 .deviceId(task.getDeviceId() != null ? task.getDeviceId().value() : null)
                 .targetColumn(target != null ? target.column() : null)
                 .targetLayer(target != null ? target.layer() : null)
@@ -41,20 +54,83 @@ public class TaskConverter {
         if (po == null) {
             return null;
         }
-        DiscPosition target = po.getTargetColumn() == null ? null
-                : DiscPosition.builder().column(po.getTargetColumn()).layer(po.getTargetLayer())
-                .slot(po.getTargetSlot()).discIndex(po.getTargetDiscIndex()).build();
         return Task.builder()
                 .taskId(TaskId.builder().value(po.getId()).build())
-                .taskType(po.getTaskType() != null ? TaskType.valueOf(po.getTaskType()) : null)
-                .magazineId(po.getMagazineId() != null ? MagazineId.builder().value(po.getMagazineId()).build() : null)
-                .discId(po.getDiscId() != null ? DiscId.builder().value(po.getDiscId()).build() : null)
-                .driveId(po.getDriveId() != null ? DriveId.builder().value(po.getDriveId()).build() : null)
+                .spec(toSpec(po))
                 .deviceId(po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null)
-                .targetLocation(target)
                 .status(po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : null)
                 .errorCode(po.getErrorCode())
                 .errorReason(po.getErrorReason())
+                .build();
+    }
+
+    private TaskSpec toSpec(TaskPO po) {
+        if (po.getTaskType() == null) {
+            return null;
+        }
+        TaskType type = TaskType.valueOf(po.getTaskType());
+        DiscId discId = toDiscId(po.getDiscId());
+        DriveId driveId = toDriveId(po.getDriveId());
+        MagazineId magazineId = toMagazineId(po.getMagazineId());
+        DiscPosition target = toTarget(po);
+        return switch (type) {
+            case BURN -> new BurnSpec(discId, driveId);
+            case SCAN -> new ScanSpec(discId, driveId);
+            case MIGRATE -> new MigrateSpec(discId, driveId);
+            case MOVE -> new MoveSpec(discId, driveId);
+            case OPEN_MAGAZINE -> new OpenMagazineSpec(magazineId);
+            case CLOSE_MAGAZINE -> new CloseMagazineSpec(magazineId);
+            case PICK_DISC -> new PickDiscSpec(discId);
+            case PLACE_DISC -> new PlaceDiscSpec(discId, driveId, target);
+            case EJECT_TRAY -> new EjectTraySpec(driveId);
+            case RETRACT_TRAY -> new RetractTraySpec(driveId);
+        };
+    }
+
+    private Long magazineId(TaskSpec spec) {
+        return spec instanceof OpenMagazineSpec s ? s.magazineId().value()
+                : spec instanceof CloseMagazineSpec s ? s.magazineId().value() : null;
+    }
+
+    private Long discId(TaskSpec spec) {
+        return spec instanceof DiscDriveSpec s && s.discId() != null ? s.discId().value()
+                : spec instanceof PickDiscSpec s ? s.discId().value()
+                : spec instanceof PlaceDiscSpec s ? s.discId().value() : null;
+    }
+
+    private Long driveId(TaskSpec spec) {
+        return spec instanceof DiscDriveSpec s && s.driveId() != null ? s.driveId().value()
+                : spec instanceof PlaceDiscSpec s && s.driveId() != null ? s.driveId().value()
+                : spec instanceof EjectTraySpec s ? s.driveId().value()
+                : spec instanceof RetractTraySpec s ? s.driveId().value() : null;
+    }
+
+    private DiscPosition targetLocation(TaskSpec spec) {
+        return spec instanceof PlaceDiscSpec s ? s.targetLocation() : null;
+    }
+
+    private DiscId toDiscId(Long id) {
+        return id == null ? null : DiscId.builder().value(id).build();
+    }
+
+    private DriveId toDriveId(Long id) {
+        return id == null ? null : DriveId.builder().value(id).build();
+    }
+
+    private MagazineId toMagazineId(Long id) {
+        return id == null ? null : MagazineId.builder().value(id).build();
+    }
+
+    private DiscPosition toTarget(TaskPO po) {
+        if (po.getTargetColumn() == null || po.getTargetLayer() == null
+                || po.getTargetSlot() == null || po.getTargetDiscIndex() == null) {
+            return null;
+        }
+        return DiscPosition.builder()
+                .column(po.getTargetColumn())
+                .layer(po.getTargetLayer())
+                .slot(po.getTargetSlot())
+                .discIndex(po.getTargetDiscIndex())
                 .build();
     }
 }

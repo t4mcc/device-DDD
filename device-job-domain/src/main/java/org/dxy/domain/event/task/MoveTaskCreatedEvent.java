@@ -12,7 +12,6 @@ import org.dxy.domain.model.vo.id.TaskId;
 @Builder
 public record MoveTaskCreatedEvent(
         TaskId taskId,
-        String businessSource,
         DiscId discId,
         DriveId targetDriveId
 ) implements DomainEvent {

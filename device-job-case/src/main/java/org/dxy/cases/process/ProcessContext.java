@@ -67,10 +67,6 @@ public class ProcessContext {
         return position("homeLocation");
     }
 
-    public String businessSource() {
-        return stringValue("businessSource");
-    }
-
     public String stringValue(String key) {
         Object value = instance.getContext().get(key);
         return value == null ? null : value.toString();

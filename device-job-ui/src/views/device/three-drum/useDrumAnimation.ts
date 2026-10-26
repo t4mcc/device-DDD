@@ -28,7 +28,6 @@ const DISC_ON_ARM_Z = 0.2;
 // 演示约定：单设备/单机械手；光驱ID = 序号(1基)；盘匣ID 默认 1
 const DEVICE_ID = 1;
 const ROBOT_ID = 1;
-const BUSINESS_SOURCE = "UI-DEMO";
 
 /** 盘匣ID → 0基列/层/匣（后端播种顺序：列 → 层 → 匣） */
 function magazineCoords(magazineId: number): { column: number; layer: number; slot: number } {
@@ -785,8 +784,13 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   /** 开始刻录：创建刻录任务（后端 Saga 驱动真实动作链），成功后再播本地动画 */
   function startBurn() {
     if (!canBurn()) return;
+    const discId = selectedDiscId.value;
+    if (discId == null) return;
     void run(
-      () => createBurnTaskApi({ businessSource: BUSINESS_SOURCE, targetDriveId: selectedDrive.value + 1 }),
+      () => createBurnTaskApi({
+        discId,
+        targetDriveId: selectedDrive.value + 1
+      }),
       () => applyBurnAnimation()
     );
   }

@@ -49,15 +49,17 @@ Trigger → case (*UseCase impl) → Domain (aggregate) ⇒ DomainEvent ⇒ Even
                                                                     └─ infrastructure: *ViewListener (read model)
 ```
 
-Orchestration is **MOVE direct domain service + three long-running PMs + terminal cleanup**:
-- `case/dispatch/TaskDispatcher` routes MOVE to `MoveTaskHandler`, which loads aggregates,
-  builds `DiscMoveContext.SlotToDrive`, calls `DiscMoveService.move`, updates the task and publishes events.
-  MOVE does **not** create a `process_instance` or use a Process Manager.
-- `burn/BurnProcessManager`, `scan/ScanProcessManager`, `migrate/MigrateProcessManager` share only the
-  `ProcessManager` lifecycle base; each transfer flow owns its complete actions
-  implementation (`BurnProcessActions` / `ScanProcessActions` / `MigrateProcessActions`).
-- Each transfer PM owns one definition, state enum and action enum; there is no shared
-  `TransferProcessDefinition` and no `switch (taskType)` execution branch.
+Orchestration is **one task scheduler + per-type executors + terminal cleanup**:
+- `case/dispatch/TaskScheduler` is the only scheduling entry. It subscribes to every
+  `*TaskCreatedEvent` and terminal event, selects the next `PENDING` task per
+  `deviceId`, marks it `RUNNING`, and dispatches through `TaskExecutorRegistry`.
+- Every `TaskType` uses the same `TaskExecutor` contract. `TaskExecutorRegistry` maps
+  `TaskType` to one executor; there is no "single-step task" vs "process task" branch.
+- `MoveTaskExecutor` delegates to `MoveTaskHandler`, which calls `DiscMoveService`; MOVE has no `process_instance`.
+- `BurnTaskExecutor` / `ScanTaskExecutor` / `MigrateTaskExecutor` wrap the existing
+  `BurnProcessManager` / `ScanProcessManager` / `MigrateProcessManager`. PMs remain internal
+  step engines, not task categories or scheduling entries.
+- `TaskDispatcher` no longer exists.
 - Transfer PMs persist `ProcessInstance` (`process_instance`) with their own
   `definitionKey` (`BURN` / `SCAN` / `MIGRATE`), `inFlightAction`,
   cancellation/timeout/retry, and startup recovery (`ProcessRecovery`).
@@ -68,8 +70,8 @@ Orchestration is **MOVE direct domain service + three long-running PMs + termina
   there is **no reverse compensation** (no LIFO replay of completed actions).
 - Failure/cancel go directly to `FAILED` / `CANCELLED`; `ProcessStatus` has no
   `COMPENSATING`. Unknown/in-flight results still become `MANUAL_REQUIRED`.
-- `TaskDispatcher` routes each `*TaskCreatedEvent` to the matching PM, except MOVE;
-  `ProcessDefinitionRegistry` and the old `TaskProcessManager` are removed.
+- `TaskScheduler` also re-queues `PENDING` tasks on startup; `ProcessRecovery` resumes
+  running PM instances.
 - `ProcessWatchdog` (`@Scheduled`) marks expired instances `MANUAL_REQUIRED`
   (`PROCESS_TIMEOUT`); `ProcessQueryController` (`/api/process/query*`) exposes
   read-only process state.
@@ -79,7 +81,10 @@ Orchestration is **MOVE direct domain service + three long-running PMs + termina
   `ResourceDiscoveryPolicy` / `ExplicitResourcePolicy` (resource allocation).
 - `DeviceStateCommandHandler` (case/handler) is the only command handler: applies device/resource state commands to aggregates.
 - Domain move: `DiscMoveService` (interface) exposes only `move(DiscMoveContext)` where the sealed context is `SlotToDrive` / `SlotToSlot` / `DriveToSlot`; `DiscMoveServiceImpl` (`org.dxy.domain.service.impl`) switches on the direction, executes steps directly, checks rotation at execution time and does best-effort inline compensation. It uses `DeviceExecution`, updates aggregates and returns events; the application layer loads aggregates and builds the context. It does not access Repository/EventBus/transactions. MOVE uses it directly via `MoveTaskHandler`; transfer PMs do not call it yet.
-- Single device action tasks: `TaskDispatcher` routes `TaskType` device-action values to `DeviceActionTaskHandler`, which locks the device, calls the matching manual use case, writes task success/failure and releases the lock; no `process_instance`.
+- Device action executors (`OpenMagazineTaskExecutor`, `CloseMagazineTaskExecutor`,
+  `PickDiscTaskExecutor`, `PlaceDiscTaskExecutor`, `EjectTrayTaskExecutor`,
+  `RetractTrayTaskExecutor`) share `DeviceActionTaskHandler` for locking/manual use case calls;
+  they are ordinary tasks, not a separate category.
 
 Device execution chain (ProcessManager/handler → hardware):
 
@@ -90,13 +95,13 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 
 ## Task Model
 
-`Task` (domain aggregate) is a thin VIP: `taskId`, `taskType`, `magazineId`, `discId`, `driveId`, `deviceId`,
-`targetLocation`, `status`, `errorCode`, `errorReason`. There is **no per-step state machine inside `Task`**.
+`Task` (domain aggregate) is a thin VIP: `taskId`, `spec`, `deviceId`, `status`, `errorCode`, `errorReason`.
+`spec` is a sealed `TaskSpec` (`BurnSpec` / `ScanSpec` / `MigrateSpec` / `MoveSpec` / six device-action specs) and owns all type-specific resources. There is **no per-step state machine inside `Task`** and no flat `discId`/`driveId`/`magazineId`/`targetLocation` fields.
 
 - `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`, `OPEN_MAGAZINE`, `CLOSE_MAGAZINE`, `PICK_DISC`, `PLACE_DISC`, `EJECT_TRAY`, `RETRACT_TRAY`.
-- `TaskStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`; creation is `PENDING`, `TaskDispatcher` calls `Task.start()` before routing.
+- `TaskStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`; creation is `PENDING`, `TaskScheduler` calls `Task.start()` before executing.
 - `TaskStep` (read-model milestone): `PREPARE`, `LOAD`, `EXECUTE`, `RETURN`, `CLOSED` — distinct from `TransferStep`.
-- Creational factories: `Task.createBurn/createScan/createMigrate/createMove/createDeviceAction` (each emits its `*TaskCreatedEvent`).
+- Creational factory: `TaskFactory` exposes one method per `TaskType` and emits the corresponding `*TaskCreatedEvent`; `Task` has no static creation methods. `CreateTaskUseCase.create(CreateTaskCommand)` is the single creation entry.
 
 ## Read Model (CQRS)
 

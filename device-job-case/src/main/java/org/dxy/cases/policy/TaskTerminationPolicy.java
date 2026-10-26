@@ -23,6 +23,10 @@ import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
+import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
+import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
+import org.dxy.domain.model.aggregate.spec.RetractTraySpec;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -111,8 +115,8 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
     @Subscribe
     public void on(TaskCancelledEvent event) {
         Task task = taskRepository.getById(event.taskId()).orElse(null);
-        if (task != null && task.getDriveId() != null) {
-            safeReleaseDrive(task.getDriveId(), event.taskId());
+        if (task != null && driveIdOf(task) != null) {
+            safeReleaseDrive(driveIdOf(task), event.taskId());
         }
         releaseLock(event.taskId());
     }
@@ -127,7 +131,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
 
     public void onCancelled(TaskId taskId, DriveId driveId, String reason) {
         Optional<Task> taskOpt = taskRepository.getById(taskId);
-        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(Task::getDriveId).orElse(null);
+        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(this::driveIdOf).orElse(null);
         if (targetDrive != null) {
             safeReleaseDrive(targetDrive, taskId);
         }
@@ -147,7 +151,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
                         && task.getStatus() != TaskStatus.SUCCESS)
                 .orElse(false);
 
-        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(Task::getDriveId).orElse(null);
+        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(this::driveIdOf).orElse(null);
         if (targetDrive != null) {
             safeReleaseDrive(targetDrive, taskId);
         }
@@ -163,6 +167,22 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         if (alarm && newlyFailed) {
             alarmService.raiseAlarm("TASK_FAILED", taskId, DEMO_DEVICE.value(), errorCode + ": " + reason);
         }
+    }
+
+    private DriveId driveIdOf(Task task) {
+        if (task.getSpec() instanceof DiscDriveSpec spec) {
+            return spec.driveId();
+        }
+        if (task.getSpec() instanceof PlaceDiscSpec spec) {
+            return spec.driveId();
+        }
+        if (task.getSpec() instanceof EjectTraySpec spec) {
+            return spec.driveId();
+        }
+        if (task.getSpec() instanceof RetractTraySpec spec) {
+            return spec.driveId();
+        }
+        return null;
     }
 
     private void safeReleaseDrive(DriveId driveId, TaskId taskId) {

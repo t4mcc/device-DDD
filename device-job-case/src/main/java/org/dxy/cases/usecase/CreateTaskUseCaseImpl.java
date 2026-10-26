@@ -4,90 +4,109 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.CreateTaskUseCase;
-import org.dxy.domain.command.task.CreateBurnTaskCommand;
-import org.dxy.domain.command.task.CreateMigrateTaskCommand;
-import org.dxy.domain.command.task.CreateMoveTaskCommand;
-import org.dxy.domain.command.task.CreateScanTaskCommand;
+import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.TaskFactory;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 创建任务：只负责落库并发布 *TaskCreated 事件；
- * 后续流程由 TaskDispatcher/Saga 订阅事件驱动，不再同步编排。
+ * 创建任务：所有任务类型共用同一个入口。
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
 
-    /** 单设备系统：下发任务前的激活校验针对演示设备（id=1）。 */
-    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
-    /** 装盘任务没有业务单号，使用默认来源。 */
-    private static final String DEFAULT_MOVE_SOURCE = "MANUAL";
-
     private final TaskRepository taskRepository;
     private final DeviceRepository deviceRepository;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
 
-    /** 执行设备 ID（由配置提供，不再写死在业务逻辑里）。 */
     @Value("${device-job.device.id:1}")
-    private long deviceId;
+    private long defaultDeviceId;
 
     @Override
-    public TaskResult createBurn(CreateBurnTaskCommand command) {
-        Task task = Task.createBurn(resolveId(command.taskId()), command.businessSource(), command.targetDriveId());
-        return start(task);
+    public TaskResult create(CreateTaskCommand command) {
+        if (command.taskType() == null) {
+            throw new IllegalArgumentException("任务类型不能为空");
+        }
+        TaskId taskId = resolveId(command.taskId());
+        Task task = createTask(taskId, command);
+        DeviceId hostDeviceId = command.deviceId() != null
+                ? command.deviceId()
+                : DeviceId.builder().value(defaultDeviceId).build();
+        return start(task, hostDeviceId);
     }
 
-    @Override
-    public TaskResult createScan(CreateScanTaskCommand command) {
-        Task task = Task.createScan(resolveId(command.taskId()), command.businessSource(), command.targetDriveId());
-        return start(task);
-    }
-
-    @Override
-    public TaskResult createMigrate(CreateMigrateTaskCommand command) {
-        Task task = Task.createMigrate(resolveId(command.taskId()), command.businessSource(), command.targetDriveId());
-        return start(task);
-    }
-
-    @Override
-    public TaskResult createMove(CreateMoveTaskCommand command) {
-        Task task = Task.createMove(resolveId(null), DEFAULT_MOVE_SOURCE,
-                command.discId(), command.targetDriveId());
-        return start(task);
+    private Task createTask(TaskId taskId, CreateTaskCommand command) {
+        TaskType taskType = command.taskType();
+        if (taskType == TaskType.BURN) {
+            return TaskFactory.createBurn(taskId, command.discId(), command.driveId());
+        }
+        if (taskType == TaskType.SCAN) {
+            return TaskFactory.createScan(taskId, command.discId(), command.driveId());
+        }
+        if (taskType == TaskType.MIGRATE) {
+            return TaskFactory.createMigrate(taskId, command.discId(), command.driveId());
+        }
+        if (taskType == TaskType.MOVE) {
+            return TaskFactory.createMove(taskId, command.discId(), command.driveId());
+        }
+        if (taskType == TaskType.OPEN_MAGAZINE) {
+            return TaskFactory.createOpenMagazine(taskId, command.deviceId(), command.magazineId());
+        }
+        if (taskType == TaskType.CLOSE_MAGAZINE) {
+            return TaskFactory.createCloseMagazine(taskId, command.deviceId(), command.magazineId());
+        }
+        if (taskType == TaskType.PICK_DISC) {
+            return TaskFactory.createPickDisc(taskId, command.deviceId(), command.discId());
+        }
+        if (taskType == TaskType.PLACE_DISC) {
+            return TaskFactory.createPlaceDisc(taskId, command.deviceId(), command.discId(),
+                    command.driveId(), command.targetLocation());
+        }
+        if (taskType == TaskType.EJECT_TRAY) {
+            return TaskFactory.createEjectTray(taskId, command.deviceId(), command.driveId());
+        }
+        if (taskType == TaskType.RETRACT_TRAY) {
+            return TaskFactory.createRetractTray(taskId, command.deviceId(), command.driveId());
+        }
+        throw new IllegalArgumentException("不支持的任务类型: " + taskType);
     }
 
     private TaskId resolveId(TaskId taskId) {
         return taskId != null ? taskId : TaskId.builder().value(idGenerator.generateId()).build();
     }
 
-    private TaskResult start(Task task) {
-        Device device = deviceRepository.load(DEMO_DEVICE);
+    private TaskResult start(Task task, DeviceId hostDeviceId) {
+        Device device = deviceRepository.load(hostDeviceId);
         if (device == null || !device.canDispatch()) {
             throw new IllegalStateException("设备未激活，不能下发任务");
         }
-        task.assignExecutor(DeviceId.builder().value(deviceId).build());
+        task.assignExecutor(hostDeviceId);
         taskRepository.save(task);
         for (DomainEvent event : task.pullEvents()) {
             eventBus.post(event);
         }
-        log.info("[CreateTask] task created & event published | taskId={}, taskType={}",
-                task.getTaskId().value(), task.getTaskType());
+        Task finished = taskRepository.getById(task.getTaskId()).orElse(task);
+        log.info("[CreateTask] task created | taskId={}, taskType={}, status={}",
+                task.getTaskId().value(), task.getTaskType(), finished.getStatus());
         return TaskResult.builder()
                 .taskId(task.getTaskId().value())
                 .taskType(task.getTaskType().name())
-                .status(task.getStatus().name())
+                .status(finished.getStatus().name())
+                .errorCode(finished.getErrorCode())
+                .errorReason(finished.getErrorReason())
                 .build();
     }
 }

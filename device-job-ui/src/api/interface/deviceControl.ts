@@ -127,7 +127,7 @@ export interface ActivateDeviceParams {
 // 任务命令
 export interface CreateTaskParams {
   taskId?: number;
-  businessSource: string;
+  discId?: number;
   targetDriveId?: number;
 }
 

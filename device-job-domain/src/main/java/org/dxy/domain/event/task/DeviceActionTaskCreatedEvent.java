@@ -13,7 +13,6 @@ import org.dxy.type.constant.TaskType;
 @Builder
 public record DeviceActionTaskCreatedEvent(
         TaskId taskId,
-        String businessSource,
         TaskType taskType,
         DeviceId deviceId,
         MagazineId magazineId,

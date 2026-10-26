@@ -10,15 +10,17 @@ import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskType;
 
+/**
+ * 创建任务命令：所有任务类型共用。
+ */
 @Builder
-public record CreateDeviceActionTaskCommand(
+public record CreateTaskCommand(
         TaskId taskId,
-        String businessSource,
         TaskType taskType,
         DeviceId deviceId,
-        MagazineId magazineId,
         DiscId discId,
         DriveId driveId,
+        MagazineId magazineId,
         DiscPosition targetLocation
 ) implements Command {
 }

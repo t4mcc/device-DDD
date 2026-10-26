@@ -11,7 +11,6 @@ import org.dxy.domain.model.vo.id.TaskId;
 @Builder
 public record BurnTaskCreatedEvent(
         TaskId taskId,
-        String businessSource,
         DriveId targetDriveId
 ) implements DomainEvent {
 }

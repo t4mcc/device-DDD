@@ -11,6 +11,7 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.spec.MoveSpec;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
@@ -46,33 +47,34 @@ public class MoveTaskHandler {
         if (task == null) {
             return;
         }
-        if (task.getDiscId() == null || task.getDriveId() == null || task.getDeviceId() == null) {
-            terminationPolicy.onFailure(taskId, task.getDriveId(), "MOVE_REQUEST_INVALID",
-                    "缺少 discId/driveId/deviceId");
+        MoveSpec spec = task.getSpec() instanceof MoveSpec m ? m : null;
+        if (spec == null || task.getDeviceId() == null) {
+            terminationPolicy.onFailure(taskId, spec != null ? spec.driveId() : null,
+                    "MOVE_REQUEST_INVALID", "缺少 MoveSpec 或 deviceId");
             return;
         }
-        Disc disc = discRepository.getById(task.getDiscId());
+        Disc disc = discRepository.getById(spec.discId());
         if (disc == null) {
-            terminationPolicy.onFailure(taskId, task.getDriveId(), "DISC_NOT_FOUND",
-                    "光盘不存在: " + task.getDiscId().value());
+            terminationPolicy.onFailure(taskId, spec.driveId(), "DISC_NOT_FOUND",
+                    "光盘不存在: " + spec.discId().value());
             return;
         }
         if (!(disc.getCurrentLocation() instanceof DiscLocation.InMagazineSlot from)) {
-            terminationPolicy.onFailure(taskId, task.getDriveId(), "INVALID_SOURCE",
+            terminationPolicy.onFailure(taskId, spec.driveId(), "INVALID_SOURCE",
                     "光盘不在盘匣槽位: " + disc.getCurrentLocation());
             return;
         }
         Magazine source = magazineRepository.getById(from.magazineId());
-        Drive drive = driveRepository.getById(task.getDriveId());
-        DiscLocation.InDrive to = new DiscLocation.InDrive(task.getDriveId());
+        Drive drive = driveRepository.getById(spec.driveId());
+        DiscLocation.InDrive to = new DiscLocation.InDrive(spec.driveId());
         if (source == null || drive == null) {
-            terminationPolicy.onFailure(taskId, task.getDriveId(), "RESOURCE_NOT_FOUND",
+            terminationPolicy.onFailure(taskId, spec.driveId(), "RESOURCE_NOT_FOUND",
                     "源盘匣或目标光驱不存在");
             return;
         }
         Device device = deviceRepository.load(task.getDeviceId());
         if (device == null) {
-            terminationPolicy.onFailure(taskId, task.getDriveId(), "DEVICE_NOT_FOUND",
+            terminationPolicy.onFailure(taskId, spec.driveId(), "DEVICE_NOT_FOUND",
                     "设备不存在: " + task.getDeviceId().value());
             return;
         }
@@ -100,7 +102,7 @@ public class MoveTaskHandler {
             device.releaseLock(taskId);
             save(device);
         } else {
-            terminationPolicy.onFailure(taskId, task.getDriveId(),
+            terminationPolicy.onFailure(taskId, spec.driveId(),
                     result.errorCode(), result.message());
         }
     }

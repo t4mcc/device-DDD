@@ -28,7 +28,6 @@ public class TaskStatusViewPO {
 
     private Long driveId;
 
-    private String businessSource;
 
     private String status;
 

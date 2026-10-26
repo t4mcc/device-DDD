@@ -3,7 +3,7 @@
 - [x] 1.1 在 `TaskType` 增加 `OPEN_MAGAZINE`、`CLOSE_MAGAZINE`、`PICK_DISC`、`PLACE_DISC`、`EJECT_TRAY`、`RETRACT_TRAY`
 - [x] 1.2 `Task` 只保留 `taskType` 一个类型字段，增加 `magazineId`
 - [x] 1.3 新增 `Task.createDeviceAction(...)` 工厂，按任务类型校验盘匣/光盘/光驱/目标位置
-- [x] 1.4 新增 `DeviceActionTaskCreatedEvent`，携带 taskId、businessSource、taskType、deviceId、magazineId、discId、driveId、targetLocation
+- [x] 1.4 新增 `DeviceActionTaskCreatedEvent`，携带 taskId、taskType、deviceId、magazineId、discId、driveId、targetLocation
 - [ ] 1.5 补充 `TaskTest`：六个动作的创建、必填参数校验和事件字段
 
 ## 2. 持久化与迁移
