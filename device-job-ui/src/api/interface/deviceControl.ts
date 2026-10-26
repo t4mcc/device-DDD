@@ -128,42 +128,69 @@ export interface ActivateDeviceParams {
 export interface BurnTaskParams {
   discId?: number;
   targetDriveId?: number;
+  column?: number;
+  layer?: number;
+  slot?: number;
+  discIndex?: number;
 }
 
 export interface ScanTaskParams {
   discId?: number;
   targetDriveId?: number;
+  column?: number;
+  layer?: number;
+  slot?: number;
+  discIndex?: number;
 }
 
 export interface MigrateTaskParams {
   discId?: number;
   targetDriveId?: number;
+  column?: number;
+  layer?: number;
+  slot?: number;
+  discIndex?: number;
 }
 
 export interface MoveTaskParams {
-  discId: number;
+  discId?: number;
   targetDriveId: number;
+  column?: number;
+  layer?: number;
+  slot?: number;
+  discIndex?: number;
 }
 
 export interface OpenMagazineTaskParams {
   deviceId: number;
-  magazineId: number;
+  magazineId?: number;
+  column?: number;
+  layer?: number;
+  slot?: number;
 }
 
 export interface CloseMagazineTaskParams {
   deviceId: number;
-  magazineId: number;
+  magazineId?: number;
+  column?: number;
+  layer?: number;
+  slot?: number;
 }
 
 export interface PickDiscTaskParams {
   deviceId: number;
-  discId: number;
+  discId?: number;
+  column?: number;
+  layer?: number;
+  slot?: number;
+  discIndex?: number;
 }
 
 export interface PlaceDiscTaskParams {
   deviceId: number;
-  discId: number;
+  discId?: number;
   driveId?: number;
+  targetType?: "DRIVE" | "SLOT";
   targetColumn?: number;
   targetLayer?: number;
   targetSlot?: number;

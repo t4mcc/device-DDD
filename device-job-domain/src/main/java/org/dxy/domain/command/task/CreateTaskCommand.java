@@ -20,6 +20,8 @@ public record CreateTaskCommand(
         DiscId discId,
         DriveId driveId,
         MagazineId magazineId,
+        /** 源位置（取盘/移盘/刻录/扫描/回迁）；为空时回退到显式 discId。 */
+        DiscPosition sourceLocation,
         DiscPosition targetLocation,
         Integer targetColumn,
         Integer targetLayer,

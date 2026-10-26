@@ -51,6 +51,7 @@ org\dxy\cases\execution\HomeRobotArmTaskExecutor.class
 org\dxy\cases\execution\MoveTaskExecutor.class
 org\dxy\cases\process\burn\BurnProcessDefinition$1.class
 org\dxy\cases\usecase\RetractTrayUseCaseImpl.class
+org\dxy\cases\usecase\TaskResourceResolver.class
 org\dxy\cases\policy\StateSyncPolicy.class
 org\dxy\cases\process\ProcessInstance.class
 org\dxy\cases\process\migrate\MigrateProcessDefinition$1.class
@@ -87,6 +88,7 @@ org\dxy\cases\port\in\command\PickDiscManualUseCase.class
 org\dxy\cases\process\device\DeviceActionTaskHandler.class
 org\dxy\cases\execution\MoveRobotArmTaskExecutor.class
 org\dxy\cases\usecase\CloseMagazineUseCaseImpl.class
+org\dxy\cases\usecase\TaskResourceResolver$1.class
 org\dxy\cases\process\ProcessStatus.class
 org\dxy\cases\usecase\HomeDrumUseCaseImpl.class
 org\dxy\cases\creation\ClearDriveFaultTaskCreationStrategy.class

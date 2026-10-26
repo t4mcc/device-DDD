@@ -1,1 +1,3 @@
+org\dxy\cases\usecase\CreateTaskUseCaseImplTest.class
+org\dxy\cases\usecase\TaskResourceResolverTest.class
 org\dxy\cases\dispatch\TaskSchedulerTest.class

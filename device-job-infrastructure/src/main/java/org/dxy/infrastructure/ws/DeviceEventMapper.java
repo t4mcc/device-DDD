@@ -11,6 +11,9 @@ import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
 import org.dxy.domain.event.drive.DriveStatusChangedEvent;
 import org.dxy.domain.event.drive.TrayEjectedEvent;
 import org.dxy.domain.event.drive.TrayRetractedEvent;
+import org.dxy.domain.event.exec.BurnCompletedEvent;
+import org.dxy.domain.event.exec.BurnFailedEvent;
+import org.dxy.domain.event.exec.BurnStartedEvent;
 import org.dxy.domain.event.magazine.MagazineClosedEvent;
 import org.dxy.domain.event.magazine.MagazineOpenedEvent;
 import org.dxy.domain.event.robot.DiscMovedEvent;
@@ -54,6 +57,9 @@ public class DeviceEventMapper {
     public static final String DEVICE_STATUS_CHANGED = "DEVICE_STATUS_CHANGED";
     public static final String DEVICE_LOCK_ACQUIRED = "DEVICE_LOCK_ACQUIRED";
     public static final String DEVICE_LOCK_RELEASED = "DEVICE_LOCK_RELEASED";
+    public static final String BURN_STARTED = "BURN_STARTED";
+    public static final String BURN_COMPLETED = "BURN_COMPLETED";
+    public static final String BURN_FAILED = "BURN_FAILED";
 
     /**
      * 映射事件；未覆盖的事件返回 null。
@@ -162,6 +168,33 @@ public class DeviceEventMapper {
         if (event instanceof DeviceLockReleasedEvent e) {
             return new MappedDeviceEvent(DEVICE_LOCK_RELEASED, e.deviceId().value(), null, null, payload(
                     "taskId", id(e.taskId())));
+        }
+        if (event instanceof BurnStartedEvent e) {
+            Long discId = e.discId() != null ? e.discId().value() : null;
+            Long driveId = e.driveId() != null ? e.driveId().value() : null;
+            return new MappedDeviceEvent(BURN_STARTED, e.deviceId(), discId, driveId, payload(
+                    "taskId", id(e.taskId()),
+                    "discId", discId,
+                    "driveId", driveId));
+        }
+        if (event instanceof BurnCompletedEvent e) {
+            Long discId = e.discId() != null ? e.discId().value() : null;
+            Long driveId = e.driveId() != null ? e.driveId().value() : null;
+            return new MappedDeviceEvent(BURN_COMPLETED, e.deviceId(), discId, driveId, payload(
+                    "taskId", id(e.taskId()),
+                    "discId", discId,
+                    "driveId", driveId,
+                    "result", e.result()));
+        }
+        if (event instanceof BurnFailedEvent e) {
+            Long discId = e.discId() != null ? e.discId().value() : null;
+            Long driveId = e.driveId() != null ? e.driveId().value() : null;
+            return new MappedDeviceEvent(BURN_FAILED, e.deviceId(), discId, driveId, payload(
+                    "taskId", id(e.taskId()),
+                    "discId", discId,
+                    "driveId", driveId,
+                    "errorCode", e.errorCode(),
+                    "errorReason", e.reason()));
         }
         return null;
     }

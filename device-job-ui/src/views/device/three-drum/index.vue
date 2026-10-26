@@ -9,7 +9,7 @@
         <span class="td-net" :class="streamOpen ? 'on' : 'off'" :title="backendOnline ? 'HTTP 可用' : 'HTTP 不可用'">{{
           streamLabel
         }}</span>
-        <button class="td-btn td-btn-gh" :disabled="loading" @click="refresh">刷新</button>
+        <button class="td-btn td-btn-gh" @click="refresh">刷新</button>
         <button class="td-btn td-btn-gh" @click="resetAll">
           <svg
             width="14"
@@ -96,18 +96,10 @@
               <input v-model.number="deviceId" class="td-input" placeholder="设备ID" />
               <input v-model="deviceIp" class="td-input" placeholder="IP" />
               <input v-model.number="devicePort" class="td-input" placeholder="端口" />
-              <button
-                class="td-btn td-btn-ctrl td-btn-disc"
-                :disabled="loading"
-                @click="registerDevice(deviceId, deviceIp, devicePort)"
-              >
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="registerDevice(deviceId, deviceIp, devicePort)">
                 {{ deviceReady ? "重新注册" : "注册设备" }}
               </button>
-              <button
-                class="td-btn td-btn-ctrl td-btn-burn"
-                :disabled="loading || !deviceReady || deviceActivated"
-                @click="activateDevice"
-              >
+              <button class="td-btn td-btn-ctrl td-btn-burn" @click="activateDevice">
                 {{ deviceActivated ? "已激活" : "激活设备" }}
               </button>
             </div>
@@ -121,7 +113,6 @@
                 :key="c"
                 class="td-btn td-btn-ctrl td-btn-col"
                 :class="{ 'td-btn-active': selectedColumn === c - 1 }"
-                :disabled="!canRotate()"
                 @click="rotateToColumn(c - 1)"
               >
                 Col {{ c }}
@@ -132,33 +123,13 @@
           <div class="td-ctrl-group">
             <span class="td-ctrl-title">机械手 Z 轴（盘匣 / 层）</span>
             <div class="td-ctrl-btns">
-              <button
-                class="td-btn td-btn-ctrl"
-                :disabled="!canMoveArm() || selectedMagazine <= 0"
-                @click="moveArmToMagazine(selectedMagazine - 1)"
-              >
-                上移
-              </button>
+              <button class="td-btn td-btn-ctrl" @click="moveArmToMagazine(selectedMagazine - 1)">上移</button>
               <div class="td-layer-box">{{ selectedMagazine + 1 }} / {{ magazineCount }}</div>
-              <button
-                class="td-btn td-btn-ctrl"
-                :disabled="!canMoveArm() || selectedMagazine >= magazineCount - 1"
-                @click="moveArmToMagazine(selectedMagazine + 1)"
-              >
-                下移
-              </button>
+              <button class="td-btn td-btn-ctrl" @click="moveArmToMagazine(selectedMagazine + 1)">下移</button>
             </div>
             <div class="td-ctrl-btns">
-              <button class="td-btn td-btn-ctrl" :disabled="!canMoveArm() || selectedLayer <= 0" @click="moveArmByLayer(-1)">
-                上移一层
-              </button>
-              <button
-                class="td-btn td-btn-ctrl"
-                :disabled="!canMoveArm() || selectedLayer >= layout.layers - 1"
-                @click="moveArmByLayer(1)"
-              >
-                下移一层
-              </button>
+              <button class="td-btn td-btn-ctrl" @click="moveArmByLayer(-1)">上移一层</button>
+              <button class="td-btn td-btn-ctrl" @click="moveArmByLayer(1)">下移一层</button>
             </div>
           </div>
 
@@ -180,7 +151,7 @@
           <div class="td-ctrl-group">
             <span class="td-ctrl-title">取盘</span>
             <div class="td-ctrl-btns">
-              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canPick()" @click="pickDisc">抓取到机械手</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="pickDisc">抓取到机械手</button>
             </div>
           </div>
 
@@ -202,26 +173,24 @@
           <div class="td-ctrl-group">
             <span class="td-ctrl-title">一键移盘 / 交盘 / 刻录 / 还盘</span>
             <div class="td-ctrl-btns">
-              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canMoveDisc()" @click="moveDiscToDrive">一键移盘</button>
-              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canDeliver()" @click="deliverToDrive">向后交盘</button>
-              <button class="td-btn td-btn-ctrl td-btn-burn" :disabled="!canBurn()" @click="startBurn">开始刻录</button>
-              <button class="td-btn td-btn-ctrl td-btn-disc" :disabled="!canReturn()" @click="returnDisc">归还盘匣</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="moveDiscToDrive">一键移盘</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="deliverToDrive">向后交盘</button>
+              <button class="td-btn td-btn-ctrl td-btn-burn" @click="startBurn">开始刻录</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="returnDisc">归还盘匣</button>
             </div>
           </div>
 
           <div class="td-ctrl-group">
             <span class="td-ctrl-title">维护 / 复位（后端）</span>
             <div class="td-ctrl-btns">
-              <button class="td-btn td-btn-ctrl" :disabled="!canRotate()" @click="homeDrum">转筒归位</button>
-              <button class="td-btn td-btn-ctrl" :disabled="loading || armState !== 'idle'" @click="homeRobotArm">
-                机械手归位
-              </button>
-              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="openMagazine">拉开盘匣</button>
-              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="closeMagazine">关闭盘匣</button>
-              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="ejectTray">弹出抽片</button>
-              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="retractTray">收回抽片</button>
-              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="clearRobotFault">清机械手故障</button>
-              <button class="td-btn td-btn-ctrl" :disabled="loading" @click="clearDriveFault">清光驱故障</button>
+              <button class="td-btn td-btn-ctrl" @click="homeDrum">转筒归位</button>
+              <button class="td-btn td-btn-ctrl" @click="homeRobotArm">机械手归位</button>
+              <button class="td-btn td-btn-ctrl" @click="openMagazine">拉开盘匣</button>
+              <button class="td-btn td-btn-ctrl" @click="closeMagazine">关闭盘匣</button>
+              <button class="td-btn td-btn-ctrl" @click="ejectTray">弹出抽片</button>
+              <button class="td-btn td-btn-ctrl" @click="retractTray">收回抽片</button>
+              <button class="td-btn td-btn-ctrl" @click="clearRobotFault">清机械手故障</button>
+              <button class="td-btn td-btn-ctrl" @click="clearDriveFault">清光驱故障</button>
             </div>
           </div>
 
@@ -282,7 +251,6 @@ const {
   selectedDrive,
   trayOpen,
   magazineOpen,
-  loading,
   errorMessage,
   backendOnline,
   deviceReady,
@@ -312,14 +280,7 @@ const {
   moveDiscToDrive,
   startBurn,
   returnDisc,
-  resetAll,
-  canRotate,
-  canMoveArm,
-  canPick,
-  canDeliver,
-  canMoveDisc,
-  canBurn,
-  canReturn
+  resetAll
 } = useDrumAnimation(drumModel, { onNeedSnapshot: () => stream?.resync() });
 
 const deviceId = ref(1);

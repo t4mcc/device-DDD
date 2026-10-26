@@ -33,6 +33,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final DriveRepository driveRepository;
     private final IdGenerator idGenerator;
     private final TaskCreationStrategyRegistry strategyRegistry;
+    private final TaskResourceResolver taskResourceResolver;
     private final EventBus eventBus;
 
     @Override
@@ -48,8 +49,9 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
             throw new IllegalStateException("设备未激活，不能下发任务");
         }
         TaskId taskId = TaskId.builder().value(idGenerator.generateId()).build();
-        TaskCreationStrategy strategy = strategyRegistry.get(command.taskType());
-        Task task = strategy.create(taskId, command);
+        CreateTaskCommand resolved = taskResourceResolver.resolve(command, device);
+        TaskCreationStrategy strategy = strategyRegistry.get(resolved.taskType());
+        Task task = strategy.create(taskId, resolved);
         task.assignExecutor(hostDeviceId);
         taskRepository.save(task);
         for (DomainEvent event : task.pullEvents()) {

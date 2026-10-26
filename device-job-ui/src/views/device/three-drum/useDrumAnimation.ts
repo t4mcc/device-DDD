@@ -40,11 +40,6 @@ function magazineCoords(magazineId: number): { column: number; layer: number; sl
   };
 }
 
-/** (0基列, 0基层, 0基盘匣) → 盘匣ID */
-function magazineIdOf(column: number, layer: number, magazineIndex = 0): number {
-  return (column * DRUM.LAYERS + layer) * DRUM.MAGAZINES_PER_LAYER + magazineIndex + 1;
-}
-
 const magazineKey = (column: number, layer: number, slot: number) => `${column}-${layer}-${slot}`;
 
 export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeedSnapshot?: () => void } = {}) {
@@ -65,8 +60,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
   const openTrays = ref<number[]>([]);
   /** 已拉开的盘匣（"列-层-匣"） */
   const openMagazines = ref<string[]>([]);
-  /** 盘位 → 光盘 ID（"列-层-匣-盘位"），用于一键移盘 */
-  const occupiedSlotDiscIds = ref<Record<string, number>>({});
   const trayOpen = computed(() => openTrays.value.includes(selectedDrive.value));
   const magazineOpen = computed(() =>
     openMagazines.value.includes(magazineKey(selectedColumn.value, selectedLayer.value, selectedSlot.value))
@@ -79,12 +72,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
   const magazineCount = computed(() => layout.layers * layout.magazinesPerLayer);
   /** 每个盘匣的光盘数 */
   const discCount = computed(() => layout.slotsPerMagazine);
-  /** 当前选中盘位的光盘 ID（快照 slots 格式：槽位:光盘ID） */
-  const selectedDiscId = computed<number | null>(() => {
-    const key = `${selectedColumn.value}-${selectedLayer.value}-${selectedSlot.value}-${selectedDisc.value}`;
-    return occupiedSlotDiscIds.value[key] ?? null;
-  });
-  const carriedDiscId = ref<number | null>(null);
 
   // 后端交互态
   const loading = ref(false);
@@ -113,9 +100,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
     layout.drives = DRUM.DRIVES;
   }
 
-  let animationId = 0;
-  let burnAngle = 0;
-
   function easeInOutCubic(t: number): number {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
@@ -126,7 +110,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
       const progress = Math.min((performance.now() - start) / duration, 1);
       onUpdate(progress);
       if (progress < 1) {
-        animationId = requestAnimationFrame(tick);
+        requestAnimationFrame(tick);
       } else {
         onComplete?.();
       }
@@ -155,7 +139,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
 
   /** 统一后端调用包装：命令成功 → 回调（播放动画/更新显示）；失败 → 提示，不播放动画 */
   async function run(action: () => Promise<unknown>, after?: () => void) {
-    if (loading.value) return;
     loading.value = true;
     errorMessage.value = "";
     try {
@@ -172,7 +155,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
   }
 
   async function runTask(action: () => Promise<TaskResult>) {
-    if (loading.value) return;
     loading.value = true;
     errorMessage.value = "";
     try {
@@ -273,22 +255,18 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
     openTrays.value = trays;
 
     const magazines: string[] = [];
-    const slotDiscIds: Record<string, number> = {};
     (status.magazines || []).forEach(mg => {
       const { column, layer, slot } = magazineCoords(Number(mg.magazineId));
       const key = magazineKey(column, layer, slot);
       const want = mg.open === true;
       if (want !== openMagazines.value.includes(key)) model.value?.setMagazineOpen(column, layer, slot, want);
       if (want) magazines.push(key);
-      // slots 格式："槽位:光盘ID,..."（槽位 1 基）
-      for (const part of String(mg.slots ?? "").split(",")) {
-        const [slotNo, discId] = part.split(":");
-        if (!slotNo || !discId || !Number(discId)) continue;
-        slotDiscIds[`${column}-${layer}-${slot}-${Number(slotNo) - 1}`] = Number(discId);
-      }
     });
     openMagazines.value = magazines;
-    occupiedSlotDiscIds.value = slotDiscIds;
+
+    // 刻录/读写显示完全跟随后端光驱状态，不再本地计时
+    const busy = (status.drives || []).some(d => String(d.status) === "BUSY");
+    burnState.value = busy ? "burning" : "idle";
   }
 
   /**
@@ -330,7 +308,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
       }
       case "DISC_PICKED": {
         discLocation.value = "arm";
-        carriedDiscId.value = payload.discId != null ? Number(payload.discId) : carriedDiscId.value;
         // 后端给出实际取盘的列/层/匣/位（positionKey: 列-层-匣-位）
         const parts = String(payload.sourceLocation ?? "")
           .split("-")
@@ -343,7 +320,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
       }
       case "DISC_PLACED":
         discLocation.value = String(payload.targetType ?? "") === "DRIVE" ? "drive" : "magazine";
-        carriedDiscId.value = null;
         break;
       case "TRAY_EJECTED": {
         const idx = Number(payload.driveId) - 1;
@@ -373,6 +349,35 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
         openMagazines.value = open
           ? Array.from(new Set([...openMagazines.value, key]))
           : openMagazines.value.filter(k => k !== key);
+        break;
+      }
+      case "BURN_STARTED": {
+        const idx = Number(payload.driveId) - 1;
+        burnState.value = "burning";
+        if (idx >= 0 && idx < DRUM.DRIVES) model.value.setDriveLed(idx, 0xe5a93a, 0.9);
+        break;
+      }
+      case "BURN_COMPLETED":
+      case "BURN_FAILED": {
+        const idx = Number(payload.driveId) - 1;
+        burnState.value = "idle";
+        if (event === "BURN_FAILED" && payload.errorReason) {
+          errorMessage.value = String(payload.errorReason);
+        }
+        if (idx >= 0 && idx < DRUM.DRIVES) {
+          const loaded = loadedDrives.value.includes(idx);
+          model.value.setDriveLed(idx, loaded ? 0x5ab06a : 0x333333, loaded ? 0.8 : 0);
+        }
+        break;
+      }
+      case "DRIVE_STATUS_CHANGED": {
+        const idx = Number(payload.driveId) - 1;
+        const busy = String(payload.newStatus) === "BUSY";
+        burnState.value = busy ? "burning" : "idle";
+        if (idx >= 0 && idx < DRUM.DRIVES) {
+          const loaded = loadedDrives.value.includes(idx);
+          model.value.setDriveLed(idx, busy ? 0xe5a93a : loaded ? 0x5ab06a : 0x333333, busy ? 0.9 : loaded ? 0.8 : 0);
+        }
         break;
       }
       default:
@@ -414,7 +419,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
 
   /** 注册设备（型号由 PLC 返回，后端按型号默认配置建档）；返回完整设备信息，按其布局渲染 */
   async function registerDevice(deviceId: number, ip: string, port: number) {
-    if (loading.value) return;
     loading.value = true;
     errorMessage.value = "";
     try {
@@ -442,7 +446,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
 
   /** 激活设备：纯状态变更，不创建任务 */
   function activateDevice() {
-    if (loading.value || deviceActivated.value) return;
     void run(
       () => activateDeviceApi({ deviceId: DEVICE_ID, activated: true }),
       () => {
@@ -474,17 +477,14 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
   // ── 机构控制（调后端） ──
 
   function rotateToColumn(column: number) {
-    if (!canRotate()) return;
     void runTask(() => createRotateDrumTaskApi({ deviceId: DEVICE_ID, column }));
   }
 
   function homeDrum() {
-    if (!canRotate()) return;
     void runTask(() => createHomeDrumTaskApi({ deviceId: DEVICE_ID }));
   }
 
   function homeRobotArm() {
-    if (armState.value !== "idle" || discLocation.value === "arm") return;
     void runTask(() => createHomeRobotArmTaskApi({ deviceId: DEVICE_ID }));
   }
 
@@ -505,17 +505,17 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
   }
 
   function openMagazine() {
-    const column = selectedColumn.value;
-    const layer = selectedLayer.value;
-    const slot = selectedSlot.value;
-    void runTask(() => createOpenMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }));
+    const column = selectedColumn.value + 1;
+    const layer = selectedLayer.value + 1;
+    const slot = selectedSlot.value + 1;
+    void runTask(() => createOpenMagazineTaskApi({ deviceId: DEVICE_ID, column, layer, slot }));
   }
 
   function closeMagazine() {
-    const column = selectedColumn.value;
-    const layer = selectedLayer.value;
-    const slot = selectedSlot.value;
-    void runTask(() => createCloseMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) }));
+    const column = selectedColumn.value + 1;
+    const layer = selectedLayer.value + 1;
+    const slot = selectedSlot.value + 1;
+    void runTask(() => createCloseMagazineTaskApi({ deviceId: DEVICE_ID, column, layer, slot }));
   }
 
   /** 弹出抽片：任务执行成功后由 WebSocket 事件驱动动画 */
@@ -543,9 +543,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
 
   /** 机械手移动到指定盘匣（按列内顺序，最小步进＝1 个盘匣） */
   function moveArmToMagazine(index: number) {
-    if (!model.value || armState.value !== "idle" || drumState.value !== "idle") return;
-    if (discLocation.value === "arm" || loading.value) return;
-    if (index < 0 || index >= magazineCount.value) return;
     const layer = Math.floor(index / DRUM.MAGAZINES_PER_LAYER) + 1;
     const slot = (index % DRUM.MAGAZINES_PER_LAYER) + 1;
     void runTask(() => createMoveRobotArmTaskApi({ deviceId: DEVICE_ID, layer, slot }));
@@ -554,7 +551,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
   /** 按层移动：一次跨 5 个盘匣（保持当前匣内序号） */
   function moveArmByLayer(delta: number) {
     const targetLayer = selectedLayer.value + delta;
-    if (targetLayer < 0 || targetLayer >= layout.layers) return;
     moveArmToMagazine(targetLayer * DRUM.MAGAZINES_PER_LAYER + selectedSlot.value);
   }
 
@@ -565,21 +561,16 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
     refreshHighlight();
   }
 
-  /** 抓取当前列/层/匣/盘位的光盘 */
+  /** 抓取当前列/层/匣/盘位的光盘（是否可抓由后端判断） */
   function pickDisc() {
-    if (!model.value || armState.value !== "idle" || drumState.value !== "idle") return;
-    if (discLocation.value !== "magazine" || loading.value) return;
-    const aligned = Math.abs(model.value.getDrumAngle() - drumAngleForColumn(selectedColumn.value)) < 0.01;
-    if (!aligned) return;
-
-    const discId = selectedDiscId.value;
-    if (discId == null) return;
-
-    void runTask(() => createPickDiscTaskApi({ deviceId: DEVICE_ID, discId }));
+    const column = selectedColumn.value + 1;
+    const layer = selectedLayer.value + 1;
+    const slot = selectedSlot.value + 1;
+    const discIndex = selectedDisc.value + 1;
+    void runTask(() => createPickDiscTaskApi({ deviceId: DEVICE_ID, column, layer, slot, discIndex }));
   }
 
   function selectDrive(index: number) {
-    if (armState.value !== "idle") return;
     selectedDrive.value = index;
     model.value?.setDriveSelected(index);
   }
@@ -590,133 +581,67 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
    * 页面不本地模拟，动画由 WebSocket 事件驱动。</p>
    */
   function moveDiscToDrive() {
-    if (!canMoveDisc()) return;
-    const discId = selectedDiscId.value;
-    if (discId == null) return;
-    void run(() =>
+    const column = selectedColumn.value + 1;
+    const layer = selectedLayer.value + 1;
+    const slot = selectedSlot.value + 1;
+    const discIndex = selectedDisc.value + 1;
+    void runTask(() =>
       createMoveTaskApi({
-        discId,
-        targetDriveId: selectedDrive.value + 1
+        targetDriveId: selectedDrive.value + 1,
+        column,
+        layer,
+        slot,
+        discIndex
       })
     );
   }
 
-  /** 向后交盘到选中光驱 */
+  /** 向后交盘到选中光驱（携带盘片由后端解析） */
   function deliverToDrive() {
-    if (!model.value || armState.value !== "idle" || discLocation.value !== "arm" || loading.value) return;
-    const discId = carriedDiscId.value ?? selectedDiscId.value;
-    if (discId == null) return;
-    void runTask(() => createPlaceDiscTaskApi({ deviceId: DEVICE_ID, discId, driveId: selectedDrive.value + 1 }));
-  }
-
-  function applyBurnAnimation() {
-    if (!model.value) return;
-    burnState.value = "burning";
-    burnAngle = 0;
-    function loop() {
-      if (burnState.value !== "burning" || !model.value) return;
-      burnAngle += 0.15;
-      const pulse = 0.8 + Math.sin(burnAngle * 3) * 0.4;
-      model.value.setDriveLed(selectedDrive.value, 0xd9992a, pulse);
-      animationId = requestAnimationFrame(loop);
-    }
-    loop();
-    setTimeout(() => {
-      if (burnState.value !== "burning" || !model.value) return;
-      burnState.value = "done";
-      cancelAnimationFrame(animationId);
-      model.value.setDriveLed(selectedDrive.value, 0x5ab06a, 0.9);
-      setTimeout(() => {
-        burnState.value = "idle";
-      }, 1200);
-    }, 4000);
-  }
-
-  /** 开始刻录：创建刻录任务（后端 Saga 驱动真实动作链），成功后再播本地动画 */
-  function startBurn() {
-    if (!canBurn()) return;
-    const discId = selectedDiscId.value;
-    if (discId == null) return;
-    void run(
-      () =>
-        createBurnTaskApi({
-          discId,
-          targetDriveId: selectedDrive.value + 1
-        }),
-      () => applyBurnAnimation()
-    );
-  }
-
-  /** 归还盘匣：后端按光盘原位归还，动画由 WebSocket 事件驱动 */
-  function returnDisc() {
-    if (!model.value || armState.value !== "idle" || discLocation.value !== "drive" || loading.value) return;
-    if (burnState.value === "burning") return;
-    const discId = carriedDiscId.value ?? selectedDiscId.value;
-    if (discId == null) return;
     void runTask(() =>
       createPlaceDiscTaskApi({
         deviceId: DEVICE_ID,
-        discId,
-        targetColumn: selectedColumn.value + 1,
-        targetLayer: selectedLayer.value + 1,
-        targetSlot: selectedSlot.value + 1,
-        targetDiscIndex: selectedDisc.value + 1
+        targetType: "DRIVE",
+        driveId: selectedDrive.value + 1
       })
     );
   }
 
-  /** 重置：先让后端机构归位，再复位本地视图 */
+  /** 开始刻录：只提交源位置与目标光驱，刻录进度由后端事件驱动 */
+  function startBurn() {
+    const column = selectedColumn.value + 1;
+    const layer = selectedLayer.value + 1;
+    const slot = selectedSlot.value + 1;
+    const discIndex = selectedDisc.value + 1;
+    void runTask(() =>
+      createBurnTaskApi({
+        targetDriveId: selectedDrive.value + 1,
+        column,
+        layer,
+        slot,
+        discIndex
+      })
+    );
+  }
+
+  /** 归还盘匣：后端按携带盘片的原位归还 */
+  function returnDisc() {
+    void runTask(() =>
+      createPlaceDiscTaskApi({
+        deviceId: DEVICE_ID,
+        targetType: "SLOT"
+      })
+    );
+  }
+
+  /** 重置：只发送归位任务，界面状态由快照/事件校正 */
   function resetAll() {
-    if (!model.value) return;
-    cancelAnimationFrame(animationId);
-    drumState.value = "idle";
-    armState.value = "idle";
-    discLocation.value = "magazine";
-    burnState.value = "idle";
     selectedColumn.value = 0;
     selectedMagazine.value = 0;
     selectedDrive.value = 0;
-    loadedDrives.value = [];
-
-    model.value.setDrumAngle(drumAngleForColumn(0));
-    model.value.setArmY(magazineY(0, 0));
-    model.value.setGripperExtended(0);
-    model.value.setGripperOpen(false);
-    model.value.setDiscVisible(false);
-    for (let i = 0; i < DRUM.DRIVES; i++) {
-      model.value.setDriveLed(i, 0x333333, 0);
-    }
-    refreshHighlight();
-
     void runTask(() => createHomeDrumTaskApi({ deviceId: DEVICE_ID }));
     void runTask(() => createHomeRobotArmTaskApi({ deviceId: DEVICE_ID }));
   }
-
-  const canRotate = () =>
-    !loading.value && drumState.value === "idle" && armState.value === "idle" && discLocation.value !== "arm";
-  const canMoveArm = () =>
-    !loading.value && armState.value === "idle" && drumState.value === "idle" && discLocation.value !== "arm";
-  const canPick = () =>
-    !loading.value &&
-    armState.value === "idle" &&
-    drumState.value === "idle" &&
-    discLocation.value === "magazine" &&
-    !!model.value &&
-    Math.abs(model.value.getDrumAngle() - drumAngleForColumn(selectedColumn.value)) < 0.01;
-  const canDeliver = () => !loading.value && armState.value === "idle" && discLocation.value === "arm";
-  const canMoveDisc = () =>
-    !loading.value &&
-    armState.value === "idle" &&
-    drumState.value === "idle" &&
-    discLocation.value === "magazine" &&
-    selectedDiscId.value != null &&
-    !loadedDrives.value.includes(selectedDrive.value) &&
-    !!model.value &&
-    Math.abs(model.value.getDrumAngle() - drumAngleForColumn(selectedColumn.value)) < 0.01;
-  const canBurn = () =>
-    !loading.value && armState.value === "idle" && discLocation.value === "drive" && burnState.value === "idle";
-  const canReturn = () =>
-    !loading.value && armState.value === "idle" && discLocation.value === "drive" && burnState.value !== "burning";
 
   return {
     drumState,
@@ -764,13 +689,6 @@ export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeed
     moveDiscToDrive,
     startBurn,
     returnDisc,
-    resetAll,
-    canRotate,
-    canMoveArm,
-    canPick,
-    canDeliver,
-    canMoveDisc,
-    canBurn,
-    canReturn
+    resetAll
   };
 }

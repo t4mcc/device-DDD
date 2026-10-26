@@ -35,7 +35,7 @@ class DeviceEventStreamPublisherTest {
     private final DeviceStatusQueryService queryService = mock(DeviceStatusQueryService.class);
     private final DeviceEventStreamPublisher publisher =
             new DeviceEventStreamPublisher(new DeviceEventMapper(mock(MagazineRepository.class)),
-                    resolver, registry, sender, queryService);
+                    resolver, registry, sender, queryService, new DeviceStreamSequence());
 
     @AfterEach
     void tearDown() {
@@ -59,11 +59,11 @@ class DeviceEventStreamPublisherTest {
         publisher.on(drumRotated(0, 1));
         publisher.on(drumRotated(1, 2));
 
-        verify(sender, times(2)).broadcastEvent(eq(1L), any());
+        verify(sender, times(2)).broadcastEvent(eq(1L), anyLong(), any());
         // 合并窗口结束后仅一次快照（先等待异步推送发生，再确认未重复推送）
-        verify(sender, timeout(2000)).broadcastSnapshot(eq(1L), any());
+        verify(sender, timeout(2000)).broadcastSnapshot(eq(1L), anyLong(), any());
         Thread.sleep(300);
-        verify(sender, times(1)).broadcastSnapshot(eq(1L), any());
+        verify(sender, times(1)).broadcastSnapshot(eq(1L), anyLong(), any());
     }
 
     @Test
@@ -79,8 +79,8 @@ class DeviceEventStreamPublisherTest {
                 .target(org.dxy.domain.model.vo.CarryTarget.home())
                 .build());
 
-        verify(sender, times(1)).broadcastEvent(eq(1L), any());
-        verify(sender, times(1)).broadcastEvent(eq(2L), any());
+        verify(sender, times(1)).broadcastEvent(eq(1L), anyLong(), any());
+        verify(sender, times(1)).broadcastEvent(eq(2L), anyLong(), any());
     }
 
     @Test
@@ -92,8 +92,8 @@ class DeviceEventStreamPublisherTest {
                 .model(org.dxy.domain.model.vo.DeviceModel.CDL_600)
                 .build());
 
-        verify(sender, never()).broadcastEvent(anyLong(), any());
-        verify(sender, never()).broadcastSnapshot(anyLong(), any());
+        verify(sender, never()).broadcastEvent(anyLong(), anyLong(), any());
+        verify(sender, never()).broadcastSnapshot(anyLong(), anyLong(), any());
     }
 
     @Test
@@ -108,6 +108,6 @@ class DeviceEventStreamPublisherTest {
                 .target(org.dxy.domain.model.vo.CarryTarget.home())
                 .build());
 
-        verify(sender, never()).broadcastEvent(anyLong(), any());
+        verify(sender, never()).broadcastEvent(anyLong(), anyLong(), any());
     }
 }

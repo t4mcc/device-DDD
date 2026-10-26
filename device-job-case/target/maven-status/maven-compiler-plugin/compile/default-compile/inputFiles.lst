@@ -74,6 +74,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\comma
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessAction.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CancelTaskUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\migrate\MigrateProcessState.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\TaskResourceResolver.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\ClearDriveFaultTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessInstance.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\ScanTaskCreationStrategy.java
