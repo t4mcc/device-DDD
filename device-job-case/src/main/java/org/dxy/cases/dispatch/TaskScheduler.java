@@ -191,13 +191,15 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
             return;
         }
 
+        log.info("[任务调度] 开始执行 | 任务ID={}, 任务类型={}, 设备ID={}",
+                task.getTaskId().value(), task.getTaskType(), deviceId.value());
         task.start();
         taskRepository.update(task);
         flush(task);
         try {
             executor.execute(task);
         } catch (RuntimeException e) {
-            log.error("[TaskScheduler] execute failed | taskId={}, type={}",
+            log.error("[任务调度] 执行异常 | 任务ID={}, 任务类型={}",
                     task.getTaskId().value(), task.getTaskType(), e);
             Task latest = taskRepository.getById(task.getTaskId()).orElse(task);
             if (latest.getStatus() == TaskStatus.RUNNING) {
@@ -208,6 +210,8 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
         }
 
         Task latest = taskRepository.getById(task.getTaskId()).orElse(task);
+        log.info("[任务调度] 执行结束 | 任务ID={}, 状态={}",
+                latest.getTaskId().value(), latest.getStatus());
         if (isTerminal(latest.getStatus())) {
             scheduleDevice(deviceId);
         }

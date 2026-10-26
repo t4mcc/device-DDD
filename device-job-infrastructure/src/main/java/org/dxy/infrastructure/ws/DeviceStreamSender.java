@@ -8,73 +8,69 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 报文发送器：统一序列化与发送，发送失败即清理会话。
+ * 报文发送器：统一序列化、有界排队与发送。
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class DeviceStreamSender {
 
+    private static final int MAX_QUEUE_SIZE = 256;
+
     private final ObjectMapper objectMapper;
     private final DeviceSubscriptionRegistry registry;
+    private final Map<String, SessionQueue> queues = new ConcurrentHashMap<>();
 
-    /** 单会话发送快照 */
-    public void sendSnapshot(WebSocketSession session, long deviceId, DeviceStatusVO status) {
-        sendToSession(session, DeviceStreamMessage.snapshot(deviceId, status));
+    public void sendSnapshot(WebSocketSession session, long deviceId, long seq, DeviceStatusVO status) {
+        sendToSession(session, DeviceStreamMessage.snapshot(deviceId, seq, status), true);
     }
 
-    /** 单会话发送错误 */
     public void sendError(WebSocketSession session, String message) {
-        sendToSession(session, DeviceStreamMessage.error(message));
+        sendToSession(session, DeviceStreamMessage.error(message), false);
     }
 
-    /** 广播快照给某设备订阅者 */
-    public void broadcastSnapshot(long deviceId, DeviceStatusVO status) {
-        String json = serialize(DeviceStreamMessage.snapshot(deviceId, status));
+    public void broadcastSnapshot(long deviceId, long seq, DeviceStatusVO status) {
+        String json = serialize(DeviceStreamMessage.snapshot(deviceId, seq, status));
         if (json != null) {
-            broadcast(deviceId, json);
+            broadcast(deviceId, json, true);
         }
     }
 
-    /** 广播事件给某设备订阅者 */
-    public void broadcastEvent(long deviceId, MappedDeviceEvent mapped) {
-        String json = serialize(DeviceStreamMessage.event(deviceId, mapped.event(), mapped.payload()));
+    public void broadcastEvent(long deviceId, long seq, MappedDeviceEvent mapped) {
+        String json = serialize(DeviceStreamMessage.event(deviceId, seq, mapped.event(), mapped.payload()));
         if (json != null) {
-            broadcast(deviceId, json);
+            broadcast(deviceId, json, false);
         }
     }
 
-    private void broadcast(long deviceId, String json) {
+    public void clearSession(WebSocketSession session) {
+        queues.remove(session.getId());
+    }
+
+    private void broadcast(long deviceId, String json, boolean snapshot) {
         List<WebSocketSession> sessions = registry.subscribersOf(deviceId);
         for (WebSocketSession session : sessions) {
-            sendRaw(session, json);
+            enqueue(session, json, snapshot);
         }
     }
 
-    private void sendToSession(WebSocketSession session, DeviceStreamMessage message) {
+    private void sendToSession(WebSocketSession session, DeviceStreamMessage message, boolean snapshot) {
         String json = serialize(message);
         if (json != null) {
-            sendRaw(registry.decorated(session), json);
+            enqueue(registry.decorated(session), json, snapshot);
         }
     }
 
-    private void sendRaw(WebSocketSession session, String json) {
-        try {
-            session.sendMessage(new TextMessage(json));
-        } catch (Exception e) {
-            log.warn("[WS] 发送失败，清理会话 | sessionId={}, err={}", session.getId(), e.getMessage());
-            try {
-                if (session.isOpen()) {
-                    session.close();
-                }
-            } catch (Exception ignored) {
-                log.debug("[WS] 关闭失败会话异常 | sessionId={}", session.getId());
-            }
-            registry.remove(session);
-        }
+    private void enqueue(WebSocketSession session, String json, boolean snapshot) {
+        SessionQueue queue = queues.computeIfAbsent(session.getId(), id -> new SessionQueue());
+        queue.offer(session, json, snapshot);
     }
 
     private String serialize(DeviceStreamMessage message) {
@@ -84,5 +80,70 @@ public class DeviceStreamSender {
             log.error("[WS] 报文序列化失败 | type={}", message.type(), e);
             return null;
         }
+    }
+
+    private void onSendFailure(WebSocketSession session, Exception e) {
+        log.warn("[WS] 发送失败，清理会话 | sessionId={}, err={}", session.getId(), e.getMessage());
+        queues.remove(session.getId());
+        try {
+            if (session.isOpen()) {
+                session.close();
+            }
+        } catch (Exception ignored) {
+            log.debug("[WS] 关闭失败会话异常 | sessionId={}", session.getId());
+        }
+        registry.remove(session);
+    }
+
+    private final class SessionQueue {
+
+        private final Deque<Outbound> messages = new ArrayDeque<>();
+        private boolean draining;
+
+        void offer(WebSocketSession session, String json, boolean snapshot) {
+            synchronized (this) {
+                if (snapshot) {
+                    messages.clear();
+                }
+                while (messages.size() >= MAX_QUEUE_SIZE) {
+                    messages.removeFirst();
+                }
+                messages.addLast(new Outbound(json));
+                if (draining) {
+                    return;
+                }
+                draining = true;
+            }
+            drain(session);
+        }
+
+        private void drain(WebSocketSession session) {
+            while (true) {
+                Outbound message;
+                synchronized (this) {
+                    message = messages.pollFirst();
+                    if (message == null) {
+                        draining = false;
+                        if (messages.isEmpty()) {
+                            queues.remove(session.getId(), this);
+                        }
+                        return;
+                    }
+                }
+                try {
+                    session.sendMessage(new TextMessage(message.json()));
+                } catch (Exception e) {
+                    synchronized (this) {
+                        messages.clear();
+                        draining = false;
+                    }
+                    onSendFailure(session, e);
+                    return;
+                }
+            }
+        }
+    }
+
+    private record Outbound(String json) {
     }
 }

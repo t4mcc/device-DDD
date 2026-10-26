@@ -37,6 +37,7 @@ public class DeviceEventStreamPublisher implements EventListener<DomainEvent> {
     private final DeviceSubscriptionRegistry registry;
     private final DeviceStreamSender sender;
     private final DeviceStatusQueryService queryService;
+    private final DeviceStreamSequence sequence;
 
     private final ScheduledExecutorService coalesceScheduler =
             Executors.newSingleThreadScheduledExecutor(r -> {
@@ -71,7 +72,7 @@ public class DeviceEventStreamPublisher implements EventListener<DomainEvent> {
 
     private void push(Long deviceId, MappedDeviceEvent mapped) {
         try {
-            sender.broadcastEvent(deviceId, mapped);
+            sender.broadcastEvent(deviceId, sequence.next(deviceId), mapped);
             markDirty(deviceId);
         } catch (Exception e) {
             log.warn("[WS] 事件推送失败 | deviceId={}, event={}, err={}", deviceId, mapped.event(), e.getMessage());
@@ -91,7 +92,7 @@ public class DeviceEventStreamPublisher implements EventListener<DomainEvent> {
         try {
             DeviceStatusVO status = queryService.getStatus(deviceId);
             if (status != null) {
-                sender.broadcastSnapshot(deviceId, status);
+                sender.broadcastSnapshot(deviceId, sequence.current(deviceId), status);
             }
         } catch (Exception e) {
             log.warn("[WS] 快照推送失败 | deviceId={}, err={}", deviceId, e.getMessage());

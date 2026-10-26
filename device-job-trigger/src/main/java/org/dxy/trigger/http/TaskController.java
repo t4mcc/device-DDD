@@ -57,6 +57,7 @@ public class TaskController {
     /** 创建刻录任务。 */
     @PostMapping("/burn")
     public R<TaskResult> createBurn(@RequestBody BurnTaskRequest request) {
+        log.info("[创建刻录任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.BURN)
                 .discId(toDiscId(request.discId()))
@@ -67,6 +68,7 @@ public class TaskController {
     /** 创建扫描任务。 */
     @PostMapping("/scan")
     public R<TaskResult> createScan(@RequestBody ScanTaskRequest request) {
+        log.info("[创建扫描任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.SCAN)
                 .discId(toDiscId(request.discId()))
@@ -77,6 +79,7 @@ public class TaskController {
     /** 创建回迁任务。 */
     @PostMapping("/migrate")
     public R<TaskResult> createMigrate(@RequestBody MigrateTaskRequest request) {
+        log.info("[创建回迁任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.MIGRATE)
                 .discId(toDiscId(request.discId()))
@@ -87,6 +90,7 @@ public class TaskController {
     /** 创建移盘任务。 */
     @PostMapping("/move")
     public R<TaskResult> createMove(@RequestBody MoveTaskRequest request) {
+        log.info("[创建移盘任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.MOVE)
                 .discId(toDiscId(request.discId()))
@@ -97,6 +101,7 @@ public class TaskController {
     /** 创建拉开盘匣任务。 */
     @PostMapping("/magazine/open")
     public R<TaskResult> openMagazine(@RequestBody OpenMagazineTaskRequest request) {
+        log.info("[创建拉开盘匣任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.OPEN_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -107,6 +112,7 @@ public class TaskController {
     /** 创建关闭盘匣任务。 */
     @PostMapping("/magazine/close")
     public R<TaskResult> closeMagazine(@RequestBody CloseMagazineTaskRequest request) {
+        log.info("[创建关闭盘匣任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLOSE_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -117,6 +123,7 @@ public class TaskController {
     /** 创建机械手取盘任务。 */
     @PostMapping("/disc/pick")
     public R<TaskResult> pickDisc(@RequestBody PickDiscTaskRequest request) {
+        log.info("[创建取盘任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.PICK_DISC)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -127,6 +134,7 @@ public class TaskController {
     /** 创建机械手放盘任务。 */
     @PostMapping("/disc/place")
     public R<TaskResult> placeDisc(@RequestBody PlaceDiscTaskRequest request) {
+        log.info("[创建放盘任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.PLACE_DISC)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -143,6 +151,7 @@ public class TaskController {
     /** 创建弹出光驱抽片任务。 */
     @PostMapping("/drive/eject")
     public R<TaskResult> ejectTray(@RequestBody EjectTrayTaskRequest request) {
+        log.info("[创建弹出抽片任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.EJECT_TRAY)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -153,6 +162,7 @@ public class TaskController {
     /** 创建收回光驱抽片任务。 */
     @PostMapping("/drive/retract")
     public R<TaskResult> retractTray(@RequestBody RetractTrayTaskRequest request) {
+        log.info("[创建收回抽片任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.RETRACT_TRAY)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -163,6 +173,7 @@ public class TaskController {
     /** 创建转筒旋转任务。 */
     @PostMapping("/drum/rotate")
     public R<TaskResult> rotateDrum(@RequestBody RotateDrumTaskRequest request) {
+        log.info("[创建转筒旋转任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.ROTATE_DRUM)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -173,6 +184,7 @@ public class TaskController {
     /** 创建转筒归位任务。 */
     @PostMapping("/drum/home")
     public R<TaskResult> homeDrum(@RequestBody HomeDrumTaskRequest request) {
+        log.info("[创建转筒归位任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.HOME_DRUM)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -182,6 +194,7 @@ public class TaskController {
     /** 创建机械手移动任务。 */
     @PostMapping("/robot/move")
     public R<TaskResult> moveRobotArm(@RequestBody MoveRobotArmTaskRequest request) {
+        log.info("[创建机械手移动任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.MOVE_ROBOT_ARM)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -193,6 +206,7 @@ public class TaskController {
     /** 创建机械手归位任务。 */
     @PostMapping("/robot/home")
     public R<TaskResult> homeRobotArm(@RequestBody HomeRobotArmTaskRequest request) {
+        log.info("[创建机械手归位任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.HOME_ROBOT_ARM)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -202,6 +216,7 @@ public class TaskController {
     /** 创建清除机械手故障任务。 */
     @PostMapping("/robot/clear-fault")
     public R<TaskResult> clearRobotFault(@RequestBody ClearRobotFaultTaskRequest request) {
+        log.info("[创建清除机械手故障任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLEAR_ROBOT_FAULT)
                 .deviceId(toDeviceId(request.deviceId()))
@@ -211,6 +226,7 @@ public class TaskController {
     /** 创建清除光驱故障任务。 */
     @PostMapping("/drive/clear-fault")
     public R<TaskResult> clearDriveFault(@RequestBody ClearDriveFaultTaskRequest request) {
+        log.info("[创建清除光驱故障任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLEAR_DRIVE_FAULT)
                 .deviceId(toDeviceId(request.deviceId()))

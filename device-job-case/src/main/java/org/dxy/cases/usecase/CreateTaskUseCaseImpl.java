@@ -40,6 +40,8 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         if (command.taskType() == null) {
             throw new IllegalArgumentException("任务类型不能为空");
         }
+        log.info("[创建任务] 请求 | 任务类型={}, 设备ID={}, 光盘ID={}, 光驱ID={}",
+                command.taskType(), command.deviceId(), command.discId(), command.driveId());
         DeviceId hostDeviceId = resolveHostDeviceId(command);
         Device device = deviceRepository.load(hostDeviceId);
         if (device == null || !device.canDispatch()) {
@@ -54,7 +56,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
             eventBus.post(event);
         }
         Task finished = taskRepository.getById(task.getTaskId()).orElse(task);
-        log.info("[CreateTask] task created | taskId={}, taskType={}, status={}",
+        log.info("[创建任务] 完成 | 任务ID={}, 任务类型={}, 状态={}",
                 task.getTaskId().value(), task.getTaskType(), finished.getStatus());
         return TaskResult.builder()
                 .taskId(task.getTaskId().value())

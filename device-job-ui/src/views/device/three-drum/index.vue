@@ -266,6 +266,7 @@ watch(isReady, ready => {
   }
 });
 
+let stream: DeviceStreamClient | undefined;
 const {
   drumState,
   armState,
@@ -319,7 +320,7 @@ const {
   canMoveDisc,
   canBurn,
   canReturn
-} = useDrumAnimation(drumModel);
+} = useDrumAnimation(drumModel, { onNeedSnapshot: () => stream?.resync() });
 
 const deviceId = ref(1);
 const deviceIp = ref("127.0.0.1");
@@ -332,7 +333,6 @@ const streamLabel = computed(() =>
   streamStatus.value === "open" ? "实时已连接" : streamStatus.value === "connecting" ? "实时重连中" : "实时通道断开"
 );
 
-let stream: DeviceStreamClient | undefined;
 onMounted(() => {
   stream = new DeviceStreamClient({
     onStatus: status => {

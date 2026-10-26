@@ -47,11 +47,13 @@ function magazineIdOf(column: number, layer: number, magazineIndex = 0): number 
 
 const magazineKey = (column: number, layer: number, slot: number) => `${column}-${layer}-${slot}`;
 
-export function useDrumAnimation(model: Ref<DrumModel | null>) {
+export function useDrumAnimation(model: Ref<DrumModel | null>, options: { onNeedSnapshot?: () => void } = {}) {
   const drumState = ref<DrumState>("idle");
   const armState = ref<ArmState>("idle");
   const discLocation = ref<DiscLocation>("magazine");
   const burnState = ref<BurnState>("idle");
+  const animationQueue: Array<{ event: string; payload: Record<string, unknown> }> = [];
+  let animationDraining = false;
   const selectedColumn = ref(0);
   /** 选中的盘匣（0 基，按列内自上而下顺序：层×每层匣数） */
   const selectedMagazine = ref(0);
@@ -229,6 +231,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
    */
   function applySnapshot(status: DeviceStatus) {
     if (!model.value || !status) return;
+    animationQueue.length = 0;
     deviceReady.value = true;
     deviceModel.value = status.model || "";
     deviceActivated.value = status.activated === true;
@@ -291,7 +294,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   /**
    * 应用实时运动事件：只驱动本地动画，不再调用查询接口（状态一致性由 snapshot 保证）。
    */
-  function applyEvent(event: string, payload: Record<string, unknown>) {
+  function applyEventNow(event: string, payload: Record<string, unknown>) {
     if (!model.value) return;
     switch (event) {
       case "DRUM_ROTATED": {
@@ -375,6 +378,38 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
       default:
         break;
     }
+  }
+
+  /** 串行消费实时事件；队列过长时丢弃中间事件并请求快照校准。 */
+  function applyEvent(event: string, payload: Record<string, unknown>) {
+    if (!model.value) return;
+    if (animationQueue.length >= 20) {
+      animationQueue.length = 0;
+      options.onNeedSnapshot?.();
+      return;
+    }
+    animationQueue.push({ event, payload });
+    void drainAnimationQueue();
+  }
+
+  async function drainAnimationQueue() {
+    if (animationDraining) return;
+    animationDraining = true;
+    while (animationQueue.length > 0) {
+      const item = animationQueue.shift();
+      if (!item) break;
+      applyEventNow(item.event, item.payload);
+      await new Promise(resolve => window.setTimeout(resolve, animationDelay(item.event)));
+    }
+    animationDraining = false;
+  }
+
+  function animationDelay(event: string): number {
+    if (event === "DRUM_ROTATED") return 600;
+    if (event === "ROBOT_STATE_CHANGED") return 300;
+    if (event === "TRAY_EJECTED" || event === "TRAY_RETRACTED") return 450;
+    if (event === "MAGAZINE_OPENED" || event === "MAGAZINE_CLOSED") return 450;
+    return 0;
   }
 
   /** 注册设备（型号由 PLC 返回，后端按型号默认配置建档）；返回完整设备信息，按其布局渲染 */

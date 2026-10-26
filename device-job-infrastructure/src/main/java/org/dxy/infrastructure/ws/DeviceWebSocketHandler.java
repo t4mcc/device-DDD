@@ -27,6 +27,7 @@ public class DeviceWebSocketHandler extends TextWebSocketHandler {
     private final DeviceSubscriptionRegistry registry;
     private final DeviceStreamSender sender;
     private final DeviceStatusQueryService queryService;
+    private final DeviceStreamSequence sequence;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -50,6 +51,7 @@ public class DeviceWebSocketHandler extends TextWebSocketHandler {
         switch (action) {
             case "subscribe" -> handleSubscribe(session, node.path("deviceId").asLong());
             case "unsubscribe" -> registry.unsubscribe(session, node.path("deviceId").asLong());
+            case "resync" -> handleResync(session, node.path("deviceId").asLong());
             default -> sender.sendError(session, "未知指令: " + action);
         }
     }
@@ -62,7 +64,20 @@ public class DeviceWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         registry.subscribe(session, deviceId);
-        sender.sendSnapshot(session, deviceId, status);
+        sender.sendSnapshot(session, deviceId, sequence.current(deviceId), status);
+    }
+
+    private void handleResync(WebSocketSession session, long deviceId) {
+        if (!registry.isSubscribed(session, deviceId)) {
+            sender.sendError(session, "未订阅设备: " + deviceId);
+            return;
+        }
+        DeviceStatusVO status = queryService.getStatus(deviceId);
+        if (status == null) {
+            sender.sendError(session, "设备不存在: " + deviceId);
+            return;
+        }
+        sender.sendSnapshot(session, deviceId, sequence.current(deviceId), status);
     }
 
     @Override
@@ -73,11 +88,13 @@ public class DeviceWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
         log.warn("[WS] 传输异常 | sessionId={}, err={}", session.getId(), exception.getMessage());
+        sender.clearSession(session);
         registry.remove(session);
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        sender.clearSession(session);
         registry.remove(session);
     }
 }

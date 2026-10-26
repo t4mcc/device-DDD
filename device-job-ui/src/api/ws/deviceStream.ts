@@ -3,17 +3,9 @@ import type { DeviceStatus } from "@/api/interface/deviceControl";
 /**
  * 设备实时通道客户端（原生 WebSocket + JSON）。
  *
- * 端点：`<VITE_DEVICEJOB_URL>/ws/devices`
- * - 开发环境经 Vite 代理 /devicejob（`ws: true`，剥前缀）→ 后端 `/ws/devices`
- * - 生产环境同源直连
- *
- * 报文（后端 Long 统一序列化为字符串，故 id/ts 需 Number() 转换）：
- * - 出站：{"action":"subscribe","deviceId":1} / {"action":"unsubscribe","deviceId":1}
- * - 入站：{"type":"snapshot","deviceId":"1","ts":"...","payload":DeviceStatus}
- *         {"type":"event","event":"DRUM_ROTATED","deviceId":"1","ts":"...","payload":{...}}
- *         {"type":"error","message":"..."}
- *
- * 行为：断线指数退避重连（1s→30s）；页面隐藏时挂起、显示时自动重连重订阅。
+ * 报文：
+ * - 出站：subscribe / unsubscribe / resync
+ * - 入站：snapshot / event / error，均带设备级 seq
  */
 export type DeviceStreamStatus = "connecting" | "open" | "closed";
 
@@ -21,6 +13,7 @@ export interface DeviceStreamEventMessage {
   type: "event";
   event: string;
   deviceId?: string | number;
+  seq?: string | number;
   ts?: string | number;
   payload?: Record<string, unknown>;
 }
@@ -61,9 +54,9 @@ export class DeviceStreamClient {
   private reconnectTimer: number | undefined;
   private attempts = 0;
   private deviceId = 1;
-  /** 用户主动关闭：不再重连 */
+  private lastSeq = 0;
+  private awaitingSnapshot = true;
   private closedByUser = false;
-  /** 页面隐藏挂起：不重连，恢复显示时重连 */
   private suspended = false;
   private readonly url: string;
   private readonly pauseOnHidden: boolean;
@@ -75,21 +68,23 @@ export class DeviceStreamClient {
     this.pauseOnHidden = options.pauseOnHidden !== false;
   }
 
-  /** 建立连接并订阅设备 */
   connect(deviceId: number): void {
     this.deviceId = deviceId;
     this.closedByUser = false;
     this.suspended = false;
     this.attempts = 0;
+    this.lastSeq = 0;
+    this.awaitingSnapshot = true;
     if (this.pauseOnHidden) {
       document.addEventListener("visibilitychange", this.handleVisibility);
     }
     this.open();
   }
 
-  /** 切换订阅设备 */
   subscribe(deviceId: number): void {
     this.deviceId = deviceId;
+    this.lastSeq = 0;
+    this.awaitingSnapshot = true;
     this.send({ action: "subscribe", deviceId });
   }
 
@@ -97,7 +92,12 @@ export class DeviceStreamClient {
     this.send({ action: "unsubscribe", deviceId });
   }
 
-  /** 主动关闭并停止重连（组件卸载时调用） */
+  /** 请求服务端重发当前状态快照。 */
+  resync(): void {
+    this.awaitingSnapshot = true;
+    this.send({ action: "resync", deviceId: this.deviceId });
+  }
+
   close(): void {
     this.closedByUser = true;
     this.suspended = false;
@@ -108,7 +108,6 @@ export class DeviceStreamClient {
     this.emitStatus("closed");
   }
 
-  /** 立即重连（断线降级后手动恢复） */
   reconnectNow(): void {
     if (this.closedByUser) return;
     this.attempts = 0;
@@ -152,12 +151,14 @@ export class DeviceStreamClient {
 
     socket.onopen = () => {
       this.attempts = 0;
+      this.lastSeq = 0;
+      this.awaitingSnapshot = true;
       this.emitStatus("open");
       this.send({ action: "subscribe", deviceId: this.deviceId });
     };
     socket.onmessage = event => this.handleMessage(event.data);
     socket.onerror = () => {
-      // 具体错误由 onclose 统一处理（浏览器不暴露细节）
+      // 具体错误由 onclose 统一处理
     };
     socket.onclose = () => {
       if (this.ws === socket) this.ws = null;
@@ -177,12 +178,25 @@ export class DeviceStreamClient {
       return;
     }
     const type = message.type;
+    const seq = toNumber(message.seq);
     if (type === "snapshot") {
       const deviceId = toNumber(message.deviceId);
+      if (seq > 0 && seq < this.lastSeq) return;
+      if (seq > 0) this.lastSeq = seq;
+      this.awaitingSnapshot = false;
       this.handlers.onSnapshot?.(message.payload as DeviceStatus, deviceId);
       return;
     }
     if (type === "event") {
+      if (this.awaitingSnapshot) return;
+      if (seq > 0) {
+        if (seq <= this.lastSeq) return;
+        if (this.lastSeq > 0 && seq > this.lastSeq + 1) {
+          this.resync();
+          return;
+        }
+        this.lastSeq = seq;
+      }
       const event = String(message.event ?? "");
       const deviceId = toNumber(message.deviceId);
       const payload = (message.payload as Record<string, unknown>) || {};
