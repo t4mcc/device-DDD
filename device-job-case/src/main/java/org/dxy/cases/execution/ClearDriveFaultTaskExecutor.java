@@ -6,6 +6,7 @@ import org.dxy.domain.command.drive.ClearDriveFaultCommand;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
 import org.dxy.type.constant.TaskType;
+import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -22,6 +23,7 @@ public class ClearDriveFaultTaskExecutor implements TaskExecutor {
     @Override
     public void execute(Task task) {
         ClearDriveFaultSpec spec = (ClearDriveFaultSpec) task.getSpec();
-        useCase.execute(ClearDriveFaultCommand.builder().driveId(spec.driveId()).build());
+        DeviceResult result = useCase.execute(ClearDriveFaultCommand.builder().driveId(spec.driveId()).build());
+        TaskExecutorSupport.finish(task, result);
     }
 }

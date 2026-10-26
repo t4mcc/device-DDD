@@ -6,6 +6,7 @@ import org.dxy.domain.command.robot.MoveRobotArmCommand;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.MoveRobotArmSpec;
 import org.dxy.type.constant.TaskType;
+import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -22,10 +23,12 @@ public class MoveRobotArmTaskExecutor implements TaskExecutor {
     @Override
     public void execute(Task task) {
         MoveRobotArmSpec spec = (MoveRobotArmSpec) task.getSpec();
-        useCase.execute(MoveRobotArmCommand.builder()
+        DeviceResult result = useCase.execute(MoveRobotArmCommand.builder()
                 .deviceId(task.getDeviceId())
+                .taskId(task.getTaskId())
                 .layer(spec.targetLayer())
                 .slot(spec.targetSlot())
                 .build());
+        TaskExecutorSupport.finish(task, result);
     }
 }

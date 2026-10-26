@@ -53,6 +53,13 @@ public class TaskRepositoryImpl implements TaskRepository {
     }
 
     @Override
+    public List<Task> findRunning() {
+        QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
+        wrapper.eq("status", "RUNNING").orderByAsc("id");
+        return taskMapper.selectList(wrapper).stream().map(taskConverter::toDomain).toList();
+    }
+
+    @Override
     public Optional<Task> findNextPending(DeviceId deviceId) {
         QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
         wrapper.eq("device_id", deviceId.value()).eq("status", "PENDING")

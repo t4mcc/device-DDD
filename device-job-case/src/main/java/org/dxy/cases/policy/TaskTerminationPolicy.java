@@ -34,6 +34,7 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskStatus;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -44,6 +45,8 @@ import java.util.Optional;
  */
 @Slf4j
 @Component
+// 必须先于 TaskScheduler 执行：完成/取消事件先释放设备锁与资源，再让调度器取下一个任务
+@Order(0)
 @RequiredArgsConstructor
 public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
 

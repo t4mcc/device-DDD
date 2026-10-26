@@ -14,6 +14,8 @@ public interface TaskRepository {
 
     boolean hasRunning(DeviceId deviceId);
 
+    List<Task> findRunning();
+
     Optional<Task> findNextPending(DeviceId deviceId);
 
     List<Task> findPending();

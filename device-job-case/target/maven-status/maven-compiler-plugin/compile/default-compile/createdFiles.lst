@@ -108,6 +108,7 @@ org\dxy\cases\usecase\CreateTaskUseCaseImpl.class
 org\dxy\cases\creation\HomeRobotArmTaskCreationStrategy.class
 org\dxy\cases\creation\HomeDrumTaskCreationStrategy.class
 org\dxy\cases\creation\PickDiscTaskCreationStrategy.class
+org\dxy\cases\execution\TaskExecutorSupport.class
 org\dxy\cases\usecase\HomeRobotArmUseCaseImpl.class
 org\dxy\cases\process\ProcessContext.class
 org\dxy\cases\usecase\EjectTrayUseCaseImpl.class

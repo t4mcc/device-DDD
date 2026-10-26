@@ -82,6 +82,9 @@ public class MoveTaskHandler {
         save(device);
         if (!device.isLockedBy(taskId)) {
             log.warn("[MoveTaskHandler] device lock rejected | taskId={}", taskId.value());
+            // 抢锁失败必须落终态，否则任务会一直停在 RUNNING 并阻塞该设备的后续任务
+            terminationPolicy.onFailure(taskId, spec.driveId(), "DEVICE_LOCK_REJECTED",
+                    "设备执行权被占用");
             return;
         }
 
@@ -98,9 +101,10 @@ public class MoveTaskHandler {
         if (result.success()) {
             task.complete("SUCCESS");
             taskRepository.update(task);
-            postTaskEvents(task);
+            // 先释放执行权再发完成事件：完成事件会同步触发下一个任务调度
             device.releaseLock(taskId);
             save(device);
+            postTaskEvents(task);
         } else {
             terminationPolicy.onFailure(taskId, spec.driveId(),
                     result.errorCode(), result.message());

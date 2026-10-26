@@ -96,8 +96,9 @@ public class DeviceActionTaskHandler {
             task.fail(code, message);
         }
         taskRepository.update(task);
-        postTaskEvents(task);
+        // 先释放执行权再发完成事件，避免下一个任务被完成事件同步调度时抢锁失败
         releaseLock(task);
+        postTaskEvents(task);
     }
 
     private DeviceResult execute(Task task) {

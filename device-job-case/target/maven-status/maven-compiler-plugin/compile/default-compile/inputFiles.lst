@@ -109,5 +109,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\BurnTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\ClearRobotFaultUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CreateTaskUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\TaskExecutorSupport.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CloseMagazineUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\OpenMagazineUseCaseImpl.java

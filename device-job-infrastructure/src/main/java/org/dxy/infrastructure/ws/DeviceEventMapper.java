@@ -59,6 +59,22 @@ public class DeviceEventMapper {
      * 映射事件；未覆盖的事件返回 null。
      */
     public MappedDeviceEvent map(DomainEvent event) {
+        MappedDeviceEvent mapped = mapEvent(event);
+        if (mapped == null) {
+            log.debug("[WS事件映射] 跳过未映射事件 | event={}",
+                    event != null ? event.getClass().getSimpleName() : "null");
+        } else {
+            log.debug("[WS事件映射] 映射完成 | event={}, type={}, deviceId={}, discId={}, driveId={}, payload={}",
+                    event.getClass().getSimpleName(), mapped.event(),
+                    mapped.deviceId(), mapped.discId(), mapped.driveId(), mapped.payload());
+        }
+        return mapped;
+    }
+
+    /**
+     * 纯映射逻辑：领域事件 → 出线报文，未覆盖的事件返回 null；日志由 {@link #map(DomainEvent)} 统一输出。
+     */
+    private MappedDeviceEvent mapEvent(DomainEvent event) {
         if (event instanceof DrumRotatedEvent e) {
             return new MappedDeviceEvent(DRUM_ROTATED, e.deviceId().value(), null, null, payload(
                     "taskId", id(e.taskId()),
@@ -150,7 +166,11 @@ public class DeviceEventMapper {
         return null;
     }
 
-    /** 可变参数构造 payload（键值成对），值为 null 的键跳过 */
+    /**
+     * 可变参数构造 payload（键值成对），值为 null 的键跳过。
+     * <p>示例：{@code payload("taskId", 1001, "toColumn", 3)}
+     * → {@code {"taskId":1001,"toColumn":3}}。</p>
+     */
     private Map<String, Object> payload(Object... kv) {
         Map<String, Object> map = new LinkedHashMap<>();
         for (int i = 0; i + 1 < kv.length; i += 2) {

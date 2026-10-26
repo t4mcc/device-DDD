@@ -5,6 +5,7 @@ import org.dxy.cases.port.in.command.HomeRobotArmUseCase;
 import org.dxy.domain.command.robot.HomeRobotArmCommand;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.type.constant.TaskType;
+import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,6 +21,7 @@ public class HomeRobotArmTaskExecutor implements TaskExecutor {
 
     @Override
     public void execute(Task task) {
-        useCase.execute(HomeRobotArmCommand.builder().deviceId(task.getDeviceId()).build());
+        DeviceResult result = useCase.execute(HomeRobotArmCommand.builder().deviceId(task.getDeviceId()).build());
+        TaskExecutorSupport.finish(task, result);
     }
 }

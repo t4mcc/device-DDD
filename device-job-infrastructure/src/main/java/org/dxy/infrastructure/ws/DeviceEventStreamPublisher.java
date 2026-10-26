@@ -57,16 +57,21 @@ public class DeviceEventStreamPublisher implements EventListener<DomainEvent> {
         if (mapped == null) {
             return;
         }
+        // 优先用事件自带的 deviceId；机械手/盘匣等事件没有设备上下文时，用光盘/光驱反查所属设备
         Long deviceId = deviceIdResolver.resolve(mapped.deviceId(), mapped.discId(), mapped.driveId());
         if (deviceId != null) {
+            log.debug("[WS] 事件推送 | event={}, deviceId={}", mapped.event(), deviceId);
             push(deviceId, mapped);
             return;
         }
         // 回退：推给全部已订阅会话
         Set<Long> subscribed = registry.subscribedDeviceIds();
         if (subscribed.isEmpty()) {
+            log.debug("[WS] 无订阅会话，跳过事件 | event={}", mapped.event());
             return;
         }
+        log.debug("[WS] 未解析到设备，广播全部订阅会话 | event={}, subscribers={}",
+                mapped.event(), subscribed);
         subscribed.forEach(id -> push(id, mapped));
     }
 

@@ -5,6 +5,7 @@ import org.dxy.cases.port.in.command.HomeDrumUseCase;
 import org.dxy.domain.command.device.HomeDrumCommand;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.type.constant.TaskType;
+import org.dxy.type.dto.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,6 +21,9 @@ public class HomeDrumTaskExecutor implements TaskExecutor {
 
     @Override
     public void execute(Task task) {
-        useCase.execute(HomeDrumCommand.builder().deviceId(task.getDeviceId()).build());
+        DeviceResult result = useCase.execute(HomeDrumCommand.builder()
+                .taskId(task.getTaskId())
+                .deviceId(task.getDeviceId()).build());
+        TaskExecutorSupport.finish(task, result);
     }
 }
