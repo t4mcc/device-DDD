@@ -1,0 +1,30 @@
+package org.dxy.cases.execution;
+
+import lombok.RequiredArgsConstructor;
+import org.dxy.cases.port.in.command.RotateDrumUseCase;
+import org.dxy.domain.command.device.RotateDrumCommand;
+import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.spec.RotateDrumSpec;
+import org.dxy.type.constant.TaskType;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class RotateDrumTaskExecutor implements TaskExecutor {
+
+    private final RotateDrumUseCase useCase;
+
+    @Override
+    public boolean supports(TaskType taskType) {
+        return taskType == TaskType.ROTATE_DRUM;
+    }
+
+    @Override
+    public void execute(Task task) {
+        RotateDrumSpec spec = (RotateDrumSpec) task.getSpec();
+        useCase.execute(RotateDrumCommand.builder()
+                .deviceId(task.getDeviceId())
+                .targetColumn(spec.targetColumn())
+                .build());
+    }
+}

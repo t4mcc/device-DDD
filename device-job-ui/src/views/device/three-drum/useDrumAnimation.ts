@@ -3,16 +3,25 @@ import type { DrumModel, DrumLayout } from "./useDrumModel";
 import { DRUM, drumAngleForColumn, driveY, magazineY } from "./useDrumModel";
 import {
   activateDeviceApi,
-  clearDriveFaultApi,
-  clearRobotFaultApi,
-  homeDrumApi,
-  homeRobotArmApi,
-  moveRobotArmApi,
   queryDeviceStatusApi,
-  registerDeviceApi,
-  rotateDrumApi
+  registerDeviceApi
 } from "@/api/modules/deviceControl";
-import { createBurnTaskApi, createDeviceActionTaskApi, createMoveTaskApi } from "@/api/modules/taskControl";
+import {
+  createBurnTaskApi,
+  createClearDriveFaultTaskApi,
+  createClearRobotFaultTaskApi,
+  createCloseMagazineTaskApi,
+  createEjectTrayTaskApi,
+  createHomeDrumTaskApi,
+  createHomeRobotArmTaskApi,
+  createMoveRobotArmTaskApi,
+  createMoveTaskApi,
+  createOpenMagazineTaskApi,
+  createPickDiscTaskApi,
+  createPlaceDiscTaskApi,
+  createRetractTrayTaskApi,
+  createRotateDrumTaskApi
+} from "@/api/modules/taskControl";
 import type { TaskResult } from "@/api/modules/taskControl";
 import type { DeviceStatus } from "@/api/interface/deviceControl";
 
@@ -27,7 +36,6 @@ const DISC_ON_ARM_Z = 0.2;
 
 // 演示约定：单设备/单机械手；光驱ID = 序号(1基)；盘匣ID 默认 1
 const DEVICE_ID = 1;
-const ROBOT_ID = 1;
 
 /** 盘匣ID → 0基列/层/匣（后端播种顺序：列 → 层 → 匣） */
 function magazineCoords(magazineId: number): { column: number; layer: number; slot: number } {
@@ -458,25 +466,22 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
 
   function rotateToColumn(column: number) {
     if (!canRotate()) return;
-    void run(
-      () => rotateDrumApi({ deviceId: DEVICE_ID, column }),
-      () => applyRotate(column)
+    void runTask(() =>
+      createRotateDrumTaskApi({ deviceId: DEVICE_ID, column })
     );
   }
 
   function homeDrum() {
     if (!canRotate()) return;
-    void run(
-      () => homeDrumApi({ deviceId: DEVICE_ID }),
-      () => applyRotate(0)
+    void runTask(() =>
+      createHomeDrumTaskApi({ deviceId: DEVICE_ID })
     );
   }
 
   function homeRobotArm() {
     if (armState.value !== "idle" || discLocation.value === "arm") return;
-    void run(
-      () => homeRobotArmApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID }),
-      () => applyArmHome()
+    void runTask(() =>
+      createHomeRobotArmTaskApi({ deviceId: DEVICE_ID })
     );
   }
 
@@ -501,11 +506,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const layer = selectedLayer.value;
     const slot = selectedSlot.value;
     void runTask(() =>
-      createDeviceActionTaskApi({
-        taskType: "OPEN_MAGAZINE",
-        deviceId: DEVICE_ID,
-        magazineId: magazineIdOf(column, layer, slot)
-      })
+      createOpenMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) })
     );
   }
 
@@ -514,11 +515,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const layer = selectedLayer.value;
     const slot = selectedSlot.value;
     void runTask(() =>
-      createDeviceActionTaskApi({
-        taskType: "CLOSE_MAGAZINE",
-        deviceId: DEVICE_ID,
-        magazineId: magazineIdOf(column, layer, slot)
-      })
+      createCloseMagazineTaskApi({ deviceId: DEVICE_ID, magazineId: magazineIdOf(column, layer, slot) })
     );
   }
 
@@ -526,11 +523,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   function ejectTray() {
     const index = selectedDrive.value;
     void runTask(() =>
-      createDeviceActionTaskApi({
-        taskType: "EJECT_TRAY",
-        deviceId: DEVICE_ID,
-        driveId: index + 1
-      })
+      createEjectTrayTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 })
     );
   }
 
@@ -538,31 +531,20 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
   function retractTray() {
     const index = selectedDrive.value;
     void runTask(() =>
-      createDeviceActionTaskApi({
-        taskType: "RETRACT_TRAY",
-        deviceId: DEVICE_ID,
-        driveId: index + 1
-      })
+      createRetractTrayTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 })
     );
   }
 
   function clearRobotFault() {
-    void run(
-      () => clearRobotFaultApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID }),
-      () => {
-        armState.value = "idle";
-        refreshHighlight();
-      }
+    void runTask(() =>
+      createClearRobotFaultTaskApi({ deviceId: DEVICE_ID })
     );
   }
 
   function clearDriveFault() {
     const index = selectedDrive.value;
-    void run(
-      () => clearDriveFaultApi({ deviceId: DEVICE_ID, driveId: index + 1 }),
-      () => {
-        model.value?.setDriveLed(index, 0x5ab06a, 0.8);
-      }
+    void runTask(() =>
+      createClearDriveFaultTaskApi({ deviceId: DEVICE_ID, driveId: index + 1 })
     );
   }
 
@@ -575,9 +557,8 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     if (index < 0 || index >= magazineCount.value) return;
     const layer = Math.floor(index / DRUM.MAGAZINES_PER_LAYER) + 1;
     const slot = (index % DRUM.MAGAZINES_PER_LAYER) + 1;
-    void run(
-      () => moveRobotArmApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID, layer, slot }),
-      () => applyArmMove(index)
+    void runTask(() =>
+      createMoveRobotArmTaskApi({ deviceId: DEVICE_ID, layer, slot })
     );
   }
 
@@ -625,11 +606,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     if (discId == null) return;
 
     void runTask(() =>
-      createDeviceActionTaskApi({
-        taskType: "PICK_DISC",
-        deviceId: DEVICE_ID,
-        discId
-      })
+      createPickDiscTaskApi({ deviceId: DEVICE_ID, discId })
     );
   }
 
@@ -708,12 +685,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const discId = carriedDiscId.value ?? selectedDiscId.value;
     if (discId == null) return;
     void runTask(() =>
-      createDeviceActionTaskApi({
-        taskType: "PLACE_DISC",
-        deviceId: DEVICE_ID,
-        discId,
-        driveId: selectedDrive.value + 1
-      })
+      createPlaceDiscTaskApi({ deviceId: DEVICE_ID, discId, driveId: selectedDrive.value + 1 })
     );
   }
 
@@ -802,8 +774,7 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     const discId = carriedDiscId.value ?? selectedDiscId.value;
     if (discId == null) return;
     void runTask(() =>
-      createDeviceActionTaskApi({
-        taskType: "PLACE_DISC",
+      createPlaceDiscTaskApi({
         deviceId: DEVICE_ID,
         discId,
         targetColumn: selectedColumn.value + 1,
@@ -929,8 +900,12 @@ export function useDrumAnimation(model: Ref<DrumModel | null>) {
     }
     refreshHighlight();
 
-    void run(() => homeDrumApi({ deviceId: DEVICE_ID }));
-    void run(() => homeRobotArmApi({ deviceId: DEVICE_ID, robotId: ROBOT_ID }));
+    void runTask(() =>
+      createHomeDrumTaskApi({ deviceId: DEVICE_ID })
+    );
+    void runTask(() =>
+      createHomeRobotArmTaskApi({ deviceId: DEVICE_ID })
+    );
   }
 
   const canRotate = () =>

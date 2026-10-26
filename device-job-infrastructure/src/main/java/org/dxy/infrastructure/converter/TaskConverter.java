@@ -2,15 +2,21 @@ package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.BurnSpec;
+import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
+import org.dxy.domain.model.aggregate.spec.ClearRobotFaultSpec;
 import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
 import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
+import org.dxy.domain.model.aggregate.spec.HomeDrumSpec;
+import org.dxy.domain.model.aggregate.spec.HomeRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MigrateSpec;
+import org.dxy.domain.model.aggregate.spec.MoveRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
 import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
 import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
 import org.dxy.domain.model.aggregate.spec.RetractTraySpec;
+import org.dxy.domain.model.aggregate.spec.RotateDrumSpec;
 import org.dxy.domain.model.aggregate.spec.ScanSpec;
 import org.dxy.domain.model.aggregate.spec.TaskSpec;
 import org.dxy.domain.model.vo.DiscPosition;
@@ -32,7 +38,6 @@ public class TaskConverter {
 
     public TaskPO toPO(Task task) {
         TaskSpec spec = task.getSpec();
-        DiscPosition target = targetLocation(spec);
         return TaskPO.builder()
                 .id(task.getTaskId().value())
                 .taskType(task.getTaskType() != null ? task.getTaskType().name() : null)
@@ -40,10 +45,10 @@ public class TaskConverter {
                 .discId(discId(spec))
                 .driveId(driveId(spec))
                 .deviceId(task.getDeviceId() != null ? task.getDeviceId().value() : null)
-                .targetColumn(target != null ? target.column() : null)
-                .targetLayer(target != null ? target.layer() : null)
-                .targetSlot(target != null ? target.slot() : null)
-                .targetDiscIndex(target != null ? target.discIndex() : null)
+                .targetColumn(targetColumn(spec))
+                .targetLayer(targetLayer(spec))
+                .targetSlot(targetSlot(spec))
+                .targetDiscIndex(targetDiscIndex(spec))
                 .status(task.getStatus() != null ? task.getStatus().name() : null)
                 .errorCode(task.getErrorCode())
                 .errorReason(task.getErrorReason())
@@ -84,6 +89,12 @@ public class TaskConverter {
             case PLACE_DISC -> new PlaceDiscSpec(discId, driveId, target);
             case EJECT_TRAY -> new EjectTraySpec(driveId);
             case RETRACT_TRAY -> new RetractTraySpec(driveId);
+            case ROTATE_DRUM -> new RotateDrumSpec(po.getTargetColumn());
+            case HOME_DRUM -> new HomeDrumSpec();
+            case MOVE_ROBOT_ARM -> new MoveRobotArmSpec(po.getTargetLayer(), po.getTargetSlot());
+            case HOME_ROBOT_ARM -> new HomeRobotArmSpec();
+            case CLEAR_ROBOT_FAULT -> new ClearRobotFaultSpec();
+            case CLEAR_DRIVE_FAULT -> new ClearDriveFaultSpec(driveId);
         };
     }
 
@@ -102,11 +113,34 @@ public class TaskConverter {
         return spec instanceof DiscDriveSpec s && s.driveId() != null ? s.driveId().value()
                 : spec instanceof PlaceDiscSpec s && s.driveId() != null ? s.driveId().value()
                 : spec instanceof EjectTraySpec s ? s.driveId().value()
-                : spec instanceof RetractTraySpec s ? s.driveId().value() : null;
+                : spec instanceof RetractTraySpec s ? s.driveId().value()
+                : spec instanceof ClearDriveFaultSpec s ? s.driveId().value() : null;
     }
 
-    private DiscPosition targetLocation(TaskSpec spec) {
-        return spec instanceof PlaceDiscSpec s ? s.targetLocation() : null;
+    private Integer targetColumn(TaskSpec spec) {
+        if (spec instanceof PlaceDiscSpec s && s.targetLocation() != null) {
+            return s.targetLocation().column();
+        }
+        return spec instanceof RotateDrumSpec s ? s.targetColumn() : null;
+    }
+
+    private Integer targetLayer(TaskSpec spec) {
+        if (spec instanceof PlaceDiscSpec s && s.targetLocation() != null) {
+            return s.targetLocation().layer();
+        }
+        return spec instanceof MoveRobotArmSpec s ? s.targetLayer() : null;
+    }
+
+    private Integer targetSlot(TaskSpec spec) {
+        if (spec instanceof PlaceDiscSpec s && s.targetLocation() != null) {
+            return s.targetLocation().slot();
+        }
+        return spec instanceof MoveRobotArmSpec s ? s.targetSlot() : null;
+    }
+
+    private Integer targetDiscIndex(TaskSpec spec) {
+        return spec instanceof PlaceDiscSpec s && s.targetLocation() != null
+                ? s.targetLocation().discIndex() : null;
     }
 
     private DiscId toDiscId(Long id) {

@@ -19,16 +19,29 @@ import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.dxy.type.dto.task.AcknowledgeAlarmRequest;
+import org.dxy.type.dto.task.BurnTaskRequest;
 import org.dxy.type.dto.task.CancelTaskRequest;
-import org.dxy.type.dto.task.CreateTaskRequest;
-import org.dxy.type.dto.task.DeviceActionTaskRequest;
+import org.dxy.type.dto.task.ClearDriveFaultTaskRequest;
+import org.dxy.type.dto.task.ClearRobotFaultTaskRequest;
+import org.dxy.type.dto.task.CloseMagazineTaskRequest;
+import org.dxy.type.dto.task.EjectTrayTaskRequest;
+import org.dxy.type.dto.task.HomeDrumTaskRequest;
+import org.dxy.type.dto.task.HomeRobotArmTaskRequest;
+import org.dxy.type.dto.task.MigrateTaskRequest;
+import org.dxy.type.dto.task.MoveRobotArmTaskRequest;
 import org.dxy.type.dto.task.MoveTaskRequest;
+import org.dxy.type.dto.task.OpenMagazineTaskRequest;
+import org.dxy.type.dto.task.PickDiscTaskRequest;
+import org.dxy.type.dto.task.PlaceDiscTaskRequest;
 import org.dxy.type.dto.task.RecoverDiscRequest;
+import org.dxy.type.dto.task.RetractTrayTaskRequest;
+import org.dxy.type.dto.task.RotateDrumTaskRequest;
+import org.dxy.type.dto.task.ScanTaskRequest;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 任务接口：所有任务类型共用创建入口。
+ * 任务接口：每种任务一个请求类型和入口。
  */
 @Slf4j
 @RestController
@@ -41,92 +54,171 @@ public class TaskController {
     private final RecoverDiscUseCase recoverDiscUseCase;
     private final AcknowledgeAlarmUseCase acknowledgeAlarmUseCase;
 
+    /** 创建刻录任务。 */
     @PostMapping("/burn")
-    public R<TaskResult> createBurn(@RequestBody CreateTaskRequest request) {
-        log.info("[创建刻录任务] 请求={}", request);
-        try {
-            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
-                    .taskId(toTaskId(request.taskId()))
-                    .taskType(TaskType.BURN)
-                    .discId(toDiscId(request.discId()))
-                    .driveId(toDriveId(request.targetDriveId()))
-                    .build()));
-        } catch (Exception e) {
-            log.error("create burn task failed", e);
-            return R.fail(e.getMessage());
-        }
+    public R<TaskResult> createBurn(@RequestBody BurnTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.BURN)
+                .discId(toDiscId(request.discId()))
+                .driveId(toDriveId(request.targetDriveId()))
+                .build()));
     }
 
+    /** 创建扫描任务。 */
     @PostMapping("/scan")
-    public R<TaskResult> createScan(@RequestBody CreateTaskRequest request) {
-        log.info("[创建扫描任务] 请求={}", request);
-        try {
-            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
-                    .taskId(toTaskId(request.taskId()))
-                    .taskType(TaskType.SCAN)
-                    .discId(toDiscId(request.discId()))
-                    .driveId(toDriveId(request.targetDriveId()))
-                    .build()));
-        } catch (Exception e) {
-            log.error("create scan task failed", e);
-            return R.fail(e.getMessage());
-        }
+    public R<TaskResult> createScan(@RequestBody ScanTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.SCAN)
+                .discId(toDiscId(request.discId()))
+                .driveId(toDriveId(request.targetDriveId()))
+                .build()));
     }
 
+    /** 创建回迁任务。 */
     @PostMapping("/migrate")
-    public R<TaskResult> createMigrate(@RequestBody CreateTaskRequest request) {
-        log.info("[创建回迁任务] 请求={}", request);
-        try {
-            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
-                    .taskId(toTaskId(request.taskId()))
-                    .taskType(TaskType.MIGRATE)
-                    .discId(toDiscId(request.discId()))
-                    .driveId(toDriveId(request.targetDriveId()))
-                    .build()));
-        } catch (Exception e) {
-            log.error("create migrate task failed", e);
-            return R.fail(e.getMessage());
-        }
+    public R<TaskResult> createMigrate(@RequestBody MigrateTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.MIGRATE)
+                .discId(toDiscId(request.discId()))
+                .driveId(toDriveId(request.targetDriveId()))
+                .build()));
     }
 
+    /** 创建移盘任务。 */
     @PostMapping("/move")
     public R<TaskResult> createMove(@RequestBody MoveTaskRequest request) {
-        log.info("[创建装盘任务] 请求={}", request);
-        if (request.discId() == null || request.targetDriveId() == null) {
-            return R.fail("光盘ID与目标光驱ID不能为空");
-        }
-        try {
-            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
-                    .taskType(TaskType.MOVE)
-                    .discId(DiscId.builder().value(request.discId()).build())
-                    .driveId(toDriveId(request.targetDriveId()))
-                    .build()));
-        } catch (Exception e) {
-            log.error("create move task failed", e);
-            return R.fail(e.getMessage());
-        }
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.MOVE)
+                .discId(toDiscId(request.discId()))
+                .driveId(toDriveId(request.targetDriveId()))
+                .build()));
     }
 
-    @PostMapping("/device-action")
-    public R<TaskResult> createDeviceAction(@RequestBody DeviceActionTaskRequest request) {
-        log.info("[创建单步设备动作任务] 请求={}", request);
-        try {
-            validateDeviceAction(request);
-            return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
-                    .taskType(request.taskType())
-                    .deviceId(toDeviceId(request.deviceId()))
-                    .magazineId(toMagazineId(request.magazineId()))
-                    .discId(toDiscId(request.discId()))
-                    .driveId(toDriveId(request.driveId()))
-                    .targetLocation(toPosition(request.targetColumn(), request.targetLayer(),
-                            request.targetSlot(), request.targetDiscIndex()))
-                    .build()));
-        } catch (Exception e) {
-            log.error("create device action task failed", e);
-            return R.fail(e.getMessage());
-        }
+    /** 创建拉开盘匣任务。 */
+    @PostMapping("/magazine/open")
+    public R<TaskResult> openMagazine(@RequestBody OpenMagazineTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.OPEN_MAGAZINE)
+                .deviceId(toDeviceId(request.deviceId()))
+                .magazineId(toMagazineId(request.magazineId()))
+                .build()));
     }
 
+    /** 创建关闭盘匣任务。 */
+    @PostMapping("/magazine/close")
+    public R<TaskResult> closeMagazine(@RequestBody CloseMagazineTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.CLOSE_MAGAZINE)
+                .deviceId(toDeviceId(request.deviceId()))
+                .magazineId(toMagazineId(request.magazineId()))
+                .build()));
+    }
+
+    /** 创建机械手取盘任务。 */
+    @PostMapping("/disc/pick")
+    public R<TaskResult> pickDisc(@RequestBody PickDiscTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.PICK_DISC)
+                .deviceId(toDeviceId(request.deviceId()))
+                .discId(toDiscId(request.discId()))
+                .build()));
+    }
+
+    /** 创建机械手放盘任务。 */
+    @PostMapping("/disc/place")
+    public R<TaskResult> placeDisc(@RequestBody PlaceDiscTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.PLACE_DISC)
+                .deviceId(toDeviceId(request.deviceId()))
+                .discId(toDiscId(request.discId()))
+                .driveId(toDriveId(request.driveId()))
+                .targetLocation(toPosition(request.targetColumn(), request.targetLayer(),
+                        request.targetSlot(), request.targetDiscIndex()))
+                .targetColumn(request.targetColumn())
+                .targetLayer(request.targetLayer())
+                .targetSlot(request.targetSlot())
+                .build()));
+    }
+
+    /** 创建弹出光驱抽片任务。 */
+    @PostMapping("/drive/eject")
+    public R<TaskResult> ejectTray(@RequestBody EjectTrayTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.EJECT_TRAY)
+                .deviceId(toDeviceId(request.deviceId()))
+                .driveId(toDriveId(request.driveId()))
+                .build()));
+    }
+
+    /** 创建收回光驱抽片任务。 */
+    @PostMapping("/drive/retract")
+    public R<TaskResult> retractTray(@RequestBody RetractTrayTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.RETRACT_TRAY)
+                .deviceId(toDeviceId(request.deviceId()))
+                .driveId(toDriveId(request.driveId()))
+                .build()));
+    }
+
+    /** 创建转筒旋转任务。 */
+    @PostMapping("/drum/rotate")
+    public R<TaskResult> rotateDrum(@RequestBody RotateDrumTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.ROTATE_DRUM)
+                .deviceId(toDeviceId(request.deviceId()))
+                .targetColumn(request.column())
+                .build()));
+    }
+
+    /** 创建转筒归位任务。 */
+    @PostMapping("/drum/home")
+    public R<TaskResult> homeDrum(@RequestBody HomeDrumTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.HOME_DRUM)
+                .deviceId(toDeviceId(request.deviceId()))
+                .build()));
+    }
+
+    /** 创建机械手移动任务。 */
+    @PostMapping("/robot/move")
+    public R<TaskResult> moveRobotArm(@RequestBody MoveRobotArmTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.MOVE_ROBOT_ARM)
+                .deviceId(toDeviceId(request.deviceId()))
+                .targetLayer(request.layer())
+                .targetSlot(request.slot())
+                .build()));
+    }
+
+    /** 创建机械手归位任务。 */
+    @PostMapping("/robot/home")
+    public R<TaskResult> homeRobotArm(@RequestBody HomeRobotArmTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.HOME_ROBOT_ARM)
+                .deviceId(toDeviceId(request.deviceId()))
+                .build()));
+    }
+
+    /** 创建清除机械手故障任务。 */
+    @PostMapping("/robot/clear-fault")
+    public R<TaskResult> clearRobotFault(@RequestBody ClearRobotFaultTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.CLEAR_ROBOT_FAULT)
+                .deviceId(toDeviceId(request.deviceId()))
+                .build()));
+    }
+
+    /** 创建清除光驱故障任务。 */
+    @PostMapping("/drive/clear-fault")
+    public R<TaskResult> clearDriveFault(@RequestBody ClearDriveFaultTaskRequest request) {
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.CLEAR_DRIVE_FAULT)
+                .deviceId(toDeviceId(request.deviceId()))
+                .driveId(toDriveId(request.driveId()))
+                .build()));
+    }
+
+    /** 取消任务。 */
     @PostMapping("/cancel")
     public R<Void> cancel(@RequestBody CancelTaskRequest request) {
         log.info("[取消任务] 请求={}", request);
@@ -142,6 +234,7 @@ public class TaskController {
         }
     }
 
+    /** 恢复异常光盘。 */
     @PostMapping("/disc/recover")
     public R<Void> recoverDisc(@RequestBody RecoverDiscRequest request) {
         log.info("[恢复异常光盘] 请求={}", request);
@@ -158,6 +251,7 @@ public class TaskController {
         }
     }
 
+    /** 确认告警。 */
     @PostMapping("/alarm/ack")
     public R<Void> acknowledgeAlarm(@RequestBody AcknowledgeAlarmRequest request) {
         log.info("[确认告警] 请求={}", request);
@@ -168,44 +262,11 @@ public class TaskController {
         return R.ok();
     }
 
-    private void validateDeviceAction(DeviceActionTaskRequest request) {
-        if (request.taskType() == null) {
-            throw new IllegalArgumentException("任务类型不能为空");
-        }
-        if (request.deviceId() == null) {
-            throw new IllegalArgumentException("设备ID不能为空");
-        }
-        TaskType taskType = request.taskType();
-        if (taskType == TaskType.OPEN_MAGAZINE || taskType == TaskType.CLOSE_MAGAZINE) {
-            if (request.magazineId() == null) {
-                throw new IllegalArgumentException("盘匣动作必须指定盘匣ID");
-            }
-            return;
-        }
-        if (taskType == TaskType.PICK_DISC) {
-            if (request.discId() == null) {
-                throw new IllegalArgumentException("取盘动作必须指定光盘ID");
-            }
-            return;
-        }
-        if (taskType == TaskType.PLACE_DISC) {
-            if (request.discId() == null) {
-                throw new IllegalArgumentException("放盘动作必须指定光盘ID");
-            }
-            if (request.driveId() == null
-                    && toPosition(request.targetColumn(), request.targetLayer(),
-                    request.targetSlot(), request.targetDiscIndex()) == null) {
-                throw new IllegalArgumentException("放盘动作必须指定光驱ID或目标槽位");
-            }
-            return;
-        }
-        if (taskType == TaskType.EJECT_TRAY || taskType == TaskType.RETRACT_TRAY) {
-            if (request.driveId() == null) {
-                throw new IllegalArgumentException("光驱动作必须指定光驱ID");
-            }
-            return;
-        }
-        throw new IllegalArgumentException("不支持的任务类型: " + taskType);
+    /** 创建任务异常统一返回 R.fail。 */
+    @ExceptionHandler(Exception.class)
+    public R<Void> handleCreateException(Exception e) {
+        log.error("create task failed", e);
+        return R.fail(e.getMessage());
     }
 
     private TaskId toTaskId(Long taskId) {

@@ -125,32 +125,44 @@ export interface ActivateDeviceParams {
 }
 
 // 任务命令
-export interface CreateTaskParams {
-  taskId?: number;
+export interface BurnTaskParams {
+  discId?: number;
+  targetDriveId?: number;
+}
+
+export interface ScanTaskParams {
+  discId?: number;
+  targetDriveId?: number;
+}
+
+export interface MigrateTaskParams {
   discId?: number;
   targetDriveId?: number;
 }
 
 export interface MoveTaskParams {
-  /** 光盘 ID（后端据此解析源槽位并生成任务 ID） */
   discId: number;
-  /** 目标光驱 ID */
   targetDriveId: number;
 }
 
-export type DeviceActionTaskType =
-  | "OPEN_MAGAZINE"
-  | "CLOSE_MAGAZINE"
-  | "PICK_DISC"
-  | "PLACE_DISC"
-  | "EJECT_TRAY"
-  | "RETRACT_TRAY";
-
-export interface DeviceActionTaskParams {
-  taskType: DeviceActionTaskType;
+export interface OpenMagazineTaskParams {
   deviceId: number;
-  magazineId?: number;
-  discId?: number;
+  magazineId: number;
+}
+
+export interface CloseMagazineTaskParams {
+  deviceId: number;
+  magazineId: number;
+}
+
+export interface PickDiscTaskParams {
+  deviceId: number;
+  discId: number;
+}
+
+export interface PlaceDiscTaskParams {
+  deviceId: number;
+  discId: number;
   driveId?: number;
   targetColumn?: number;
   targetLayer?: number;
@@ -158,6 +170,43 @@ export interface DeviceActionTaskParams {
   targetDiscIndex?: number;
 }
 
+export interface EjectTrayTaskParams {
+  deviceId: number;
+  driveId: number;
+}
+
+export interface RetractTrayTaskParams {
+  deviceId: number;
+  driveId: number;
+}
+
+export interface RotateDrumTaskParams {
+  deviceId: number;
+  column: number;
+}
+
+export interface HomeDrumTaskParams {
+  deviceId: number;
+}
+
+export interface MoveRobotArmTaskParams {
+  deviceId: number;
+  layer: number;
+  slot: number;
+}
+
+export interface HomeRobotArmTaskParams {
+  deviceId: number;
+}
+
+export interface ClearRobotFaultTaskParams {
+  deviceId: number;
+}
+
+export interface ClearDriveFaultTaskParams {
+  deviceId: number;
+  driveId: number;
+}
 export interface CancelTaskParams {
   taskId: number;
   reason?: string;

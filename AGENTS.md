@@ -83,8 +83,10 @@ Orchestration is **one task scheduler + per-type executors + terminal cleanup**:
 - Domain move: `DiscMoveService` (interface) exposes only `move(DiscMoveContext)` where the sealed context is `SlotToDrive` / `SlotToSlot` / `DriveToSlot`; `DiscMoveServiceImpl` (`org.dxy.domain.service.impl`) switches on the direction, executes steps directly, checks rotation at execution time and does best-effort inline compensation. It uses `DeviceExecution`, updates aggregates and returns events; the application layer loads aggregates and builds the context. It does not access Repository/EventBus/transactions. MOVE uses it directly via `MoveTaskHandler`; transfer PMs do not call it yet.
 - Device action executors (`OpenMagazineTaskExecutor`, `CloseMagazineTaskExecutor`,
   `PickDiscTaskExecutor`, `PlaceDiscTaskExecutor`, `EjectTrayTaskExecutor`,
-  `RetractTrayTaskExecutor`) share `DeviceActionTaskHandler` for locking/manual use case calls;
-  they are ordinary tasks, not a separate category.
+  `RetractTrayTaskExecutor`, `RotateDrumTaskExecutor`, `HomeDrumTaskExecutor`,
+  `MoveRobotArmTaskExecutor`, `HomeRobotArmTaskExecutor`, `ClearRobotFaultTaskExecutor`,
+  `ClearDriveFaultTaskExecutor`) all implement `TaskExecutor`. `DeviceController` only exposes
+  register/activate; device control is task-based.
 
 Device execution chain (ProcessManager/handler → hardware):
 
@@ -96,9 +98,9 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
 ## Task Model
 
 `Task` (domain aggregate) is a thin VIP: `taskId`, `spec`, `deviceId`, `status`, `errorCode`, `errorReason`.
-`spec` is a sealed `TaskSpec` (`BurnSpec` / `ScanSpec` / `MigrateSpec` / `MoveSpec` / six device-action specs) and owns all type-specific resources. There is **no per-step state machine inside `Task`** and no flat `discId`/`driveId`/`magazineId`/`targetLocation` fields.
+`spec` is a sealed `TaskSpec` (`BurnSpec` / `ScanSpec` / `MigrateSpec` / `MoveSpec` / device-action specs) and owns all type-specific resources. There is **no per-step state machine inside `Task`** and no flat `discId`/`driveId`/`magazineId`/`targetLocation` fields.
 
-- `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`, `OPEN_MAGAZINE`, `CLOSE_MAGAZINE`, `PICK_DISC`, `PLACE_DISC`, `EJECT_TRAY`, `RETRACT_TRAY`.
+- `TaskType` (`device-job-type/constant`): `BURN`, `SCAN`, `MIGRATE`, `MOVE`, `OPEN_MAGAZINE`, `CLOSE_MAGAZINE`, `PICK_DISC`, `PLACE_DISC`, `EJECT_TRAY`, `RETRACT_TRAY`, `ROTATE_DRUM`, `HOME_DRUM`, `MOVE_ROBOT_ARM`, `HOME_ROBOT_ARM`, `CLEAR_ROBOT_FAULT`, `CLEAR_DRIVE_FAULT`. `TaskController` exposes one typed endpoint per type.
 - `TaskStatus`: `PENDING`, `RUNNING`, `SUCCESS`, `FAILED`, `CANCELLED`; creation is `PENDING`, `TaskScheduler` calls `Task.start()` before executing.
 - `TaskStep` (read-model milestone): `PREPARE`, `LOAD`, `EXECUTE`, `RETURN`, `CLOSED` — distinct from `TransferStep`.
 - Creational factory: `TaskFactory` exposes one method per `TaskType` and emits the corresponding `*TaskCreatedEvent`; `Task` has no static creation methods. `CreateTaskUseCase.create(CreateTaskCommand)` is the single creation entry.
@@ -148,10 +150,10 @@ case → DeviceExecution (domain/port) → DeviceExecutionAdapter (infrastructur
   `openspec/changes/clarify-capability-execution-granularity/` are empty leftover directories after
   the rollback; do not implement from them or assume those classes exist.
 - `DefaultDeviceOperator` is a **stub** — every method returns `DeviceResult.ok()`. Replace with real hardware SDK/API calls.
-- Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault` under `/api/devices/*`)
-  are **synchronous** and convert the hardware outcome with `HardwareResults.ensure`, so state change + events
-  happen only on hardware success (HTTP returns `R.code != 0` otherwise; UI must not animate). Transfer PM actions
-  still ignore `DeviceResult`; `DiscMoveService` does not.
+- Manual device use cases (`EjectTray`/`RotateDrum`/`OpenMagazine`/`Home*`/`Clear*Fault`) are
+  **synchronous internally** and convert the hardware outcome with `HardwareResults.ensure`, so state
+  change + events happen only on hardware success. They are now invoked by task executors, not by
+  `/api/devices/*` control endpoints. Transfer PM actions still ignore `DeviceResult`; `DiscMoveService` does not.
 - `BurnProcessDefinition` / `ScanProcessDefinition` / `MigrateProcessDefinition` take
   device/disc/drive from `ProcessStartContext` / `process_instance`; no hard-coded demo ids.
   Magazines are resolved by `(column, layer, slot)`; the domain

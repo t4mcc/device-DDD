@@ -7,16 +7,17 @@ import org.dxy.cases.port.in.command.CreateTaskUseCase;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.TaskFactory;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
+import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,23 +30,18 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
 
     private final TaskRepository taskRepository;
     private final DeviceRepository deviceRepository;
+    private final DriveRepository driveRepository;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
-
-    @Value("${device-job.device.id:1}")
-    private long defaultDeviceId;
 
     @Override
     public TaskResult create(CreateTaskCommand command) {
         if (command.taskType() == null) {
             throw new IllegalArgumentException("任务类型不能为空");
         }
-        TaskId taskId = resolveId(command.taskId());
+        TaskId taskId = TaskId.builder().value(idGenerator.generateId()).build();
         Task task = createTask(taskId, command);
-        DeviceId hostDeviceId = command.deviceId() != null
-                ? command.deviceId()
-                : DeviceId.builder().value(defaultDeviceId).build();
-        return start(task, hostDeviceId);
+        return start(task, resolveHostDeviceId(command));
     }
 
     private Task createTask(TaskId taskId, CreateTaskCommand command) {
@@ -81,11 +77,40 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         if (taskType == TaskType.RETRACT_TRAY) {
             return TaskFactory.createRetractTray(taskId, command.deviceId(), command.driveId());
         }
+        if (taskType == TaskType.ROTATE_DRUM) {
+            return TaskFactory.createRotateDrum(taskId, command.deviceId(), command.targetColumn());
+        }
+        if (taskType == TaskType.HOME_DRUM) {
+            return TaskFactory.createHomeDrum(taskId, command.deviceId());
+        }
+        if (taskType == TaskType.MOVE_ROBOT_ARM) {
+            return TaskFactory.createMoveRobotArm(taskId, command.deviceId(),
+                    command.targetLayer(), command.targetSlot());
+        }
+        if (taskType == TaskType.HOME_ROBOT_ARM) {
+            return TaskFactory.createHomeRobotArm(taskId, command.deviceId());
+        }
+        if (taskType == TaskType.CLEAR_ROBOT_FAULT) {
+            return TaskFactory.createClearRobotFault(taskId, command.deviceId());
+        }
+        if (taskType == TaskType.CLEAR_DRIVE_FAULT) {
+            return TaskFactory.createClearDriveFault(taskId, command.deviceId(), command.driveId());
+        }
         throw new IllegalArgumentException("不支持的任务类型: " + taskType);
     }
 
-    private TaskId resolveId(TaskId taskId) {
-        return taskId != null ? taskId : TaskId.builder().value(idGenerator.generateId()).build();
+    private DeviceId resolveHostDeviceId(CreateTaskCommand command) {
+        if (command.deviceId() != null) {
+            return command.deviceId();
+        }
+        if (command.driveId() == null) {
+            throw new IllegalArgumentException("缺少设备ID或光驱ID，无法确定宿主设备");
+        }
+        Drive drive = driveRepository.getById(command.driveId());
+        if (drive == null || drive.getDeviceId() == null) {
+            throw new IllegalArgumentException("光驱不存在或未绑定设备: " + command.driveId().value());
+        }
+        return DeviceId.builder().value(drive.getDeviceId()).build();
     }
 
     private TaskResult start(Task task, DeviceId hostDeviceId) {

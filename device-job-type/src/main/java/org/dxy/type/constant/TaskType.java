@@ -23,5 +23,17 @@ public enum TaskType {
     /** 弹出光驱抽片 */
     EJECT_TRAY,
     /** 收回光驱抽片 */
-    RETRACT_TRAY
+    RETRACT_TRAY,
+    /** 转筒旋转 */
+    ROTATE_DRUM,
+    /** 转筒归位 */
+    HOME_DRUM,
+    /** 机械手移动 */
+    MOVE_ROBOT_ARM,
+    /** 机械手归位 */
+    HOME_ROBOT_ARM,
+    /** 清除机械手故障 */
+    CLEAR_ROBOT_FAULT,
+    /** 清除光驱故障 */
+    CLEAR_DRIVE_FAULT
 }

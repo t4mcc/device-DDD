@@ -7,7 +7,7 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.id.TaskId;
+
 import org.dxy.type.constant.TaskType;
 
 /**
@@ -15,12 +15,15 @@ import org.dxy.type.constant.TaskType;
  */
 @Builder
 public record CreateTaskCommand(
-        TaskId taskId,
+
         TaskType taskType,
         DeviceId deviceId,
         DiscId discId,
         DriveId driveId,
         MagazineId magazineId,
-        DiscPosition targetLocation
+        DiscPosition targetLocation,
+        Integer targetColumn,
+        Integer targetLayer,
+        Integer targetSlot
 ) implements Command {
 }
