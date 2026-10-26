@@ -40,31 +40,14 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         if (command.taskType() == null) {
             throw new IllegalArgumentException("任务类型不能为空");
         }
-        TaskId taskId = TaskId.builder().value(idGenerator.generateId()).build();
-        TaskCreationStrategy strategy = strategyRegistry.get(command.taskType());
-        Task task = strategy.create(taskId, command);
-        return start(task, resolveHostDeviceId(command));
-    }
-
-    private DeviceId resolveHostDeviceId(CreateTaskCommand command) {
-        if (command.deviceId() != null) {
-            return command.deviceId();
-        }
-        if (command.driveId() == null) {
-            throw new IllegalArgumentException("缺少设备ID或光驱ID，无法确定宿主设备");
-        }
-        Drive drive = driveRepository.getById(command.driveId());
-        if (drive == null || drive.getDeviceId() == null) {
-            throw new IllegalArgumentException("光驱不存在或未绑定设备: " + command.driveId().value());
-        }
-        return DeviceId.builder().value(drive.getDeviceId()).build();
-    }
-
-    private TaskResult start(Task task, DeviceId hostDeviceId) {
+        DeviceId hostDeviceId = resolveHostDeviceId(command);
         Device device = deviceRepository.load(hostDeviceId);
         if (device == null || !device.canDispatch()) {
             throw new IllegalStateException("设备未激活，不能下发任务");
         }
+        TaskId taskId = TaskId.builder().value(idGenerator.generateId()).build();
+        TaskCreationStrategy strategy = strategyRegistry.get(command.taskType());
+        Task task = strategy.create(taskId, command);
         task.assignExecutor(hostDeviceId);
         taskRepository.save(task);
         for (DomainEvent event : task.pullEvents()) {
@@ -80,5 +63,19 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
                 .errorCode(finished.getErrorCode())
                 .errorReason(finished.getErrorReason())
                 .build();
+    }
+
+    private DeviceId resolveHostDeviceId(CreateTaskCommand command) {
+        if (command.deviceId() != null) {
+            return command.deviceId();
+        }
+        if (command.driveId() == null) {
+            throw new IllegalArgumentException("缺少设备ID或光驱ID，无法确定宿主设备");
+        }
+        Drive drive = driveRepository.getById(command.driveId());
+        if (drive == null || drive.getDeviceId() == null) {
+            throw new IllegalArgumentException("光驱不存在或未绑定设备: " + command.driveId().value());
+        }
+        return DeviceId.builder().value(drive.getDeviceId()).build();
     }
 }
