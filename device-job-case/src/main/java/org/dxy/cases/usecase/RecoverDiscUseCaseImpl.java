@@ -8,6 +8,7 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.springframework.stereotype.Component;
@@ -30,18 +31,20 @@ public class RecoverDiscUseCaseImpl implements RecoverDiscUseCase {
             log.warn("[RecoverDisc] disc not found | discId={}", command.discId().value());
             return;
         }
-        disc.recover(toLocation(command.newLocation()), command.handler());
+        DeviceId deviceId = disc.getDeviceId() != null
+                ? DeviceId.builder().value(disc.getDeviceId()).build() : null;
+        disc.recover(toLocation(deviceId, command.newLocation()), command.handler());
         discRepository.save(disc);
         log.info("[RecoverDisc] disc recovered | discId={}, handler={}", command.discId().value(), command.handler());
     }
 
     /** 把人工指定的坐标解析为类型化位置（盘匣由坐标定位）。 */
-    private DiscLocation toLocation(DiscPosition position) {
-        if (position == null) {
+    private DiscLocation toLocation(DeviceId deviceId, DiscPosition position) {
+        if (position == null || deviceId == null) {
             return new DiscLocation.Unknown();
         }
         Magazine magazine = magazineRepository.findByCoordinate(
-                position.column(), position.layer(), position.slot());
+                deviceId, position.column(), position.layer(), position.slot());
         if (magazine == null) {
             return new DiscLocation.Unknown();
         }

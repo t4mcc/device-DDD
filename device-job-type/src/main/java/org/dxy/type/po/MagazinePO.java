@@ -20,6 +20,8 @@ public class MagazinePO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    private Long deviceId;
+
     private Integer columnNo;
 
     private Integer layerNo;

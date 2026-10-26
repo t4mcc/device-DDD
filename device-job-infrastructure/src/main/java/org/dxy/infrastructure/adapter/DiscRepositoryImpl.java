@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
@@ -51,8 +52,8 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public Disc findByPosition(int column, int layer, int slot, int discIndex) {
-        Magazine magazine = magazineRepository.findByCoordinate(column, layer, slot);
+    public Disc findByPosition(DeviceId deviceId, int column, int layer, int slot, int discIndex) {
+        Magazine magazine = magazineRepository.findByCoordinate(deviceId, column, layer, slot);
         if (magazine == null) {
             return null;
         }

@@ -9,6 +9,7 @@ import org.dxy.domain.event.magazine.MagazineOpenedEvent;
 import org.dxy.domain.event.magazine.SlotOccupiedEvent;
 import org.dxy.domain.event.magazine.SlotReleasedEvent;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -28,6 +29,8 @@ public class Magazine extends Aggregate {
 
     /** 盘匣ID */
     private MagazineId magazineId;
+    /** 所属设备 */
+    private DeviceId deviceId;
     /** 所在列（转筒圆周均分，列号 0 基） */
     private Integer column;
     /** 所在层 */
@@ -39,9 +42,11 @@ public class Magazine extends Aggregate {
     /** 槽位占用：槽位序号 → 光盘ID（规则6：槽位唯一） */
     private Map<Integer, DiscId> slots;
 
-    public static Magazine create(MagazineId magazineId, Integer column, Integer layer, Integer magazineNo) {
+    public static Magazine create(DeviceId deviceId, MagazineId magazineId,
+                                  Integer column, Integer layer, Integer magazineNo) {
         return Magazine.builder()
                 .magazineId(magazineId)
+                .deviceId(deviceId)
                 .column(column)
                 .layer(layer)
                 .magazineNo(magazineNo)
@@ -50,10 +55,12 @@ public class Magazine extends Aggregate {
                 .build();
     }
 
-    public static Magazine load(MagazineId magazineId, Integer column, Integer layer, Integer magazineNo,
+    public static Magazine load(DeviceId deviceId, MagazineId magazineId,
+                                Integer column, Integer layer, Integer magazineNo,
                                 MagazineOpenState openState, Map<Integer, DiscId> slots) {
         return Magazine.builder()
                 .magazineId(magazineId)
+                .deviceId(deviceId)
                 .column(column)
                 .layer(layer)
                 .magazineNo(magazineNo)

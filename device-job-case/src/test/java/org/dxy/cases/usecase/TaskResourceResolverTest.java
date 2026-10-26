@@ -23,8 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class TaskResourceResolverTest {
@@ -45,80 +43,33 @@ class TaskResourceResolverTest {
     }
 
     @Test
-    void 按位置解析盘匣ID() {
-        Magazine magazine = mock(Magazine.class);
-        MagazineId magazineId = MagazineId.builder().value(9L).build();
-        when(magazine.getMagazineId()).thenReturn(magazineId);
-        when(magazineRepository.findByCoordinate(1, 2, 3)).thenReturn(magazine);
-
-        CreateTaskCommand resolved = resolver.resolve(CreateTaskCommand.builder()
-                .taskType(TaskType.OPEN_MAGAZINE)
-                .deviceId(DEVICE)
-                .targetColumn(1).targetLayer(2).targetSlot(3)
-                .build(), null);
-
-        assertEquals(magazineId, resolved.magazineId());
-    }
-
-    @Test
-    void 显式盘匣ID优先于位置() {
+    void 显式盘匣ID通过校验() {
         MagazineId magazineId = MagazineId.builder().value(9L).build();
         when(magazineRepository.getById(magazineId)).thenReturn(mock(Magazine.class));
         CreateTaskCommand command = CreateTaskCommand.builder()
                 .taskType(TaskType.OPEN_MAGAZINE)
                 .deviceId(DEVICE)
                 .magazineId(magazineId)
-                .targetColumn(1).targetLayer(2).targetSlot(3)
                 .build();
 
         assertSame(command, resolver.resolve(command, null));
-        verify(magazineRepository, never()).findByCoordinate(1, 2, 3);
     }
 
     @Test
-    void 按位置解析光盘ID() {
-        Disc disc = mock(Disc.class);
-        DiscId discId = DiscId.builder().value(20L).build();
-        when(disc.getDiscId()).thenReturn(discId);
-        when(discRepository.findByPosition(1, 2, 3, 4)).thenReturn(disc);
-
-        CreateTaskCommand resolved = resolver.resolve(CreateTaskCommand.builder()
-                .taskType(TaskType.PICK_DISC)
-                .deviceId(DEVICE)
-                .sourceLocation(position(1, 2, 3, 4))
-                .build(), null);
-
-        assertEquals(discId, resolved.discId());
-    }
-
-    @Test
-    void 显式光盘ID优先于位置() {
+    void 显式光盘ID通过校验() {
         DiscId discId = DiscId.builder().value(20L).build();
         when(discRepository.getById(discId)).thenReturn(mock(Disc.class));
         CreateTaskCommand command = CreateTaskCommand.builder()
                 .taskType(TaskType.PICK_DISC)
                 .deviceId(DEVICE)
                 .discId(discId)
-                .sourceLocation(position(1, 2, 3, 4))
                 .build();
 
         assertSame(command, resolver.resolve(command, null));
-        verify(discRepository, never()).findByPosition(1, 2, 3, 4);
     }
 
     @Test
-    void 空盘位取盘时明确失败() {
-        when(discRepository.findByPosition(1, 2, 3, 4)).thenReturn(null);
-
-        assertThrows(IllegalArgumentException.class, () -> resolver.resolve(CreateTaskCommand.builder()
-                .taskType(TaskType.PICK_DISC)
-                .deviceId(DEVICE)
-                .sourceLocation(position(1, 2, 3, 4))
-                .build(), null));
-    }
-
-    @Test
-    void 缺少位置时明确失败() {
+    void 缺少光盘ID时明确失败() {
         assertThrows(IllegalArgumentException.class, () -> resolver.resolve(CreateTaskCommand.builder()
                 .taskType(TaskType.PICK_DISC)
                 .deviceId(DEVICE)
@@ -127,6 +78,8 @@ class TaskResourceResolverTest {
 
     @Test
     void 移盘缺少目标光驱时明确失败() {
+        when(discRepository.getById(DiscId.builder().value(20L).build())).thenReturn(mock(Disc.class));
+
         assertThrows(IllegalArgumentException.class, () -> resolver.resolve(CreateTaskCommand.builder()
                 .taskType(TaskType.MOVE)
                 .deviceId(DEVICE)
@@ -175,7 +128,9 @@ class TaskResourceResolverTest {
         Disc disc = mock(Disc.class);
         Magazine magazine = mock(Magazine.class);
         MagazineId magazineId = MagazineId.builder().value(5L).build();
-        DiscPosition home = position(1, 2, 3, 4);
+        DiscPosition home = DiscPosition.builder()
+                .column(1).layer(2).slot(3).discIndex(4)
+                .build();
         when(device.getRobot()).thenReturn(robot);
         when(robot.getCarryingDiscId()).thenReturn(carried);
         when(discRepository.getById(carried)).thenReturn(disc);
@@ -190,11 +145,5 @@ class TaskResourceResolverTest {
 
         assertEquals(carried, resolved.discId());
         assertEquals(home, resolved.targetLocation());
-    }
-
-    private DiscPosition position(int column, int layer, int slot, int discIndex) {
-        return DiscPosition.builder()
-                .column(column).layer(layer).slot(slot).discIndex(discIndex)
-                .build();
     }
 }

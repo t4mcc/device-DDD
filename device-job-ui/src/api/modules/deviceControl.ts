@@ -1,4 +1,4 @@
-import { post } from "@/api/deviceJob";
+import { del, get, post } from "@/api/deviceJob";
 import type {
   ActivateDeviceParams,
   DeviceQuery,
@@ -20,7 +20,16 @@ import type {
 
 // ==================== 设备状态查询（只读） ====================
 
-/** 设备综合状态 */
+/** 设备列表：唯一读取接口，返回光驱/机械手/转筒/盘匣槽位 */
+export const queryDevicesApi = () => get<DeviceStatus[]>(`/api/devices`);
+
+/** 添加设备（设备 ID 已存在则失败） */
+export const createDeviceApi = (params: RegisterDeviceParams) => post<DeviceStatus>(`/api/devices`, params);
+
+/** 删除设备（忙碌/持锁时后端拒绝） */
+export const deleteDeviceApi = (deviceId: number) => del<void>(`/api/devices/${deviceId}`);
+
+/** 设备综合状态（内部兼容接口，设备页不再使用） */
 export const queryDeviceStatusApi = (params: DeviceQuery) => {
   return post<DeviceStatus>(`/api/devices/query/status`, params);
 };

@@ -3,6 +3,7 @@ package org.dxy.infrastructure.adapter;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.infrastructure.converter.MagazineConverter;
@@ -26,7 +27,7 @@ public class MagazineRepositoryImpl implements MagazineRepository {
     public Magazine getById(MagazineId magazineId) {
         MagazinePO po = magazineMapper.selectById(magazineId.value());
         if (po == null) {
-            Magazine created = Magazine.create(magazineId, null, null, magazineId.value().intValue());
+            Magazine created = Magazine.create(null, magazineId, null, null, magazineId.value().intValue());
             magazineMapper.insert(magazineConverter.toPO(created));
             return created;
         }
@@ -34,9 +35,13 @@ public class MagazineRepositoryImpl implements MagazineRepository {
     }
 
     @Override
-    public Magazine findByCoordinate(int column, int layer, int slot) {
+    public Magazine findByCoordinate(DeviceId deviceId, int column, int layer, int slot) {
+        if (deviceId == null) {
+            return null;
+        }
         QueryWrapper<MagazinePO> wrapper = new QueryWrapper<>();
-        wrapper.eq("column_no", column)
+        wrapper.eq("device_id", deviceId.value())
+                .eq("column_no", column)
                 .eq("layer_no", layer)
                 .eq("magazine_no", slot);
         MagazinePO po = magazineMapper.selectOne(wrapper);

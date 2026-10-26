@@ -20,6 +20,7 @@ org\dxy\cases\policy\HardwareFactPolicy.class
 org\dxy\cases\execution\HomeDrumTaskExecutor.class
 org\dxy\cases\process\burn\BurnProcessActions.class
 org\dxy\cases\execution\TaskExecutorRegistry.class
+org\dxy\cases\port\in\command\CreateDeviceUseCase.class
 org\dxy\cases\port\in\command\CloseMagazineUseCase.class
 org\dxy\cases\alarm\AlarmService.class
 org\dxy\cases\policy\TaskTerminationPolicy.class
@@ -37,6 +38,7 @@ org\dxy\cases\usecase\OpenMagazineUseCaseImpl.class
 org\dxy\cases\creation\RetractTrayTaskCreationStrategy.class
 org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.class
 org\dxy\cases\process\context\TaskExecutionContextFactory.class
+org\dxy\cases\usecase\CreateDeviceUseCaseImpl.class
 org\dxy\cases\usecase\RecoverDiscUseCaseImpl.class
 org\dxy\cases\port\in\command\MoveRobotArmUseCase.class
 org\dxy\cases\usecase\ClearDriveFaultUseCaseImpl.class
@@ -74,6 +76,7 @@ org\dxy\cases\usecase\CancelTaskUseCaseImpl.class
 org\dxy\cases\execution\RetractTrayTaskExecutor.class
 org\dxy\cases\creation\MoveTaskCreationStrategy.class
 org\dxy\cases\execution\PickDiscTaskExecutor.class
+org\dxy\cases\port\in\command\DeleteDeviceUseCase.class
 org\dxy\cases\execution\CloseMagazineTaskExecutor.class
 org\dxy\cases\process\migrate\MigrateProcessState.class
 org\dxy\cases\usecase\RotateDrumUseCaseImpl.class
@@ -90,6 +93,7 @@ org\dxy\cases\execution\MoveRobotArmTaskExecutor.class
 org\dxy\cases\usecase\CloseMagazineUseCaseImpl.class
 org\dxy\cases\usecase\TaskResourceResolver$1.class
 org\dxy\cases\process\ProcessStatus.class
+org\dxy\cases\usecase\DeleteDeviceUseCaseImpl.class
 org\dxy\cases\usecase\HomeDrumUseCaseImpl.class
 org\dxy\cases\creation\ClearDriveFaultTaskCreationStrategy.class
 org\dxy\cases\creation\CloseMagazineTaskCreationStrategy.class

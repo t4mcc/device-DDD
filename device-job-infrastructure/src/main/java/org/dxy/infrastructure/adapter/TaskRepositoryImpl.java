@@ -53,6 +53,14 @@ public class TaskRepositoryImpl implements TaskRepository {
     }
 
     @Override
+    public boolean existsActiveByDevice(DeviceId deviceId) {
+        QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
+        wrapper.eq("device_id", deviceId.value())
+                .in("status", "RUNNING", "PENDING");
+        return taskMapper.selectCount(wrapper) > 0;
+    }
+
+    @Override
     public List<Task> findRunning() {
         QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
         wrapper.eq("status", "RUNNING").orderByAsc("id");

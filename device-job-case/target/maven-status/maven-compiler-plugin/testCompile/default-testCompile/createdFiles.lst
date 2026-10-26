@@ -1,3 +1,6 @@
-org\dxy\cases\usecase\CreateTaskUseCaseImplTest.class
+org\dxy\cases\usecase\DeleteDeviceUseCaseImplTest.class
+org\dxy\cases\usecase\DeviceModelTest.class
 org\dxy\cases\usecase\TaskResourceResolverTest.class
+org\dxy\cases\usecase\CreateDeviceUseCaseImplTest.class
+org\dxy\cases\usecase\CreateTaskUseCaseImplTest.class
 org\dxy\cases\dispatch\TaskSchedulerTest.class

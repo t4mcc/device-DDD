@@ -14,6 +14,9 @@ public interface TaskRepository {
 
     boolean hasRunning(DeviceId deviceId);
 
+    /** 设备是否存在 RUNNING/PENDING 任务（删除设备前校验）。 */
+    boolean existsActiveByDevice(DeviceId deviceId);
+
     List<Task> findRunning();
 
     Optional<Task> findNextPending(DeviceId deviceId);

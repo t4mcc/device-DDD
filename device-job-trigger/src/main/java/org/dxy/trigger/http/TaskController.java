@@ -16,7 +16,6 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.LocationType;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.dxy.type.dto.task.AcknowledgeAlarmRequest;
@@ -42,7 +41,8 @@ import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 任务接口：每种任务一个请求类型和入口。
+ * 对外任务接口：每种任务一个请求类型和入口。
+ * <p>只接受资源 ID，不暴露设备物理坐标；物理坐标由后端按 ID 查库后交给设备执行层。</p>
  */
 @Slf4j
 @RestController
@@ -63,7 +63,6 @@ public class TaskController {
                 .taskType(TaskType.BURN)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-                .sourceLocation(toPosition(request.column(), request.layer(), request.slot(), request.discIndex()))
                 .build()));
     }
 
@@ -75,7 +74,6 @@ public class TaskController {
                 .taskType(TaskType.SCAN)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-                .sourceLocation(toPosition(request.column(), request.layer(), request.slot(), request.discIndex()))
                 .build()));
     }
 
@@ -87,7 +85,6 @@ public class TaskController {
                 .taskType(TaskType.MIGRATE)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-                .sourceLocation(toPosition(request.column(), request.layer(), request.slot(), request.discIndex()))
                 .build()));
     }
 
@@ -99,7 +96,6 @@ public class TaskController {
                 .taskType(TaskType.MOVE)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-                .sourceLocation(toPosition(request.column(), request.layer(), request.slot(), request.discIndex()))
                 .build()));
     }
 
@@ -111,9 +107,6 @@ public class TaskController {
                 .taskType(TaskType.OPEN_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
                 .magazineId(toMagazineId(request.magazineId()))
-                .targetColumn(request.column())
-                .targetLayer(request.layer())
-                .targetSlot(request.slot())
                 .build()));
     }
 
@@ -125,9 +118,6 @@ public class TaskController {
                 .taskType(TaskType.CLOSE_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
                 .magazineId(toMagazineId(request.magazineId()))
-                .targetColumn(request.column())
-                .targetLayer(request.layer())
-                .targetSlot(request.slot())
                 .build()));
     }
 
@@ -139,7 +129,6 @@ public class TaskController {
                 .taskType(TaskType.PICK_DISC)
                 .deviceId(toDeviceId(request.deviceId()))
                 .discId(toDiscId(request.discId()))
-                .sourceLocation(toPosition(request.column(), request.layer(), request.slot(), request.discIndex()))
                 .build()));
     }
 
@@ -147,21 +136,12 @@ public class TaskController {
     @PostMapping("/disc/place")
     public R<TaskResult> placeDisc(@RequestBody PlaceDiscTaskRequest request) {
         log.info("[创建放盘任务] 请求={}", request);
-        boolean toDrive = request.targetType() == LocationType.DRIVE
-                || (request.targetType() == null && request.driveId() != null);
-        if (toDrive && request.driveId() == null) {
-            throw new IllegalArgumentException("交盘必须指定目标光驱");
-        }
+        // driveId 为空：按光盘原位归还；非空：交盘到目标光驱
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.PLACE_DISC)
                 .deviceId(toDeviceId(request.deviceId()))
                 .discId(toDiscId(request.discId()))
-                .driveId(toDrive ? toDriveId(request.driveId()) : null)
-                .targetLocation(toDrive ? null : toPosition(request.targetColumn(), request.targetLayer(),
-                        request.targetSlot(), request.targetDiscIndex()))
-                .targetColumn(request.targetColumn())
-                .targetLayer(request.targetLayer())
-                .targetSlot(request.targetSlot())
+                .driveId(toDriveId(request.driveId()))
                 .build()));
     }
 

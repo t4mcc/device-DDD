@@ -91,6 +91,19 @@
 
         <div class="td-ctrls">
           <div class="td-ctrl-group">
+            <span class="td-ctrl-title">设备列表</span>
+            <div class="td-ctrl-btns">
+              <select v-model.number="deviceId" class="td-input">
+                <option v-for="d in devices" :key="d.deviceId" :value="Number(d.deviceId)">
+                  {{ d.deviceId }} · {{ d.model || "未注册" }}
+                </option>
+              </select>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="addDevice()">添加设备</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="deleteDevice()">删除设备</button>
+            </div>
+          </div>
+
+          <div class="td-ctrl-group">
             <span class="td-ctrl-title">设备（型号由 PLC 返回，注册后开始）</span>
             <div class="td-ctrl-btns">
               <input v-model.number="deviceId" class="td-input" placeholder="设备ID" />
@@ -220,6 +233,9 @@ import { DeviceStreamClient, type DeviceStreamStatus } from "@/api/ws/deviceStre
 const viewportRef = ref<HTMLElement | null>(null);
 const sceneReady = ref(false);
 const drumModel = ref<DrumModel | null>(null);
+const deviceId = ref(1);
+const deviceIp = ref("127.0.0.1");
+const devicePort = ref(9000);
 
 const { scene, isReady } = useDrumScene({ container: viewportRef });
 
@@ -257,7 +273,10 @@ const {
   deviceActivated,
   deviceModel,
   layout,
+  devices,
   refresh,
+  createDevice,
+  deleteDevice,
   applySnapshot,
   applyEvent,
   registerDevice,
@@ -281,11 +300,7 @@ const {
   startBurn,
   returnDisc,
   resetAll
-} = useDrumAnimation(drumModel, { onNeedSnapshot: () => stream?.resync() });
-
-const deviceId = ref(1);
-const deviceIp = ref("127.0.0.1");
-const devicePort = ref(9000);
+} = useDrumAnimation(drumModel, { deviceId, onNeedSnapshot: () => stream?.resync() });
 
 /** 实时通道状态（设备运动由推送驱动，页面不再轮询） */
 const streamStatus = ref<DeviceStreamStatus>("closed");
@@ -294,7 +309,10 @@ const streamLabel = computed(() =>
   streamStatus.value === "open" ? "实时已连接" : streamStatus.value === "connecting" ? "实时重连中" : "实时通道断开"
 );
 
-onMounted(() => {
+function connectStream(id: number) {
+  stream?.close();
+  stream = undefined;
+  if (!id) return;
   stream = new DeviceStreamClient({
     onStatus: status => {
       streamStatus.value = status;
@@ -306,8 +324,17 @@ onMounted(() => {
       errorMessage.value = message;
     }
   });
-  stream.connect(deviceId.value);
+  stream.connect(id);
+}
+
+function addDevice() {
+  void createDevice(deviceId.value, deviceIp.value, devicePort.value);
+}
+
+onMounted(() => {
+  connectStream(deviceId.value);
 });
+watch(deviceId, id => connectStream(id));
 onBeforeUnmount(() => {
   stream?.close();
   stream = undefined;

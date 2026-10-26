@@ -76,7 +76,7 @@ public class MigrateProcessActions {
     }
 
     public void openSource(ProcessContext context) {
-        Magazine magazine = magazine(context.sourceLocation());
+        Magazine magazine = magazine(context, context.sourceLocation());
         magazine.open(context.taskId());
         save(magazine);
     }
@@ -88,7 +88,7 @@ public class MigrateProcessActions {
     }
 
     public void closeSource(ProcessContext context) {
-        Magazine magazine = magazine(context.sourceLocation());
+        Magazine magazine = magazine(context, context.sourceLocation());
         stateSyncPolicy.onDiscPicked(context.taskId(), context.discId(), magazine,
                 context.sourceLocation().discIndex());
         magazine.close(context.taskId());
@@ -149,7 +149,7 @@ public class MigrateProcessActions {
     }
 
     public void openHome(ProcessContext context) {
-        Magazine magazine = magazine(context.homeLocation());
+        Magazine magazine = magazine(context, context.homeLocation());
         magazine.open(context.taskId());
         save(magazine);
     }
@@ -170,7 +170,7 @@ public class MigrateProcessActions {
     }
 
     public void closeHome(ProcessContext context) {
-        Magazine magazine = magazine(context.homeLocation());
+        Magazine magazine = magazine(context, context.homeLocation());
         stateSyncPolicy.onDiscPlacedToSlot(context.taskId(), context.discId(), magazine, context.homeLocation());
         magazine.close(context.taskId());
         save(magazine);
@@ -216,9 +216,9 @@ public class MigrateProcessActions {
         return drive;
     }
 
-    private Magazine magazine(DiscPosition position) {
+    private Magazine magazine(ProcessContext context, DiscPosition position) {
         DiscPosition pos = requirePosition(position, "盘匣槽位");
-        Magazine magazine = magazineRepository.findByCoordinate(pos.column(), pos.layer(), pos.slot());
+        Magazine magazine = magazineRepository.findByCoordinate(context.deviceId(), pos.column(), pos.layer(), pos.slot());
         if (magazine == null) {
             throw new IllegalStateException("盘匣不存在: " + pos.column() + "/" + pos.layer() + "/" + pos.slot());
         }

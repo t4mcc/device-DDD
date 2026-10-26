@@ -59,7 +59,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
             return DeviceResult.fail("INVALID_POSITION",
                     "非法列/层/盘匣/盘位: " + column + "/" + layer + "/" + slot + "/" + discIndex);
         }
-        Disc disc = discRepository.findByPosition(column, layer, slot, discIndex);
+        Disc disc = discRepository.findByPosition(command.deviceId(), column, layer, slot, discIndex);
         if (disc == null) {
             return DeviceResult.fail("NO_DISC",
                     "该盘位无光盘: 列" + column + " 层" + layer + " 匣" + slot + " 盘位" + discIndex);
@@ -86,7 +86,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
 
         // 台账同步：释放盘匣槽位 + 光盘置为机械手携带
         Magazine magazine = source != null
-                ? magazineRepository.findByCoordinate(source.column(), source.layer(), source.slot())
+                ? magazineRepository.findByCoordinate(command.deviceId(), source.column(), source.layer(), source.slot())
                 : null;
         if (magazine != null) {
             stateSyncPolicy.onDiscPicked(command.taskId(), discId, magazine, source.discIndex());

@@ -1,9 +1,0 @@
-package org.dxy.infrastructure.dao.mapper;
-
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import org.apache.ibatis.annotations.Mapper;
-import org.dxy.type.po.DrumViewPO;
-
-@Mapper
-public interface DrumViewMapper extends BaseMapper<DrumViewPO> {
-}

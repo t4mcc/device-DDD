@@ -43,3 +43,8 @@ export function post<T>(url: string, data?: unknown): Promise<T> {
 export function get<T>(url: string, params?: unknown): Promise<T> {
   return deviceJob.get(url, { params }) as unknown as Promise<T>;
 }
+
+/** DELETE 并返回后端 R.data（payload） */
+export function del<T>(url: string): Promise<T> {
+  return deviceJob.delete(url) as unknown as Promise<T>;
+}

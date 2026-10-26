@@ -2,16 +2,19 @@ package org.dxy.infrastructure.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
+import org.dxy.domain.model.vo.CarryTarget;
+import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.infrastructure.dao.service.DeviceService;
-import org.dxy.infrastructure.dao.service.DiscLocationViewService;
-import org.dxy.infrastructure.dao.service.DriveLedgerViewService;
-import org.dxy.infrastructure.dao.service.MagazineViewService;
-import org.dxy.infrastructure.dao.service.RobotArmViewService;
+import org.dxy.infrastructure.dao.service.DiscService;
+import org.dxy.infrastructure.dao.service.DriveService;
+import org.dxy.infrastructure.dao.service.MagazineService;
+import org.dxy.infrastructure.device.AxisResolver;
 import org.dxy.type.po.DevicePO;
-import org.dxy.type.po.DiscLocationViewPO;
-import org.dxy.type.po.DriveLedgerViewPO;
-import org.dxy.type.po.MagazineViewPO;
-import org.dxy.type.po.RobotArmViewPO;
+import org.dxy.type.po.DiscPO;
+import org.dxy.type.po.DrivePO;
+import org.dxy.type.po.MagazinePO;
 import org.dxy.type.vo.DeviceLayoutVO;
 import org.dxy.type.vo.DeviceStatusVO;
 import org.dxy.type.vo.DiscStatusVO;
@@ -24,19 +27,17 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * 设备状态查询服务（只读）。
- * <p>设备/转筒读聚合表 device（权威状态），其余读读模型视图台账；
- * 数据访问统一经由 MyBatis-Plus Service（不用 Mapper）。</p>
+ * 设备状态查询服务（只读）：直接查询写侧 PO，在应用层组装 DTO。
+ * <p>不依赖任何 {@code *_view} 读模型表。</p>
  */
 @Service
 @RequiredArgsConstructor
 public class DeviceStatusQueryService {
 
     private final DeviceService deviceService;
-    private final DriveLedgerViewService driveLedgerViewService;
-    private final RobotArmViewService robotArmViewService;
-    private final MagazineViewService magazineViewService;
-    private final DiscLocationViewService discLocationViewService;
+    private final DriveService driveService;
+    private final MagazineService magazineService;
+    private final DiscService discService;
 
     public DrumStatusVO getDrum(Long deviceId) {
         DevicePO po = deviceService.getById(deviceId);
@@ -52,30 +53,47 @@ public class DeviceStatusQueryService {
     }
 
     public List<DriveStatusVO> getDrives(Long deviceId) {
-        LambdaQueryWrapper<DriveLedgerViewPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DriveLedgerViewPO::getDeviceId, deviceId);
-        return driveLedgerViewService.list(wrapper).stream()
+        LambdaQueryWrapper<DrivePO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DrivePO::getDeviceId, deviceId).orderByAsc(DrivePO::getId);
+        return driveService.list(wrapper).stream()
                 .map(this::toDriveVO)
                 .toList();
     }
 
     public List<RobotStatusVO> getRobots(Long deviceId) {
-        return robotArmViewService.list().stream()
-                .map(this::toRobotVO)
-                .toList();
+        DevicePO po = deviceService.getById(deviceId);
+        if (po == null) {
+            return List.of();
+        }
+        return List.of(RobotStatusVO.builder()
+                .deviceId(po.getId())
+                .status(po.getRobotStatus())
+                .carryingDiscId(po.getRobotCarryingDiscId())
+                .zPosition(robotZ(po))
+                .build());
     }
 
     public List<MagazineStatusVO> getMagazines(Long deviceId) {
-        return magazineViewService.list().stream()
+        LambdaQueryWrapper<MagazinePO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(MagazinePO::getDeviceId, deviceId).orderByAsc(MagazinePO::getId);
+        return magazineService.list(wrapper).stream()
                 .map(this::toMagazineVO)
                 .toList();
     }
 
     public List<DiscStatusVO> getDiscs(Long deviceId) {
-        LambdaQueryWrapper<DiscLocationViewPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DiscLocationViewPO::getDeviceId, deviceId);
-        return discLocationViewService.list(wrapper).stream()
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getDeviceId, deviceId).orderByAsc(DiscPO::getId);
+        return discService.list(wrapper).stream()
                 .map(this::toDiscVO)
+                .toList();
+    }
+
+    /** 设备列表：每台设备返回完整状态（光驱/机械手/转筒/盘匣槽位）。 */
+    public List<DeviceStatusVO> getAllStatuses() {
+        return deviceService.list().stream()
+                .map(po -> getStatus(po.getId()))
+                .filter(java.util.Objects::nonNull)
                 .toList();
     }
 
@@ -110,10 +128,10 @@ public class DeviceStatusQueryService {
                 .build();
     }
 
-    private DriveStatusVO toDriveVO(DriveLedgerViewPO po) {
+    private DriveStatusVO toDriveVO(DrivePO po) {
         return DriveStatusVO.builder()
                 .deviceId(po.getDeviceId())
-                .driveId(po.getDriveId())
+                .driveId(po.getId())
                 .status(po.getStatus())
                 .currentDiscId(po.getCurrentDiscId())
                 .trayState(po.getTrayState())
@@ -121,18 +139,9 @@ public class DeviceStatusQueryService {
                 .build();
     }
 
-    private RobotStatusVO toRobotVO(RobotArmViewPO po) {
-        return RobotStatusVO.builder()
-                .deviceId(po.getDeviceId())
-                .status(po.getStatus())
-                .carryingDiscId(po.getCarryingDiscId())
-                .zPosition(po.getZPosition())
-                .build();
-    }
-
-    private MagazineStatusVO toMagazineVO(MagazineViewPO po) {
+    private MagazineStatusVO toMagazineVO(MagazinePO po) {
         return MagazineStatusVO.builder()
-                .magazineId(po.getMagazineId())
+                .magazineId(po.getId())
                 .columnNo(po.getColumnNo())
                 .layerNo(po.getLayerNo())
                 .openState(po.getOpenState())
@@ -141,13 +150,48 @@ public class DeviceStatusQueryService {
                 .build();
     }
 
-    private DiscStatusVO toDiscVO(DiscLocationViewPO po) {
+    private DiscStatusVO toDiscVO(DiscPO po) {
         return DiscStatusVO.builder()
-                .discId(po.getDiscId())
+                .discId(po.getId())
                 .discCode(po.getDiscCode())
                 .status(po.getStatus())
-                .currentLocation(po.getCurrentLocation())
+                .currentLocation(locationOf(po))
                 .currentDriveId(po.getCurrentDriveId())
                 .build();
+    }
+
+    /** 由写侧位置字段推导台账字符串；盘匣坐标从 magazine PO 取。 */
+    private String locationOf(DiscPO po) {
+        if ("IN_MAGAZINE_SLOT".equalsIgnoreCase(po.getCurrentType()) && po.getCurrentMagazineId() != null) {
+            MagazinePO magazine = magazineService.getById(po.getCurrentMagazineId());
+            if (magazine == null) {
+                return null;
+            }
+            return DiscPosition.builder()
+                    .column(magazine.getColumnNo())
+                    .layer(magazine.getLayerNo())
+                    .slot(magazine.getMagazineNo())
+                    .discIndex(po.getCurrentSlotIndex() != null ? po.getCurrentSlotIndex() : 0)
+                    .build()
+                    .positionKey();
+        }
+        if ("IN_DRIVE".equalsIgnoreCase(po.getCurrentType()) && po.getCurrentDriveId() != null) {
+            return "DRIVE:" + po.getCurrentDriveId();
+        }
+        return null;
+    }
+
+    private Integer robotZ(DevicePO po) {
+        if (po.getRobotTargetDriveId() != null) {
+            return AxisResolver.zFor(CarryTarget.toDrive(
+                    DeviceId.builder().value(po.getId()).build(),
+                    DriveId.builder().value(po.getRobotTargetDriveId()).build()));
+        }
+        if (po.getRobotTargetLayer() != null && po.getRobotTargetSlot() != null) {
+            return AxisResolver.zFor(CarryTarget.toSlot(
+                    DeviceId.builder().value(po.getId()).build(),
+                    po.getRobotTargetLayer(), po.getRobotTargetSlot()));
+        }
+        return 0;
     }
 }

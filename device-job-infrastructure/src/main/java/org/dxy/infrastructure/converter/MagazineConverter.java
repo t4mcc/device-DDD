@@ -1,6 +1,7 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.type.constant.MagazineOpenState;
@@ -19,6 +20,7 @@ public class MagazineConverter {
     public MagazinePO toPO(Magazine magazine) {
         return MagazinePO.builder()
                 .id(magazine.getMagazineId().value())
+                .deviceId(magazine.getDeviceId() != null ? magazine.getDeviceId().value() : null)
                 .columnNo(magazine.getColumn())
                 .layerNo(magazine.getLayer())
                 .magazineNo(magazine.getMagazineNo())
@@ -32,6 +34,7 @@ public class MagazineConverter {
             return null;
         }
         return Magazine.load(
+                po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null,
                 MagazineId.builder().value(po.getId()).build(),
                 po.getColumnNo(),
                 po.getLayerNo(),

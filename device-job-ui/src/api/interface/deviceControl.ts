@@ -128,83 +128,52 @@ export interface ActivateDeviceParams {
 export interface BurnTaskParams {
   discId?: number;
   targetDriveId?: number;
-  column?: number;
-  layer?: number;
-  slot?: number;
-  discIndex?: number;
 }
 
 export interface ScanTaskParams {
   discId?: number;
   targetDriveId?: number;
-  column?: number;
-  layer?: number;
-  slot?: number;
-  discIndex?: number;
 }
 
 export interface MigrateTaskParams {
   discId?: number;
   targetDriveId?: number;
-  column?: number;
-  layer?: number;
-  slot?: number;
-  discIndex?: number;
 }
 
 export interface MoveTaskParams {
   discId?: number;
-  targetDriveId: number;
-  column?: number;
-  layer?: number;
-  slot?: number;
-  discIndex?: number;
+  targetDriveId?: number;
 }
 
 export interface OpenMagazineTaskParams {
   deviceId: number;
   magazineId?: number;
-  column?: number;
-  layer?: number;
-  slot?: number;
 }
 
 export interface CloseMagazineTaskParams {
   deviceId: number;
   magazineId?: number;
-  column?: number;
-  layer?: number;
-  slot?: number;
 }
 
 export interface PickDiscTaskParams {
   deviceId: number;
   discId?: number;
-  column?: number;
-  layer?: number;
-  slot?: number;
-  discIndex?: number;
 }
 
 export interface PlaceDiscTaskParams {
   deviceId: number;
   discId?: number;
   driveId?: number;
-  targetType?: "DRIVE" | "SLOT";
-  targetColumn?: number;
-  targetLayer?: number;
-  targetSlot?: number;
-  targetDiscIndex?: number;
 }
 
 export interface EjectTrayTaskParams {
   deviceId: number;
-  driveId: number;
+  driveId?: number;
 }
 
 export interface RetractTrayTaskParams {
   deviceId: number;
-  driveId: number;
+  driveId?: number;
 }
 
 export interface RotateDrumTaskParams {
@@ -232,7 +201,7 @@ export interface ClearRobotFaultTaskParams {
 
 export interface ClearDriveFaultTaskParams {
   deviceId: number;
-  driveId: number;
+  driveId?: number;
 }
 export interface CancelTaskParams {
   taskId: number;

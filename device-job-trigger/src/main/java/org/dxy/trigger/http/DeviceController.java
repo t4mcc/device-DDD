@@ -2,6 +2,8 @@ package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.dxy.cases.port.in.command.CreateDeviceUseCase;
+import org.dxy.cases.port.in.command.DeleteDeviceUseCase;
 import org.dxy.cases.port.in.command.RegisterDeviceUseCase;
 import org.dxy.cases.port.in.command.SetDeviceActivatedUseCase;
 import org.dxy.domain.command.device.RegisterDeviceCommand;
@@ -14,8 +16,10 @@ import org.dxy.type.vo.DeviceStatusVO;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 /**
- * 设备注册与激活。设备控制动作统一走任务接口。
+ * 设备列表、添加、删除、注册与激活。设备控制动作统一走任务接口。
  */
 @Slf4j
 @RestController
@@ -24,8 +28,48 @@ import org.springframework.web.bind.annotation.*;
 public class DeviceController {
 
     private final RegisterDeviceUseCase registerDeviceUseCase;
+    private final CreateDeviceUseCase createDeviceUseCase;
+    private final DeleteDeviceUseCase deleteDeviceUseCase;
     private final SetDeviceActivatedUseCase setDeviceActivatedUseCase;
     private final DeviceStatusQueryService queryService;
+
+    /** 设备列表：唯一读取接口，返回光驱/机械手/转筒/盘匣槽位。 */
+    @GetMapping
+    public R<List<DeviceStatusVO>> list() {
+        return R.ok(queryService.getAllStatuses());
+    }
+
+    /** 添加设备：设备 ID 已存在则失败。 */
+    @PostMapping
+    public R<DeviceStatusVO> create(@RequestBody RegisterDeviceRequest request) {
+        log.info("[添加设备] 请求={}", request);
+        try {
+            DeviceId id = createDeviceUseCase.execute(RegisterDeviceCommand.builder()
+                    .deviceId(request.deviceId() != null
+                            ? DeviceId.builder().value(request.deviceId()).build() : null)
+                    .ip(request.ip())
+                    .port(request.port())
+                    .build());
+            log.info("[添加设备] 完成 | 设备ID={}", id.value());
+            return R.ok(queryService.getStatus(id.value()));
+        } catch (Exception e) {
+            log.error("[添加设备] 失败 | 请求={}", request, e);
+            return R.fail(e.getMessage());
+        }
+    }
+
+    /** 删除设备：忙碌或持锁时拒绝。 */
+    @DeleteMapping("/{deviceId}")
+    public R<Void> delete(@PathVariable Long deviceId) {
+        log.info("[删除设备] 请求={}", deviceId);
+        try {
+            deleteDeviceUseCase.execute(DeviceId.builder().value(deviceId).build());
+            return R.ok();
+        } catch (Exception e) {
+            log.error("[删除设备] 失败 | 设备ID={}", deviceId, e);
+            return R.fail(e.getMessage());
+        }
+    }
 
     @PostMapping("/register")
     public R<DeviceStatusVO> register(@RequestBody RegisterDeviceRequest request) {
