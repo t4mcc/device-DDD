@@ -50,6 +50,15 @@ export interface DeviceLayout {
   drives: number;
 }
 
+/** 设备摘要：Tab/列表使用，不含光驱/机械手/盘匣。 */
+export interface DeviceSummary {
+  deviceId: number;
+  deviceName?: string;
+  model?: string;
+  status?: string;
+  activated?: boolean;
+}
+
 export interface DeviceStatus {
   deviceId: number;
   ip: string;
@@ -114,7 +123,7 @@ export interface PlaceDiscParams extends RobotParams {
 }
 
 export interface RegisterDeviceParams {
-  deviceId?: number;
+  deviceName?: string;
   ip: string;
   port: number;
 }

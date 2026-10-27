@@ -3,6 +3,7 @@ import type {
   ActivateDeviceParams,
   DeviceQuery,
   DeviceStatus,
+  DeviceSummary,
   DiscStatus,
   DriveParams,
   DriveStatus,
@@ -20,8 +21,11 @@ import type {
 
 // ==================== 设备状态查询（只读） ====================
 
-/** 设备列表：唯一读取接口，返回光驱/机械手/转筒/盘匣槽位 */
-export const queryDevicesApi = () => get<DeviceStatus[]>(`/api/devices`);
+/** 设备列表/Tab：只返回设备摘要 */
+export const queryDevicesApi = () => get<DeviceSummary[]>(`/api/devices`);
+
+/** 按 ID 查询完整设备详情 */
+export const queryDeviceDetailApi = (deviceId: number) => get<DeviceStatus>(`/api/devices/${deviceId}`);
 
 /** 添加设备（设备 ID 已存在则失败） */
 export const createDeviceApi = (params: RegisterDeviceParams) => post<DeviceStatus>(`/api/devices`, params);
@@ -61,9 +65,9 @@ export const queryDiscsApi = (params: DeviceQuery) => {
 
 // ==================== 设备机构手动控制 ====================
 
-/** 注册设备（返回完整设备信息，含 layout/drives/robots，供前端渲染） */
-export const registerDeviceApi = (params: RegisterDeviceParams) => {
-  return post<DeviceStatus>(`/api/devices/register`, params);
+/** 注册/重新注册指定设备（ID 由应用层已有值通过路径传入） */
+export const registerDeviceApi = (deviceId: number, params: RegisterDeviceParams) => {
+  return post<DeviceStatus>(`/api/devices/${deviceId}/register`, params);
 };
 
 /** 激活/停用设备（纯状态变更，不创建任务） */

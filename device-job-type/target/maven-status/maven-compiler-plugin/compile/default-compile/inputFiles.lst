@@ -45,6 +45,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\TaskPO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DeviceConnection.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\AcknowledgeAlarmRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\RotateDrumTaskRequest.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DeviceSummaryVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\constant\FlowType.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\EjectTrayRequest.java

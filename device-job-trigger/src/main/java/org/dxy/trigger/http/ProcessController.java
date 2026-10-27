@@ -19,7 +19,7 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/process")
-public class ProcessQueryController {
+public class ProcessController {
 
     private final ProcessQueryService queryService;
 

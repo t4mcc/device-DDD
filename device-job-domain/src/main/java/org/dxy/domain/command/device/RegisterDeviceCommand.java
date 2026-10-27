@@ -11,8 +11,10 @@ import org.dxy.domain.model.vo.id.DeviceId;
  */
 @Builder
 public record RegisterDeviceCommand(
-        /** 设备ID（为空时默认 1） */
+        /** 设备ID（添加时为空，由应用层生成） */
         DeviceId deviceId,
+        /** 设备名称（展示用，不进入设备聚合） */
+        String deviceName,
         /** 设备 IP（PLC 通信地址） */
         String ip,
         /** 设备端口 */

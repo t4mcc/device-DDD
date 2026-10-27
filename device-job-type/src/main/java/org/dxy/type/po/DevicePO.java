@@ -29,6 +29,9 @@ public class DevicePO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    /** 设备名称（展示用，不属于设备聚合） */
+    private String deviceName;
+
     /** 设备 IP（PLC 通信地址） */
     private String ip;
 

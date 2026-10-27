@@ -10,6 +10,7 @@ import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
 import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.type.vo.DeviceSummaryVO;
 import org.dxy.type.vo.DiscStatusVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,19 @@ class DeviceStatusQueryServiceTest {
         assertEquals(201L, status.magazines().get(0).magazineId());
         assertEquals("1:301,2:302", status.magazines().get(0).slots());
         assertEquals(220, status.robots().get(0).zPosition());
+    }
+
+    @Test
+    void 设备列表只返回摘要() {
+        when(deviceService.list()).thenReturn(List.of(DevicePO.builder()
+                .id(1L).model("CDL-600-12").status("ONLINE").activated(true).build()));
+
+        List<DeviceSummaryVO> summaries = queryService.getSummaries();
+
+        assertEquals(1, summaries.size());
+        assertEquals(1L, summaries.get(0).deviceId());
+        assertEquals("CDL-600-12", summaries.get(0).deviceName());
+        assertEquals("CDL-600-12", summaries.get(0).model());
     }
 
     @Test

@@ -89,12 +89,27 @@ public class DeviceStatusQueryService {
                 .toList();
     }
 
-    /** 设备列表：每台设备返回完整状态（光驱/机械手/转筒/盘匣槽位）。 */
-    public List<DeviceStatusVO> getAllStatuses() {
+    /** 设备列表/Tab：只返回摘要，不查询光驱、机械手、盘匣与光盘。 */
+    public List<org.dxy.type.vo.DeviceSummaryVO> getSummaries() {
         return deviceService.list().stream()
-                .map(po -> getStatus(po.getId()))
-                .filter(java.util.Objects::nonNull)
+                .map(po -> org.dxy.type.vo.DeviceSummaryVO.builder()
+                        .deviceId(po.getId())
+                        .deviceName(deviceName(po))
+                        .model(po.getModel())
+                        .status(po.getStatus())
+                        .activated(po.getActivated())
+                        .build())
                 .toList();
+    }
+
+    private String deviceName(DevicePO po) {
+        if (po.getDeviceName() != null && !po.getDeviceName().isBlank()) {
+            return po.getDeviceName();
+        }
+        if (po.getModel() != null && !po.getModel().isBlank()) {
+            return po.getModel();
+        }
+        return "设备-" + po.getId();
     }
 
     public DeviceStatusVO getStatus(Long deviceId) {

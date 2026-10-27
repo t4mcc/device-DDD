@@ -3,18 +3,23 @@ package org.dxy.cases.usecase;
 import com.google.common.eventbus.EventBus;
 import org.dxy.domain.command.device.RegisterDeviceCommand;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.aggregate.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.port.DeviceExecution;
-import org.dxy.domain.port.repository.DeviceProvisionPort;
+import org.dxy.domain.port.repository.DeviceProvisionStore;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
+import org.dxy.domain.service.DeviceProvisioningFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -24,7 +29,8 @@ import static org.mockito.Mockito.when;
 class CreateDeviceUseCaseImplTest {
 
     private DeviceExecution deviceExecution;
-    private DeviceProvisionPort provisionPort;
+    private DeviceProvisioningFactory factory;
+    private DeviceProvisionStore store;
     private DeviceRepository deviceRepository;
     private IdGenerator idGenerator;
     private CreateDeviceUseCaseImpl useCase;
@@ -32,39 +38,44 @@ class CreateDeviceUseCaseImplTest {
     @BeforeEach
     void setUp() {
         deviceExecution = mock(DeviceExecution.class);
-        provisionPort = mock(DeviceProvisionPort.class);
+        factory = mock(DeviceProvisioningFactory.class);
+        store = mock(DeviceProvisionStore.class);
         deviceRepository = mock(DeviceRepository.class);
         idGenerator = mock(IdGenerator.class);
-        useCase = new CreateDeviceUseCaseImpl(deviceExecution, provisionPort,
+        useCase = new CreateDeviceUseCaseImpl(deviceExecution, factory, store,
                 deviceRepository, idGenerator, new EventBus());
     }
 
     @Test
-    void 已存在设备时拒绝添加() {
-        when(deviceRepository.load(any())).thenReturn(mock(Device.class));
+    void 新设备由应用层生成ID并编排() {
+        when(idGenerator.generateId()).thenReturn(99L);
+        when(deviceRepository.load(any())).thenReturn(null);
+        when(deviceExecution.readDeviceModel("10.0.0.9", 9001)).thenReturn("CDL-300");
+        when(store.hasResources(99L)).thenReturn(false);
+        DeviceComposition plan = plan(99L, "设备A");
+        when(factory.create(99L, "设备A", "10.0.0.9", 9001, DeviceModel.CDL_300, true))
+                .thenReturn(plan);
 
-        RegisterDeviceCommand command = RegisterDeviceCommand.builder()
-                .deviceId(DeviceId.builder().value(1L).build())
-                .ip("127.0.0.1").port(9000)
-                .build();
+        DeviceId id = useCase.execute(RegisterDeviceCommand.builder()
+                .deviceName("设备A").ip("10.0.0.9").port(9001).build());
 
-        assertThrows(IllegalStateException.class, () -> useCase.execute(command));
-        verify(provisionPort, never()).provision(anyLong(), any(), any(), any());
+        assertEquals(99L, id.value());
+        verify(store).save(plan);
+        verify(factory).create(99L, "设备A", "10.0.0.9", 9001, DeviceModel.CDL_300, true);
     }
 
     @Test
-    void 新设备按型号建档并返回ID() {
-        when(deviceRepository.load(any())).thenReturn(null);
-        when(idGenerator.generateId()).thenReturn(99L);
-        when(deviceExecution.readDeviceModel("10.0.0.9", 9001)).thenReturn("CDL-600-12");
-        when(provisionPort.provision(99L, "10.0.0.9", 9001, DeviceModel.CDL_600_12))
-                .thenAnswer(invocation -> Device.register(
-                        DeviceId.builder().value(99L).build(), "10.0.0.9", 9001, DeviceModel.CDL_600_12));
+    void 新设备ID已存在时失败() {
+        when(deviceRepository.load(any())).thenReturn(mock(Device.class));
 
-        DeviceId id = useCase.execute(RegisterDeviceCommand.builder()
-                .ip("10.0.0.9").port(9001).build());
+        assertThrows(IllegalStateException.class, () -> useCase.execute(
+                RegisterDeviceCommand.builder().ip("10.0.0.9").port(9001).build()));
+        verify(factory, never()).create(anyLong(), any(), any(), any(), any(), anyBoolean());
+    }
 
-        assertEquals(99L, id.value());
-        verify(provisionPort).provision(99L, "10.0.0.9", 9001, DeviceModel.CDL_600_12);
+    private DeviceComposition plan(long id, String name) {
+        Device device = Device.register(DeviceId.builder().value(id).build(),
+                "10.0.0.9", 9001, DeviceModel.CDL_300);
+        return new DeviceComposition(device, List.of(), List.of(), List.of(), name);
     }
 }

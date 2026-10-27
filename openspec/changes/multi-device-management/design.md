@@ -57,9 +57,10 @@
 
 ### 4. 添加设备
 
-- `POST /api/devices` 请求包含 `deviceId?/ip/port`；`deviceId` 为空时由 `IdGenerator` 生成。
-- 已存在同 ID 设备 → 失败，不覆盖。
+- `POST /api/devices` 请求只包含 `ip/port`；设备 ID 由应用层 `IdGenerator` 生成，前端不传 ID。
+- 重新注册已有设备使用 `POST /api/devices/{deviceId}/register`，ID 来自当前选中的设备，不由表单输入。
 - PLC 型号读取失败 → 失败，无部分数据（建档在事务内）。
+- 设备名称直接写 `device.device_name`，不进入 `Device` 聚合；添加/重新注册时按请求更新。
 - 成功后返回 `DeviceStatusVO`，UI 刷新列表并选中新设备。
 
 ### 5. 删除设备

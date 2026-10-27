@@ -13,6 +13,7 @@ import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.dto.device.ActivateDeviceRequest;
 import org.dxy.type.dto.device.RegisterDeviceRequest;
 import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.type.vo.DeviceSummaryVO;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,10 +34,17 @@ public class DeviceController {
     private final SetDeviceActivatedUseCase setDeviceActivatedUseCase;
     private final DeviceStatusQueryService queryService;
 
-    /** 设备列表：唯一读取接口，返回光驱/机械手/转筒/盘匣槽位。 */
+    /** 设备列表/Tab：只返回设备摘要。 */
     @GetMapping
-    public R<List<DeviceStatusVO>> list() {
-        return R.ok(queryService.getAllStatuses());
+    public R<List<DeviceSummaryVO>> list() {
+        return R.ok(queryService.getSummaries());
+    }
+
+    /** 按 ID 查询完整设备详情。 */
+    @GetMapping("/{deviceId}")
+    public R<DeviceStatusVO> detail(@PathVariable Long deviceId) {
+        DeviceStatusVO status = queryService.getStatus(deviceId);
+        return status == null ? R.fail("设备不存在: " + deviceId) : R.ok(status);
     }
 
     /** 添加设备：设备 ID 已存在则失败。 */
@@ -45,8 +53,7 @@ public class DeviceController {
         log.info("[添加设备] 请求={}", request);
         try {
             DeviceId id = createDeviceUseCase.execute(RegisterDeviceCommand.builder()
-                    .deviceId(request.deviceId() != null
-                            ? DeviceId.builder().value(request.deviceId()).build() : null)
+                    .deviceName(request.deviceName())
                     .ip(request.ip())
                     .port(request.port())
                     .build());
@@ -71,20 +78,20 @@ public class DeviceController {
         }
     }
 
-    @PostMapping("/register")
-    public R<DeviceStatusVO> register(@RequestBody RegisterDeviceRequest request) {
-        log.info("[注册设备] 请求={}", request);
+    @PostMapping("/{deviceId}/register")
+    public R<DeviceStatusVO> register(@PathVariable Long deviceId,
+                                      @RequestBody RegisterDeviceRequest request) {
+        log.info("[注册设备] 设备ID={}, 请求={}", deviceId, request);
         try {
-            DeviceId deviceId = request.deviceId() != null
-                    ? DeviceId.builder().value(request.deviceId()).build() : null;
+            DeviceId id = DeviceId.builder().value(deviceId).build();
             registerDeviceUseCase.execute(RegisterDeviceCommand.builder()
-                    .deviceId(deviceId)
+                    .deviceId(id)
+                    .deviceName(request.deviceName())
                     .ip(request.ip())
                     .port(request.port())
                     .build());
-            Long id = deviceId != null ? deviceId.value() : 1L;
-            DeviceStatusVO status = queryService.getStatus(id);
-            log.info("[注册设备] 完成 | 设备ID={}", id);
+            DeviceStatusVO status = queryService.getStatus(deviceId);
+            log.info("[注册设备] 完成 | 设备ID={}", deviceId);
             return R.ok(status);
         } catch (Exception e) {
             log.error("[注册设备] 失败 | 请求={}", request, e);

@@ -92,12 +92,19 @@
         <div class="td-ctrls">
           <div class="td-ctrl-group">
             <span class="td-ctrl-title">设备列表</span>
+            <div class="td-tabs">
+              <button
+                v-for="d in devices"
+                :key="d.deviceId"
+                class="td-tab"
+                :class="{ 'td-tab-active': Number(d.deviceId) === deviceId }"
+                @click="selectDevice(Number(d.deviceId))"
+              >
+                {{ d.deviceName || d.model || `设备-${d.deviceId}` }}
+              </button>
+              <span v-if="devices.length === 0" class="td-tabs-empty">暂无设备</span>
+            </div>
             <div class="td-ctrl-btns">
-              <select v-model.number="deviceId" class="td-input">
-                <option v-for="d in devices" :key="d.deviceId" :value="Number(d.deviceId)">
-                  {{ d.deviceId }} · {{ d.model || "未注册" }}
-                </option>
-              </select>
               <button class="td-btn td-btn-ctrl td-btn-disc" @click="addDevice()">添加设备</button>
               <button class="td-btn td-btn-ctrl td-btn-disc" @click="deleteDevice()">删除设备</button>
             </div>
@@ -106,10 +113,10 @@
           <div class="td-ctrl-group">
             <span class="td-ctrl-title">设备（型号由 PLC 返回，注册后开始）</span>
             <div class="td-ctrl-btns">
-              <input v-model.number="deviceId" class="td-input" placeholder="设备ID" />
+              <input v-model="deviceName" class="td-input" placeholder="设备名称" />
               <input v-model="deviceIp" class="td-input" placeholder="IP" />
               <input v-model.number="devicePort" class="td-input" placeholder="端口" />
-              <button class="td-btn td-btn-ctrl td-btn-disc" @click="registerDevice(deviceId, deviceIp, devicePort)">
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="registerDevice(deviceId, deviceName, deviceIp, devicePort)">
                 {{ deviceReady ? "重新注册" : "注册设备" }}
               </button>
               <button class="td-btn td-btn-ctrl td-btn-burn" @click="activateDevice">
@@ -234,6 +241,7 @@ const viewportRef = ref<HTMLElement | null>(null);
 const sceneReady = ref(false);
 const drumModel = ref<DrumModel | null>(null);
 const deviceId = ref(1);
+const deviceName = ref("");
 const deviceIp = ref("127.0.0.1");
 const devicePort = ref(9000);
 
@@ -275,6 +283,7 @@ const {
   layout,
   devices,
   refresh,
+  selectDevice,
   createDevice,
   deleteDevice,
   applySnapshot,
@@ -328,7 +337,7 @@ function connectStream(id: number) {
 }
 
 function addDevice() {
-  void createDevice(deviceId.value, deviceIp.value, devicePort.value);
+  void createDevice(deviceName.value, deviceIp.value, devicePort.value);
 }
 
 onMounted(() => {
@@ -612,6 +621,40 @@ const burnLabel = computed(() => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.td-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 32px;
+}
+.td-tab {
+  padding: 6px 12px;
+  border-radius: var(--rad-s) var(--rad-s) 0 0;
+  border: 1px solid var(--c-b);
+  border-bottom-color: transparent;
+  background: var(--c-s2);
+  color: var(--c-t2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.td-tab:hover {
+  color: var(--c-t);
+  border-color: var(--c-b2);
+}
+.td-tab-active {
+  background: var(--c-gs);
+  color: var(--c-gold);
+  border-color: var(--c-gold);
+}
+.td-tabs-empty {
+  font-size: 11px;
+  color: var(--c-t3);
 }
 
 .td-input {

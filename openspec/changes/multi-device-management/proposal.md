@@ -6,7 +6,7 @@
 
 - 新增设备生命周期接口：
   - `GET /api/devices`：**唯一的设备读取接口**。每台设备一次返回光驱列表、机械手、转筒结构（列/层/盘匣/槽位/当前列/状态）以及盘匣槽位与光盘 ID。
-  - `POST /api/devices`：添加设备（读 PLC 型号 → 建档 → 返回设备列表项；设备 ID 已存在则失败）。
+  - `POST /api/devices`：添加设备（读 PLC 型号 → 建档 → 返回设备列表项；设备 ID 由应用层生成，前端不传）。
   - `DELETE /api/devices/{deviceId}`：删除设备及设备级资源；有运行中/待执行任务或设备锁时拒绝。
 - 设备读取不再分散到 `/api/devices/query/status|drum|drives|robots|magazines|discs`；UI 只使用设备列表接口 + WebSocket 推送。
 - 目标设备几何固定为 **6 列 × 12 层 × 5 盘匣/层 × 12 盘/盘匣**（360 盘匣 / 4320 光盘位）；设备列表直接返回该结构。

@@ -5,6 +5,7 @@ import {
   activateDeviceApi,
   createDeviceApi,
   deleteDeviceApi,
+  queryDeviceDetailApi,
   queryDevicesApi,
   registerDeviceApi
 } from "@/api/modules/deviceControl";
@@ -25,7 +26,7 @@ import {
   createRotateDrumTaskApi
 } from "@/api/modules/taskControl";
 import type { TaskResult } from "@/api/modules/taskControl";
-import type { DeviceStatus } from "@/api/interface/deviceControl";
+import type { DeviceStatus, DeviceSummary } from "@/api/interface/deviceControl";
 
 export type DrumState = "idle" | "rotating";
 export type ArmState = "idle" | "moving" | "grabbing" | "releasing";
@@ -65,8 +66,10 @@ export function useDrumAnimation(
   const loadedDrives = ref<number[]>([]);
   /** 快照光驱序号 → driveId */
   const driveIds = ref<number[]>([]);
-  /** 后端设备列表（唯一读取接口） */
-  const devices = ref<DeviceStatus[]>([]);
+  /** 后端设备摘要列表（Tab 数据） */
+  const devices = ref<DeviceSummary[]>([]);
+  /** 详情请求序号：丢弃过期响应 */
+  let detailRequestSeq = 0;
   /** 快照查表："列-层-匣" → magazineId */
   const magazineIds = ref<Record<string, number>>({});
   /** 快照查表："列-层-匣-盘位" → discId */
@@ -199,7 +202,7 @@ export function useDrumAnimation(
     }
   }
 
-  /** 兜底/手动刷新：设备页只调用 GET /api/devices（唯一读取接口） */
+  /** 先取设备摘要列表，再按激活 ID 取详情 */
   async function refresh() {
     if (!model.value) return;
     loading.value = true;
@@ -208,17 +211,18 @@ export function useDrumAnimation(
       const list = (await queryDevicesApi()) || [];
       devices.value = list;
       backendOnline.value = true;
-      const status = list.find(d => Number(d.deviceId) === deviceId.value) ?? list[0];
-      if (!status) {
+      if (list.length === 0) {
         clearDeviceView();
         deviceId.value = 0;
-        errorMessage.value = "设备未注册，请先添加设备";
+        errorMessage.value = "暂无设备";
         return;
       }
-      if (Number(status.deviceId) !== deviceId.value) {
-        deviceId.value = Number(status.deviceId);
+      const active = list.find(d => Number(d.deviceId) === deviceId.value) ?? list[0];
+      const activeId = Number(active.deviceId);
+      if (deviceId.value !== activeId) {
+        deviceId.value = activeId;
       }
-      applySnapshot(status);
+      await loadDeviceDetail(activeId);
     } catch (e: unknown) {
       const err = e as { msg?: string; message?: string };
       errorMessage.value = err?.msg || err?.message || "查询失败";
@@ -233,17 +237,54 @@ export function useDrumAnimation(
     return devices.value;
   }
 
-  /** 添加设备：成功后切到新设备 */
-  async function createDevice(id: number | undefined, ip: string, port: number) {
+  /** 只请求指定设备详情；过期响应直接丢弃。 */
+  async function loadDeviceDetail(id: number) {
+    if (!id) return null;
+    const seq = ++detailRequestSeq;
+    const detail = await queryDeviceDetailApi(id);
+    if (seq !== detailRequestSeq || deviceId.value !== id) {
+      return null;
+    }
+    if (!detail) {
+      clearDeviceView();
+      return null;
+    }
+    applySnapshot(detail);
+    return detail;
+  }
+
+  /** 点击设备 Tab：只请求该设备详情 */
+  async function selectDevice(id: number) {
+    if (!id || id === deviceId.value) return;
+    deviceId.value = id;
     loading.value = true;
     errorMessage.value = "";
     try {
-      const created = await createDeviceApi({ deviceId: id || undefined, ip, port });
+      await loadDeviceDetail(id);
+    } catch (e: unknown) {
+      const err = e as { msg?: string; message?: string };
+      errorMessage.value = err?.msg || err?.message || "查询设备失败";
+      backendOnline.value = false;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  /** 添加设备：刷新列表后切到新设备并请求详情 */
+  async function createDevice(deviceName: string, ip: string, port: number) {
+    loading.value = true;
+    errorMessage.value = "";
+    try {
+      const created = await createDeviceApi({ deviceName, ip, port });
       backendOnline.value = true;
       await refreshDevices();
       if (created?.deviceId) {
-        deviceId.value = Number(created.deviceId);
-        applySnapshot(created);
+        const createdId = Number(created.deviceId);
+        deviceId.value = createdId;
+        const detail = await loadDeviceDetail(createdId).catch(() => null);
+        if (detail == null) {
+          applySnapshot(created);
+        }
       }
     } catch (e: unknown) {
       const err = e as { msg?: string; message?: string };
@@ -254,23 +295,27 @@ export function useDrumAnimation(
     }
   }
 
-  /** 删除当前设备：成功后清空场景并切到剩余设备 */
+  /** 删除当前设备：关闭 Tab，激活相邻剩余 Tab 并请求详情 */
   async function deleteDevice() {
     if (!deviceId.value) return;
+    const deletedId = deviceId.value;
+    const removedIndex = devices.value.findIndex(d => Number(d.deviceId) === deletedId);
     loading.value = true;
     errorMessage.value = "";
     try {
-      await deleteDeviceApi(deviceId.value);
+      await deleteDeviceApi(deletedId);
       const list = (await queryDevicesApi()) || [];
       devices.value = list;
       clearDeviceView();
-      const next = list[0];
-      if (next) {
-        deviceId.value = Number(next.deviceId);
-        applySnapshot(next);
-      } else {
+      detailRequestSeq++;
+      if (list.length === 0) {
         deviceId.value = 0;
+        return;
       }
+      const nextIndex = Math.min(Math.max(removedIndex, 0), list.length - 1);
+      const nextId = Number(list[nextIndex].deviceId);
+      deviceId.value = nextId;
+      await loadDeviceDetail(nextId);
     } catch (e: unknown) {
       const err = e as { msg?: string; message?: string };
       errorMessage.value = err?.msg || err?.message || "删除设备失败";
@@ -571,11 +616,11 @@ export function useDrumAnimation(
   }
 
   /** 注册设备（型号由 PLC 返回，后端按型号默认配置建档）；返回完整设备信息，按其布局渲染 */
-  async function registerDevice(deviceId: number, ip: string, port: number) {
+  async function registerDevice(deviceId: number, deviceName: string, ip: string, port: number) {
     loading.value = true;
     errorMessage.value = "";
     try {
-      const status = await registerDeviceApi({ deviceId, ip, port });
+      const status = await registerDeviceApi(deviceId, { deviceName, ip, port });
       backendOnline.value = true;
       if (status && model.value) {
         deviceReady.value = true;
@@ -787,6 +832,7 @@ export function useDrumAnimation(
     devices,
     refresh,
     refreshDevices,
+    selectDevice,
     createDevice,
     deleteDevice,
     applySnapshot,
