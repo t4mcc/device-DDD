@@ -1,8 +1,7 @@
-package org.dxy.domain.service;
+package org.dxy.domain.model;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Device;
-import org.dxy.domain.model.aggregate.DeviceComposition;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
@@ -19,9 +18,7 @@ import org.dxy.type.constant.MagazineOpenState;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 领域工厂：根据设备型号决定 Device/Drive/Magazine/Disc 的结构、ID 与槽位关系。
@@ -55,17 +52,15 @@ public class DeviceCompositionFactory {
                 for (int m = 1; m <= drum.getMagazinesPerLayer(); m++) {
                     MagazineId magazineId = MagazineId.builder()
                             .value(idGenerator.generateId()).build();
-                    Map<Integer, DiscId> slots = new HashMap<>();
                     for (int d = 1; d <= drum.getSlotsPerMagazine(); d++) {
                         DiscId discId = DiscId.builder()
                                 .value(idGenerator.generateId()).build();
                         DiscLocation home = new DiscLocation.InMagazineSlot(magazineId, d);
                         discs.add(Disc.load(discId, "DISC-" + discId.value(),
                                 home, DiscStatus.IN_LIBRARY, home, deviceId));
-                        slots.put(d, discId);
                     }
                     magazines.add(Magazine.load(id, magazineId, c, l, m,
-                            MagazineOpenState.CLOSED, slots));
+                            MagazineOpenState.CLOSED));
                 }
             }
         }

@@ -3,7 +3,7 @@ package org.dxy.infrastructure.adapter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.domain.model.aggregate.DeviceComposition;
+import org.dxy.domain.model.DeviceComposition;
 import org.dxy.domain.port.repository.DeviceProvisionStore;
 import org.dxy.infrastructure.converter.DeviceConverter;
 import org.dxy.infrastructure.converter.DiscConverter;

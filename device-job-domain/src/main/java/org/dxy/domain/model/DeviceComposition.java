@@ -1,4 +1,9 @@
-package org.dxy.domain.model.aggregate;
+package org.dxy.domain.model;
+
+import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.aggregate.Magazine;
 
 import java.util.List;
 

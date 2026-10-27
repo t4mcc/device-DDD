@@ -13,7 +13,6 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.type.constant.DiscStatus;
 import org.springframework.stereotype.Component;
 
@@ -27,15 +26,10 @@ import org.springframework.stereotype.Component;
 public class StateSyncPolicy {
 
     private final DiscRepository discRepository;
-    private final MagazineRepository magazineRepository;
     private final DriveRepository driveRepository;
 
     /** 抓自槽位：释放槽位 + 光盘→机械手携带 */
     public void onDiscPicked(TaskId taskId, DiscId discId, Magazine magazine, Integer slotIndex) {
-        magazine.releaseSlot(taskId, slotIndex);
-        magazineRepository.save(magazine);
-        flush(magazine);
-
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
             disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
@@ -75,10 +69,6 @@ public class StateSyncPolicy {
 
     /** 放入槽位：槽位占用登记 + 光盘→在库 */
     public void onDiscPlacedToSlot(TaskId taskId, DiscId discId, Magazine magazine, DiscPosition slot) {
-        magazine.occupySlot(taskId, slot.discIndex(), discId);
-        magazineRepository.save(magazine);
-        flush(magazine);
-
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
             disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,

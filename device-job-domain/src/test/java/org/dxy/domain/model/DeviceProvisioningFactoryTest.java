@@ -1,6 +1,5 @@
-package org.dxy.domain.service;
+package org.dxy.domain.model;
 
-import org.dxy.domain.model.aggregate.DeviceComposition;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.DiscLocation;
@@ -29,7 +28,10 @@ class DeviceProvisioningFactoryTest {
         assertEquals(1440, plan.discs().size());
 
         Magazine first = plan.magazines().get(0);
-        assertEquals(12, first.getSlots().size());
+        assertEquals(12, plan.discs().stream()
+                .filter(disc -> disc.getHomeLocation() instanceof DiscLocation.InMagazineSlot slot
+                        && slot.magazineId().equals(first.getMagazineId()))
+                .count());
         plan.discs().forEach(disc -> {
             assertTrue(disc.getHomeLocation() instanceof DiscLocation.InMagazineSlot);
             assertEquals(1L, disc.getDeviceId());

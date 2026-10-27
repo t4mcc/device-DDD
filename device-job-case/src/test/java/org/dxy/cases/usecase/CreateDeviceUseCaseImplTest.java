@@ -3,14 +3,14 @@ package org.dxy.cases.usecase;
 import com.google.common.eventbus.EventBus;
 import org.dxy.domain.command.device.CreateDeviceCommand;
 import org.dxy.domain.model.aggregate.Device;
-import org.dxy.domain.model.aggregate.DeviceComposition;
+import org.dxy.domain.model.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceProvisionStore;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.service.DeviceCompositionFactory;
+import org.dxy.domain.model.DeviceCompositionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

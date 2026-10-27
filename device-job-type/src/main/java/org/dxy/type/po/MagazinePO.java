@@ -30,8 +30,5 @@ public class MagazinePO {
 
     private String openState;
 
-    /** 槽位占用序列化："slotIndex:discId,slotIndex:discId" */
-    private String slots;
-
     private LocalDateTime updateTime;
 }

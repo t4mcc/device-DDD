@@ -52,7 +52,12 @@ class DeviceStatusQueryServiceTest {
                 .id(101L).deviceId(1L).status("IDLE").trayState("RETRACTED").build()));
         when(magazineService.list(any(Wrapper.class))).thenReturn(List.of(MagazinePO.builder()
                 .id(201L).deviceId(1L).columnNo(1).layerNo(2).magazineNo(3)
-                .openState("CLOSED").slots("1:301,2:302").build()));
+                .openState("CLOSED").build()));
+        when(discService.list(any(Wrapper.class))).thenReturn(List.of(
+                DiscPO.builder().id(301L).deviceId(1L).currentType("IN_MAGAZINE_SLOT")
+                        .currentMagazineId(201L).currentSlotIndex(1).build(),
+                DiscPO.builder().id(302L).deviceId(1L).currentType("IN_MAGAZINE_SLOT")
+                        .currentMagazineId(201L).currentSlotIndex(2).build()));
 
         DeviceStatusVO status = queryService.getStatus(1L);
 

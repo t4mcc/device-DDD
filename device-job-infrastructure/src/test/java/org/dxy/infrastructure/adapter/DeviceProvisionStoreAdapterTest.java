@@ -1,8 +1,8 @@
 package org.dxy.infrastructure.adapter;
 
-import org.dxy.domain.model.aggregate.DeviceComposition;
+import org.dxy.domain.model.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
-import org.dxy.domain.service.DeviceCompositionFactory;
+import org.dxy.domain.model.DeviceCompositionFactory;
 import org.dxy.infrastructure.converter.DeviceConverter;
 import org.dxy.infrastructure.converter.DiscConverter;
 import org.dxy.infrastructure.converter.DriveConverter;

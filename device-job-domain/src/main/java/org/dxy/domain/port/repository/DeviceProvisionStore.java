@@ -1,6 +1,6 @@
 package org.dxy.domain.port.repository;
 
-import org.dxy.domain.model.aggregate.DeviceComposition;
+import org.dxy.domain.model.DeviceComposition;
 
 /**
  * 设备建档存储端口：只负责把领域计划持久化，不决定资源结构。

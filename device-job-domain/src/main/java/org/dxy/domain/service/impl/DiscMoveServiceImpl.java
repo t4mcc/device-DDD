@@ -66,7 +66,7 @@ public class DiscMoveServiceImpl implements DiscMoveService {
             require(context.sourceMagazine() != null, "源盘匣不存在");
             require(context.from() != null, "源槽位缺失");
             require(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getStatus());
-            require(containsDisc(context.sourceMagazine(), context.from().slotIndex(), context.disc()),
+            require(isInSlot(context.sourceMagazine(), context.from().slotIndex(), context.disc()),
                     "源槽位没有该光盘");
             require(context.targetDrive() != null, "目标光驱不存在");
             require(context.targetDrive().getCurrentDiscId() == null, "光驱内已有光盘");
@@ -104,10 +104,8 @@ public class DiscMoveServiceImpl implements DiscMoveService {
             require(context.from() != null, "源槽位缺失");
             require(context.to() != null, "目标槽位缺失");
             require(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getStatus());
-            require(containsDisc(context.sourceMagazine(), context.from().slotIndex(), context.disc()),
+            require(isInSlot(context.sourceMagazine(), context.from().slotIndex(), context.disc()),
                     "源槽位没有该光盘");
-            require(targetSlotFree(context.targetMagazine(), context.to().slotIndex(), context.disc()),
-                    "目标槽位已被占用");
 
             DiscPosition from = context.sourceMagazine().toPosition(context.from().slotIndex());
             DiscPosition to = context.targetMagazine().toPosition(context.to().slotIndex());
@@ -144,9 +142,7 @@ public class DiscMoveServiceImpl implements DiscMoveService {
             require(context.targetMagazine() != null, "目标盘匣不存在");
             require(context.to() != null, "目标槽位缺失");
             require(context.disc().getCurrentLocation() instanceof DiscLocation.InDrive,
-                    "光盘不在光驱内");
-            require(targetSlotFree(context.targetMagazine(), context.to().slotIndex(), context.disc()),
-                    "目标槽位已被占用");
+                    "光盘不在光驱中");
 
             DiscPosition to = context.targetMagazine().toPosition(context.to().slotIndex());
             ejectTray(context.sourceDrive(), context.taskId(), MoveStep.EJECT_TRAY, completed, events);
@@ -200,7 +196,6 @@ public class DiscMoveServiceImpl implements DiscMoveService {
                           MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
         ensureSuccess(deviceExecution.pickDisc(device.getDeviceId(), disc.getDiscId(), source), step);
         device.pickDisc(taskId, disc.getDiscId(), source);
-        sourceMagazine.releaseSlot(taskId, slotIndex);
         disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
         complete(step, completed, events, device, disc, sourceMagazine);
     }
@@ -260,7 +255,6 @@ public class DiscMoveServiceImpl implements DiscMoveService {
         ensureSuccess(deviceExecution.placeDisc(device.getDeviceId(), disc.getDiscId(),
                 LocationType.SLOT, (long) target.discIndex()), step);
         device.placeDisc(taskId, disc.getDiscId(), LocationType.SLOT, (long) target.discIndex());
-        targetMagazine.occupySlot(taskId, slotIndex, disc.getDiscId());
         disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,
                 new DiscLocation.InMagazineSlot(targetMagazine.getMagazineId(), slotIndex));
         complete(step, completed, events, device, disc, targetMagazine);
@@ -341,14 +335,10 @@ public class DiscMoveServiceImpl implements DiscMoveService {
         require(robot.getStatus() == RobotStatus.IDLE, "机械手不在空闲状态: " + robot.getStatus());
     }
 
-    private boolean containsDisc(Magazine source, int slotIndex, Disc disc) {
-        return disc.getDiscId() != null
-                && disc.getDiscId().equals(source.getSlots().get(slotIndex));
-    }
-
-    private boolean targetSlotFree(Magazine target, int slotIndex, Disc disc) {
-        var occupant = target.getSlots().get(slotIndex);
-        return occupant == null || occupant.equals(disc.getDiscId());
+    private boolean isInSlot(Magazine magazine, int slotIndex, Disc disc) {
+        return disc.getCurrentLocation() instanceof DiscLocation.InMagazineSlot current
+                && magazine.getMagazineId().equals(current.magazineId())
+                && current.slotIndex() == slotIndex;
     }
 
     private void ensureSuccess(DeviceResult result, MoveStep step) {

@@ -10,7 +10,6 @@ import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.TaskFactory;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskStatus;
 import org.dxy.type.constant.TaskType;
@@ -33,7 +32,6 @@ class TaskSchedulerTest {
     private static final DeviceId DEVICE = DeviceId.builder().value(1L).build();
 
     private TaskRepository taskRepository;
-    private DeviceRepository deviceRepository;
     private TaskExecutorRegistry executorRegistry;
     private ProcessStateStore processStateStore;
     private TaskExecutor executor;
@@ -42,14 +40,12 @@ class TaskSchedulerTest {
     @BeforeEach
     void setUp() {
         taskRepository = mock(TaskRepository.class);
-        deviceRepository = mock(DeviceRepository.class);
         executorRegistry = mock(TaskExecutorRegistry.class);
         processStateStore = mock(ProcessStateStore.class);
         executor = mock(TaskExecutor.class);
-        scheduler = new TaskScheduler(taskRepository, deviceRepository, executorRegistry,
+        scheduler = new TaskScheduler(taskRepository, executorRegistry,
                 processStateStore, new EventBus());
         when(executorRegistry.get(TaskType.ROTATE_DRUM)).thenReturn(executor);
-        when(deviceRepository.load(any())).thenReturn(null);
     }
 
     @Test

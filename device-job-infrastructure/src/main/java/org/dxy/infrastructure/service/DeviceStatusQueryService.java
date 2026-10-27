@@ -24,7 +24,10 @@ import org.dxy.type.vo.MagazineStatusVO;
 import org.dxy.type.vo.RobotStatusVO;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * 设备状态查询服务（只读）：直接查询写侧 PO，在应用层组装 DTO。
@@ -76,9 +79,26 @@ public class DeviceStatusQueryService {
     public List<MagazineStatusVO> getMagazines(Long deviceId) {
         LambdaQueryWrapper<MagazinePO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(MagazinePO::getDeviceId, deviceId).orderByAsc(MagazinePO::getId);
+        Map<Long, Map<Integer, Long>> slotOccupancy = loadSlotOccupancy(deviceId);
         return magazineService.list(wrapper).stream()
-                .map(this::toMagazineVO)
+                .map(po -> toMagazineVO(po, slotOccupancy.get(po.getId())))
                 .toList();
+    }
+
+    /** 槽位占用由光盘当前位置投影，盘匣聚合不再维护槽位映射。 */
+    private Map<Long, Map<Integer, Long>> loadSlotOccupancy(Long deviceId) {
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getDeviceId, deviceId)
+                .eq(DiscPO::getCurrentType, "IN_MAGAZINE_SLOT");
+        Map<Long, Map<Integer, Long>> occupancy = new HashMap<>();
+        for (DiscPO disc : discService.list(wrapper)) {
+            if (disc.getCurrentMagazineId() == null || disc.getCurrentSlotIndex() == null) {
+                continue;
+            }
+            occupancy.computeIfAbsent(disc.getCurrentMagazineId(), key -> new TreeMap<>())
+                    .put(disc.getCurrentSlotIndex(), disc.getId());
+        }
+        return occupancy;
     }
 
     public List<DiscStatusVO> getDiscs(Long deviceId) {
@@ -153,15 +173,29 @@ public class DeviceStatusQueryService {
                 .build();
     }
 
-    private MagazineStatusVO toMagazineVO(MagazinePO po) {
+    private MagazineStatusVO toMagazineVO(MagazinePO po, Map<Integer, Long> slots) {
         return MagazineStatusVO.builder()
                 .magazineId(po.getId())
                 .columnNo(po.getColumnNo())
                 .layerNo(po.getLayerNo())
                 .openState(po.getOpenState())
-                .slots(po.getSlots())
+                .slots(serializeSlots(slots))
                 .open("OPEN".equalsIgnoreCase(po.getOpenState()))
                 .build();
+    }
+
+    private String serializeSlots(Map<Integer, Long> slots) {
+        if (slots == null || slots.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        slots.forEach((slotIndex, discId) -> {
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(slotIndex).append(':').append(discId);
+        });
+        return sb.toString();
     }
 
     private DiscStatusVO toDiscVO(DiscPO po) {
