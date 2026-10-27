@@ -31,11 +31,9 @@ import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
-import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskStatus;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -59,7 +57,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
 
     private final TaskRepository taskRepository;
-    private final DeviceRepository deviceRepository;
     private final TaskExecutorRegistry executorRegistry;
     private final ProcessStateStore processStateStore;
     private final EventBus eventBus;
@@ -248,26 +245,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
                 latest.getDeviceId() != null ? latest.getDeviceId().value() : null);
         latest.fail("TASK_INTERRUPTED", "任务执行未正常结束，已自动标记失败");
         taskRepository.update(latest);
-        releaseDeviceLock(latest);
         flush(latest);
-    }
-
-    /**
-     * 释放孤立任务占用的设备执行权，避免后续任务因残留锁一直抢锁失败。
-     */
-    private void releaseDeviceLock(Task task) {
-        if (task.getDeviceId() == null) {
-            return;
-        }
-        Device device = deviceRepository.load(task.getDeviceId());
-        if (device == null) {
-            return;
-        }
-        device.releaseLock(task.getTaskId());
-        deviceRepository.save(device);
-        for (DomainEvent event : device.pullEvents()) {
-            eventBus.post(event);
-        }
     }
 
     /**

@@ -6,8 +6,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.cases.policy.TaskTerminationPolicy;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
-import org.dxy.domain.event.device.DeviceLockRejectedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.event.disc.DiscBindingFailedEvent;
 import org.dxy.domain.event.disc.DiscBoundEvent;
@@ -37,7 +35,7 @@ import java.util.Map;
  */
 @Slf4j
 public abstract class AbstractTaskProcessManager extends ProcessManager
-        implements EventListener<DeviceLockAcquiredEvent> {
+        implements EventListener<DiscBoundEvent> {
 
     private final ProcessDefinition definition;
     private final TaskRepository taskRepository;
@@ -105,11 +103,6 @@ public abstract class AbstractTaskProcessManager extends ProcessManager
 
     @Override
     @Subscribe
-    public void on(DeviceLockAcquiredEvent event) {
-        onCompleted(event.taskId(), event.getClass().getSimpleName());
-    }
-
-    @Subscribe
     public void on(DiscBoundEvent event) {
         onCompleted(event.taskId(), event.getClass().getSimpleName());
     }
@@ -167,11 +160,6 @@ public abstract class AbstractTaskProcessManager extends ProcessManager
         }
     }
 
-    @Subscribe
-    public void on(DeviceLockRejectedEvent event) {
-        failByTask(event.taskId(), "DEVICE_LOCK_REJECTED",
-                "设备执行权被占用，当前持有者=" + (event.currentOwner() != null ? event.currentOwner().value() : null));
-    }
 
     @Subscribe
     public void on(DiscBindingFailedEvent event) {

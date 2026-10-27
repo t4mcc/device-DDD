@@ -70,7 +70,6 @@ export interface DeviceStatus {
   activated?: boolean;
   drumStatus: string;
   currentColumn: number;
-  lockOwnerTaskId: number | null;
   layout: DeviceLayout;
   drives: DriveStatus[];
   robots: RobotStatus[];

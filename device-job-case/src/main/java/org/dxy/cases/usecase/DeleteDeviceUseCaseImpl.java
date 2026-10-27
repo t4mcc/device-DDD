@@ -11,7 +11,7 @@ import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * 删除设备：设备不存在、持锁或存在活动任务时拒绝。
+ * 删除设备：设备不存在或存在活动任务时拒绝。
  */
 @Slf4j
 @Component
@@ -27,9 +27,6 @@ public class DeleteDeviceUseCaseImpl implements DeleteDeviceUseCase {
         Device device = deviceRepository.load(deviceId);
         if (device == null) {
             throw new IllegalStateException("设备不存在: " + deviceId.value());
-        }
-        if (device.getLockOwnerTaskId() != null) {
-            throw new IllegalStateException("设备正在执行任务，无法删除: " + deviceId.value());
         }
         if (taskRepository.existsActiveByDevice(deviceId)) {
             throw new IllegalStateException("设备存在运行中或待执行任务，无法删除: " + deviceId.value());

@@ -3,8 +3,6 @@ package org.dxy.infrastructure.ws;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
-import org.dxy.domain.event.device.DeviceLockReleasedEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
@@ -55,8 +53,6 @@ public class DeviceEventMapper {
     public static final String MAGAZINE_OPENED = "MAGAZINE_OPENED";
     public static final String MAGAZINE_CLOSED = "MAGAZINE_CLOSED";
     public static final String DEVICE_STATUS_CHANGED = "DEVICE_STATUS_CHANGED";
-    public static final String DEVICE_LOCK_ACQUIRED = "DEVICE_LOCK_ACQUIRED";
-    public static final String DEVICE_LOCK_RELEASED = "DEVICE_LOCK_RELEASED";
     public static final String BURN_STARTED = "BURN_STARTED";
     public static final String BURN_COMPLETED = "BURN_COMPLETED";
     public static final String BURN_FAILED = "BURN_FAILED";
@@ -160,14 +156,6 @@ public class DeviceEventMapper {
             return new MappedDeviceEvent(DEVICE_STATUS_CHANGED, e.deviceId().value(), null, null, payload(
                     "oldStatus", name(e.oldStatus()),
                     "newStatus", name(e.newStatus())));
-        }
-        if (event instanceof DeviceLockAcquiredEvent e) {
-            return new MappedDeviceEvent(DEVICE_LOCK_ACQUIRED, e.deviceId().value(), null, null, payload(
-                    "taskId", id(e.taskId())));
-        }
-        if (event instanceof DeviceLockReleasedEvent e) {
-            return new MappedDeviceEvent(DEVICE_LOCK_RELEASED, e.deviceId().value(), null, null, payload(
-                    "taskId", id(e.taskId())));
         }
         if (event instanceof BurnStartedEvent e) {
             Long discId = e.discId() != null ? e.discId().value() : null;

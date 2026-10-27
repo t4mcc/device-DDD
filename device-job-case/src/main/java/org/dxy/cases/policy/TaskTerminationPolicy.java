@@ -9,7 +9,6 @@ import org.dxy.cases.handler.DeviceStateCommandHandler;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.domain.command.disc.MarkDiscAbnormalCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.device.DeviceLockRejectedEvent;
 import org.dxy.domain.event.disc.DiscBindingFailedEvent;
 import org.dxy.domain.event.drive.DriveReservationFailedEvent;
 import org.dxy.domain.event.exec.BurnFailedEvent;
@@ -20,7 +19,6 @@ import org.dxy.domain.event.robot.DiscMoveFailedEvent;
 import org.dxy.domain.event.robot.ReturnFailedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
-import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
@@ -30,7 +28,6 @@ import org.dxy.domain.model.aggregate.spec.RetractTraySpec;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskStatus;
@@ -54,7 +51,6 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
 
     private final TaskRepository taskRepository;
     private final DriveRepository driveRepository;
-    private final DeviceRepository deviceRepository;
     private final AlarmService alarmService;
     private final DeviceStateCommandHandler commandHandler;
     private final EventBus eventBus;
@@ -96,12 +92,6 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
     }
 
     @Subscribe
-    public void on(DeviceLockRejectedEvent event) {
-        onFailure(event.taskId(), null, "DEVICE_LOCK_REJECTED",
-                "设备执行权被占用，当前持有者: " + (event.currentOwner() != null ? event.currentOwner().value() : null));
-    }
-
-    @Subscribe
     public void on(DiscDropAbnormalEvent event) {
         commandHandler.handle(MarkDiscAbnormalCommand.builder()
                 .discId(event.discId()).taskId(event.taskId())
@@ -121,7 +111,6 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         if (task != null && driveIdOf(task) != null) {
             safeReleaseDrive(driveIdOf(task), event.taskId());
         }
-        releaseLock(event.taskId());
     }
 
     public void onFailure(TaskId taskId, DriveId driveId, String errorCode, String reason) {
@@ -138,12 +127,10 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         if (targetDrive != null) {
             safeReleaseDrive(targetDrive, taskId);
         }
-        releaseLock(taskId);
         log.info("[Termination] cancelled | taskId={}, reason={}", taskId.value(), reason);
     }
 
     public void onCompleted(TaskId taskId) {
-        releaseLock(taskId);
     }
 
     private void terminate(TaskId taskId, DriveId driveId, String errorCode, String reason, boolean alarm) {
@@ -165,7 +152,6 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
             taskRepository.update(task);
             flush(task);
         }
-        releaseLock(taskId);
 
         if (alarm && newlyFailed) {
             alarmService.raiseAlarm("TASK_FAILED", taskId, DEMO_DEVICE.value(), errorCode + ": " + reason);
@@ -203,15 +189,6 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
                     .reason("终态收敛: 光驱内仍有盘").build());
             log.warn("[Termination] drive still holds disc, keep currentDiscId | driveId={}, discId={}",
                     driveId.value(), drive.getCurrentDiscId().value());
-        }
-    }
-
-    private void releaseLock(TaskId taskId) {
-        Device device = deviceRepository.load(DEMO_DEVICE);
-        if (device != null) {
-            device.releaseLock(taskId);
-            deviceRepository.save(device);
-            flush(device);
         }
     }
 

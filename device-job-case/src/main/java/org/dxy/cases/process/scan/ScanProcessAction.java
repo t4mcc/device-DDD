@@ -4,7 +4,6 @@ import org.dxy.cases.process.ProcessAction;
 
 /** SCAN 流程动作。 */
 public enum ScanProcessAction implements ProcessAction {
-    ACQUIRE_LOCK,
     BIND_DISC,
     RESERVE_DRIVE,
     ROTATE_SOURCE,

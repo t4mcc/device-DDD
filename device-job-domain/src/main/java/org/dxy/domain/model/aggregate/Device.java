@@ -7,9 +7,6 @@ import lombok.Getter;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceActivatedEvent;
 import org.dxy.domain.event.device.DeviceDeactivatedEvent;
-import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
-import org.dxy.domain.event.device.DeviceLockRejectedEvent;
-import org.dxy.domain.event.device.DeviceLockReleasedEvent;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
@@ -50,8 +47,6 @@ public class Device extends Aggregate {
     private DeviceStatus status;
     /** 是否已激活（不变式：未激活不能下发任务；拦截由应用/调度入口负责） */
     private boolean activated;
-    /** 设备执行权持有者（null=空闲；规则3软件互斥） */
-    private TaskId lockOwnerTaskId;
     /** 转筒子实体（几何结构 + 旋转运行态） */
     private Drum drum;
     /** 机械手子实体（设备固定配一个机械手） */
@@ -82,7 +77,7 @@ public class Device extends Aggregate {
     }
 
     public static Device load(DeviceId deviceId, String ip, Integer port, DeviceModel model, DeviceStatus status,
-                              boolean activated, TaskId lockOwnerTaskId, Drum drum, RobotArm robot) {
+                              boolean activated, Drum drum, RobotArm robot) {
         return Device.builder()
                 .deviceId(deviceId)
                 .ip(ip)
@@ -90,7 +85,6 @@ public class Device extends Aggregate {
                 .model(model)
                 .status(status)
                 .activated(activated)
-                .lockOwnerTaskId(lockOwnerTaskId)
                 .drum(drum != null ? drum : Drum.standard())
                 .robot(robot != null ? robot : RobotArm.create())
                 .build();
@@ -217,35 +211,4 @@ public class Device extends Aggregate {
         }
     }
 
-    public void acquireLock(TaskId taskId) {
-        if (lockOwnerTaskId == null || lockOwnerTaskId.equals(taskId)) {
-            this.lockOwnerTaskId = taskId;
-            addEvent(DeviceLockAcquiredEvent.builder()
-                    .taskId(taskId)
-                    .deviceId(deviceId)
-                    .acquiredTime(LocalDateTime.now())
-                    .build());
-        } else {
-            addEvent(DeviceLockRejectedEvent.builder()
-                    .taskId(taskId)
-                    .deviceId(deviceId)
-                    .currentOwner(lockOwnerTaskId)
-                    .build());
-        }
-    }
-
-    public void releaseLock(TaskId taskId) {
-        if (lockOwnerTaskId != null && lockOwnerTaskId.equals(taskId)) {
-            this.lockOwnerTaskId = null;
-            addEvent(DeviceLockReleasedEvent.builder()
-                    .taskId(taskId)
-                    .deviceId(deviceId)
-                    .releasedTime(LocalDateTime.now())
-                    .build());
-        }
-    }
-
-    public boolean isLockedBy(TaskId taskId) {
-        return taskId != null && taskId.equals(lockOwnerTaskId);
-    }
 }

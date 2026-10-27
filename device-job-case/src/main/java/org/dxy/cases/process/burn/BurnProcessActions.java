@@ -41,12 +41,6 @@ public class BurnProcessActions {
     private final StateSyncPolicy stateSyncPolicy;
     private final EventBus eventBus;
 
-    public void acquireLock(ProcessContext context) {
-        Device device = device(context);
-        device.acquireLock(context.taskId());
-        save(device);
-    }
-
     public void bindDisc(ProcessContext context) {
         Disc disc = discRepository.getById(context.discId());
         if (disc == null) {

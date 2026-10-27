@@ -23,8 +23,6 @@ public record DeviceStatusVO(
         String drumStatus,
         /** 当前对准机械手的列（0 基） */
         Integer currentColumn,
-        /** 持有设备执行权的任务ID（null = 空闲） */
-        Long lockOwnerTaskId,
         /** 设备空间布局（列/层/盘匣/槽位/光驱数） */
         DeviceLayoutVO layout,
         /** 光驱台账（状态、当前盘片、抽片状态） */

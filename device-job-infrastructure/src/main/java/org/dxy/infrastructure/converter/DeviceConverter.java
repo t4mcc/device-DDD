@@ -9,7 +9,6 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DeviceStatus;
 import org.dxy.type.constant.DrumStatus;
 import org.dxy.type.constant.RobotStatus;
@@ -35,7 +34,6 @@ public class DeviceConverter {
                 .drumStatus(device.getDrum() != null && device.getDrum().getStatus() != null
                         ? device.getDrum().getStatus().name() : null)
                 .currentColumn(device.getDrum() != null ? device.getDrum().getCurrentColumn() : null)
-                .lockOwnerTaskId(device.getLockOwnerTaskId() != null ? device.getLockOwnerTaskId().value() : null)
                 .columns(device.getDrum() != null ? device.getDrum().getColumns() : null)
                 .layers(device.getDrum() != null ? device.getDrum().getLayers() : null)
                 .magazines(device.getDrum() != null ? device.getDrum().getMagazinesPerLayer() : null)
@@ -78,7 +76,6 @@ public class DeviceConverter {
                 model,
                 po.getStatus() != null ? DeviceStatus.valueOf(po.getStatus()) : DeviceStatus.ONLINE,
                 po.getActivated() != null && po.getActivated(),
-                po.getLockOwnerTaskId() != null ? TaskId.builder().value(po.getLockOwnerTaskId()).build() : null,
                 drum,
                 robot
         );

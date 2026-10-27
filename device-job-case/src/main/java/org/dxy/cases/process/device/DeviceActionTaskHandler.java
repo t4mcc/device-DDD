@@ -16,7 +16,6 @@ import org.dxy.domain.command.magazine.OpenMagazineCommand;
 import org.dxy.domain.command.robot.PickDiscManualCommand;
 import org.dxy.domain.command.robot.PlaceDiscManualCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
@@ -30,7 +29,6 @@ import org.dxy.domain.model.aggregate.spec.TaskSpec;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
@@ -44,7 +42,6 @@ import org.springframework.stereotype.Component;
 public class DeviceActionTaskHandler {
 
     private final TaskRepository taskRepository;
-    private final DeviceRepository deviceRepository;
     private final DiscRepository discRepository;
     private final MagazineRepository magazineRepository;
     private final OpenMagazineUseCase openMagazineUseCase;
@@ -64,20 +61,6 @@ public class DeviceActionTaskHandler {
             failTask(task, "INVALID_DEVICE_ACTION", "任务缺少 spec 或设备ID");
             return;
         }
-        Device device = deviceRepository.load(task.getDeviceId());
-        if (device == null) {
-            failTask(task, "DEVICE_NOT_FOUND", "设备不存在: " + task.getDeviceId().value());
-            return;
-        }
-
-        device.acquireLock(taskId);
-        if (!device.isLockedBy(taskId)) {
-            device.pullEvents();
-            failTask(task, "DEVICE_LOCK_REJECTED", "设备执行权已被其他任务占用");
-            return;
-        }
-        save(device);
-
         DeviceResult result;
         try {
             result = execute(task);
@@ -96,8 +79,6 @@ public class DeviceActionTaskHandler {
             task.fail(code, message);
         }
         taskRepository.update(task);
-        // 先释放执行权再发完成事件，避免下一个任务被完成事件同步调度时抢锁失败
-        releaseLock(task);
         postTaskEvents(task);
     }
 
@@ -162,15 +143,6 @@ public class DeviceActionTaskHandler {
                 .build());
     }
 
-    private void releaseLock(Task task) {
-        Device latest = deviceRepository.load(task.getDeviceId());
-        if (latest == null) {
-            return;
-        }
-        latest.releaseLock(task.getTaskId());
-        save(latest);
-    }
-
     private void failTask(Task task, String code, String reason) {
         task.fail(code, reason);
         taskRepository.update(task);
@@ -183,10 +155,4 @@ public class DeviceActionTaskHandler {
         }
     }
 
-    private void save(Device device) {
-        deviceRepository.save(device);
-        for (DomainEvent event : device.pullEvents()) {
-            eventBus.post(event);
-        }
-    }
 }

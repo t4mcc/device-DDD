@@ -98,11 +98,8 @@ public class DevicePO {
     private Integer robotTargetDiscIndex;
 
     // ════════════════════════════════════════════════════════════
-    // 设备执行权与光驱配置
+    // 光驱配置
     // ════════════════════════════════════════════════════════════
-
-    /** 持有设备执行权的任务ID（null = 空闲） */
-    private Long lockOwnerTaskId;
 
     /** 光驱数量（来自型号配置） */
     private Integer drives;

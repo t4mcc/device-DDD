@@ -4,7 +4,6 @@ import org.dxy.cases.process.ProcessAction;
 
 /** BURN 流程动作。 */
 public enum BurnProcessAction implements ProcessAction {
-    ACQUIRE_LOCK,
     BIND_DISC,
     RESERVE_DRIVE,
     ROTATE_SOURCE,

@@ -3,7 +3,6 @@ package org.dxy.cases.process.scan;
 import lombok.RequiredArgsConstructor;
 import org.dxy.cases.process.ProcessContext;
 import org.dxy.cases.process.ProcessDefinition;
-import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.event.disc.DiscBoundEvent;
 import org.dxy.domain.event.drive.DriveReservedEvent;
@@ -60,7 +59,7 @@ public class ScanProcessDefinition implements ProcessDefinition {
 
     @Override
     public String initialState() {
-        return ScanProcessState.CREATED.name();
+        return ScanProcessState.LOCKED.name();
     }
 
     @Override
@@ -70,7 +69,6 @@ public class ScanProcessDefinition implements ProcessDefinition {
             return null;
         }
         return switch (state) {
-            case CREATED -> is(eventType, DeviceLockAcquiredEvent.class) ? ScanProcessState.LOCKED.name() : null;
             case LOCKED -> is(eventType, DiscBoundEvent.class) ? ScanProcessState.BOUND.name() : null;
             case BOUND -> is(eventType, DriveReservedEvent.class) ? ScanProcessState.RESERVED.name() : null;
             case RESERVED -> is(eventType, DrumRotatedEvent.class) ? ScanProcessState.SOURCE_ROTATED.name() : null;
@@ -101,7 +99,6 @@ public class ScanProcessDefinition implements ProcessDefinition {
             return null;
         }
         return switch (state) {
-            case CREATED -> ScanProcessAction.ACQUIRE_LOCK.name();
             case LOCKED -> ScanProcessAction.BIND_DISC.name();
             case BOUND -> ScanProcessAction.RESERVE_DRIVE.name();
             case RESERVED -> ScanProcessAction.ROTATE_SOURCE.name();
@@ -142,7 +139,6 @@ public class ScanProcessDefinition implements ProcessDefinition {
             return;
         }
         switch (ScanProcessAction.valueOf(action)) {
-            case ACQUIRE_LOCK -> actions.acquireLock(context);
             case BIND_DISC -> actions.bindDisc(context);
             case RESERVE_DRIVE -> actions.reserveDrive(context);
             case ROTATE_SOURCE -> actions.rotateSource(context);

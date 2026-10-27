@@ -3,7 +3,6 @@ package org.dxy.cases.process.migrate;
 import lombok.RequiredArgsConstructor;
 import org.dxy.cases.process.ProcessContext;
 import org.dxy.cases.process.ProcessDefinition;
-import org.dxy.domain.event.device.DeviceLockAcquiredEvent;
 import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.event.disc.DiscBoundEvent;
 import org.dxy.domain.event.drive.DriveReservedEvent;
@@ -60,7 +59,7 @@ public class MigrateProcessDefinition implements ProcessDefinition {
 
     @Override
     public String initialState() {
-        return MigrateProcessState.CREATED.name();
+        return MigrateProcessState.LOCKED.name();
     }
 
     @Override
@@ -70,7 +69,6 @@ public class MigrateProcessDefinition implements ProcessDefinition {
             return null;
         }
         return switch (state) {
-            case CREATED -> is(eventType, DeviceLockAcquiredEvent.class) ? MigrateProcessState.LOCKED.name() : null;
             case LOCKED -> is(eventType, DiscBoundEvent.class) ? MigrateProcessState.BOUND.name() : null;
             case BOUND -> is(eventType, DriveReservedEvent.class) ? MigrateProcessState.RESERVED.name() : null;
             case RESERVED -> is(eventType, DrumRotatedEvent.class) ? MigrateProcessState.SOURCE_ROTATED.name() : null;
@@ -101,7 +99,6 @@ public class MigrateProcessDefinition implements ProcessDefinition {
             return null;
         }
         return switch (state) {
-            case CREATED -> MigrateProcessAction.ACQUIRE_LOCK.name();
             case LOCKED -> MigrateProcessAction.BIND_DISC.name();
             case BOUND -> MigrateProcessAction.RESERVE_DRIVE.name();
             case RESERVED -> MigrateProcessAction.ROTATE_SOURCE.name();
@@ -142,7 +139,6 @@ public class MigrateProcessDefinition implements ProcessDefinition {
             return;
         }
         switch (MigrateProcessAction.valueOf(action)) {
-            case ACQUIRE_LOCK -> actions.acquireLock(context);
             case BIND_DISC -> actions.bindDisc(context);
             case RESERVE_DRIVE -> actions.reserveDrive(context);
             case ROTATE_SOURCE -> actions.rotateSource(context);

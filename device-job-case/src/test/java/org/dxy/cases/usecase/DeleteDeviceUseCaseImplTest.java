@@ -2,7 +2,6 @@ package org.dxy.cases.usecase;
 
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceLifecyclePort;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.TaskRepository;
@@ -35,16 +34,6 @@ class DeleteDeviceUseCaseImplTest {
     @Test
     void 设备不存在时失败() {
         when(deviceRepository.load(DEVICE)).thenReturn(null);
-
-        assertThrows(IllegalStateException.class, () -> useCase.execute(DEVICE));
-        verify(lifecyclePort, never()).delete(DEVICE);
-    }
-
-    @Test
-    void 设备持锁时拒绝删除() {
-        Device device = mock(Device.class);
-        when(deviceRepository.load(DEVICE)).thenReturn(device);
-        when(device.getLockOwnerTaskId()).thenReturn(TaskId.builder().value(10L).build());
 
         assertThrows(IllegalStateException.class, () -> useCase.execute(DEVICE));
         verify(lifecyclePort, never()).delete(DEVICE);

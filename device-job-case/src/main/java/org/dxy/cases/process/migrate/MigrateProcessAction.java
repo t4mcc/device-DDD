@@ -4,7 +4,6 @@ import org.dxy.cases.process.ProcessAction;
 
 /** MIGRATE 流程动作。 */
 public enum MigrateProcessAction implements ProcessAction {
-    ACQUIRE_LOCK,
     BIND_DISC,
     RESERVE_DRIVE,
     ROTATE_SOURCE,

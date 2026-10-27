@@ -129,7 +129,6 @@ public class DeviceStatusQueryService {
                 .activated(po.getActivated())
                 .drumStatus(po.getDrumStatus())
                 .currentColumn(po.getCurrentColumn())
-                .lockOwnerTaskId(po.getLockOwnerTaskId())
                 .layout(DeviceLayoutVO.builder()
                         .columns(po.getColumns())
                         .layers(po.getLayers())
