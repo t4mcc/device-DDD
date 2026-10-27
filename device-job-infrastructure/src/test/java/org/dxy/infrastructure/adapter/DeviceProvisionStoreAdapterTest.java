@@ -2,7 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import org.dxy.domain.model.aggregate.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
-import org.dxy.domain.service.DeviceProvisioningFactory;
+import org.dxy.domain.service.DeviceCompositionFactory;
 import org.dxy.infrastructure.converter.DeviceConverter;
 import org.dxy.infrastructure.converter.DiscConverter;
 import org.dxy.infrastructure.converter.DriveConverter;
@@ -51,11 +51,11 @@ class DeviceProvisionStoreAdapterTest {
 
     @Test
     void 只做plan到PO的批量保存并写入设备名称() {
-        DeviceProvisioningFactory factory = new DeviceProvisioningFactory(new SequenceGenerator());
+        DeviceCompositionFactory factory = new DeviceCompositionFactory(new SequenceGenerator());
         DeviceComposition plan = factory.create(
-                1L, "设备A", "10.0.0.1", 9000, DeviceModel.CDL_300);
+                1L, "10.0.0.1", 9000, DeviceModel.CDL_300);
 
-        adapter.save(plan);
+        adapter.save(plan, "设备A");
 
         ArgumentCaptor<org.dxy.type.po.DevicePO> deviceCaptor =
                 ArgumentCaptor.forClass(org.dxy.type.po.DevicePO.class);

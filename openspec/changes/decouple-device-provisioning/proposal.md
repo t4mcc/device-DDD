@@ -6,16 +6,16 @@
 
 ## What Changes
 
-- 新增领域工厂 `DeviceProvisioningFactory` 与 `DeviceProvisioningPlan`：
+- 新增领域工厂 `DeviceProvisioningFactory` 与 `DeviceComposition`：
   - 根据 `DeviceModel` 决定 Device/Drive/Magazine/Disc 的数量、槽位与 home 位置；
-  - 返回待持久化的聚合集合与设备名称，不访问数据库。
+  - 只返回待持久化的聚合集合，不包含设备名称，也不访问数据库。
 - 编排直接放在 `CreateDeviceUseCaseImpl`（不额外引入编排 Service）：
   - 读 PLC 型号、生成设备 ID、判断是否已建档；
   - 调用领域工厂生成 plan；
   - 调用存储端口保存；
   - 发布 Device 领域事件。
 - `DeviceProvisionPort` 收敛为存储端口（或新增 `DeviceProvisionStore`）：
-  - `save(DeviceProvisioningPlan)` 只做 PO 转换与批量写入；
+  - `save(DeviceComposition, deviceName)` 只做 PO 转换与批量写入；
   - 不再包含任何 `Device.register`、`Drive.create`、`Magazine.load`、`Disc.load` 或布局循环。
 - 设备名称继续直接写 `device.device_name`，不进入 Device 聚合。
 - 保持现有数据库表和对外接口不变；**BREAKING** 仅限内部模块依赖。
@@ -34,7 +34,7 @@
 
 ## Impact
 
-- `device-job-domain`：新增 `DeviceProvisioningFactory`、`DeviceProvisioningPlan`、`DeviceProvisionStore` 端口。
+- `device-job-domain`：新增 `DeviceProvisioningFactory`、`DeviceComposition`、`DeviceProvisionStore` 端口。
 - `device-job-case`：编排放在 `CreateDeviceUseCaseImpl`；删除注册设备用例，仅保留添加设备。
 - `device-job-infrastructure`：`DeviceProvisionAdapter` 改为纯存储适配器；移除布局/工厂逻辑。
 - `device-job-trigger`：控制器接口不变。

@@ -12,7 +12,7 @@ import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceProvisionStore;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.service.DeviceProvisioningFactory;
+import org.dxy.domain.service.DeviceCompositionFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -27,7 +27,7 @@ import java.util.List;
 public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
 
     private final DeviceExecution deviceExecution;
-    private final DeviceProvisioningFactory provisioningFactory;
+    private final DeviceCompositionFactory deviceCompositionFactory;
     private final DeviceProvisionStore provisionStore;
     private final DeviceRepository deviceRepository;
     private final IdGenerator idGenerator;
@@ -48,11 +48,11 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
         DeviceModel model = DeviceModel.fromCode(modelCode);
 
         // 5. 领域工厂生成聚合集合
-        DeviceComposition deviceComposition = provisioningFactory.create(
-                deviceId, command.deviceName(), command.ip(), command.port(), model);
+        DeviceComposition deviceComposition = deviceCompositionFactory.create(
+                deviceId, command.ip(), command.port(), model);
 
-        // 6. 一次性保存（内部事务由当前事务合并）
-        provisionStore.save(deviceComposition);
+        // 6. 一次性保存；名称是应用层元数据，单独传给存储端口
+        provisionStore.save(deviceComposition, command.deviceName());
 
         // 7. 事务提交后发布事件
         publishAfterCommit(deviceComposition);

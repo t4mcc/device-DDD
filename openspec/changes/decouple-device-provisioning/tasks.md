@@ -1,9 +1,9 @@
 ## 1. 领域工厂与计划
 
-- [x] 1.1 新增 `DeviceProvisioningPlan`（device/drives/magazines/discs/deviceName）
+- [x] 1.1 新增 `DeviceComposition`（device/drives/magazines/discs，不含 deviceName）
 - [x] 1.2 新增 `DeviceProvisioningFactory`，按 `DeviceModel` 创建全部领域对象
 - [x] 1.3 工厂使用 `IdGenerator` 分配 Drive/Magazine/Disc ID，并建立槽位/home 关系
-- [x] 1.4 工厂不依赖 Repository/Mapper/DAO，设备名称只放 plan
+- [x] 1.4 工厂不依赖 Repository/Mapper/DAO，设备名称不进入领域工厂/组合
 - [x] 1.5 补领域工厂测试：型号数量、槽位、home、ID 唯一
 
 ## 2. 应用编排
@@ -19,7 +19,7 @@
 
 - [x] 3.1 新增 `DeviceProvisionStore` 领域端口（save/hasResources）
 - [x] 3.2 新增 `DeviceProvisionStoreAdapter`：plan → PO → 批量 DAO 保存
-- [x] 3.3 适配器直接更新 `device.device_name`，不进入 Device 聚合
+- [x] 3.3 应用层把 deviceName 传给存储适配器，适配器直接更新 `device.device_name`
 - [x] 3.4 适配器 `@Transactional`，任一写入失败整体回滚
 - [x] 3.5 删除 `DeviceProvisionAdapter` 中的 `Device.register/Drive.create/Magazine.load/Disc.load` 与布局循环
 - [x] 3.6 幂等判断移到应用层，适配器不自行决定是否播种

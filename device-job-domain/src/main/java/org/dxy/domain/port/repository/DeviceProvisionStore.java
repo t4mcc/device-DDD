@@ -7,7 +7,8 @@ import org.dxy.domain.model.aggregate.DeviceComposition;
  */
 public interface DeviceProvisionStore {
 
-    void save(DeviceComposition plan);
+    /** @param deviceName 应用层输入的名称，仅用于写 device.device_name */
+    void save(DeviceComposition plan, String deviceName);
 
     /** 该设备是否已经有盘匣/光盘资源（用于应用层判断是否重复播种）。 */
     boolean hasResources(long deviceId);

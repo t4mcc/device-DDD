@@ -16,18 +16,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeviceProvisioningFactoryTest {
 
-    private final DeviceProvisioningFactory factory =
-            new DeviceProvisioningFactory(new SequenceGenerator());
+    private final DeviceCompositionFactory factory =
+            new DeviceCompositionFactory(new SequenceGenerator());
 
     @Test
     void 按型号生成完整结构与槽位关系() {
         DeviceComposition plan = factory.create(
-                1L, "设备A", "10.0.0.1", 9000, DeviceModel.CDL_300);
+                1L, "10.0.0.1", 9000, DeviceModel.CDL_300);
 
         assertEquals(2, plan.drives().size());
         assertEquals(120, plan.magazines().size());
         assertEquals(1440, plan.discs().size());
-        assertEquals("设备A", plan.deviceName());
 
         Magazine first = plan.magazines().get(0);
         assertEquals(12, first.getSlots().size());

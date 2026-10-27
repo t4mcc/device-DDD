@@ -10,7 +10,7 @@ import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceProvisionStore;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.service.DeviceProvisioningFactory;
+import org.dxy.domain.service.DeviceCompositionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 class CreateDeviceUseCaseImplTest {
 
     private DeviceExecution deviceExecution;
-    private DeviceProvisioningFactory factory;
+    private DeviceCompositionFactory factory;
     private DeviceProvisionStore store;
     private IdGenerator idGenerator;
     private CreateDeviceUseCaseImpl useCase;
@@ -32,7 +32,7 @@ class CreateDeviceUseCaseImplTest {
     @BeforeEach
     void setUp() {
         deviceExecution = mock(DeviceExecution.class);
-        factory = mock(DeviceProvisioningFactory.class);
+        factory = mock(DeviceCompositionFactory.class);
         store = mock(DeviceProvisionStore.class);
         idGenerator = mock(IdGenerator.class);
         useCase = new CreateDeviceUseCaseImpl(deviceExecution, factory, store,
@@ -43,21 +43,21 @@ class CreateDeviceUseCaseImplTest {
     void 新设备由应用层生成ID并编排() {
         when(idGenerator.generateId()).thenReturn(99L);
         when(deviceExecution.readDeviceModel("10.0.0.9", 9001)).thenReturn("CDL-300");
-        DeviceComposition composition = composition(99L, "设备A");
-        when(factory.create(99L, "设备A", "10.0.0.9", 9001, DeviceModel.CDL_300))
+        DeviceComposition composition = composition(99L);
+        when(factory.create(99L, "10.0.0.9", 9001, DeviceModel.CDL_300))
                 .thenReturn(composition);
 
         DeviceId id = useCase.execute(CreateDeviceCommand.builder()
                 .deviceName("设备A").ip("10.0.0.9").port(9001).build());
 
         assertEquals(99L, id.value());
-        verify(store).save(composition);
-        verify(factory).create(99L, "设备A", "10.0.0.9", 9001, DeviceModel.CDL_300);
+        verify(store).save(composition, "设备A");
+        verify(factory).create(99L, "10.0.0.9", 9001, DeviceModel.CDL_300);
     }
 
-    private DeviceComposition composition(long id, String name) {
+    private DeviceComposition composition(long id) {
         Device device = Device.create(DeviceId.builder().value(id).build(),
                 "10.0.0.9", 9001, DeviceModel.CDL_300);
-        return new DeviceComposition(device, List.of(), List.of(), List.of(), name);
+        return new DeviceComposition(device, List.of(), List.of(), List.of());
     }
 }

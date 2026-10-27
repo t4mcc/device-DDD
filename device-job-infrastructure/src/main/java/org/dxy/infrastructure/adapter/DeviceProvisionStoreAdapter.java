@@ -40,9 +40,9 @@ public class DeviceProvisionStoreAdapter implements DeviceProvisionStore {
 
     @Override
     @Transactional
-    public void save(DeviceComposition plan) {
+    public void save(DeviceComposition plan, String deviceName) {
         DevicePO devicePO = deviceConverter.toPO(plan.device());
-        devicePO.setDeviceName(plan.deviceName());
+        devicePO.setDeviceName(deviceName);
         deviceService.saveOrUpdate(devicePO);
 
         if (!plan.drives().isEmpty()) {

@@ -2,7 +2,7 @@
 
 ### Requirement: 领域工厂决定资源结构
 
-系统 SHALL 由领域工厂根据 `DeviceModel` 创建 `DeviceProvisioningPlan`，其中包含 Device、Drive、Magazine、Disc 集合及设备名称。
+系统 SHALL 由领域工厂根据 `DeviceModel` 创建 `DeviceComposition`，其中只包含 Device、Drive、Magazine、Disc 集合，不包含设备名称。
 
 #### Scenario: 标准型号
 
@@ -28,11 +28,16 @@
 - **WHEN** 检查工厂构造函数
 - **THEN** 只依赖型号、ID 生成端口等领域能力，不依赖基础设施
 
-### Requirement: 设备名称不进入聚合
+### Requirement: 设备名称不属于领域产物
 
-系统 SHALL 让设备名称作为 plan 的展示元数据返回，不写入 `Device` 聚合字段。
+系统 SHALL NOT 让 `DeviceProvisioningFactory` 接收或返回设备名称；名称由应用层持有，并在保存时传给存储端口。
+
+#### Scenario: 工厂签名
+
+- **WHEN** 检查 `DeviceProvisioningFactory.create`
+- **THEN** 参数不包含 `deviceName`，返回的 `DeviceComposition` 也不包含名称
 
 #### Scenario: 名称传递
 
-- **WHEN** 工厂生成 plan
-- **THEN** 名称存于 plan/PO 层，`Device` 聚合不包含 name 字段
+- **WHEN** 应用层保存建档结果
+- **THEN** 应用层把 `command.deviceName()` 传给 `DeviceProvisionStore.save`

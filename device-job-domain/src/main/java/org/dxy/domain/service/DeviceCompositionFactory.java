@@ -29,7 +29,7 @@ import java.util.Map;
  */
 @Component
 @RequiredArgsConstructor
-public class DeviceProvisioningFactory {
+public class DeviceCompositionFactory {
 
     private final IdGenerator idGenerator;
 
@@ -69,7 +69,7 @@ public class DeviceProvisioningFactory {
                 }
             }
         }
-        return new DeviceComposition(device, drives, magazines, discs, deviceName);
+        return new DeviceComposition(device, drives, magazines, discs);
     }
 
 

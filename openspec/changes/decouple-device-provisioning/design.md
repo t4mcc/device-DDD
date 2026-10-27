@@ -31,8 +31,7 @@
 位于领域层（如 `org.dxy.domain.service`）：
 
 ```java
-DeviceProvisioningPlan create(long deviceId, String deviceName,
-                              String ip, Integer port, DeviceModel model);
+DeviceComposition create(long deviceId, String ip, Integer port, DeviceModel model);
 ```
 
 职责：
@@ -43,19 +42,18 @@ DeviceProvisioningPlan create(long deviceId, String deviceName,
 - 建立 Magazine 槽位 → Disc、Disc.homeLocation → 盘匣槽位；
 - 只构造领域对象，不访问 Repository/Mapper/DAO。
 
-`DeviceProvisioningPlan`：
+`DeviceComposition`：
 
 ```java
-record DeviceProvisioningPlan(
+record DeviceComposition(
     Device device,
     List<Drive> drives,
     List<Magazine> magazines,
-    List<Disc> discs,
-    String deviceName
+    List<Disc> discs
 ) {}
 ```
 
-设备名称是展示元数据，不进入 `Device` 聚合。
+设备名称是应用层输入，不属于领域产物；工厂签名和 `DeviceComposition` 都不包含名称。
 
 ### 2. 应用编排：`CreateDeviceUseCaseImpl`
 
@@ -65,7 +63,7 @@ record DeviceProvisioningPlan(
 2. 读取 PLC 型号（`DeviceExecution.readDeviceModel`）；
 3. 通过 `DeviceRepository`/`DeviceProvisionStore.hasResources` 判断是否已建档；
 4. 调用 `DeviceProvisioningFactory.create(...)`；
-5. 调用 `DeviceProvisionStore.save(plan)`；
+5. 调用 `DeviceProvisionStore.save(composition, command.deviceName())`；
 6. 保存后发布 Device 事件。
 
 `CreateDeviceUseCaseImpl` 是唯一的设备建档入口；不再提供注册设备用例。
@@ -75,7 +73,7 @@ record DeviceProvisioningPlan(
 领域端口：
 
 ```java
-void save(DeviceProvisioningPlan plan);
+void save(DeviceComposition composition, String deviceName);
 boolean hasResources(long deviceId);
 ```
 
