@@ -211,7 +211,7 @@ public class DiscMoveServiceImpl implements DiscMoveService {
 
     private void carryToDrive(Device device, Disc disc, Drive drive, TaskId taskId,
                               MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
-        CarryTarget target = CarryTarget.toDrive(device.getDeviceId(), drive.getDriveId());
+        CarryTarget target = CarryTarget.toDrive(drive.getDriveId());
         ensureSuccess(deviceExecution.carryMove(device.getDeviceId(), target), step);
         device.carryMove(taskId, disc.getDiscId(), target);
         complete(step, completed, events, device);
@@ -219,7 +219,7 @@ public class DiscMoveServiceImpl implements DiscMoveService {
 
     private void carryToSlot(Device device, Disc disc, DiscPosition target, TaskId taskId,
                              MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
-        CarryTarget carryTarget = CarryTarget.toSlot(device.getDeviceId(), target);
+        CarryTarget carryTarget = CarryTarget.toSlot(target);
         ensureSuccess(deviceExecution.carryMove(device.getDeviceId(), carryTarget), step);
         device.carryMove(taskId, disc.getDiscId(), carryTarget);
         complete(step, completed, events, device);

@@ -90,7 +90,7 @@ public class BurnProcessActions {
     }
 
     public void carryToDrive(ProcessContext context) {
-        CarryTarget target = CarryTarget.toDrive(context.deviceId(), context.driveId());
+        CarryTarget target = CarryTarget.toDrive(context.driveId());
         deviceExecution.carryMove(context.deviceId(), target);
         Device device = device(context);
         device.carryMove(context.taskId(), context.discId(), target);
@@ -149,7 +149,7 @@ public class BurnProcessActions {
     }
 
     public void carryHome(ProcessContext context) {
-        CarryTarget target = CarryTarget.toSlot(context.deviceId(), context.homeLocation());
+        CarryTarget target = CarryTarget.toSlot(context.homeLocation());
         deviceExecution.carryMove(context.deviceId(), target);
         Device device = device(context);
         device.carryMove(context.taskId(), context.discId(), target);

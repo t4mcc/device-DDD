@@ -83,10 +83,10 @@ public class DeviceConverter {
 
     private CarryTarget toTarget(DevicePO po) {
         if ("DRIVE".equals(po.getRobotTargetType()) && po.getRobotTargetDriveId() != null) {
-            return CarryTarget.toDrive(null, DriveId.builder().value(po.getRobotTargetDriveId()).build());
+            return CarryTarget.toDrive(DriveId.builder().value(po.getRobotTargetDriveId()).build());
         }
         if ("SLOT".equals(po.getRobotTargetType()) && po.getRobotTargetColumn() != null) {
-            return CarryTarget.toSlot(null, DiscPosition.builder()
+            return CarryTarget.toSlot(DiscPosition.builder()
                     .column(po.getRobotTargetColumn())
                     .layer(po.getRobotTargetLayer())
                     .slot(po.getRobotTargetSlot())

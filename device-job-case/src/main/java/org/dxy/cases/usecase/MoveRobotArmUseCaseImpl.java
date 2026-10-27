@@ -48,7 +48,7 @@ public class MoveRobotArmUseCaseImpl implements MoveRobotArmUseCase {
             return DeviceResult.fail("INVALID_ROBOT_TARGET", e.getMessage());
         }
 
-        CarryTarget target = CarryTarget.toSlot(command.deviceId(), layer, slot);
+        CarryTarget target = CarryTarget.toSlot(layer, slot);
         DeviceResult result = HardwareResults.ensure(
                 deviceExecution.carryMove(command.deviceId(), target), ACTION);
         if (!result.isSuccess()) {
@@ -56,7 +56,7 @@ public class MoveRobotArmUseCaseImpl implements MoveRobotArmUseCase {
                     ACTION, command.deviceId().value(), layer, slot, result.getErrorCode(), result.getMessage());
             return result;
         }
-        device.robotArriveAt(target);
+        device.moveRobotArmTo(target);
         deviceRepository.save(device);
         for (DomainEvent event : device.pullEvents()) {
             eventBus.post(event);

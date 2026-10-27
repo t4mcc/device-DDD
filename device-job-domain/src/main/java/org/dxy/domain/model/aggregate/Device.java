@@ -239,12 +239,12 @@ public class Device extends Aggregate {
     }
 
     /**
-     * 外部硬件事实（PLC 携带移动完成）更新机械手目标位置。
+     * 移动机械手到指定位置。
      *
-     * @param target 已到达的目标位置
+     * @param target 目标位置
      */
-    public void robotArriveAt(CarryTarget target) {
-        addAll(robot.arriveAt(deviceId.value(), target));
+    public void moveRobotArmTo(CarryTarget target) {
+        addAll(robot.moveTo(deviceId.value(), target));
     }
 
     /**

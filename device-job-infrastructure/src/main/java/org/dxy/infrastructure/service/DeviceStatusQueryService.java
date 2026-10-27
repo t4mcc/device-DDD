@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.infrastructure.dao.service.DeviceService;
 import org.dxy.infrastructure.dao.service.DiscService;
@@ -232,12 +231,10 @@ public class DeviceStatusQueryService {
     private Integer robotZ(DevicePO po) {
         if (po.getRobotTargetDriveId() != null) {
             return AxisResolver.zFor(CarryTarget.toDrive(
-                    DeviceId.builder().value(po.getId()).build(),
                     DriveId.builder().value(po.getRobotTargetDriveId()).build()));
         }
         if (po.getRobotTargetLayer() != null && po.getRobotTargetSlot() != null) {
             return AxisResolver.zFor(CarryTarget.toSlot(
-                    DeviceId.builder().value(po.getId()).build(),
                     po.getRobotTargetLayer(), po.getRobotTargetSlot()));
         }
         return 0;

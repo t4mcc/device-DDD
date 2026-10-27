@@ -176,8 +176,14 @@ public class RobotArm {
                 .build());
     }
 
-    /** 外部硬件事实（PLC 携带移动完成）更新机械手目标位置。 */
-    public List<DomainEvent> arriveAt(Long deviceId, CarryTarget target) {
+    /**
+     * 移动机械手到指定位置，更新当前目标位置。
+     *
+     * @param deviceId 设备ID
+     * @param target   目标位置
+     * @return 状态变更事件
+     */
+    public List<DomainEvent> moveTo(Long deviceId, CarryTarget target) {
         RobotStatus oldStatus = this.status;
         this.currentTarget = target;
         return List.of(RobotStateChangedEvent.builder()
