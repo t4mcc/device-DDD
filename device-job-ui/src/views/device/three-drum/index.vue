@@ -105,17 +105,8 @@
               <span v-if="devices.length === 0" class="td-tabs-empty">暂无设备</span>
             </div>
             <div class="td-ctrl-btns">
-              <button class="td-btn td-btn-ctrl td-btn-disc" @click="addDevice()">添加设备</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="addVisible = true">添加设备</button>
               <button class="td-btn td-btn-ctrl td-btn-disc" @click="deleteDevice()">删除设备</button>
-            </div>
-          </div>
-
-          <div class="td-ctrl-group">
-            <span class="td-ctrl-title">设备参数（型号由 PLC 返回，添加后开始）</span>
-            <div class="td-ctrl-btns">
-              <input v-model="deviceName" class="td-input" placeholder="设备名称" />
-              <input v-model="deviceIp" class="td-input" placeholder="IP" />
-              <input v-model.number="devicePort" class="td-input" placeholder="端口" />
               <button class="td-btn td-btn-ctrl td-btn-burn" @click="activateDevice">
                 {{ deviceActivated ? "已激活" : "激活设备" }}
               </button>
@@ -224,6 +215,8 @@
         </div>
       </div>
     </div>
+
+    <AddDeviceForm v-model:visible="addVisible" @saved="handleDeviceAdded" />
   </div>
 </template>
 
@@ -232,15 +225,14 @@ import { ref, watch, computed, onMounted, onBeforeUnmount } from "vue";
 import { useDrumScene } from "./useDrumScene";
 import { useDrumModel, type DrumModel } from "./useDrumModel";
 import { useDrumAnimation } from "./useDrumAnimation";
+import AddDeviceForm from "./add-form.vue";
 import { DeviceStreamClient, type DeviceStreamStatus } from "@/api/ws/deviceStream";
 
 const viewportRef = ref<HTMLElement | null>(null);
 const sceneReady = ref(false);
 const drumModel = ref<DrumModel | null>(null);
 const deviceId = ref(1);
-const deviceName = ref("");
-const deviceIp = ref("127.0.0.1");
-const devicePort = ref(9000);
+const addVisible = ref(false);
 
 const { scene, isReady } = useDrumScene({ container: viewportRef });
 
@@ -280,7 +272,6 @@ const {
   devices,
   refresh,
   selectDevice,
-  createDevice,
   deleteDevice,
   applySnapshot,
   applyEvent,
@@ -331,8 +322,9 @@ function connectStream(id: number) {
   stream.connect(id);
 }
 
-function addDevice() {
-  void createDevice(deviceName.value, deviceIp.value, devicePort.value);
+function handleDeviceAdded(id: number) {
+  deviceId.value = id;
+  void refresh();
 }
 
 onMounted(() => {
@@ -667,6 +659,7 @@ const burnLabel = computed(() => {
 .td-input:focus {
   border-color: var(--c-gold);
 }
+
 .td-layer-box {
   flex: 1;
   display: flex;
