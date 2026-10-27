@@ -61,14 +61,14 @@ record DeviceProvisioningPlan(
 
 编排直接放在 `CreateDeviceUseCaseImpl`，不再额外引入 `DeviceProvisioningService`：
 
-1. 决定设备 ID（添加时 `IdGenerator` 生成；重新注册时用已有 ID）；
+1. 决定设备 ID（`IdGenerator` 生成）；
 2. 读取 PLC 型号（`DeviceExecution.readDeviceModel`）；
 3. 通过 `DeviceRepository`/`DeviceProvisionStore.hasResources` 判断是否已建档；
 4. 调用 `DeviceProvisioningFactory.create(...)`；
 5. 调用 `DeviceProvisionStore.save(plan)`；
 6. 保存后发布 Device 事件。
 
-`CreateDeviceUseCase.execute` 走 `requireNew=true`；`RegisterDeviceUseCaseImpl` 复用同类的包内 `provision(command, false)`，只保留“已有设备重新注册”语义，不重复编排代码。
+`CreateDeviceUseCaseImpl` 是唯一的设备建档入口；不再提供注册设备用例。
 
 ### 3. 存储端口：`DeviceProvisionStore`
 
@@ -91,7 +91,6 @@ boolean hasResources(long deviceId);
 
 - “是否已建档”由应用层决定；存储适配器不自行判断是否播种。
 - `hasResources(deviceId)` 只作为查询，不产生写入。
-- 重新注册已建档设备：应用层可跳过资源重建，仅更新设备/名称。
 
 ### 5. 事件
 
@@ -103,12 +102,11 @@ boolean hasResources(long deviceId);
 - Plan 会一次性持有数千个 Disc 对象 → 当前实现本身已构建 List，内存行为不变；后续可改分批计划。
 - `IdGenerator` 放在工厂内会让领域依赖 ID 端口 → 使用领域端口而非基础设施实现，可测试。
 - `DeviceProvisionStore` 同时承担查询（exists）和写入 → 若后续 CQRS 拆分可再拆读端口。
-- 重新注册与添加的差异仍由两个用例表达 → 共享编排服务，避免重复。
 
 ## Migration Plan
 
 1. 新增领域工厂、plan、存储端口与适配器。
-2. 新增应用编排服务，改造 `CreateDeviceUseCaseImpl`/`RegisterDeviceUseCaseImpl`。
+2. 编排收敛到 `CreateDeviceUseCaseImpl`，删除注册设备用例。
 3. 删除 `DeviceProvisionAdapter` 中的创建/布局逻辑，改为纯 plan 保存。
 4. 保持控制器与数据库不变；跑现有建档/测试验证行为一致。
 

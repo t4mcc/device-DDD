@@ -9,16 +9,6 @@
 - **WHEN** 收到添加设备请求
 - **THEN** 应用层生成设备 ID，读取 PLC 型号，生成 plan 并交给存储端口
 
-#### Scenario: 重新注册
-
-- **WHEN** 对已有设备重新注册
-- **THEN** 使用已有设备 ID，复用同一编排流程
-
-#### Scenario: 已建档
-
-- **WHEN** 设备已存在且资源已建
-- **THEN** 应用层决定跳过重复播种，存储端口不重复插入
-
 ### Requirement: 用例不直接创建领域对象
 
 系统 SHALL NOT 在应用层或控制器中直接调用 `Device.register`、`Drive.create`、`Magazine.load`、`Disc.load` 或遍历布局。

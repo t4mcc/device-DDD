@@ -33,13 +33,12 @@ public class DeviceProvisioningFactory {
 
     private final IdGenerator idGenerator;
 
-    public DeviceComposition create(long deviceId, String deviceName,
-                                    String ip, Integer port, DeviceModel model) {
+    public DeviceComposition create(long deviceId, String ip, Integer port, DeviceModel model) {
         if (model == null) {
             throw new IllegalArgumentException("设备型号不能为空");
         }
         DeviceId id = DeviceId.builder().value(deviceId).build();
-        Device device = Device.register(id, ip, port, model);
+        Device device = Device.create(id, ip, port, model);
 
 
         Drum drum = model.drum();

@@ -1,6 +1,6 @@
 package org.dxy.cases.port.in.command;
 
-import org.dxy.domain.command.device.RegisterDeviceCommand;
+import org.dxy.domain.command.device.CreateDeviceCommand;
 import org.dxy.domain.model.vo.id.DeviceId;
 
 /**
@@ -8,5 +8,5 @@ import org.dxy.domain.model.vo.id.DeviceId;
  */
 public interface CreateDeviceUseCase {
 
-    DeviceId execute(RegisterDeviceCommand command);
+    DeviceId execute(CreateDeviceCommand command);
 }

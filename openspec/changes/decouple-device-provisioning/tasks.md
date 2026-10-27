@@ -12,7 +12,7 @@
 - [x] 2.2 编排调用 `DeviceProvisioningFactory` 与 `DeviceProvisionStore`
 - [x] 2.3 保存成功后发布 Device 领域事件；失败不发布
 - [x] 2.4 `CreateDeviceUseCaseImpl` 保留“已存在失败”
-- [x] 2.5 `RegisterDeviceUseCaseImpl` 复用 `CreateDeviceUseCaseImpl.provision(command, false)`，使用已有设备 ID
+- [x] 2.5 删除注册设备用例，仅保留 `CreateDeviceUseCaseImpl` 添加设备
 - [x] 2.6 编排代码不直接创建 Device/Drive/Magazine/Disc
 
 ## 3. 存储适配器

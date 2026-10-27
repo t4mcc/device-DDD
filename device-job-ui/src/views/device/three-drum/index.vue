@@ -111,14 +111,11 @@
           </div>
 
           <div class="td-ctrl-group">
-            <span class="td-ctrl-title">设备（型号由 PLC 返回，注册后开始）</span>
+            <span class="td-ctrl-title">设备参数（型号由 PLC 返回，添加后开始）</span>
             <div class="td-ctrl-btns">
               <input v-model="deviceName" class="td-input" placeholder="设备名称" />
               <input v-model="deviceIp" class="td-input" placeholder="IP" />
               <input v-model.number="devicePort" class="td-input" placeholder="端口" />
-              <button class="td-btn td-btn-ctrl td-btn-disc" @click="registerDevice(deviceId, deviceName, deviceIp, devicePort)">
-                {{ deviceReady ? "重新注册" : "注册设备" }}
-              </button>
               <button class="td-btn td-btn-ctrl td-btn-burn" @click="activateDevice">
                 {{ deviceActivated ? "已激活" : "激活设备" }}
               </button>
@@ -277,7 +274,6 @@ const {
   magazineOpen,
   errorMessage,
   backendOnline,
-  deviceReady,
   deviceActivated,
   deviceModel,
   layout,
@@ -288,7 +284,6 @@ const {
   deleteDevice,
   applySnapshot,
   applyEvent,
-  registerDevice,
   activateDevice,
   rotateToColumn,
   homeDrum,

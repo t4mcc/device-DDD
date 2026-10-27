@@ -8,7 +8,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\AbstractTaskProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\PlaceDiscTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessState.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RegisterDeviceUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessStateStore.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\ClearDriveFaultUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\context\TaskExecutionContextFactory.java
@@ -49,7 +48,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\comma
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RetractTrayUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CancelTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\MoveRobotArmTaskExecutor.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RegisterDeviceUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\MigrateTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\PlaceDiscManualUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\PlaceDiscManualUseCase.java

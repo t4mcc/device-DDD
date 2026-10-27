@@ -6,8 +6,7 @@ import {
   createDeviceApi,
   deleteDeviceApi,
   queryDeviceDetailApi,
-  queryDevicesApi,
-  registerDeviceApi
+  queryDevicesApi
 } from "@/api/modules/deviceControl";
 import {
   createBurnTaskApi,
@@ -107,7 +106,6 @@ export function useDrumAnimation(
   const loading = ref(false);
   const errorMessage = ref("");
   const backendOnline = ref(false);
-  const deviceReady = ref(false);
   /** 是否已激活（未激活不能下发任务） */
   const deviceActivated = ref(false);
   /** 设备型号（注册时由 PLC 上报，后端返回） */
@@ -338,7 +336,6 @@ export function useDrumAnimation(
     occupiedSlotDiscIds.value = {};
     driveIds.value = [];
     carriedDiscId.value = null;
-    deviceReady.value = false;
     deviceModel.value = "";
     deviceActivated.value = false;
     if (model.value) {
@@ -372,7 +369,6 @@ export function useDrumAnimation(
   function applySnapshot(status: DeviceStatus) {
     if (!model.value || !status) return;
     animationQueue.length = 0;
-    deviceReady.value = true;
     deviceModel.value = status.model || "";
     deviceActivated.value = status.activated === true;
     if (status.layout && layoutChanged(status.layout as DrumLayout)) {
@@ -615,33 +611,6 @@ export function useDrumAnimation(
     return 0;
   }
 
-  /** 注册设备（型号由 PLC 返回，后端按型号默认配置建档）；返回完整设备信息，按其布局渲染 */
-  async function registerDevice(deviceId: number, deviceName: string, ip: string, port: number) {
-    loading.value = true;
-    errorMessage.value = "";
-    try {
-      const status = await registerDeviceApi(deviceId, { deviceName, ip, port });
-      backendOnline.value = true;
-      if (status && model.value) {
-        deviceReady.value = true;
-        deviceModel.value = status.model || "";
-        deviceActivated.value = status.activated === true;
-        model.value.configure(status.layout as DrumLayout);
-        syncLayout();
-        model.value.setDriveSelected(selectedDrive.value);
-      }
-    } catch (e: unknown) {
-      const err = e as { msg?: string; message?: string };
-      errorMessage.value = err?.msg || err?.message || "注册设备失败";
-      backendOnline.value = false;
-      loading.value = false;
-      return;
-    } finally {
-      loading.value = false;
-    }
-    await refresh();
-  }
-
   /** 激活设备：纯状态变更，不创建任务 */
   function activateDevice() {
     void run(
@@ -825,7 +794,6 @@ export function useDrumAnimation(
     loading,
     errorMessage,
     backendOnline,
-    deviceReady,
     deviceActivated,
     deviceModel,
     layout,
@@ -837,7 +805,6 @@ export function useDrumAnimation(
     deleteDevice,
     applySnapshot,
     applyEvent,
-    registerDevice,
     activateDevice,
     rotateToColumn,
     homeDrum,

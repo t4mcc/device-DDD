@@ -4,7 +4,7 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.CreateDeviceUseCase;
-import org.dxy.domain.command.device.RegisterDeviceCommand;
+import org.dxy.domain.command.device.CreateDeviceCommand;
 import org.dxy.domain.model.aggregate.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -35,7 +35,7 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
 
     @Override
     @Transactional
-    public DeviceId execute(RegisterDeviceCommand command) {
+    public DeviceId execute(CreateDeviceCommand command) {
         // 3. 生成 ID
         long deviceId = idGenerator.generateId();
         DeviceId id = DeviceId.builder().value(deviceId).build();

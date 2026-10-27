@@ -34,7 +34,7 @@
   - 转筒：`drumStatus/currentColumn/layout`（列/层/盘匣/槽位）
   - `drives[]`、`robots[]`、`magazines[]`（`slots` 中带光盘 ID）
   - 目标型号布局直接为 6×12×5×12。
-- `POST /api/devices`：`CreateDeviceUseCase`，与注册共用 PLC 型号读取与建档；设备已存在直接失败，返回创建后的列表项。
+- `POST /api/devices`：`CreateDeviceUseCase`，读取 PLC 型号并建档；设备 ID 由应用层生成，返回创建后的列表项。
 - `DELETE /api/devices/{deviceId}`：`DeleteDeviceUseCase`，调用领域端口 `DeviceLifecyclePort.delete(deviceId)`。
 - `/api/devices/query/status|drum|drives|robots|magazines|discs` 不再由设备页使用；保留为内部/兼容接口，后续可删除。
 
@@ -58,9 +58,9 @@
 ### 4. 添加设备
 
 - `POST /api/devices` 请求只包含 `ip/port`；设备 ID 由应用层 `IdGenerator` 生成，前端不传 ID。
-- 重新注册已有设备使用 `POST /api/devices/{deviceId}/register`，ID 来自当前选中的设备，不由表单输入。
+- 不提供注册设备接口；只保留添加设备。
 - PLC 型号读取失败 → 失败，无部分数据（建档在事务内）。
-- 设备名称直接写 `device.device_name`，不进入 `Device` 聚合；添加/重新注册时按请求更新。
+- 设备名称直接写 `device.device_name`，不进入 `Device` 聚合；添加设备时按请求保存。
 - 成功后返回 `DeviceStatusVO`，UI 刷新列表并选中新设备。
 
 ### 5. 删除设备

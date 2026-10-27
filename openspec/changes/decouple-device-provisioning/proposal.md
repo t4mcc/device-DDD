@@ -14,7 +14,6 @@
   - 调用领域工厂生成 plan；
   - 调用存储端口保存；
   - 发布 Device 领域事件。
-- `RegisterDeviceUseCaseImpl` 复用 `CreateDeviceUseCaseImpl` 的包内 `provision(command, false)`，只保留“已有设备重新注册”语义。
 - `DeviceProvisionPort` 收敛为存储端口（或新增 `DeviceProvisionStore`）：
   - `save(DeviceProvisioningPlan)` 只做 PO 转换与批量写入；
   - 不再包含任何 `Device.register`、`Drive.create`、`Magazine.load`、`Disc.load` 或布局循环。
@@ -36,7 +35,7 @@
 ## Impact
 
 - `device-job-domain`：新增 `DeviceProvisioningFactory`、`DeviceProvisioningPlan`、`DeviceProvisionStore` 端口。
-- `device-job-case`：新增 `ProvisionDeviceUseCase` 编排；`CreateDeviceUseCase`/`RegisterDeviceUseCase` 改为委托。
+- `device-job-case`：编排放在 `CreateDeviceUseCaseImpl`；删除注册设备用例，仅保留添加设备。
 - `device-job-infrastructure`：`DeviceProvisionAdapter` 改为纯存储适配器；移除布局/工厂逻辑。
 - `device-job-trigger`：控制器接口不变。
 - 测试：领域工厂布局/ID/槽位、应用编排、存储适配器映射；现有建档行为不变。

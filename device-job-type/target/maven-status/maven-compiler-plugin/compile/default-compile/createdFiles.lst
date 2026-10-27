@@ -16,7 +16,6 @@ org\dxy\type\constant\FlowType.class
 org\dxy\type\vo\RobotStatusVO.class
 org\dxy\type\vo\DeviceLayoutVO$DeviceLayoutVOBuilder.class
 org\dxy\type\dto\device\MagazineConfig.class
-org\dxy\type\dto\device\RegisterDeviceRequest.class
 org\dxy\type\dto\device\CreateTaskResult.class
 org\dxy\type\dto\device\TaskResult.class
 org\dxy\type\dto\task\RetractTrayTaskRequest.class
@@ -82,6 +81,7 @@ org\dxy\type\dto\device\AddDeviceResult.class
 org\dxy\type\po\DiscPO$DiscPOBuilder.class
 org\dxy\type\vo\MagazineStatusVO.class
 org\dxy\type\dto\device\PlaceDiscRequest.class
+org\dxy\type\dto\device\CreateDeviceRequest.class
 org\dxy\type\dto\device\RobotConfig$RobotConfigBuilder.class
 org\dxy\type\dto\task\BurnTaskRequest.class
 org\dxy\type\constant\TrayState.class

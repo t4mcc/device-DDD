@@ -63,7 +63,6 @@ org\dxy\cases\port\in\command\HomeDrumUseCase.class
 org\dxy\cases\process\burn\BurnProcessManager.class
 org\dxy\cases\usecase\PlaceDiscManualUseCaseImpl.class
 org\dxy\cases\usecase\PickDiscManualUseCaseImpl.class
-org\dxy\cases\port\in\command\RegisterDeviceUseCase.class
 org\dxy\cases\process\scan\ScanProcessAction.class
 org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.class
 org\dxy\cases\process\ProcessQueryService.class
@@ -100,7 +99,6 @@ org\dxy\cases\creation\CloseMagazineTaskCreationStrategy.class
 org\dxy\cases\creation\MoveRobotArmTaskCreationStrategy.class
 org\dxy\cases\execution\EjectTrayTaskExecutor.class
 org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.class
-org\dxy\cases\usecase\RegisterDeviceUseCaseImpl.class
 org\dxy\cases\execution\ClearDriveFaultTaskExecutor.class
 org\dxy\cases\execution\OpenMagazineTaskExecutor.class
 org\dxy\cases\usecase\SetDeviceActivatedUseCaseImpl.class

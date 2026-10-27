@@ -1,6 +1,7 @@
 import { del, get, post } from "@/api/deviceJob";
 import type {
   ActivateDeviceParams,
+  CreateDeviceParams,
   DeviceQuery,
   DeviceStatus,
   DeviceSummary,
@@ -13,7 +14,6 @@ import type {
   MoveRobotArmParams,
   PickDiscParams,
   PlaceDiscParams,
-  RegisterDeviceParams,
   RobotParams,
   RobotStatus,
   RotateDrumParams
@@ -28,7 +28,7 @@ export const queryDevicesApi = () => get<DeviceSummary[]>(`/api/devices`);
 export const queryDeviceDetailApi = (deviceId: number) => get<DeviceStatus>(`/api/devices/${deviceId}`);
 
 /** 添加设备（设备 ID 已存在则失败） */
-export const createDeviceApi = (params: RegisterDeviceParams) => post<DeviceStatus>(`/api/devices`, params);
+export const createDeviceApi = (params: CreateDeviceParams) => post<DeviceStatus>(`/api/devices`, params);
 
 /** 删除设备（忙碌/持锁时后端拒绝） */
 export const deleteDeviceApi = (deviceId: number) => del<void>(`/api/devices/${deviceId}`);
@@ -64,11 +64,6 @@ export const queryDiscsApi = (params: DeviceQuery) => {
 };
 
 // ==================== 设备机构手动控制 ====================
-
-/** 注册/重新注册指定设备（ID 由应用层已有值通过路径传入） */
-export const registerDeviceApi = (deviceId: number, params: RegisterDeviceParams) => {
-  return post<DeviceStatus>(`/api/devices/${deviceId}/register`, params);
-};
 
 /** 激活/停用设备（纯状态变更，不创建任务） */
 export const activateDeviceApi = (params: ActivateDeviceParams) => {

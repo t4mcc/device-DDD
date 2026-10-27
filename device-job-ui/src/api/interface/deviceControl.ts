@@ -122,7 +122,7 @@ export interface PlaceDiscParams extends RobotParams {
   driveId?: number;
 }
 
-export interface RegisterDeviceParams {
+export interface CreateDeviceParams {
   deviceName?: string;
   ip: string;
   port: number;

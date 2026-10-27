@@ -43,17 +43,6 @@ class DeviceProvisioningFactoryTest {
         assertEquals(2 + 120 + 1440, ids.size());
     }
 
-    @Test
-    void 仅重新注册时不生成资源() {
-        DeviceComposition plan = factory.create(
-                1L, "设备A", "10.0.0.1", 9000, DeviceModel.CDL_300, false);
-
-        assertTrue(plan.drives().isEmpty());
-        assertTrue(plan.magazines().isEmpty());
-        assertTrue(plan.discs().isEmpty());
-        assertTrue(plan.device().getDrum() != null);
-    }
-
     private static final class SequenceGenerator implements IdGenerator {
         private final AtomicLong value = new AtomicLong(10_000);
 

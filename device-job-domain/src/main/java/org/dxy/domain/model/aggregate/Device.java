@@ -60,7 +60,7 @@ public class Device extends Aggregate {
     /**
      * 注册设备：PLC 上报型号，按型号默认配置建档（转筒由型号决定）。
      */
-    public static Device register(DeviceId deviceId, String ip, Integer port, DeviceModel model) {
+    public static Device create(DeviceId deviceId, String ip, Integer port, DeviceModel model) {
         Drum drum = model != null ? model.drum() : Drum.standard();
         Device device = Device.builder()
                 .deviceId(deviceId)
