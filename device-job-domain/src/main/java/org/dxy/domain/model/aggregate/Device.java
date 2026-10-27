@@ -9,7 +9,6 @@ import org.dxy.domain.event.device.DeviceActivatedEvent;
 import org.dxy.domain.event.device.DeviceDeactivatedEvent;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
-import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.vo.CarryTarget;
@@ -26,9 +25,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 聚合根：滚筒设备（执行权锁、转筒、机械手、激活状态）。
+ * 聚合根：滚筒设备（转筒、机械手、激活状态）。
  * <p>转筒 {@link Drum} 与机械手 {@link RobotArm} 都是设备内部机构（1:1），建模为子实体；
- * 子实体只改自身状态并返回事件，由本聚合根统一发布。</p>
+ * 子实体只改自身状态并返回领域事件，由本聚合根统一发布。</p>
  */
 @Getter
 @Builder
@@ -53,7 +52,13 @@ public class Device extends Aggregate {
     private RobotArm robot;
 
     /**
-     * 注册设备：PLC 上报型号，按型号默认配置建档（转筒由型号决定）。
+     * 新建设备：按 PLC 上报的型号建立默认转筒与机械手，并记录设备创建事件。
+     *
+     * @param deviceId 设备ID
+     * @param ip       PLC 通信地址
+     * @param port     PLC 通信端口
+     * @param model    设备型号，决定转筒几何与光驱数量
+     * @return 未激活的新设备
      */
     public static Device create(DeviceId deviceId, String ip, Integer port, DeviceModel model) {
         Drum drum = model != null ? model.drum() : Drum.standard();
@@ -76,6 +81,19 @@ public class Device extends Aggregate {
         return device;
     }
 
+    /**
+     * 从持久化状态还原设备，不生成领域事件。
+     *
+     * @param deviceId  设备ID
+     * @param ip        PLC 通信地址
+     * @param port      PLC 通信端口
+     * @param model     设备型号
+     * @param status    设备运行状态
+     * @param activated 是否已激活
+     * @param drum      转筒状态，为空时使用默认转筒
+     * @param robot     机械手状态，为空时使用空闲机械手
+     * @return 还原后的设备
+     */
     public static Device load(DeviceId deviceId, String ip, Integer port, DeviceModel model, DeviceStatus status,
                               boolean activated, Drum drum, RobotArm robot) {
         return Device.builder()
@@ -121,6 +139,27 @@ public class Device extends Aggregate {
         return activated;
     }
 
+    /**
+     * 校验机械手目标是否在转筒几何范围内。
+     * <p>层号为 1 基，有效范围 {@code 1..drum.layers}；槽位为层内盘匣号，
+     * 有效范围 {@code 1..drum.magazinesPerLayer}，不是全盘匣总数。</p>
+     */
+    public void validateRobotTarget(Integer layer, Integer slot) {
+        if (layer == null || layer < 1 || layer > drum.getLayers()) {
+            throw new IllegalArgumentException(
+                    "机械手目标层号超出范围: " + layer + "（有效范围 1.." + drum.getLayers() + "）");
+        }
+        if (slot == null || slot < 1 || slot > drum.getMagazinesPerLayer()) {
+            throw new IllegalArgumentException(
+                    "机械手目标槽位超出范围: " + slot + "（有效范围 1.." + drum.getMagazinesPerLayer() + "）");
+        }
+    }
+
+    /**
+     * 变更设备运行状态，并记录状态变更事件。
+     *
+     * @param newStatus 新运行状态
+     */
     public void changeStatus(DeviceStatus newStatus) {
         DeviceStatus oldStatus = this.status;
         this.status = newStatus;
@@ -136,14 +175,7 @@ public class Device extends Aggregate {
      * <p>前置：机械手处于安全高度、持设备执行权（由 Saga 保证）。</p>
      */
     public void rotateDrum(TaskId taskId, Integer targetColumn) {
-        int from = drum.rotateTo(targetColumn);
-        addEvent(DrumRotatedEvent.builder()
-                .deviceId(deviceId)
-                .taskId(taskId)
-                .fromColumn(from)
-                .toColumn(targetColumn)
-                .rotatedTime(LocalDateTime.now())
-                .build());
+        addEvent(drum.rotateTo(deviceId, taskId, targetColumn));
     }
 
     /** 当前列是否已对准机械手。 */
@@ -160,55 +192,124 @@ public class Device extends Aggregate {
 
     // ── 机械手行为（子实体 → 聚合根发布事件） ──────────────────
 
+    /**
+     * 机械手从盘匣槽位抓取光盘。
+     *
+     * @param taskId         任务ID
+     * @param discId         光盘ID
+     * @param sourceLocation 源槽位坐标
+     */
     public void pickDisc(TaskId taskId, DiscId discId, DiscPosition sourceLocation) {
         addAll(robot.pickDisc(deviceId.value(), taskId, discId, sourceLocation));
     }
 
+    /**
+     * 机械手携带光盘移动到目标位置。
+     *
+     * @param taskId 任务ID
+     * @param discId 光盘ID
+     * @param target 目标位置
+     */
     public void carryMove(TaskId taskId, DiscId discId, CarryTarget target) {
         addAll(robot.carryMove(deviceId.value(), taskId, discId, target));
     }
 
+    /**
+     * 机械手将携带的光盘放置到目标位置。
+     *
+     * @param taskId     任务ID
+     * @param discId     光盘ID
+     * @param targetType 目标类型（盘匣槽位/光驱）
+     * @param targetRef  目标引用（槽位索引或光驱ID）
+     */
     public void placeDisc(TaskId taskId, DiscId discId, LocationType targetType, Long targetRef) {
         addAll(robot.placeDisc(deviceId.value(), taskId, discId, targetType, targetRef));
     }
 
+    /**
+     * 记录机械手掉盘/卡盘异常，机械手进入故障状态。
+     *
+     * @param taskId           任务ID
+     * @param discId           光盘ID
+     * @param abnormalPosition 异常位置
+     * @param errorCode        错误码
+     */
     public void robotDropAbnormal(TaskId taskId, DiscId discId, String abnormalPosition, String errorCode) {
         addAll(robot.dropAbnormal(deviceId.value(), taskId, discId, abnormalPosition, errorCode));
     }
 
-    /** 外部硬件事实（PLC 携带移动完成）更新机械手目标位置。 */
+    /**
+     * 外部硬件事实（PLC 携带移动完成）更新机械手目标位置。
+     *
+     * @param target 已到达的目标位置
+     */
     public void robotArriveAt(CarryTarget target) {
         addAll(robot.arriveAt(deviceId.value(), target));
     }
 
+    /**
+     * 标记机械手故障，机械手进入故障状态。
+     *
+     * @param reason 故障原因
+     */
     public void markRobotFault(String reason) {
         addAll(robot.markFault(deviceId.value(), reason));
     }
 
+    /** 机械手归位到安全原点；携带光盘时拒绝归位。 */
     public void homeRobotArm() {
         addAll(robot.home(deviceId.value()));
     }
 
+    /** 清除机械手故障，使其恢复空闲状态；非故障状态时无操作。 */
     public void clearRobotFault() {
         addAll(robot.clearFault(deviceId.value()));
     }
 
+    /**
+     * 光盘归还开始。
+     *
+     * @param taskId         任务ID
+     * @param discId         光盘ID
+     * @param sourceDriveId  源光驱ID
+     * @param homeLocation   光盘原位坐标
+     */
     public void startReturn(TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
         addAll(robot.startReturn(deviceId.value(), taskId, discId, sourceDriveId, homeLocation));
     }
 
+    /**
+     * 光盘归还完成。
+     *
+     * @param taskId         任务ID
+     * @param discId         光盘ID
+     * @param sourceDriveId  源光驱ID
+     * @param homeLocation   光盘原位坐标
+     */
     public void finishReturn(TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
         addAll(robot.finishReturn(deviceId.value(), taskId, discId, sourceDriveId, homeLocation));
     }
 
+    /**
+     * 光盘归还失败。
+     *
+     * @param taskId    任务ID
+     * @param discId    光盘ID
+     * @param errorCode 错误码
+     * @param reason    失败原因
+     */
     public void failReturn(TaskId taskId, DiscId discId, String errorCode, String reason) {
         addAll(robot.failReturn(deviceId.value(), taskId, discId, errorCode, reason));
     }
 
+    /**
+     * 将子实体返回的领域事件批量加入当前聚合事件列表。
+     *
+     * @param events 子实体返回的领域事件
+     */
     private void addAll(List<DomainEvent> events) {
         for (DomainEvent event : events) {
             addEvent(event);
         }
     }
-
 }

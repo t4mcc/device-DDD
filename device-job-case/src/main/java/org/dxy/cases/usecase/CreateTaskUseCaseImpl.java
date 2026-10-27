@@ -17,6 +17,7 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.springframework.stereotype.Component;
 

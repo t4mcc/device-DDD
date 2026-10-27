@@ -26,12 +26,12 @@ import java.util.List;
  * 设备子实体：机械手（单盘限制、状态机、当前目标位置）。
  * <p>设备固定配一个机械手，故作为 {@link org.dxy.domain.model.aggregate.Device} 聚合的子实体；
  * 机械手由所属设备的 {@code deviceId} 标识，不持有独立 id。
- * 行为只改自身状态并**返回**领域事件，由聚合根统一发布（不自持事件缓冲）。</p>
+ * 行为只改自身状态并返回领域事件，由聚合根统一发布（不自持事件缓冲）。</p>
  */
 @Getter
 public class RobotArm {
 
-    /** 机械手状态：空闲/携带移动中/故障 */
+    /** 机械手状态：空闲/携带移动/故障 */
     private RobotStatus status;
     /** 当前携带的光盘（单盘限制，空=空手） */
     private DiscId carryingDiscId;
@@ -44,14 +44,24 @@ public class RobotArm {
         this.currentTarget = currentTarget;
     }
 
+    /** 创建空闲机械手。 */
     public static RobotArm create() {
         return new RobotArm(RobotStatus.IDLE, null, null);
     }
 
+    /**
+     * 从持久化状态还原机械手。
+     *
+     * @param status         机械手状态
+     * @param carryingDiscId 当前携带光盘ID，可为空
+     * @param currentTarget  当前目标位置，可为空
+     * @return 还原后的机械手
+     */
     public static RobotArm load(RobotStatus status, DiscId carryingDiscId, CarryTarget currentTarget) {
         return new RobotArm(status, carryingDiscId, currentTarget);
     }
 
+    /** 切换机械手状态并返回状态变更事件。 */
     private RobotStateChangedEvent transitionTo(Long deviceId, RobotStatus newStatus) {
         RobotStatus oldStatus = this.status;
         this.status = newStatus;
@@ -63,6 +73,15 @@ public class RobotArm {
                 .build();
     }
 
+    /**
+     * 抓取光盘：要求机械手空闲，成功后进入携带状态。
+     *
+     * @param deviceId       设备ID
+     * @param taskId         任务ID
+     * @param discId         光盘ID
+     * @param sourceLocation 源槽位坐标
+     * @return 状态变更与抓盘事件
+     */
     public List<DomainEvent> pickDisc(Long deviceId, TaskId taskId, DiscId discId, DiscPosition sourceLocation) {
         if (status != RobotStatus.IDLE || carryingDiscId != null) {
             throw new IllegalStateException("Robot is not idle, cannot pick disc");
@@ -79,6 +98,15 @@ public class RobotArm {
         return List.of(state, picked);
     }
 
+    /**
+     * 携带光盘移动：要求机械手已持盘，更新目标位置。
+     *
+     * @param deviceId 设备ID
+     * @param taskId   任务ID
+     * @param discId   光盘ID
+     * @param target   目标位置
+     * @return 移动开始、状态变更与移动完成事件
+     */
     public List<DomainEvent> carryMove(Long deviceId, TaskId taskId, DiscId discId, CarryTarget target) {
         if (carryingDiscId == null) {
             throw new IllegalStateException("Robot carries no disc, cannot move");
@@ -100,6 +128,16 @@ public class RobotArm {
         return List.of(started, state, moved);
     }
 
+    /**
+     * 放置光盘：要求机械手携带的正是该光盘，成功后恢复空闲。
+     *
+     * @param deviceId   设备ID
+     * @param taskId     任务ID
+     * @param discId     光盘ID
+     * @param targetType 目标类型（盘匣槽位/光驱）
+     * @param targetRef  目标引用（槽位索引或光驱ID）
+     * @return 状态变更与放盘事件
+     */
     public List<DomainEvent> placeDisc(Long deviceId, TaskId taskId, DiscId discId, LocationType targetType, Long targetRef) {
         if (carryingDiscId == null || !carryingDiscId.equals(discId)) {
             throw new IllegalStateException("Robot does not carry the disc: " + discId);
@@ -117,6 +155,16 @@ public class RobotArm {
         return List.of(state, placed);
     }
 
+    /**
+     * 记录掉盘/卡盘异常，机械手进入故障状态。
+     *
+     * @param deviceId         设备ID
+     * @param taskId           任务ID
+     * @param discId           光盘ID
+     * @param abnormalPosition 异常位置
+     * @param errorCode        错误码
+     * @return 掉盘异常事件
+     */
     public List<DomainEvent> dropAbnormal(Long deviceId, TaskId taskId, DiscId discId, String abnormalPosition, String errorCode) {
         this.status = RobotStatus.FAULT;
         return List.of(DiscDropAbnormalEvent.builder()
@@ -183,6 +231,16 @@ public class RobotArm {
                 .build());
     }
 
+    /**
+     * 记录光盘归还开始。
+     *
+     * @param deviceId       设备ID
+     * @param taskId         任务ID
+     * @param discId         光盘ID
+     * @param sourceDriveId  源光驱ID
+     * @param homeLocation   光盘原位坐标
+     * @return 归还开始事件
+     */
     public List<DomainEvent> startReturn(Long deviceId, TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
         return List.of(ReturnStartedEvent.builder()
                 .deviceId(deviceId)
@@ -193,6 +251,16 @@ public class RobotArm {
                 .build());
     }
 
+    /**
+     * 记录光盘归还完成。
+     *
+     * @param deviceId       设备ID
+     * @param taskId         任务ID
+     * @param discId         光盘ID
+     * @param sourceDriveId  源光驱ID
+     * @param homeLocation   光盘原位坐标
+     * @return 归还完成事件
+     */
     public List<DomainEvent> finishReturn(Long deviceId, TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
         return List.of(DiscReturnedEvent.builder()
                 .deviceId(deviceId)
@@ -203,6 +271,16 @@ public class RobotArm {
                 .build());
     }
 
+    /**
+     * 记录光盘归还失败。
+     *
+     * @param deviceId  设备ID
+     * @param taskId    任务ID
+     * @param discId    光盘ID
+     * @param errorCode 错误码
+     * @param reason    失败原因
+     * @return 归还失败事件
+     */
     public List<DomainEvent> failReturn(Long deviceId, TaskId taskId, DiscId discId, String errorCode, String reason) {
         return List.of(ReturnFailedEvent.builder()
                 .deviceId(deviceId)

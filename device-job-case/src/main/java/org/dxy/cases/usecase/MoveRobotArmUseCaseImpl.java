@@ -40,11 +40,12 @@ public class MoveRobotArmUseCaseImpl implements MoveRobotArmUseCase {
         }
         Integer layer = command.layer();
         Integer slot = command.slot();
-        if (layer == null || layer < 1) {
-            return DeviceResult.fail("INVALID_LAYER", "非法层号: " + layer);
-        }
-        if (slot == null || slot < 1) {
-            return DeviceResult.fail("INVALID_SLOT", "非法盘匣号: " + slot);
+        try {
+            device.validateRobotTarget(layer, slot);
+        } catch (IllegalArgumentException e) {
+            log.warn("[{}] 目标超限 | deviceId={}, layer={}, slot={}, reason={}",
+                    ACTION, command.deviceId().value(), layer, slot, e.getMessage());
+            return DeviceResult.fail("INVALID_ROBOT_TARGET", e.getMessage());
         }
 
         CarryTarget target = CarryTarget.toSlot(command.deviceId(), layer, slot);

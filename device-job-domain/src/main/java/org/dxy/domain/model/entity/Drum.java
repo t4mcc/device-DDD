@@ -1,14 +1,19 @@
 package org.dxy.domain.model.entity;
 
 import lombok.Getter;
+import org.dxy.domain.event.device.DrumRotatedEvent;
+import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.constant.DrumStatus;
+
+import java.time.LocalDateTime;
 
 /**
  * 转筒（设备聚合内的子实体）。
  * <p>结构：{@code columns} 列 × {@code layers} 层 × {@code magazinesPerLayer} 盘匣/层，
  * 默认 6 列 × 15 层 × 5 盘匣 = 450 个盘匣；每盘匣 {@code slotsPerMagazine} 槽位 → 5400 个光盘位。</p>
  * <p>只承载转筒自身的几何与运行态（{@code status}/{@code currentColumn}）；
- * 领域事件由聚合根 {@link org.dxy.domain.model.aggregate.Device} 统一发布。</p>
+ * 行为只改自身状态并返回领域事件，由聚合根统一发布。</p>
  */
 @Getter
 public class Drum {
@@ -75,10 +80,10 @@ public class Drum {
     }
 
     /**
-     * 旋转到目标列对准机械手；返回旋转前的列。
-     * <p>不发布领域事件——由聚合根依据返回值发布 {@code DrumRotatedEvent}。</p>
+     * 旋转到目标列对准机械手，返回转筒旋转领域事件。
+     * <p>只改自身状态并返回事件，由聚合根统一发布。</p>
      */
-    public int rotateTo(Integer targetColumn) {
+    public DrumRotatedEvent rotateTo(DeviceId deviceId, TaskId taskId, Integer targetColumn) {
         if (targetColumn == null || targetColumn < 0 || targetColumn >= columns) {
             throw new IllegalArgumentException("非法列号: " + targetColumn + "（有效范围 0.." + (columns - 1) + "）");
         }
@@ -86,7 +91,13 @@ public class Drum {
         this.status = DrumStatus.ROTATING;
         this.currentColumn = targetColumn;
         this.status = DrumStatus.LOCKED;
-        return from;
+        return DrumRotatedEvent.builder()
+                .deviceId(deviceId)
+                .taskId(taskId)
+                .fromColumn(from)
+                .toColumn(targetColumn)
+                .rotatedTime(LocalDateTime.now())
+                .build();
     }
 
     /** 当前列是否已对准机械手。 */
