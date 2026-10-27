@@ -339,6 +339,7 @@ export function useDrumAnimation(
     deviceModel.value = "";
     deviceActivated.value = false;
     if (model.value) {
+      model.value.group.visible = false;
       model.value.setDrumAngle(drumAngleForColumn(0));
       model.value.setArmY(magazineY(0, 0));
       model.value.setGripperExtended(0);
@@ -369,6 +370,7 @@ export function useDrumAnimation(
   function applySnapshot(status: DeviceStatus) {
     if (!model.value || !status) return;
     animationQueue.length = 0;
+    model.value.group.visible = true;
     deviceModel.value = status.model || "";
     deviceActivated.value = status.activated === true;
     if (status.layout && layoutChanged(status.layout as DrumLayout)) {

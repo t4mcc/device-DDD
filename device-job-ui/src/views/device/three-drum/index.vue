@@ -238,6 +238,8 @@ const { scene, isReady } = useDrumScene({ container: viewportRef });
 
 const modelFactory = useDrumModel();
 const modelInstance = modelFactory.build();
+// 未获取到设备前不渲染设备模型
+modelInstance.visible = false;
 drumModel.value = modelFactory;
 
 watch(isReady, ready => {
