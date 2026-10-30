@@ -27,7 +27,7 @@ public class MoveRobotArmTaskExecutor implements TaskExecutor {
                 .deviceId(task.getDeviceId())
                 .taskId(task.getTaskId())
                 .layer(spec.targetLayer())
-                .slot(spec.targetSlot())
+                .magazineSlot(spec.targetSlot())
                 .build());
         TaskExecutorSupport.finish(task, result);
     }

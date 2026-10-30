@@ -18,9 +18,9 @@ public record PickDiscManualCommand(
         Integer column,
         /** 层（1 基） */
         Integer layer,
-        /** 盘匣（1 基，同层自上而下） */
-        Integer slot,
-        /** 盘位（1 基，匣内自上而下，1..每匣盘数） */
-        Integer discIndex
+        /** 层内盘匣位（1 基） */
+        Integer magazineSlot,
+        /** 盘匣内光盘槽位（1 基） */
+        Integer discSlot
 ) implements Command {
 }

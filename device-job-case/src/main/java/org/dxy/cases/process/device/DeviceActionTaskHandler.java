@@ -122,14 +122,14 @@ public class DeviceActionTaskHandler {
         if (magazine == null) {
             return DeviceResult.fail("MAGAZINE_NOT_FOUND", "源盘匣不存在: " + slot.magazineId().value());
         }
-        DiscPosition position = magazine.toPosition(slot.slotIndex());
+        DiscPosition position = magazine.toPosition(slot.discSlot());
         return pickDiscManualUseCase.execute(PickDiscManualCommand.builder()
                 .deviceId(task.getDeviceId())
                 .taskId(task.getTaskId())
                 .column(position.column() + 1)
                 .layer(position.layer() + 1)
-                .slot(position.slot() + 1)
-                .discIndex(position.discIndex() + 1)
+                .magazineSlot(position.magazineSlot() + 1)
+                .discSlot(position.discSlot() + 1)
                 .build());
     }
 

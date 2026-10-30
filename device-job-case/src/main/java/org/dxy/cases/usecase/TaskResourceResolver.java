@@ -83,7 +83,7 @@ public class TaskResourceResolver {
         if (magazine == null) {
             throw new IllegalStateException("光盘原位盘匣不存在: " + slot.magazineId().value());
         }
-        return magazine.toPosition(slot.slotIndex());
+        return magazine.toPosition(slot.discSlot());
     }
 
     private void requireMagazine(MagazineId magazineId) {

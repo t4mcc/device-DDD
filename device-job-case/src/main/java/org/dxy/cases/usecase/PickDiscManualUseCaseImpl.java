@@ -52,24 +52,26 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
         }
         Integer column = command.column();
         Integer layer = command.layer();
-        Integer slot = command.slot();
-        Integer discIndex = command.discIndex();
-        if (column == null || layer == null || slot == null || discIndex == null
-                || column < 1 || layer < 1 || slot < 1 || discIndex < 1) {
+        Integer magazineSlot = command.magazineSlot();
+        Integer discSlot = command.discSlot();
+        if (column == null || layer == null || magazineSlot == null || discSlot == null
+                || column < 1 || layer < 1 || magazineSlot < 1 || discSlot < 1) {
             return DeviceResult.fail("INVALID_POSITION",
-                    "非法列/层/盘匣/盘位: " + column + "/" + layer + "/" + slot + "/" + discIndex);
+                    "非法列/层/盘匣位/光盘槽位: " + column + "/" + layer + "/" + magazineSlot + "/" + discSlot);
         }
-        Disc disc = discRepository.findByPosition(command.deviceId(), column, layer, slot, discIndex);
+        Disc disc = discRepository.findByPosition(
+                command.deviceId(), column, layer, magazineSlot, discSlot);
         if (disc == null) {
             return DeviceResult.fail("NO_DISC",
-                    "该盘位无光盘: 列" + column + " 层" + layer + " 匣" + slot + " 盘位" + discIndex);
+                    "该盘位无光盘: 列" + column + " 层" + layer
+                            + " 盘匣位" + magazineSlot + " 光盘槽位" + discSlot);
         }
         if (!disc.isInLibrary()) {
             return DeviceResult.fail("DISC_NOT_IN_LIBRARY",
                     "该盘位光盘不在库: " + disc.getDiscCode() + "（状态 " + disc.getStatus() + "）");
         }
         DiscId discId = disc.getDiscId();
-        DiscPosition source = DiscPosition.builder().column(column).layer(layer).slot(slot).discIndex(discIndex).build();
+        DiscPosition source = new DiscPosition(column, layer, magazineSlot, discSlot);
 
         DeviceResult result = HardwareResults.ensure(deviceExecution.pickDisc(command.deviceId(), discId, source), ACTION);
         if (!result.isSuccess()) {
@@ -86,16 +88,16 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
 
         // 台账同步：释放盘匣槽位 + 光盘置为机械手携带
         Magazine magazine = source != null
-                ? magazineRepository.findByCoordinate(command.deviceId(), source.column(), source.layer(), source.slot())
+                ? magazineRepository.findByCoordinate(command.deviceId(), source.column(), source.layer(), source.magazineSlot())
                 : null;
         if (magazine != null) {
-            stateSyncPolicy.onDiscPicked(command.taskId(), discId, magazine, source.discIndex());
+            stateSyncPolicy.onDiscPicked(command.taskId(), discId, magazine, source.discSlot());
         } else {
             disc.updateLocation(command.taskId(), DiscStatus.CARRIED, new DiscLocation.Carried());
             discRepository.save(disc);
         }
         log.info("[{}] 成功 | deviceId={}, discId={}, source={}", ACTION,
-                command.deviceId().value(), discId.value(), source != null ? source.positionKey() : null);
+                command.deviceId().value(), discId.value(), source);
         return DeviceResult.ok();
     }
 }

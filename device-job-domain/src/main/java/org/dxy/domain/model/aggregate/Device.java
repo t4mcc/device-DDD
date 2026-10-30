@@ -140,22 +140,6 @@ public class Device extends Aggregate {
     }
 
     /**
-     * 校验机械手目标是否在转筒几何范围内。
-     * <p>层号为 1 基，有效范围 {@code 1..drum.layers}；槽位为层内盘匣号，
-     * 有效范围 {@code 1..drum.magazinesPerLayer}，不是全盘匣总数。</p>
-     */
-    public void validateRobotTarget(Integer layer, Integer slot) {
-        if (layer == null || layer < 1 || layer > drum.getLayers()) {
-            throw new IllegalArgumentException(
-                    "机械手目标层号超出范围: " + layer + "（有效范围 1.." + drum.getLayers() + "）");
-        }
-        if (slot == null || slot < 1 || slot > drum.getMagazinesPerLayer()) {
-            throw new IllegalArgumentException(
-                    "机械手目标槽位超出范围: " + slot + "（有效范围 1.." + drum.getMagazinesPerLayer() + "）");
-        }
-    }
-
-    /**
      * 变更设备运行状态，并记录状态变更事件。
      *
      * @param newStatus 新运行状态
@@ -185,8 +169,8 @@ public class Device extends Aggregate {
 
     /** 转筒归位到默认列（维护/复位）。 */
     public void homeDrum(TaskId taskId) {
-        if (!drum.isAlignedTo(0)) {
-            rotateDrum(taskId, 0);
+        if (!drum.isAlignedTo(1)) {
+            rotateDrum(taskId, 1);
         }
     }
 
@@ -239,11 +223,25 @@ public class Device extends Aggregate {
     }
 
     /**
-     * 移动机械手到指定位置。
+     * 校验机械手目标盘匣并解析为搬运目标。
+     * <p>只做领域规则校验，不执行硬件移动、不改变机械手状态；真正的硬件移动
+     * 由应用层调用 {@code DeviceExecution.carryMove(...)} 完成，成功后调用
+     * {@link #updateRobotArmPosition(CarryTarget)} 更新位置并发布事件。</p>
      *
-     * @param target 目标位置
+     * @param layer        层号（1 基）
+     * @param magazineSlot 层内盘匣位（1 基）
+     * @return 解析后的搬运目标，供硬件执行使用
      */
-    public void moveRobotArmTo(CarryTarget target) {
+    public CarryTarget resolveRobotArmTarget(Integer layer, Integer magazineSlot) {
+        return CarryTarget.toMagazine(drum.resolveCurrentMagazinePosition(layer, magazineSlot));
+    }
+
+    /**
+     * 更新机械手当前目标位置（用于硬件执行结果同步）。
+     *
+     * @param target 已到达的目标位置
+     */
+    public void updateRobotArmPosition(CarryTarget target) {
         addAll(robot.moveTo(deviceId.value(), target));
     }
 

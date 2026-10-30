@@ -88,7 +88,7 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
             if (home instanceof DiscLocation.InMagazineSlot slot) {
                 Magazine magazine = magazineRepository.getById(slot.magazineId());
                 if (magazine != null) {
-                    stateSyncPolicy.onDiscReturned(command.taskId(), discId, magazine, magazine.toPosition(slot.slotIndex()));
+                    stateSyncPolicy.onDiscReturned(command.taskId(), discId, magazine, magazine.toPosition(slot.discSlot()));
                 }
             }
         }
@@ -100,6 +100,6 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
     /** 归还盘匣时的硬件目标引用（与 Saga 一致：取原位匣内位置） */
     private Long homeRef(Disc disc) {
         DiscLocation home = disc.getHomeLocation();
-        return home instanceof DiscLocation.InMagazineSlot slot ? (long) slot.slotIndex() : null;
+        return home instanceof DiscLocation.InMagazineSlot slot ? (long) slot.discSlot() : null;
     }
 }

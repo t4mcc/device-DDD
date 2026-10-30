@@ -3,7 +3,7 @@
 export interface DrumStatus {
   deviceId: number;
   drumStatus: string; // ROTATING | LOCKED
-  currentColumn: number; // 当前对准机械手的列(0基)
+  currentColumn: number; // 当前对准机械手的列（1 基）
   columnCount: number;
 }
 
@@ -69,6 +69,7 @@ export interface DeviceStatus {
   /** 是否已激活（未激活不能下发任务） */
   activated?: boolean;
   drumStatus: string;
+  /** 当前对准机械手的列（1 基） */
   currentColumn: number;
   layout: DeviceLayout;
   drives: DriveStatus[];

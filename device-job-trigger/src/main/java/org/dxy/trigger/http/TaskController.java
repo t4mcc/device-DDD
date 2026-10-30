@@ -306,6 +306,6 @@ public class TaskController {
         if (column == null || layer == null || slot == null || discIndex == null) {
             return null;
         }
-        return DiscPosition.builder().column(column).layer(layer).slot(slot).discIndex(discIndex).build();
+        return new DiscPosition(column, layer, slot, discIndex);
     }
 }

@@ -380,8 +380,8 @@ export function useDrumAnimation(
       model.value.setDriveSelected(selectedDrive.value);
     }
     if (typeof status.currentColumn === "number" && drumState.value === "idle") {
-      selectedColumn.value = status.currentColumn;
-      model.value.setDrumAngle(drumAngleForColumn(status.currentColumn));
+      selectedColumn.value = status.currentColumn - 1;
+      model.value.setDrumAngle(drumAngleForColumn(status.currentColumn - 1));
       refreshHighlight();
     }
     // 机械手恢复到选中盘匣（本地动画进行中或携盘时不打断）
@@ -468,7 +468,7 @@ export function useDrumAnimation(
     if (!model.value) return;
     switch (event) {
       case "DRUM_ROTATED": {
-        const to = Number(payload.toColumn);
+        const to = Number(payload.toColumn) - 1;
         if (Number.isFinite(to) && to !== selectedColumn.value) applyRotate(to);
         break;
       }
@@ -646,7 +646,7 @@ export function useDrumAnimation(
   // ── 机构控制（调后端） ──
 
   function rotateToColumn(column: number) {
-    void runTask(() => createRotateDrumTaskApi({ deviceId: deviceId.value, column }));
+    void runTask(() => createRotateDrumTaskApi({ deviceId: deviceId.value, column: column + 1 }));
   }
 
   function homeDrum() {

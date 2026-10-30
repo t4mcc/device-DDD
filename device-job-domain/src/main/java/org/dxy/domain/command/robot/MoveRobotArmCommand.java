@@ -16,7 +16,7 @@ public record MoveRobotArmCommand(
         TaskId taskId,
         /** 目标层（1 基） */
         Integer layer,
-        /** 目标盘匣（1 基，同层自上而下） */
-        Integer slot
+        /** 层内盘匣位（1 基） */
+        Integer magazineSlot
 ) implements Command {
 }

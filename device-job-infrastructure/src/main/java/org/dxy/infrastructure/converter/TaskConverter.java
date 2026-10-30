@@ -133,14 +133,14 @@ public class TaskConverter {
 
     private Integer targetSlot(TaskSpec spec) {
         if (spec instanceof PlaceDiscSpec s && s.targetLocation() != null) {
-            return s.targetLocation().slot();
+            return s.targetLocation().magazineSlot();
         }
         return spec instanceof MoveRobotArmSpec s ? s.targetSlot() : null;
     }
 
     private Integer targetDiscIndex(TaskSpec spec) {
         return spec instanceof PlaceDiscSpec s && s.targetLocation() != null
-                ? s.targetLocation().discIndex() : null;
+                ? s.targetLocation().discSlot() : null;
     }
 
     private DiscId toDiscId(Long id) {
@@ -160,11 +160,7 @@ public class TaskConverter {
                 || po.getTargetSlot() == null || po.getTargetDiscIndex() == null) {
             return null;
         }
-        return DiscPosition.builder()
-                .column(po.getTargetColumn())
-                .layer(po.getTargetLayer())
-                .slot(po.getTargetSlot())
-                .discIndex(po.getTargetDiscIndex())
-                .build();
+        return new DiscPosition(po.getTargetColumn(), po.getTargetLayer(),
+                po.getTargetSlot(), po.getTargetDiscIndex());
     }
 }

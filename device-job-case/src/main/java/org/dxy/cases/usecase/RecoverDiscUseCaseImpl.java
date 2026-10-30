@@ -44,10 +44,10 @@ public class RecoverDiscUseCaseImpl implements RecoverDiscUseCase {
             return new DiscLocation.Unknown();
         }
         Magazine magazine = magazineRepository.findByCoordinate(
-                deviceId, position.column(), position.layer(), position.slot());
+                deviceId, position.column(), position.layer(), position.magazineSlot());
         if (magazine == null) {
             return new DiscLocation.Unknown();
         }
-        return new DiscLocation.InMagazineSlot(magazine.getMagazineId(), position.discIndex());
+        return new DiscLocation.InMagazineSlot(magazine.getMagazineId(), position.discSlot());
     }
 }

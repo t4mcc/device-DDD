@@ -35,7 +35,7 @@ public class MagazineRepositoryImpl implements MagazineRepository {
     }
 
     @Override
-    public Magazine findByCoordinate(DeviceId deviceId, int column, int layer, int slot) {
+    public Magazine findByCoordinate(DeviceId deviceId, int column, int layer, int magazineSlot) {
         if (deviceId == null) {
             return null;
         }
@@ -43,7 +43,7 @@ public class MagazineRepositoryImpl implements MagazineRepository {
         wrapper.eq("device_id", deviceId.value())
                 .eq("column_no", column)
                 .eq("layer_no", layer)
-                .eq("magazine_no", slot);
+                .eq("magazine_no", magazineSlot);
         MagazinePO po = magazineMapper.selectOne(wrapper);
         return po == null ? null : magazineConverter.toDomain(po);
     }

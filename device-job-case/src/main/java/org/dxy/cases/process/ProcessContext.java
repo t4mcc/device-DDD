@@ -98,12 +98,11 @@ public class ProcessContext {
             return null;
         }
         try {
-            return DiscPosition.builder()
-                    .column(Integer.parseInt(parts[0].trim()))
-                    .layer(Integer.parseInt(parts[1].trim()))
-                    .slot(Integer.parseInt(parts[2].trim()))
-                    .discIndex(Integer.parseInt(parts[3].trim()))
-                    .build();
+            return new DiscPosition(
+                    Integer.parseInt(parts[0].trim()),
+                    Integer.parseInt(parts[1].trim()),
+                    Integer.parseInt(parts[2].trim()),
+                    Integer.parseInt(parts[3].trim()));
         } catch (NumberFormatException ex) {
             return null;
         }
@@ -114,7 +113,7 @@ public class ProcessContext {
             return null;
         }
         return position.column() + "," + position.layer() + ","
-                + position.slot() + "," + position.discIndex();
+                + position.magazineSlot() + "," + position.discSlot();
     }
 
     public Map<String, Object> snapshot() {

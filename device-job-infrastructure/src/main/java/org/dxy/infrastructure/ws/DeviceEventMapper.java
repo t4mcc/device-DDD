@@ -20,6 +20,7 @@ import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.event.robot.DiscReturnedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
 import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.infrastructure.device.AxisResolver;
@@ -95,7 +96,7 @@ public class DeviceEventMapper {
                     "taskId", id(e.taskId()),
                     "deviceId", e.deviceId(),
                     "discId", e.discId().value(),
-                    "sourceLocation", e.sourceLocation() != null ? e.sourceLocation().positionKey() : null));
+                    "sourceLocation", e.sourceLocation() != null ? formatPosition(e.sourceLocation()) : null));
         }
         if (event instanceof DiscPlacedEvent e) {
             return new MappedDeviceEvent(DISC_PLACED, null, e.discId().value(), null, payload(
@@ -116,7 +117,7 @@ public class DeviceEventMapper {
                     "taskId", id(e.taskId()),
                     "discId", e.discId().value(),
                     "sourceDriveId", e.sourceDriveId() != null ? e.sourceDriveId().value() : null,
-                    "homeLocation", e.homeLocation() != null ? e.homeLocation().positionKey() : null));
+                    "homeLocation", e.homeLocation() != null ? formatPosition(e.homeLocation()) : null));
         }
         if (event instanceof DiscLocationUpdatedEvent e) {
             Long driveId = e.location() instanceof DiscLocation.InDrive drive ? drive.driveId().value() : null;
@@ -211,12 +212,17 @@ public class DeviceEventMapper {
     private String locationKey(DiscLocation location) {
         if (location instanceof DiscLocation.InMagazineSlot slot) {
             var magazine = magazineRepository.getById(slot.magazineId());
-            return magazine != null ? magazine.toPosition(slot.slotIndex()).positionKey() : null;
+            return magazine != null ? formatPosition(magazine.toPosition(slot.discSlot())) : null;
         }
         if (location instanceof DiscLocation.InDrive drive) {
             return "DRIVE:" + drive.driveId().value();
         }
         return null;
+    }
+
+    private String formatPosition(DiscPosition position) {
+        return position.column() + "-" + position.layer() + "-"
+                + position.magazineSlot() + "-" + position.discSlot();
     }
 
     private String name(Enum<?> value) {

@@ -58,7 +58,7 @@ public class DiscConverter {
     }
 
     private Integer slotIndexOf(DiscLocation location) {
-        return location instanceof DiscLocation.InMagazineSlot slot ? slot.slotIndex() : null;
+        return location instanceof DiscLocation.InMagazineSlot slot ? slot.discSlot() : null;
     }
 
     private Long driveIdOf(DiscLocation location) {

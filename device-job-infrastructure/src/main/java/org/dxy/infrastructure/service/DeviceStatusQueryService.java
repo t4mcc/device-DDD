@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MagazinePosition;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.infrastructure.dao.service.DeviceService;
 import org.dxy.infrastructure.dao.service.DiscService;
@@ -214,18 +215,21 @@ public class DeviceStatusQueryService {
             if (magazine == null) {
                 return null;
             }
-            return DiscPosition.builder()
-                    .column(magazine.getColumnNo())
-                    .layer(magazine.getLayerNo())
-                    .slot(magazine.getMagazineNo())
-                    .discIndex(po.getCurrentSlotIndex() != null ? po.getCurrentSlotIndex() : 0)
-                    .build()
-                    .positionKey();
+            return formatPosition(new DiscPosition(
+                    magazine.getColumnNo(),
+                    magazine.getLayerNo(),
+                    magazine.getMagazineNo(),
+                    po.getCurrentSlotIndex() != null ? po.getCurrentSlotIndex() : 1));
         }
         if ("IN_DRIVE".equalsIgnoreCase(po.getCurrentType()) && po.getCurrentDriveId() != null) {
             return "DRIVE:" + po.getCurrentDriveId();
         }
         return null;
+    }
+
+    private String formatPosition(DiscPosition position) {
+        return position.column() + "-" + position.layer() + "-"
+                + position.magazineSlot() + "-" + position.discSlot();
     }
 
     private Integer robotZ(DevicePO po) {
@@ -234,8 +238,10 @@ public class DeviceStatusQueryService {
                     DriveId.builder().value(po.getRobotTargetDriveId()).build()));
         }
         if (po.getRobotTargetLayer() != null && po.getRobotTargetSlot() != null) {
-            return AxisResolver.zFor(CarryTarget.toSlot(
-                    po.getRobotTargetLayer(), po.getRobotTargetSlot()));
+            int column = po.getRobotTargetColumn() != null && po.getRobotTargetColumn() > 0
+                    ? po.getRobotTargetColumn() : 1;
+            return AxisResolver.zFor(CarryTarget.toMagazine(new MagazinePosition(
+                    column, po.getRobotTargetLayer(), po.getRobotTargetSlot())));
         }
         return 0;
     }

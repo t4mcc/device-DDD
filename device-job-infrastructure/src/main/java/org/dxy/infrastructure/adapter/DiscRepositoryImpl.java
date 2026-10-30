@@ -52,15 +52,15 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public Disc findByPosition(DeviceId deviceId, int column, int layer, int slot, int discIndex) {
-        Magazine magazine = magazineRepository.findByCoordinate(deviceId, column, layer, slot);
+    public Disc findByPosition(DeviceId deviceId, int column, int layer, int magazineSlot, int discSlot) {
+        Magazine magazine = magazineRepository.findByCoordinate(deviceId, column, layer, magazineSlot);
         if (magazine == null) {
             return null;
         }
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DiscPO::getCurrentType, "IN_MAGAZINE_SLOT")
                 .eq(DiscPO::getCurrentMagazineId, magazine.getMagazineId().value())
-                .eq(DiscPO::getCurrentSlotIndex, discIndex)
+                .eq(DiscPO::getCurrentSlotIndex, discSlot)
                 .last("LIMIT 1");
         DiscPO po = discMapper.selectOne(wrapper);
         return po == null ? null : discConverter.toDomain(po);

@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 public class HomeDrumUseCaseImpl implements HomeDrumUseCase {
 
     private static final String ACTION = "转筒归位";
-    private static final int HOME_COLUMN = 0;
+    private static final int HOME_COLUMN = 1;
 
     private final DeviceRepository deviceRepository;
     private final DeviceExecution deviceExecution;

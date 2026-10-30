@@ -30,7 +30,7 @@ public enum DeviceModel {
     private final String code;
     /** 展示名 */
     private final String label;
-    /** 列数（转筒圆周均分，列号 0 基） */
+    /** 列数（转筒圆周均分，列号 1 基） */
     private final int columns;
     /** 层数 */
     private final int layers;

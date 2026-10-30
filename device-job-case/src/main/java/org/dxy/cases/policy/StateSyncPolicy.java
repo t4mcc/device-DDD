@@ -72,7 +72,7 @@ public class StateSyncPolicy {
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
             disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,
-                    new DiscLocation.InMagazineSlot(magazine.getMagazineId(), slot.discIndex()));
+                    new DiscLocation.InMagazineSlot(magazine.getMagazineId(), slot.discSlot()));
             discRepository.save(disc);
         }
     }

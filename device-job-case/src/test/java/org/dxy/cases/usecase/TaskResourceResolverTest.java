@@ -128,9 +128,7 @@ class TaskResourceResolverTest {
         Disc disc = mock(Disc.class);
         Magazine magazine = mock(Magazine.class);
         MagazineId magazineId = MagazineId.builder().value(5L).build();
-        DiscPosition home = DiscPosition.builder()
-                .column(1).layer(2).slot(3).discIndex(4)
-                .build();
+        DiscPosition home = new DiscPosition(1, 2, 3, 4);
         when(device.getRobot()).thenReturn(robot);
         when(robot.getCarryingDiscId()).thenReturn(carried);
         when(discRepository.getById(carried)).thenReturn(disc);

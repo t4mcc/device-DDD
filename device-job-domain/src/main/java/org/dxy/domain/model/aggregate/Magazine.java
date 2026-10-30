@@ -26,7 +26,7 @@ public class Magazine extends Aggregate {
     private MagazineId magazineId;
     /** 所属设备 */
     private DeviceId deviceId;
-    /** 所在列（转筒圆周均分，列号 0 基） */
+    /** 所在列（转筒圆周均分，列号 1 基） */
     private Integer column;
     /** 所在层 */
     private Integer layer;
@@ -84,13 +84,8 @@ public class Magazine extends Aggregate {
                 .build());
     }
 
-    /** 该盘匣内第 {@code slotIndex} 槽位的物理坐标（列/层/盘匣号来自盘匣本身）。 */
-    public DiscPosition toPosition(int slotIndex) {
-        return DiscPosition.builder()
-                .column(column)
-                .layer(layer)
-                .slot(magazineNo)
-                .discIndex(slotIndex)
-                .build();
+    /** 该盘匣内第 {@code discSlot} 个光盘槽位的物理坐标（列/层/盘匣位来自盘匣本身）。 */
+    public DiscPosition toPosition(int discSlot) {
+        return new DiscPosition(column, layer, magazineNo, discSlot);
     }
 }

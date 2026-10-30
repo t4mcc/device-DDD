@@ -19,7 +19,7 @@ class DefaultDeviceOperatorTest {
         DeviceId deviceId = DeviceId.builder().value(1L).build();
         DiscId discId = DiscId.builder().value(10L).build();
         DriveId driveId = DriveId.builder().value(20L).build();
-        DiscPosition position = DiscPosition.builder().column(1).layer(1).slot(1).discIndex(1).build();
+        DiscPosition position = new DiscPosition(1, 1, 1, 1);
 
         assertTrue(operator.rotateDrum(deviceId, 1).isSuccess());
         assertTrue(operator.pickDisc(deviceId, discId, position).isSuccess());

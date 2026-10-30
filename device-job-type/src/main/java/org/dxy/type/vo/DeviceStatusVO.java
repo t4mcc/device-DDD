@@ -21,7 +21,7 @@ public record DeviceStatusVO(
         Boolean activated,
         /** 转筒状态：ROTATING（旋转中）、 LOCKED（静止锁定） */
         String drumStatus,
-        /** 当前对准机械手的列（0 基） */
+        /** 当前对准机械手的列（1 基） */
         Integer currentColumn,
         /** 设备空间布局（列/层/盘匣/槽位/光驱数） */
         DeviceLayoutVO layout,

@@ -43,7 +43,7 @@ public class TaskExecutionContextFactory {
     private DiscPosition positionOf(DiscLocation location) {
         if (location instanceof DiscLocation.InMagazineSlot slot) {
             Magazine magazine = magazineRepository.getById(slot.magazineId());
-            return magazine != null ? magazine.toPosition(slot.slotIndex()) : null;
+            return magazine != null ? magazine.toPosition(slot.discSlot()) : null;
         }
         return null;
     }

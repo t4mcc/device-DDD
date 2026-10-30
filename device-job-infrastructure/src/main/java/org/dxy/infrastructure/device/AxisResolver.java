@@ -16,13 +16,19 @@ public final class AxisResolver {
     }
 
     public static int zFor(CarryTarget target) {
-        if (target == null) {
-            return 0;
+        if (target instanceof CarryTarget.DriveTarget drive) {
+            return drive.driveId().value().intValue() * DRIVE_SPACING;
         }
-        if (target.isDrive()) {
-            return target.driveId() == null ? 0 : target.driveId().value().intValue() * DRIVE_SPACING;
+        if (target instanceof CarryTarget.SlotTarget slot) {
+            return zFor(slot.position().layer(), slot.position().magazineSlot());
         }
-        return target.position().layer() * LAYER_SPACING
-                + (target.position().slot() - 1) * MAGAZINE_SPACING;
+        if (target instanceof CarryTarget.MagazineTarget magazine) {
+            return zFor(magazine.position().layer(), magazine.position().magazineSlot());
+        }
+        return 0;
+    }
+
+    private static int zFor(int layer, int slot) {
+        return layer * LAYER_SPACING + (slot - 1) * MAGAZINE_SPACING;
     }
 }

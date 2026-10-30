@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * 机械手移动到目标盘匣（操作员/维护手动控制）。
- * <p>机械手是设备子实体，经 {@link Device} 聚合根更新；同步：硬件成功后才更新状态并推事件。</p>
+ * <p>机械手是设备子实体，目标校验与位置更新由 {@link Device} 聚合根负责；
+ * 先执行硬件，成功后再更新聚合状态、持久化并发布事件。</p>
  */
 @Slf4j
 @Component
@@ -39,29 +40,31 @@ public class MoveRobotArmUseCaseImpl implements MoveRobotArmUseCase {
             return HardwareResults.notFound("设备不存在: " + command.deviceId().value());
         }
         Integer layer = command.layer();
-        Integer slot = command.slot();
+        Integer magazineSlot = command.magazineSlot();
+        CarryTarget target;
         try {
-            device.validateRobotTarget(layer, slot);
+            target = device.resolveRobotArmTarget(layer, magazineSlot);
         } catch (IllegalArgumentException e) {
             log.warn("[{}] 目标超限 | deviceId={}, layer={}, slot={}, reason={}",
-                    ACTION, command.deviceId().value(), layer, slot, e.getMessage());
+                    ACTION, command.deviceId().value(), layer, magazineSlot, e.getMessage());
             return DeviceResult.fail("INVALID_ROBOT_TARGET", e.getMessage());
         }
 
-        CarryTarget target = CarryTarget.toSlot(layer, slot);
+        // 硬件处理
         DeviceResult result = HardwareResults.ensure(
                 deviceExecution.carryMove(command.deviceId(), target), ACTION);
         if (!result.isSuccess()) {
             log.warn("[{}] 硬件失败 | deviceId={}, layer={}, slot={}, code={}, message={}",
-                    ACTION, command.deviceId().value(), layer, slot, result.getErrorCode(), result.getMessage());
+                    ACTION, command.deviceId().value(), layer, magazineSlot, result.getErrorCode(), result.getMessage());
             return result;
         }
-        device.moveRobotArmTo(target);
+        device.updateRobotArmPosition(target);
         deviceRepository.save(device);
         for (DomainEvent event : device.pullEvents()) {
             eventBus.post(event);
         }
-        log.info("[{}] 成功 | deviceId={}, layer={}, slot={}", ACTION, command.deviceId().value(), layer, slot);
+        log.info("[{}] 成功 | deviceId={}, layer={}, magazineSlot={}",
+                ACTION, command.deviceId().value(), layer, magazineSlot);
         return DeviceResult.ok();
     }
 }

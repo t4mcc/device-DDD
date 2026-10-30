@@ -54,7 +54,7 @@ public class DevicePO {
     /** 转筒运行状态：ROTATING / LOCKED */
     private String drumStatus;
 
-    /** 当前对准机械手的列（0 基） */
+    /** 当前对准机械手的列（1 基） */
     private Integer currentColumn;
 
     /** 转筒列数（圆周均分） */

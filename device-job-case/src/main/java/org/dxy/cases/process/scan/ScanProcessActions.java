@@ -84,7 +84,7 @@ public class ScanProcessActions {
     public void closeSource(ProcessContext context) {
         Magazine magazine = magazine(context, context.sourceLocation());
         stateSyncPolicy.onDiscPicked(context.taskId(), context.discId(), magazine,
-                context.sourceLocation().discIndex());
+                context.sourceLocation().discSlot());
         magazine.close(context.taskId());
         save(magazine);
     }
@@ -159,7 +159,7 @@ public class ScanProcessActions {
     public void placeHome(ProcessContext context) {
         DiscPosition home = requirePosition(context.homeLocation(), "归还槽位");
         Device device = device(context);
-        device.placeDisc(context.taskId(), context.discId(), LocationType.SLOT, (long) home.discIndex());
+        device.placeDisc(context.taskId(), context.discId(), LocationType.SLOT, (long) home.discSlot());
         save(device);
     }
 
@@ -212,9 +212,9 @@ public class ScanProcessActions {
 
     private Magazine magazine(ProcessContext context, DiscPosition position) {
         DiscPosition pos = requirePosition(position, "盘匣槽位");
-        Magazine magazine = magazineRepository.findByCoordinate(context.deviceId(), pos.column(), pos.layer(), pos.slot());
+        Magazine magazine = magazineRepository.findByCoordinate(context.deviceId(), pos.column(), pos.layer(), pos.magazineSlot());
         if (magazine == null) {
-            throw new IllegalStateException("盘匣不存在: " + pos.column() + "/" + pos.layer() + "/" + pos.slot());
+            throw new IllegalStateException("盘匣不存在: " + pos.column() + "/" + pos.layer() + "/" + pos.magazineSlot());
         }
         return magazine;
     }

@@ -21,5 +21,5 @@ public interface DiscRepository {
      * @param discIndex 盘位（1 基，匣内自上而下）
      * @return 不存在时返回 null
      */
-    Disc findByPosition(DeviceId deviceId, int column, int layer, int slot, int discIndex);
+    Disc findByPosition(DeviceId deviceId, int column, int layer, int magazineSlot, int discSlot);
 }
