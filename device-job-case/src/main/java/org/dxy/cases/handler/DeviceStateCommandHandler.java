@@ -48,7 +48,7 @@ public class DeviceStateCommandHandler {
         if (device == null) {
             return;
         }
-        device.updateRobotArmPosition(command.target());
+        device.robotArmMovedTo(command.target());
         deviceRepository.save(device);
         flush(device);
     }

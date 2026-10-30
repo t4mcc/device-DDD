@@ -81,6 +81,6 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         if (drive == null || drive.getDeviceId() == null) {
             throw new IllegalArgumentException("光驱不存在或未绑定设备: " + command.driveId().value());
         }
-        return DeviceId.builder().value(drive.getDeviceId()).build();
+        return drive.getDeviceId();
     }
 }

@@ -174,15 +174,15 @@ public class ScanProcessActions {
     public void execute(ProcessContext context) {
         DeviceResult result = deviceExecution.startScan(context.driveId());
         eventBus.post(ScanStartedEvent.builder()
-                .deviceId(context.deviceIdRaw()).taskId(context.taskId())
+                .deviceId(context.deviceId()).taskId(context.taskId())
                 .discId(context.discId()).driveId(context.driveId()).build());
         if (result.isSuccess()) {
             eventBus.post(ScanCompletedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
+                    .deviceId(context.deviceId()).taskId(context.taskId())
                     .discId(context.discId()).driveId(context.driveId()).result("SUCCESS").build());
         } else {
             eventBus.post(ScanFailedEvent.builder()
-                    .deviceId(context.deviceIdRaw()).taskId(context.taskId())
+                    .deviceId(context.deviceId()).taskId(context.taskId())
                     .discId(context.discId()).driveId(context.driveId())
                     .errorCode(result.getErrorCode() != null ? result.getErrorCode() : "EXECUTE_FAILED")
                     .reason(result.getMessage() != null ? result.getMessage() : "执行失败")
@@ -197,7 +197,7 @@ public class ScanProcessActions {
     private Device device(ProcessContext context) {
         Device device = deviceRepository.load(context.deviceId());
         if (device == null) {
-            throw new IllegalStateException("设备不存在: " + context.deviceIdRaw());
+            throw new IllegalStateException("设备不存在: " + context.deviceId());
         }
         return device;
     }

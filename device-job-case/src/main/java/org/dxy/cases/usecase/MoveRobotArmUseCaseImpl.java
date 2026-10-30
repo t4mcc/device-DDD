@@ -58,7 +58,7 @@ public class MoveRobotArmUseCaseImpl implements MoveRobotArmUseCase {
                     ACTION, command.deviceId().value(), layer, magazineSlot, result.getErrorCode(), result.getMessage());
             return result;
         }
-        device.updateRobotArmPosition(target);
+        device.robotArmMovedTo(target);
         deviceRepository.save(device);
         for (DomainEvent event : device.pullEvents()) {
             eventBus.post(event);

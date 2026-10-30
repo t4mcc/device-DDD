@@ -3,6 +3,7 @@ package org.dxy.domain.model;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +22,7 @@ class DeviceProvisioningFactoryTest {
     @Test
     void 按型号生成完整结构与槽位关系() {
         DeviceComposition plan = factory.create(
-                1L, "10.0.0.1", 9000, DeviceModel.CDL_300);
+                DeviceId.builder().value(1L).build(), "10.0.0.1", 9000, DeviceModel.CDL_300);
 
         assertEquals(2, plan.drives().size());
         assertEquals(120, plan.magazines().size());
@@ -34,7 +35,7 @@ class DeviceProvisioningFactoryTest {
                 .count());
         plan.discs().forEach(disc -> {
             assertTrue(disc.getHomeLocation() instanceof DiscLocation.InMagazineSlot);
-            assertEquals(1L, disc.getDeviceId());
+            assertEquals(DeviceId.builder().value(1L).build(), disc.getDeviceId());
         });
 
         Set<Long> ids = new HashSet<>();

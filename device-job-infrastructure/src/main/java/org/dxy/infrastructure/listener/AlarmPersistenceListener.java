@@ -25,7 +25,7 @@ public class AlarmPersistenceListener implements EventListener<AlarmRaisedEvent>
     @Override
     public void on(AlarmRaisedEvent event) {
         insert(event.alarmType(), event.taskId() != null ? event.taskId().value() : null,
-                event.deviceId(), null, event.errorMessage());
+                event.deviceId() != null ? event.deviceId().value() : null, null, event.errorMessage());
     }
 
     @Subscribe

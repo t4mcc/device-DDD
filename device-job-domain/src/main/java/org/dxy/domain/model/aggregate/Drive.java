@@ -1,5 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
+import org.dxy.domain.model.vo.id.DeviceId;
+
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -28,7 +30,7 @@ public class Drive extends Aggregate {
     /** 光驱ID */
     private DriveId driveId;
     /** 所属设备 */
-    private Long deviceId;
+    private DeviceId deviceId;
     /** 光驱状态：空闲/忙碌/故障/离线 */
     private DriveStatus status;
     /** 当前装载的光盘（空=无盘） */
@@ -36,7 +38,7 @@ public class Drive extends Aggregate {
     /** 抽片状态：收回/弹出 */
     private TrayState trayState;
 
-    public static Drive create(DriveId driveId, Long deviceId) {
+    public static Drive create(DriveId driveId, DeviceId deviceId) {
         return Drive.builder()
                 .driveId(driveId)
                 .deviceId(deviceId)
@@ -45,7 +47,7 @@ public class Drive extends Aggregate {
                 .build();
     }
 
-    public static Drive load(DriveId driveId, Long deviceId, DriveStatus status, DiscId currentDiscId, TrayState trayState) {
+    public static Drive load(DriveId driveId, DeviceId deviceId, DriveStatus status, DiscId currentDiscId, TrayState trayState) {
         return Drive.builder()
                 .driveId(driveId)
                 .deviceId(deviceId)

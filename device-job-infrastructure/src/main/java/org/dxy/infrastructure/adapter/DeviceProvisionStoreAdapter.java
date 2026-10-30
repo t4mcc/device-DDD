@@ -60,8 +60,8 @@ public class DeviceProvisionStoreAdapter implements DeviceProvisionStore {
     }
 
     @Override
-    public boolean hasResources(long deviceId) {
+    public boolean hasResources(org.dxy.domain.model.vo.id.DeviceId deviceId) {
         return magazineService.count(
-                new LambdaQueryWrapper<MagazinePO>().eq(MagazinePO::getDeviceId, deviceId)) > 0;
+                new LambdaQueryWrapper<MagazinePO>().eq(MagazinePO::getDeviceId, deviceId.value())) > 0;
     }
 }

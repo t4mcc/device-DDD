@@ -41,10 +41,11 @@ class CreateDeviceUseCaseImplTest {
 
     @Test
     void 新设备由应用层生成ID并编排() {
+        DeviceId deviceId = DeviceId.builder().value(99L).build();
         when(idGenerator.generateId()).thenReturn(99L);
         when(deviceExecution.readDeviceModel("10.0.0.9", 9001)).thenReturn("CDL-300");
         DeviceComposition composition = composition(99L);
-        when(factory.create(99L, "10.0.0.9", 9001, DeviceModel.CDL_300))
+        when(factory.create(deviceId, "10.0.0.9", 9001, DeviceModel.CDL_300))
                 .thenReturn(composition);
 
         DeviceId id = useCase.execute(CreateDeviceCommand.builder()
@@ -52,7 +53,7 @@ class CreateDeviceUseCaseImplTest {
 
         assertEquals(99L, id.value());
         verify(store).save(composition, "设备A");
-        verify(factory).create(99L, "10.0.0.9", 9001, DeviceModel.CDL_300);
+        verify(factory).create(deviceId, "10.0.0.9", 9001, DeviceModel.CDL_300);
     }
 
     private DeviceComposition composition(long id) {

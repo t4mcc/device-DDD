@@ -2,6 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import org.dxy.domain.model.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.DeviceCompositionFactory;
 import org.dxy.infrastructure.converter.DeviceConverter;
 import org.dxy.infrastructure.converter.DiscConverter;
@@ -53,7 +54,7 @@ class DeviceProvisionStoreAdapterTest {
     void 只做plan到PO的批量保存并写入设备名称() {
         DeviceCompositionFactory factory = new DeviceCompositionFactory(new SequenceGenerator());
         DeviceComposition plan = factory.create(
-                1L, "10.0.0.1", 9000, DeviceModel.CDL_300);
+                DeviceId.builder().value(1L).build(), "10.0.0.1", 9000, DeviceModel.CDL_300);
 
         adapter.save(plan, "设备A");
 
@@ -79,7 +80,7 @@ class DeviceProvisionStoreAdapterTest {
     void 已有资源判断只看magazine() {
         when(magazineService.count(any())).thenReturn(1L);
 
-        assertTrue(adapter.hasResources(1L));
+        assertTrue(adapter.hasResources(DeviceId.builder().value(1L).build()));
     }
 
     private static final class SequenceGenerator implements org.dxy.domain.port.repository.IdGenerator {

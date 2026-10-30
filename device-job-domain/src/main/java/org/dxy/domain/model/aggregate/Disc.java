@@ -1,5 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
+import org.dxy.domain.model.vo.id.DeviceId;
+
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -29,7 +31,7 @@ public class Disc extends Aggregate {
     /** 光盘编码（业务标识） */
     private String discCode;
     /** 所属设备 */
-    private Long deviceId;
+    private DeviceId deviceId;
     /** 归属位置（入库登记时固化，永不变化；归还目标） */
     private DiscLocation homeLocation;
     /** 物理状态：在库/机械手携带/在光驱/异常暂态/出库离线/故障损坏 */
@@ -48,7 +50,7 @@ public class Disc extends Aggregate {
     }
 
     public static Disc load(DiscId discId, String discCode, DiscLocation homeLocation, DiscStatus status,
-                            DiscLocation currentLocation, Long deviceId) {
+                            DiscLocation currentLocation, DeviceId deviceId) {
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)

@@ -46,6 +46,7 @@ org\dxy\cases\process\ProcessAction.class
 org\dxy\cases\process\ProcessDefinition.class
 org\dxy\cases\port\in\command\OpenMagazineUseCase.class
 org\dxy\cases\process\migrate\MigrateProcessManager.class
+org\dxy\cases\usecase\CreateDeviceUseCaseImpl$1.class
 org\dxy\cases\process\ProcessManager.class
 org\dxy\cases\process\ProcessRepository.class
 org\dxy\cases\execution\ScanTaskExecutor.class

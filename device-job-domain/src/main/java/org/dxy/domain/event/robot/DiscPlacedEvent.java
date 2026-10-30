@@ -1,5 +1,7 @@
 package org.dxy.domain.event.robot;
 
+import org.dxy.domain.model.vo.id.DeviceId;
+
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -13,7 +15,7 @@ import java.time.LocalDateTime;
  */
 @Builder
 public record DiscPlacedEvent(
-        Long deviceId,
+        DeviceId deviceId,
         TaskId taskId,
         DiscId discId,
         LocationType targetType,

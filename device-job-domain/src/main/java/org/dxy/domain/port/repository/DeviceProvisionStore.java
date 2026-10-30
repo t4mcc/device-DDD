@@ -1,5 +1,7 @@
 package org.dxy.domain.port.repository;
 
+import org.dxy.domain.model.vo.id.DeviceId;
+
 import org.dxy.domain.model.DeviceComposition;
 
 /**
@@ -11,5 +13,5 @@ public interface DeviceProvisionStore {
     void save(DeviceComposition plan, String deviceName);
 
     /** 该设备是否已经有盘匣/光盘资源（用于应用层判断是否重复播种）。 */
-    boolean hasResources(long deviceId);
+    boolean hasResources(DeviceId deviceId);
 }

@@ -49,7 +49,7 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
 
         // 5. 领域工厂生成聚合集合
         DeviceComposition deviceComposition = deviceCompositionFactory.create(
-                deviceId, command.ip(), command.port(), model);
+                id, command.ip(), command.port(), model);
 
         // 6. 一次性保存；名称是应用层元数据，单独传给存储端口
         provisionStore.save(deviceComposition, command.deviceName());

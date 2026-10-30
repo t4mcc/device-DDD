@@ -73,7 +73,7 @@ class DeviceEventStreamPublisherTest {
         when(queryService.getStatus(anyLong())).thenReturn(DeviceStatusVO.builder().deviceId(1L).build());
 
         publisher.on(RobotStateChangedEvent.builder()
-                .deviceId(1L)
+                .deviceId(DeviceId.builder().value(1L).build())
                 .oldStatus(RobotStatus.IDLE)
                 .newStatus(RobotStatus.MOVING)
                 .target(org.dxy.domain.model.vo.CarryTarget.home())
@@ -102,7 +102,7 @@ class DeviceEventStreamPublisherTest {
         when(registry.subscribedDeviceIds()).thenReturn(Set.of());
 
         publisher.on(RobotStateChangedEvent.builder()
-                .deviceId(1L)
+                .deviceId(DeviceId.builder().value(1L).build())
                 .oldStatus(RobotStatus.IDLE)
                 .newStatus(RobotStatus.MOVING)
                 .target(org.dxy.domain.model.vo.CarryTarget.home())

@@ -4,6 +4,7 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.alarm.AlarmRaisedEvent;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +18,7 @@ public class AlarmService {
 
     private final EventBus eventBus;
 
-    public void raiseAlarm(String alarmType, TaskId taskId, Long deviceId, String errorMessage) {
+    public void raiseAlarm(String alarmType, TaskId taskId, DeviceId deviceId, String errorMessage) {
         log.warn("[AlarmService] alarm raised | type={}, taskId={}, deviceId={}, message={}",
                 alarmType, taskId != null ? taskId.value() : null, deviceId, errorMessage);
         eventBus.post(AlarmRaisedEvent.builder()

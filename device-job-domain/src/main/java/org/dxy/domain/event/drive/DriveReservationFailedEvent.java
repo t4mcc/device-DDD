@@ -1,5 +1,7 @@
 package org.dxy.domain.event.drive;
 
+import org.dxy.domain.model.vo.id.DeviceId;
+
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -11,7 +13,7 @@ import org.dxy.domain.model.vo.id.TaskId;
 @Builder
 public record DriveReservationFailedEvent(
         TaskId taskId,
-        Long deviceId,
+        DeviceId deviceId,
         DriveId driveId,
         String errorCode,
         String reason

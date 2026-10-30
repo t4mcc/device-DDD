@@ -30,11 +30,11 @@ public class DeviceCompositionFactory {
 
     private final IdGenerator idGenerator;
 
-    public DeviceComposition create(long deviceId, String ip, Integer port, DeviceModel model) {
+    public DeviceComposition create(DeviceId deviceId, String ip, Integer port, DeviceModel model) {
         if (model == null) {
             throw new IllegalArgumentException("设备型号不能为空");
         }
-        DeviceId id = DeviceId.builder().value(deviceId).build();
+        DeviceId id = deviceId;
         Device device = Device.create(id, ip, port, model);
 
 

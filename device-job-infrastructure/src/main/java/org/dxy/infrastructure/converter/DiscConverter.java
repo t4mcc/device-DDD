@@ -2,6 +2,7 @@ package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
@@ -33,7 +34,7 @@ public class DiscConverter {
                 .currentSlotIndex(slotIndexOf(cur))
                 .currentDriveId(driveIdOf(cur))
                 .status(disc.getStatus() != null ? disc.getStatus().name() : null)
-                .deviceId(disc.getDeviceId())
+                .deviceId(disc.getDeviceId() != null ? disc.getDeviceId().value() : null)
                 .build();
     }
 
@@ -49,7 +50,7 @@ public class DiscConverter {
                 home,
                 po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.IN_LIBRARY,
                 current,
-                po.getDeviceId()
+                po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null
         );
     }
 

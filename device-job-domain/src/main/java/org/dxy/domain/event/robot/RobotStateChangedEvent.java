@@ -1,5 +1,7 @@
 package org.dxy.domain.event.robot;
 
+import org.dxy.domain.model.vo.id.DeviceId;
+
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.CarryTarget;
@@ -10,7 +12,7 @@ import org.dxy.type.constant.RobotStatus;
  */
 @Builder
 public record RobotStateChangedEvent(
-        Long deviceId,
+        DeviceId deviceId,
         RobotStatus oldStatus,
         RobotStatus newStatus,
         CarryTarget target

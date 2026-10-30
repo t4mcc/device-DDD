@@ -154,7 +154,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         }
 
         if (alarm && newlyFailed) {
-            alarmService.raiseAlarm("TASK_FAILED", taskId, DEMO_DEVICE.value(), errorCode + ": " + reason);
+            alarmService.raiseAlarm("TASK_FAILED", taskId, DEMO_DEVICE, errorCode + ": " + reason);
         }
     }
 

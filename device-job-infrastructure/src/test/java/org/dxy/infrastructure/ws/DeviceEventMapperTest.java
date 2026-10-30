@@ -3,6 +3,7 @@ package org.dxy.infrastructure.ws;
 import org.dxy.domain.event.exec.BurnCompletedEvent;
 import org.dxy.domain.event.exec.BurnFailedEvent;
 import org.dxy.domain.event.exec.BurnStartedEvent;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -20,7 +21,7 @@ class DeviceEventMapperTest {
     @Test
     void 映射刻录开始事件() {
         MappedDeviceEvent mapped = mapper.map(BurnStartedEvent.builder()
-                .deviceId(1L)
+                .deviceId(DeviceId.builder().value(1L).build())
                 .taskId(taskId(10L))
                 .discId(DiscId.builder().value(20L).build())
                 .driveId(DriveId.builder().value(2L).build())
@@ -38,7 +39,7 @@ class DeviceEventMapperTest {
     @Test
     void 映射刻录完成事件() {
         MappedDeviceEvent mapped = mapper.map(BurnCompletedEvent.builder()
-                .deviceId(1L)
+                .deviceId(DeviceId.builder().value(1L).build())
                 .taskId(taskId(11L))
                 .discId(DiscId.builder().value(21L).build())
                 .driveId(DriveId.builder().value(3L).build())
@@ -54,7 +55,7 @@ class DeviceEventMapperTest {
     @Test
     void 映射刻录失败事件() {
         MappedDeviceEvent mapped = mapper.map(BurnFailedEvent.builder()
-                .deviceId(1L)
+                .deviceId(DeviceId.builder().value(1L).build())
                 .taskId(taskId(12L))
                 .discId(DiscId.builder().value(22L).build())
                 .driveId(DriveId.builder().value(4L).build())

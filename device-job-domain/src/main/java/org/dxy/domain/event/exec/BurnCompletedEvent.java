@@ -1,5 +1,7 @@
 package org.dxy.domain.event.exec;
 
+import org.dxy.domain.model.vo.id.DeviceId;
+
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -11,7 +13,7 @@ import org.dxy.domain.model.vo.id.TaskId;
  */
 @Builder
 public record BurnCompletedEvent(
-        Long deviceId,
+        DeviceId deviceId,
         TaskId taskId,
         DiscId discId,
         DriveId driveId,

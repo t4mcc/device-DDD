@@ -86,7 +86,7 @@ public class DeviceEventMapper {
         }
         if (event instanceof RobotStateChangedEvent e) {
             return new MappedDeviceEvent(ROBOT_STATE_CHANGED, null, null, null, payload(
-                    "deviceId", e.deviceId(),
+                    "deviceId", e.deviceId().value(),
                     "oldStatus", name(e.oldStatus()),
                     "newStatus", name(e.newStatus()),
                     "zPosition", e.target() != null ? AxisResolver.zFor(e.target()) : null));
@@ -94,26 +94,26 @@ public class DeviceEventMapper {
         if (event instanceof DiscPickedEvent e) {
             return new MappedDeviceEvent(DISC_PICKED, null, e.discId().value(), null, payload(
                     "taskId", id(e.taskId()),
-                    "deviceId", e.deviceId(),
+                    "deviceId", e.deviceId().value(),
                     "discId", e.discId().value(),
                     "sourceLocation", e.sourceLocation() != null ? formatPosition(e.sourceLocation()) : null));
         }
         if (event instanceof DiscPlacedEvent e) {
             return new MappedDeviceEvent(DISC_PLACED, null, e.discId().value(), null, payload(
                     "taskId", id(e.taskId()),
-                    "deviceId", e.deviceId(),
+                    "deviceId", e.deviceId().value(),
                     "discId", e.discId().value(),
                     "targetType", name(e.targetType()),
                     "targetRef", e.targetRef()));
         }
         if (event instanceof DiscMovedEvent e) {
-            return new MappedDeviceEvent(DISC_MOVED, e.deviceId(), e.discId().value(), null, payload(
+            return new MappedDeviceEvent(DISC_MOVED, e.deviceId().value(), e.discId().value(), null, payload(
                     "taskId", id(e.taskId()),
                     "discId", e.discId().value(),
                     "targetZ", AxisResolver.zFor(e.target())));
         }
         if (event instanceof DiscReturnedEvent e) {
-            return new MappedDeviceEvent(DISC_RETURNED, e.deviceId(), e.discId().value(), null, payload(
+            return new MappedDeviceEvent(DISC_RETURNED, e.deviceId().value(), e.discId().value(), null, payload(
                     "taskId", id(e.taskId()),
                     "discId", e.discId().value(),
                     "sourceDriveId", e.sourceDriveId() != null ? e.sourceDriveId().value() : null,
@@ -138,7 +138,7 @@ public class DeviceEventMapper {
                     "driveId", e.driveId().value()));
         }
         if (event instanceof DriveStatusChangedEvent e) {
-            return new MappedDeviceEvent(DRIVE_STATUS_CHANGED, e.deviceId(), null, e.driveId().value(), payload(
+            return new MappedDeviceEvent(DRIVE_STATUS_CHANGED, e.deviceId().value(), null, e.driveId().value(), payload(
                     "driveId", e.driveId().value(),
                     "oldStatus", name(e.oldStatus()),
                     "newStatus", name(e.newStatus())));
@@ -161,7 +161,7 @@ public class DeviceEventMapper {
         if (event instanceof BurnStartedEvent e) {
             Long discId = e.discId() != null ? e.discId().value() : null;
             Long driveId = e.driveId() != null ? e.driveId().value() : null;
-            return new MappedDeviceEvent(BURN_STARTED, e.deviceId(), discId, driveId, payload(
+            return new MappedDeviceEvent(BURN_STARTED, e.deviceId().value(), discId, driveId, payload(
                     "taskId", id(e.taskId()),
                     "discId", discId,
                     "driveId", driveId));
@@ -169,7 +169,7 @@ public class DeviceEventMapper {
         if (event instanceof BurnCompletedEvent e) {
             Long discId = e.discId() != null ? e.discId().value() : null;
             Long driveId = e.driveId() != null ? e.driveId().value() : null;
-            return new MappedDeviceEvent(BURN_COMPLETED, e.deviceId(), discId, driveId, payload(
+            return new MappedDeviceEvent(BURN_COMPLETED, e.deviceId().value(), discId, driveId, payload(
                     "taskId", id(e.taskId()),
                     "discId", discId,
                     "driveId", driveId,
@@ -178,7 +178,7 @@ public class DeviceEventMapper {
         if (event instanceof BurnFailedEvent e) {
             Long discId = e.discId() != null ? e.discId().value() : null;
             Long driveId = e.driveId() != null ? e.driveId().value() : null;
-            return new MappedDeviceEvent(BURN_FAILED, e.deviceId(), discId, driveId, payload(
+            return new MappedDeviceEvent(BURN_FAILED, e.deviceId().value(), discId, driveId, payload(
                     "taskId", id(e.taskId()),
                     "discId", discId,
                     "driveId", driveId,

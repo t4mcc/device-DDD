@@ -31,8 +31,7 @@ public class RecoverDiscUseCaseImpl implements RecoverDiscUseCase {
             log.warn("[RecoverDisc] disc not found | discId={}", command.discId().value());
             return;
         }
-        DeviceId deviceId = disc.getDeviceId() != null
-                ? DeviceId.builder().value(disc.getDeviceId()).build() : null;
+        DeviceId deviceId = disc.getDeviceId();
         disc.recover(toLocation(deviceId, command.newLocation()), command.handler());
         discRepository.save(disc);
         log.info("[RecoverDisc] disc recovered | discId={}, handler={}", command.discId().value(), command.handler());

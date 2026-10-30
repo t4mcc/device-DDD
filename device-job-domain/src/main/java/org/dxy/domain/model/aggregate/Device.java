@@ -184,7 +184,7 @@ public class Device extends Aggregate {
      * @param sourceLocation 源槽位坐标
      */
     public void pickDisc(TaskId taskId, DiscId discId, DiscPosition sourceLocation) {
-        addAll(robot.pickDisc(deviceId.value(), taskId, discId, sourceLocation));
+        addAll(robot.pickDisc(deviceId, taskId, discId, sourceLocation));
     }
 
     /**
@@ -195,7 +195,7 @@ public class Device extends Aggregate {
      * @param target 目标位置
      */
     public void carryMove(TaskId taskId, DiscId discId, CarryTarget target) {
-        addAll(robot.carryMove(deviceId.value(), taskId, discId, target));
+        addAll(robot.carryMove(deviceId, taskId, discId, target));
     }
 
     /**
@@ -207,7 +207,7 @@ public class Device extends Aggregate {
      * @param targetRef  目标引用（槽位索引或光驱ID）
      */
     public void placeDisc(TaskId taskId, DiscId discId, LocationType targetType, Long targetRef) {
-        addAll(robot.placeDisc(deviceId.value(), taskId, discId, targetType, targetRef));
+        addAll(robot.placeDisc(deviceId, taskId, discId, targetType, targetRef));
     }
 
     /**
@@ -219,14 +219,14 @@ public class Device extends Aggregate {
      * @param errorCode        错误码
      */
     public void robotDropAbnormal(TaskId taskId, DiscId discId, String abnormalPosition, String errorCode) {
-        addAll(robot.dropAbnormal(deviceId.value(), taskId, discId, abnormalPosition, errorCode));
+        addAll(robot.dropAbnormal(deviceId, taskId, discId, abnormalPosition, errorCode));
     }
 
     /**
      * 校验机械手目标盘匣并解析为搬运目标。
      * <p>只做领域规则校验，不执行硬件移动、不改变机械手状态；真正的硬件移动
      * 由应用层调用 {@code DeviceExecution.carryMove(...)} 完成，成功后调用
-     * {@link #updateRobotArmPosition(CarryTarget)} 更新位置并发布事件。</p>
+     * {@link #robotArmMovedTo(CarryTarget)} 更新位置并发布事件。</p>
      *
      * @param layer        层号（1 基）
      * @param magazineSlot 层内盘匣位（1 基）
@@ -237,12 +237,12 @@ public class Device extends Aggregate {
     }
 
     /**
-     * 更新机械手当前目标位置（用于硬件执行结果同步）。
+     * 记录机械手已移动到目标位置（硬件执行成功后调用）。
      *
      * @param target 已到达的目标位置
      */
-    public void updateRobotArmPosition(CarryTarget target) {
-        addAll(robot.moveTo(deviceId.value(), target));
+    public void robotArmMovedTo(CarryTarget target) {
+        addAll(robot.moveTo(deviceId, target));
     }
 
     /**
@@ -251,17 +251,17 @@ public class Device extends Aggregate {
      * @param reason 故障原因
      */
     public void markRobotFault(String reason) {
-        addAll(robot.markFault(deviceId.value(), reason));
+        addAll(robot.markFault(deviceId, reason));
     }
 
     /** 机械手归位到安全原点；携带光盘时拒绝归位。 */
     public void homeRobotArm() {
-        addAll(robot.home(deviceId.value()));
+        addAll(robot.home(deviceId));
     }
 
     /** 清除机械手故障，使其恢复空闲状态；非故障状态时无操作。 */
     public void clearRobotFault() {
-        addAll(robot.clearFault(deviceId.value()));
+        addAll(robot.clearFault(deviceId));
     }
 
     /**
@@ -273,7 +273,7 @@ public class Device extends Aggregate {
      * @param homeLocation   光盘原位坐标
      */
     public void startReturn(TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
-        addAll(robot.startReturn(deviceId.value(), taskId, discId, sourceDriveId, homeLocation));
+        addAll(robot.startReturn(deviceId, taskId, discId, sourceDriveId, homeLocation));
     }
 
     /**
@@ -285,7 +285,7 @@ public class Device extends Aggregate {
      * @param homeLocation   光盘原位坐标
      */
     public void finishReturn(TaskId taskId, DiscId discId, DriveId sourceDriveId, DiscPosition homeLocation) {
-        addAll(robot.finishReturn(deviceId.value(), taskId, discId, sourceDriveId, homeLocation));
+        addAll(robot.finishReturn(deviceId, taskId, discId, sourceDriveId, homeLocation));
     }
 
     /**
@@ -297,7 +297,7 @@ public class Device extends Aggregate {
      * @param reason    失败原因
      */
     public void failReturn(TaskId taskId, DiscId discId, String errorCode, String reason) {
-        addAll(robot.failReturn(deviceId.value(), taskId, discId, errorCode, reason));
+        addAll(robot.failReturn(deviceId, taskId, discId, errorCode, reason));
     }
 
     /**
