@@ -4,6 +4,7 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.CreateDeviceUseCase;
+import org.dxy.cases.support.TransactionRunner;
 import org.dxy.domain.command.device.CreateDeviceCommand;
 import org.dxy.domain.model.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
@@ -14,7 +15,6 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.model.DeviceCompositionFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -32,9 +32,9 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
     private final DeviceRepository deviceRepository;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
+    private final TransactionRunner transactionRunner;
 
     @Override
-    @Transactional
     public DeviceId execute(CreateDeviceCommand command) {
         // 3. 生成 ID
         long deviceId = idGenerator.generateId();
@@ -52,7 +52,7 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
                 id, command.ip(), command.port(), model);
 
         // 6. 一次性保存；名称是应用层元数据，单独传给存储端口
-        provisionStore.save(deviceComposition, command.deviceName());
+        transactionRunner.run(() -> provisionStore.save(deviceComposition, command.deviceName()));
 
         // 7. 事务提交后发布事件
         publishAfterCommit(deviceComposition);

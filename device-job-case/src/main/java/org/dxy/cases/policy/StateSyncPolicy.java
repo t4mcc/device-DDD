@@ -1,5 +1,6 @@
 package org.dxy.cases.policy;
 
+import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
@@ -15,6 +16,9 @@ import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.type.constant.DiscStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 跨聚合状态同步桥梁：按事实的来源/目标分流，
@@ -22,9 +26,11 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
+@Transactional
 @RequiredArgsConstructor
 public class StateSyncPolicy {
 
+    private final EventBus eventBus;
     private final DiscRepository discRepository;
     private final DriveRepository driveRepository;
 
@@ -34,6 +40,7 @@ public class StateSyncPolicy {
         if (disc != null) {
             disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
             discRepository.save(disc);
+            flush(disc);
         }
     }
 
@@ -49,6 +56,7 @@ public class StateSyncPolicy {
         if (disc != null) {
             disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
             discRepository.save(disc);
+            flush(disc);
         }
     }
 
@@ -64,6 +72,7 @@ public class StateSyncPolicy {
         if (disc != null) {
             disc.updateLocation(taskId, DiscStatus.IN_DRIVE, new DiscLocation.InDrive(driveId));
             discRepository.save(disc);
+            flush(disc);
         }
     }
 
@@ -74,6 +83,7 @@ public class StateSyncPolicy {
             disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,
                     new DiscLocation.InMagazineSlot(magazine.getMagazineId(), slot.discSlot()));
             discRepository.save(disc);
+            flush(disc);
         }
     }
 
@@ -83,9 +93,16 @@ public class StateSyncPolicy {
     }
 
     private void flush(org.dxy.domain.model.aggregate.Aggregate aggregate) {
-        for (DomainEvent event : aggregate.pullEvents()) {
-            // 状态同步命令自身不发布领域事件；此处仅记录日志
-            log.debug("[StateSyncPolicy] sync event suppressed: {}", event.getClass().getSimpleName());
+        java.util.List<DomainEvent> events = aggregate.pullEvents();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    events.forEach(eventBus::post);
+                }
+            });
+        } else {
+            events.forEach(eventBus::post);
         }
     }
 }

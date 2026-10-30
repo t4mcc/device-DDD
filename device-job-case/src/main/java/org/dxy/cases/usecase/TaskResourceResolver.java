@@ -54,8 +54,7 @@ public class TaskResourceResolver {
     private CreateTaskCommand resolvePlaceDisc(CreateTaskCommand command, Device device) {
         DiscId discId = command.discId();
         if (discId == null) {
-            discId = device != null && device.getRobot() != null
-                    ? device.getRobot().getCarryingDiscId() : null;
+            discId = device != null ? device.getCarriedDiscId() : null;
         }
         if (discId == null) {
             throw new IllegalStateException("机械手未携带光盘，无法放盘");
@@ -76,16 +75,13 @@ public class TaskResourceResolver {
     }
 
     private DiscPosition homePosition(Disc disc) {
-        if (!(disc.getHomeLocation() instanceof DiscLocation.InMagazineSlot slot)) {
-            throw new IllegalStateException("光盘没有盘匣原位，无法归还: " + disc.getDiscId().value());
-        }
+        DiscLocation.InMagazineSlot slot = disc.requireHomeMagazineLocation();
         Magazine magazine = magazineRepository.getById(slot.magazineId());
         if (magazine == null) {
             throw new IllegalStateException("光盘原位盘匣不存在: " + slot.magazineId().value());
         }
         return magazine.toPosition(slot.discSlot());
     }
-
     private void requireMagazine(MagazineId magazineId) {
         if (magazineId == null) {
             throw new IllegalArgumentException("缺少盘匣 ID");
@@ -123,6 +119,7 @@ public class TaskResourceResolver {
                 .targetLocation(command.targetLocation())
                 .targetColumn(command.targetColumn())
                 .targetLayer(command.targetLayer())
-                .targetSlot(command.targetSlot());
+                .targetSlot(command.targetSlot())
+                .requestId(command.requestId());
     }
 }

@@ -33,6 +33,14 @@ public final class HardwareResults {
         return DeviceResult.fail("NOT_FOUND", message);
     }
 
+    /** 流程动作必须成功的硬件调用：失败时抛出，交给流程终态收敛。 */
+    public static void requireSuccess(DeviceResult result, String action) {
+        DeviceResult checked = ensure(result, action);
+        if (!checked.isSuccess()) {
+            throw new IllegalStateException(checked.getMessage());
+        }
+    }
+
     private static String describe(DeviceResult result) {
         if (result == null) {
             return "硬件无返回";

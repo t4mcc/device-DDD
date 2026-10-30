@@ -41,6 +41,8 @@ public class Task extends Aggregate {
     private String errorCode;
     /** 失败原因 */
     private String errorReason;
+    /** 创建请求幂等键，可为空 */
+    private String requestId;
 
     /** 返回任务类型；类型由 spec 提供。 */
     public TaskType getTaskType() {
@@ -62,6 +64,11 @@ public class Task extends Aggregate {
     /** 指定任务执行的设备。 */
     public void assignExecutor(DeviceId deviceId) {
         this.deviceId = deviceId;
+    }
+
+    /** 绑定创建请求的幂等键。 */
+    public void assignRequestId(String requestId) {
+        this.requestId = requestId;
     }
 
     /** 资源分配：为需要光盘/光驱的任务替换 spec。 */
@@ -86,6 +93,13 @@ public class Task extends Aggregate {
         addEvent(DiscAndDriveFoundEvent.builder()
                 .taskId(taskId).taskType(getTaskType())
                 .discId(assigned.discId()).driveId(assigned.driveId()).build());
+    }
+
+    /** 是否已进入终态（成功/失败/取消）。 */
+    public boolean isTerminal() {
+        return status == TaskStatus.SUCCESS
+                || status == TaskStatus.FAILED
+                || status == TaskStatus.CANCELLED;
     }
 
     /** 任务成功完成；待调度任务会先进入执行中。 */

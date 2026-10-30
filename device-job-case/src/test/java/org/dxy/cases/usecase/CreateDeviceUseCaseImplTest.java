@@ -1,6 +1,7 @@
 package org.dxy.cases.usecase;
 
 import com.google.common.eventbus.EventBus;
+import org.dxy.cases.support.TransactionRunner;
 import org.dxy.domain.command.device.CreateDeviceCommand;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.DeviceComposition;
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,8 +38,13 @@ class CreateDeviceUseCaseImplTest {
         factory = mock(DeviceCompositionFactory.class);
         store = mock(DeviceProvisionStore.class);
         idGenerator = mock(IdGenerator.class);
+        TransactionRunner transactionRunner = mock(TransactionRunner.class);
+        doAnswer(inv -> {
+            ((Runnable) inv.getArgument(0)).run();
+            return null;
+        }).when(transactionRunner).run(any(Runnable.class));
         useCase = new CreateDeviceUseCaseImpl(deviceExecution, factory, store,
-                mock(DeviceRepository.class), idGenerator, new EventBus());
+                mock(DeviceRepository.class), idGenerator, new EventBus(), transactionRunner);
     }
 
     @Test

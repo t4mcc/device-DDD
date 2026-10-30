@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.PlaceDiscManualUseCase;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.support.HardwareResults;
+import org.dxy.cases.support.TransactionRunner;
 import org.dxy.domain.command.robot.PlaceDiscManualCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
@@ -40,6 +41,7 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
     private final MagazineRepository magazineRepository;
     private final DeviceExecution deviceExecution;
     private final StateSyncPolicy stateSyncPolicy;
+    private final TransactionRunner transactionRunner;
     private final EventBus eventBus;
 
     @Override
@@ -51,9 +53,11 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
         if (device == null) {
             return HardwareResults.notFound("设备不存在: " + command.deviceId().value());
         }
-        DiscId discId = device.getRobot() != null ? device.getRobot().getCarryingDiscId() : null;
-        if (discId == null) {
-            return DeviceResult.fail("NO_DISC", "机械手未携带光盘");
+        DiscId discId;
+        try {
+            discId = device.requireCarriedDiscId();
+        } catch (IllegalStateException e) {
+            return DeviceResult.fail("NO_DISC", e.getMessage());
         }
         Disc disc = discRepository.getById(discId);
         if (disc == null) {
@@ -61,7 +65,18 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
         }
         boolean toDrive = command.targetType() == LocationType.DRIVE;
         String action = toDrive ? ACTION_DRIVE : ACTION_SLOT;
-        Long targetRef = toDrive ? command.targetRef() : homeRef(disc);
+        if (toDrive && command.targetRef() == null) {
+            return DeviceResult.fail("INVALID_TARGET", "未指定目标光驱");
+        }
+        Long targetRef;
+        try {
+            targetRef = toDrive ? command.targetRef() : homeRef(disc);
+        } catch (IllegalStateException e) {
+            return DeviceResult.fail("INVALID_TARGET", e.getMessage());
+        }
+        if (targetRef == null) {
+            return DeviceResult.fail("INVALID_TARGET", "光盘没有有效归还位置");
+        }
 
         DeviceResult result = HardwareResults.ensure(
                 deviceExecution.placeDisc(command.deviceId(), discId, command.targetType(), targetRef), action);
@@ -71,35 +86,32 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
             return result;
         }
 
-        device.placeDisc(command.taskId(), discId, command.targetType(), targetRef);
-        deviceRepository.save(device);
-        for (DomainEvent event : device.pullEvents()) {
-            eventBus.post(event);
-        }
-
-        if (toDrive) {
-            if (command.targetRef() == null) {
-                return DeviceResult.fail("INVALID_TARGET", "未指定目标光驱");
-            }
-            stateSyncPolicy.onDiscPlacedToDrive(command.taskId(), discId,
-                    DriveId.builder().value(command.targetRef()).build());
-        } else {
-            DiscLocation home = disc.getHomeLocation();
-            if (home instanceof DiscLocation.InMagazineSlot slot) {
-                Magazine magazine = magazineRepository.getById(slot.magazineId());
-                if (magazine != null) {
-                    stateSyncPolicy.onDiscReturned(command.taskId(), discId, magazine, magazine.toPosition(slot.discSlot()));
+        transactionRunner.run(() -> {
+            device.placeDisc(command.taskId(), discId, command.targetType(), targetRef);
+            deviceRepository.save(device);
+            if (toDrive) {
+                stateSyncPolicy.onDiscPlacedToDrive(command.taskId(), discId,
+                        DriveId.builder().value(command.targetRef()).build());
+            } else {
+                DiscLocation home = disc.getHomeLocation();
+                if (home instanceof DiscLocation.InMagazineSlot slot) {
+                    Magazine magazine = magazineRepository.getById(slot.magazineId());
+                    if (magazine != null) {
+                        stateSyncPolicy.onDiscReturned(
+                                command.taskId(), discId, magazine, magazine.toPosition(slot.discSlot()));
+                    }
                 }
             }
-        }
-        log.info("[{}] 成功 | deviceId={}, discId={}, targetRef={}", action,
+        });
+        for (DomainEvent event : device.pullEvents()) {
+            eventBus.post(event);
+        }        log.info("[{}] 成功 | deviceId={}, discId={}, targetRef={}", action,
                 command.deviceId().value(), discId.value(), targetRef);
         return DeviceResult.ok();
     }
 
     /** 归还盘匣时的硬件目标引用（与 Saga 一致：取原位匣内位置） */
     private Long homeRef(Disc disc) {
-        DiscLocation home = disc.getHomeLocation();
-        return home instanceof DiscLocation.InMagazineSlot slot ? (long) slot.discSlot() : null;
+        return (long) disc.requireHomeMagazineLocation().discSlot();
     }
 }

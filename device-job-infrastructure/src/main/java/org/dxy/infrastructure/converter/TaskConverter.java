@@ -52,6 +52,7 @@ public class TaskConverter {
                 .status(task.getStatus() != null ? task.getStatus().name() : null)
                 .errorCode(task.getErrorCode())
                 .errorReason(task.getErrorReason())
+                .requestId(task.getRequestId())
                 .build();
     }
 
@@ -66,6 +67,7 @@ public class TaskConverter {
                 .status(po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : null)
                 .errorCode(po.getErrorCode())
                 .errorReason(po.getErrorReason())
+                .requestId(po.getRequestId())
                 .build();
     }
 

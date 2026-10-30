@@ -139,6 +139,20 @@ public class Device extends Aggregate {
         return activated;
     }
 
+    /** 当前机械手携带的光盘；空手返回 null。 */
+    public DiscId getCarriedDiscId() {
+        return robot != null ? robot.getCarryingDiscId() : null;
+    }
+
+    /** 取机械手携带的光盘；空手时拒绝。 */
+    public DiscId requireCarriedDiscId() {
+        DiscId discId = getCarriedDiscId();
+        if (discId == null) {
+            throw new IllegalStateException("机械手未携带光盘");
+        }
+        return discId;
+    }
+
     /**
      * 变更设备运行状态，并记录状态变更事件。
      *
@@ -162,6 +176,17 @@ public class Device extends Aggregate {
         addEvent(drum.rotateTo(deviceId, taskId, targetColumn));
     }
 
+    /**
+     * 校验转筒旋转目标，不改变转筒状态。
+     *
+     * @param targetColumn 目标列（1 基）
+     * @return 校验通过的目标列
+     */
+    public Integer resolveDrumColumn(Integer targetColumn) {
+        drum.validateRotation(targetColumn);
+        return targetColumn;
+    }
+
     /** 当前列是否已对准机械手。 */
     public boolean isAlignedTo(Integer column) {
         return drum.isAlignedTo(column);
@@ -175,6 +200,11 @@ public class Device extends Aggregate {
     }
 
     // ── 机械手行为（子实体 → 聚合根发布事件） ──────────────────
+
+    /** 校验机械手当前是否允许抓盘。 */
+    public void validatePickDisc() {
+        robot.validatePickDisc();
+    }
 
     /**
      * 机械手从盘匣槽位抓取光盘。
@@ -252,6 +282,11 @@ public class Device extends Aggregate {
      */
     public void markRobotFault(String reason) {
         addAll(robot.markFault(deviceId, reason));
+    }
+
+    /** 校验机械手当前是否允许归位。 */
+    public void validateHomeRobotArm() {
+        robot.validateHome();
     }
 
     /** 机械手归位到安全原点；携带光盘时拒绝归位。 */

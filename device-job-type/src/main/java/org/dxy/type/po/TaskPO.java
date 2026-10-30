@@ -42,6 +42,9 @@ public class TaskPO {
 
     private String errorReason;
 
+    /** 创建请求幂等键 */
+    private String requestId;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

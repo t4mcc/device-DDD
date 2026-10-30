@@ -32,14 +32,21 @@ public class RotateDrumUseCaseImpl implements RotateDrumUseCase {
 
     @Override
     public DeviceResult execute(RotateDrumCommand command) {
-        DeviceId deviceId = command.deviceId() != null
-                ? command.deviceId()
-                : DeviceId.builder().value(1L).build();
+        DeviceId deviceId = command.deviceId();
+        if (deviceId == null) {
+            return HardwareResults.notFound("缺少设备ID");
+        }
         Device device = deviceRepository.load(deviceId);
         if (device == null) {
             return HardwareResults.notFound("设备不存在: " + deviceId.value());
         }
-        DeviceResult result = HardwareResults.ensure(deviceExecution.rotateDrum(deviceId, command.targetColumn()), ACTION);
+        Integer targetColumn;
+        try {
+            targetColumn = device.resolveDrumColumn(command.targetColumn());
+        } catch (IllegalArgumentException e) {
+            return DeviceResult.fail("INVALID_COLUMN", e.getMessage());
+        }
+        DeviceResult result = HardwareResults.ensure(deviceExecution.rotateDrum(deviceId, targetColumn), ACTION);
         if (!result.isSuccess()) {
             log.warn("[{}] 硬件失败 | deviceId={}, toColumn={}, code={}, message={}",
                     ACTION, deviceId.value(), command.targetColumn(), result.getErrorCode(), result.getMessage());

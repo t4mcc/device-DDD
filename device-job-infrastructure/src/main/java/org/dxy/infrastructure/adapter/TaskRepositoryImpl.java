@@ -31,6 +31,17 @@ public class TaskRepositoryImpl implements TaskRepository {
     }
 
     @Override
+    public Optional<Task> findByRequestId(String requestId) {
+        if (requestId == null || requestId.isBlank()) {
+            return Optional.empty();
+        }
+        QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
+        wrapper.eq("request_id", requestId).last("limit 1");
+        TaskPO po = taskMapper.selectOne(wrapper);
+        return po == null ? Optional.empty() : Optional.of(taskConverter.toDomain(po));
+    }
+
+    @Override
     public void save(Task task) {
         TaskPO po = taskConverter.toPO(task);
         if (taskMapper.selectById(po.getId()) == null) {

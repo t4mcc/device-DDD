@@ -4,6 +4,7 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.TaskTerminationPolicy;
+import org.dxy.cases.support.TransactionRunner;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.aggregate.Device;
@@ -41,6 +42,7 @@ public class MoveTaskHandler {
     private final DiscMoveService discMoveService;
     private final TaskTerminationPolicy terminationPolicy;
     private final EventBus eventBus;
+    private final TransactionRunner transactionRunner;
 
     public void handle(TaskId taskId) {
         Task task = taskRepository.getById(taskId).orElse(null);
@@ -82,22 +84,23 @@ public class MoveTaskHandler {
                 taskId, disc, device, source, from, drive, to);
         DiscMoveResult result = discMoveService.move(context);
 
-        save(device);
-        save(source);
-        save(drive);
-        save(disc);
-        result.events().forEach(eventBus::post);
+        transactionRunner.run(() -> {
+            save(device);
+            save(source);
+            save(drive);
+            save(disc);
+            result.events().forEach(eventBus::post);
 
-        if (result.success()) {
-            task.complete("SUCCESS");
-            taskRepository.update(task);
-            postTaskEvents(task);
-        } else {
-            terminationPolicy.onFailure(taskId, spec.driveId(),
-                    result.errorCode(), result.message());
-        }
+            if (result.success()) {
+                task.complete("SUCCESS");
+                taskRepository.update(task);
+                postTaskEvents(task);
+            } else {
+                terminationPolicy.onFailure(taskId, spec.driveId(),
+                        result.errorCode(), result.message());
+            }
+        });
     }
-
     private void postTaskEvents(Task task) {
         for (DomainEvent event : task.pullEvents()) {
             eventBus.post(event);

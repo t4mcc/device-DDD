@@ -34,6 +34,7 @@ org\dxy\cases\process\ProcessInstance$ProcessInstanceBuilder.class
 org\dxy\cases\process\scan\ScanProcessDefinition$1.class
 org\dxy\cases\execution\MigrateTaskExecutor.class
 org\dxy\cases\port\package-info.class
+org\dxy\cases\policy\StateSyncPolicy$1.class
 org\dxy\cases\usecase\OpenMagazineUseCaseImpl.class
 org\dxy\cases\creation\RetractTrayTaskCreationStrategy.class
 org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.class
@@ -57,6 +58,7 @@ org\dxy\cases\usecase\RetractTrayUseCaseImpl.class
 org\dxy\cases\usecase\TaskResourceResolver.class
 org\dxy\cases\policy\StateSyncPolicy.class
 org\dxy\cases\process\ProcessInstance.class
+org\dxy\cases\usecase\CreateTaskUseCaseImpl$1.class
 org\dxy\cases\process\migrate\MigrateProcessDefinition$1.class
 org\dxy\cases\support\HardwareResults.class
 org\dxy\cases\execution\TaskExecutor.class
@@ -83,6 +85,7 @@ org\dxy\cases\usecase\RotateDrumUseCaseImpl.class
 org\dxy\cases\process\scan\ScanProcessDefinition.class
 org\dxy\cases\usecase\AcknowledgeAlarmUseCaseImpl.class
 org\dxy\cases\policy\ExplicitResourcePolicy.class
+org\dxy\cases\support\TransactionRunner.class
 org\dxy\cases\port\in\command\RecoverDiscUseCase.class
 org\dxy\cases\process\AbstractTaskProcessManager.class
 org\dxy\cases\creation\OpenMagazineTaskCreationStrategy.class

@@ -84,10 +84,15 @@ public class RobotArm {
      * @param sourceLocation 源槽位坐标
      * @return 状态变更与抓盘事件
      */
-    public List<DomainEvent> pickDisc(DeviceId deviceId, TaskId taskId, DiscId discId, DiscPosition sourceLocation) {
+    /** 校验机械手是否可抓盘。 */
+    public void validatePickDisc() {
         if (status != RobotStatus.IDLE || carryingDiscId != null) {
             throw new IllegalStateException("Robot is not idle, cannot pick disc");
         }
+    }
+
+    public List<DomainEvent> pickDisc(DeviceId deviceId, TaskId taskId, DiscId discId, DiscPosition sourceLocation) {
+        validatePickDisc();
         this.carryingDiscId = discId;
         DomainEvent state = transitionTo(deviceId, RobotStatus.CARRYING);
         DomainEvent picked = DiscPickedEvent.builder()
@@ -209,10 +214,15 @@ public class RobotArm {
     }
 
     /** 机械手归位到安全原点（维护/复位）；携带光盘时禁止归位（闭环安全）。 */
-    public List<DomainEvent> home(DeviceId deviceId) {
+    /** 校验机械手是否可归位。 */
+    public void validateHome() {
         if (carryingDiscId != null) {
             throw new IllegalStateException("机械手携带光盘，不能归位");
         }
+    }
+
+    public List<DomainEvent> home(DeviceId deviceId) {
+        validateHome();
         RobotStatus oldStatus = this.status;
         this.status = RobotStatus.IDLE;
         this.currentTarget = CarryTarget.home();

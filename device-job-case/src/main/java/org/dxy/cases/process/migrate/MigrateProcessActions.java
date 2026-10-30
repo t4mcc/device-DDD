@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.process.ProcessContext;
+import org.dxy.cases.support.HardwareResults;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.exec.MigrationCompletedEvent;
 import org.dxy.domain.event.exec.MigrationFailedEvent;
@@ -91,7 +92,7 @@ public class MigrateProcessActions {
 
     public void carryToDrive(ProcessContext context) {
         CarryTarget target = CarryTarget.toDrive(context.driveId());
-        deviceExecution.carryMove(context.deviceId(), target);
+        HardwareResults.requireSuccess(deviceExecution.carryMove(context.deviceId(), target), "机械手搬运");
         Device device = device(context);
         device.carryMove(context.taskId(), context.discId(), target);
         save(device);
@@ -150,7 +151,7 @@ public class MigrateProcessActions {
 
     public void carryHome(ProcessContext context) {
         CarryTarget target = CarryTarget.toSlot(context.homeLocation());
-        deviceExecution.carryMove(context.deviceId(), target);
+        HardwareResults.requireSuccess(deviceExecution.carryMove(context.deviceId(), target), "机械手搬运");
         Device device = device(context);
         device.carryMove(context.taskId(), context.discId(), target);
         save(device);

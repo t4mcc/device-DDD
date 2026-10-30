@@ -4,6 +4,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\Ret
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\package-info.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\RotateDrumTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\TaskCreationStrategyRegistry.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\support\TransactionRunner.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessState.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\AbstractTaskProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\PlaceDiscTaskExecutor.java

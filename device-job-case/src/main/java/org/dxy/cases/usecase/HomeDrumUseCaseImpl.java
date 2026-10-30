@@ -32,9 +32,10 @@ public class HomeDrumUseCaseImpl implements HomeDrumUseCase {
 
     @Override
     public DeviceResult execute(HomeDrumCommand command) {
-        DeviceId deviceId = command.deviceId() != null
-                ? command.deviceId()
-                : DeviceId.builder().value(1L).build();
+        DeviceId deviceId = command.deviceId();
+        if (deviceId == null) {
+            return HardwareResults.notFound("缺少设备ID");
+        }
         Device device = deviceRepository.load(deviceId);
         if (device == null) {
             return HardwareResults.notFound("设备不存在: " + deviceId.value());

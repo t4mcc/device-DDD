@@ -130,4 +130,27 @@ public class Disc extends Aggregate {
     public boolean isInLibrary() {
         return status == DiscStatus.IN_LIBRARY;
     }
+
+    /** 校验光盘可用于抓取。 */
+    public void ensureInLibrary() {
+        if (!isInLibrary()) {
+            throw new IllegalStateException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
+        }
+    }
+
+    /** 取光盘当前所在的盘匣槽位；不在盘匣时拒绝。 */
+    public DiscLocation.InMagazineSlot requireMagazineLocation() {
+        if (!(currentLocation instanceof DiscLocation.InMagazineSlot slot)) {
+            throw new IllegalStateException("光盘不在盘匣槽位: " + discId.value());
+        }
+        return slot;
+    }
+
+    /** 取光盘归属的盘匣槽位；没有归属位置时拒绝。 */
+    public DiscLocation.InMagazineSlot requireHomeMagazineLocation() {
+        if (!(homeLocation instanceof DiscLocation.InMagazineSlot slot)) {
+            throw new IllegalStateException("光盘没有盘匣原位: " + discId.value());
+        }
+        return slot;
+    }
 }

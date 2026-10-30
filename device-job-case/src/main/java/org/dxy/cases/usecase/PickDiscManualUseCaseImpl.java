@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.PickDiscManualUseCase;
 import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.support.HardwareResults;
+import org.dxy.cases.support.TransactionRunner;
 import org.dxy.domain.command.robot.PickDiscManualCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
@@ -39,6 +40,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
     private final MagazineRepository magazineRepository;
     private final DeviceExecution deviceExecution;
     private final StateSyncPolicy stateSyncPolicy;
+    private final TransactionRunner transactionRunner;
     private final EventBus eventBus;
 
     @Override
@@ -66,9 +68,16 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
                     "该盘位无光盘: 列" + column + " 层" + layer
                             + " 盘匣位" + magazineSlot + " 光盘槽位" + discSlot);
         }
-        if (!disc.isInLibrary()) {
+        try {
+            disc.ensureInLibrary();
+        } catch (IllegalStateException e) {
             return DeviceResult.fail("DISC_NOT_IN_LIBRARY",
-                    "该盘位光盘不在库: " + disc.getDiscCode() + "（状态 " + disc.getStatus() + "）");
+                    "该盘位光盘不在库: " + disc.getDiscCode() + "（" + e.getMessage() + "）");
+        }
+        try {
+            device.validatePickDisc();
+        } catch (IllegalStateException e) {
+            return DeviceResult.fail("ROBOT_NOT_PICKABLE", e.getMessage());
         }
         DiscId discId = disc.getDiscId();
         DiscPosition source = new DiscPosition(column, layer, magazineSlot, discSlot);
@@ -80,21 +89,20 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
             return result;
         }
 
-        device.pickDisc(command.taskId(), discId, source);
-        deviceRepository.save(device);
+        Magazine magazine = magazineRepository.findByCoordinate(
+                command.deviceId(), source.column(), source.layer(), source.magazineSlot());
+        transactionRunner.run(() -> {
+            device.pickDisc(command.taskId(), discId, source);
+            deviceRepository.save(device);
+            if (magazine != null) {
+                stateSyncPolicy.onDiscPicked(command.taskId(), discId, magazine, source.discSlot());
+            } else {
+                disc.updateLocation(command.taskId(), DiscStatus.CARRIED, new DiscLocation.Carried());
+                discRepository.save(disc);
+            }
+        });
         for (DomainEvent event : device.pullEvents()) {
             eventBus.post(event);
-        }
-
-        // 台账同步：释放盘匣槽位 + 光盘置为机械手携带
-        Magazine magazine = source != null
-                ? magazineRepository.findByCoordinate(command.deviceId(), source.column(), source.layer(), source.magazineSlot())
-                : null;
-        if (magazine != null) {
-            stateSyncPolicy.onDiscPicked(command.taskId(), discId, magazine, source.discSlot());
-        } else {
-            disc.updateLocation(command.taskId(), DiscStatus.CARRIED, new DiscLocation.Carried());
-            discRepository.save(disc);
         }
         log.info("[{}] 成功 | deviceId={}, discId={}, source={}", ACTION,
                 command.deviceId().value(), discId.value(), source);

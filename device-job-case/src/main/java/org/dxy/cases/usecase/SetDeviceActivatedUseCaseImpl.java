@@ -20,14 +20,15 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class SetDeviceActivatedUseCaseImpl implements SetDeviceActivatedUseCase {
 
-    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
-
     private final DeviceRepository deviceRepository;
     private final EventBus eventBus;
 
     @Override
     public void execute(SetDeviceActivatedCommand command) {
-        DeviceId deviceId = command.deviceId() != null ? command.deviceId() : DEMO_DEVICE;
+        DeviceId deviceId = command.deviceId();
+        if (deviceId == null) {
+            throw new IllegalArgumentException("缺少设备ID");
+        }
         Device device = deviceRepository.load(deviceId);
         if (device == null) {
             throw new IllegalStateException("设备不存在: " + deviceId.value());

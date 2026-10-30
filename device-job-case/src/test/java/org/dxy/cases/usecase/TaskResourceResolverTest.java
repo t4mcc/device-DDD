@@ -90,11 +90,9 @@ class TaskResourceResolverTest {
     @Test
     void 放盘使用机械手携带盘片() {
         DiscId carried = DiscId.builder().value(30L).build();
-        RobotArm robot = mock(RobotArm.class);
         Device device = mock(Device.class);
         Disc disc = mock(Disc.class);
-        when(device.getRobot()).thenReturn(robot);
-        when(robot.getCarryingDiscId()).thenReturn(carried);
+        when(device.getCarriedDiscId()).thenReturn(carried);
         when(discRepository.getById(carried)).thenReturn(disc);
         when(driveRepository.getById(DriveId.builder().value(2L).build())).thenReturn(mock(org.dxy.domain.model.aggregate.Drive.class));
 
@@ -111,7 +109,7 @@ class TaskResourceResolverTest {
     @Test
     void 机械手未携带盘片时明确失败() {
         Device device = mock(Device.class);
-        when(device.getRobot()).thenReturn(mock(RobotArm.class));
+        when(device.getCarriedDiscId()).thenReturn(null);
 
         assertThrows(IllegalStateException.class, () -> resolver.resolve(CreateTaskCommand.builder()
                 .taskType(TaskType.PLACE_DISC)
@@ -123,16 +121,14 @@ class TaskResourceResolverTest {
     @Test
     void 归还盘匣使用光盘原位() {
         DiscId carried = DiscId.builder().value(30L).build();
-        RobotArm robot = mock(RobotArm.class);
         Device device = mock(Device.class);
         Disc disc = mock(Disc.class);
         Magazine magazine = mock(Magazine.class);
         MagazineId magazineId = MagazineId.builder().value(5L).build();
         DiscPosition home = new DiscPosition(1, 2, 3, 4);
-        when(device.getRobot()).thenReturn(robot);
-        when(robot.getCarryingDiscId()).thenReturn(carried);
+        when(device.getCarriedDiscId()).thenReturn(carried);
         when(discRepository.getById(carried)).thenReturn(disc);
-        when(disc.getHomeLocation()).thenReturn(new DiscLocation.InMagazineSlot(magazineId, 3));
+        when(disc.requireHomeMagazineLocation()).thenReturn(new DiscLocation.InMagazineSlot(magazineId, 3));
         when(magazineRepository.getById(magazineId)).thenReturn(magazine);
         when(magazine.toPosition(3)).thenReturn(home);
 

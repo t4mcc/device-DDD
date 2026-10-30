@@ -33,6 +33,7 @@ import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskStatus;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
@@ -42,12 +43,12 @@ import java.util.Optional;
  */
 @Slf4j
 @Component
+@Transactional
 // 必须先于 TaskScheduler 执行：完成/取消事件先释放设备锁与资源，再让调度器取下一个任务
 @Order(0)
 @RequiredArgsConstructor
 public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
 
-    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
 
     private final TaskRepository taskRepository;
     private final DriveRepository driveRepository;
@@ -136,9 +137,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
     private void terminate(TaskId taskId, DriveId driveId, String errorCode, String reason, boolean alarm) {
         Optional<Task> taskOpt = taskRepository.getById(taskId);
         boolean newlyFailed = taskOpt
-                .map(task -> task.getStatus() != TaskStatus.FAILED
-                        && task.getStatus() != TaskStatus.CANCELLED
-                        && task.getStatus() != TaskStatus.SUCCESS)
+                .map(task -> !task.isTerminal())
                 .orElse(false);
 
         DriveId targetDrive = driveId != null ? driveId : taskOpt.map(this::driveIdOf).orElse(null);
@@ -154,7 +153,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         }
 
         if (alarm && newlyFailed) {
-            alarmService.raiseAlarm("TASK_FAILED", taskId, DEMO_DEVICE, errorCode + ": " + reason);
+            alarmService.raiseAlarm("TASK_FAILED", taskId, taskOpt.map(Task::getDeviceId).orElse(null), errorCode + ": " + reason);
         }
     }
 

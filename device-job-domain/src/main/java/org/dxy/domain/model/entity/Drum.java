@@ -109,13 +109,22 @@ public class Drum {
     }
 
     /**
+     * 校验转筒旋转目标列。
+     *
+     * @param targetColumn 目标列（1 基）
+     */
+    public void validateRotation(Integer targetColumn) {
+        if (targetColumn == null || targetColumn < 1 || targetColumn > columns) {
+            throw new IllegalArgumentException("非法列号: " + targetColumn + "（有效范围 1.." + columns + "）");
+        }
+    }
+
+    /**
      * 旋转到目标列对准机械手，返回转筒旋转领域事件。
      * <p>只改自身状态并返回事件，由聚合根统一发布。</p>
      */
     public DrumRotatedEvent rotateTo(DeviceId deviceId, TaskId taskId, Integer targetColumn) {
-        if (targetColumn == null || targetColumn < 1 || targetColumn > columns) {
-            throw new IllegalArgumentException("非法列号: " + targetColumn + "（有效范围 1.." + columns + "）");
-        }
+        validateRotation(targetColumn);
         int from = currentColumn != null ? currentColumn : 1;
         this.status = DrumStatus.ROTATING;
         this.currentColumn = targetColumn;

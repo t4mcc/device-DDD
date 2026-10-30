@@ -37,6 +37,11 @@ public class HomeRobotArmUseCaseImpl implements HomeRobotArmUseCase {
         if (device == null) {
             return HardwareResults.notFound("设备不存在: " + command.deviceId().value());
         }
+        try {
+            device.validateHomeRobotArm();
+        } catch (IllegalStateException e) {
+            return DeviceResult.fail("ROBOT_NOT_HOMEABLE", e.getMessage());
+        }
         DeviceResult result = HardwareResults.ensure(deviceExecution.homeRobotArm(command.deviceId()), ACTION);
         if (!result.isSuccess()) {
             log.warn("[{}] 硬件失败 | deviceId={}, code={}, message={}",

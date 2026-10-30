@@ -115,8 +115,11 @@ public class DeviceActionTaskHandler {
         if (disc == null) {
             return DeviceResult.fail("DISC_NOT_FOUND", "光盘不存在: " + spec.discId().value());
         }
-        if (!(disc.getCurrentLocation() instanceof DiscLocation.InMagazineSlot slot)) {
-            return DeviceResult.fail("INVALID_SOURCE", "光盘不在盘匣槽位: " + disc.getCurrentLocation());
+        DiscLocation.InMagazineSlot slot;
+        try {
+            slot = disc.requireMagazineLocation();
+        } catch (IllegalStateException e) {
+            return DeviceResult.fail("INVALID_SOURCE", e.getMessage());
         }
         Magazine magazine = magazineRepository.getById(slot.magazineId());
         if (magazine == null) {
@@ -126,10 +129,10 @@ public class DeviceActionTaskHandler {
         return pickDiscManualUseCase.execute(PickDiscManualCommand.builder()
                 .deviceId(task.getDeviceId())
                 .taskId(task.getTaskId())
-                .column(position.column() + 1)
-                .layer(position.layer() + 1)
-                .magazineSlot(position.magazineSlot() + 1)
-                .discSlot(position.discSlot() + 1)
+                .column(position.column())
+                .layer(position.layer())
+                .magazineSlot(position.magazineSlot())
+                .discSlot(position.discSlot())
                 .build());
     }
 

@@ -23,6 +23,7 @@ public record CreateTaskCommand(
         DiscPosition targetLocation,
         Integer targetColumn,
         Integer targetLayer,
-        Integer targetSlot
+        Integer targetSlot,
+        String requestId
 ) implements Command {
 }

@@ -34,8 +34,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class HardwareFactPolicy implements EventListener<BurnStartedEvent> {
 
-    private static final DeviceId DEMO_DEVICE = DeviceId.builder().value(1L).build();
-
     private final DeviceStateCommandHandler commandHandler;
 
     @Subscribe
@@ -90,7 +88,7 @@ public class HardwareFactPolicy implements EventListener<BurnStartedEvent> {
     @Subscribe
     public void on(DiscMovedEvent event) {
         commandHandler.handle(UpdateRobotArmPositionCommand.builder()
-                .deviceId(DEMO_DEVICE)
+                .deviceId(event.deviceId())
                 .target(event.target())
                 .build());
     }
@@ -98,7 +96,7 @@ public class HardwareFactPolicy implements EventListener<BurnStartedEvent> {
     @Subscribe
     public void on(DiscMoveFailedEvent event) {
         commandHandler.handle(MarkRobotFaultCommand.builder()
-                .deviceId(DEMO_DEVICE)
+                .deviceId(event.deviceId())
                 .reason(event.errorCode() + ": " + event.reason())
                 .build());
     }

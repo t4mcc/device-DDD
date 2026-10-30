@@ -20,6 +20,12 @@ import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.constant.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 创建任务：所有任务类型共用同一个入口。
@@ -38,12 +44,21 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final EventBus eventBus;
 
     @Override
+    @Transactional
     public TaskResult create(CreateTaskCommand command) {
         if (command.taskType() == null) {
             throw new IllegalArgumentException("任务类型不能为空");
         }
-        log.info("[创建任务] 请求 | 任务类型={}, 设备ID={}, 光盘ID={}, 光驱ID={}",
-                command.taskType(), command.deviceId(), command.discId(), command.driveId());
+        log.info("[创建任务] 请求 | 任务类型={}, 设备ID={}, 光盘ID={}, 光驱ID={}, requestId={}",
+                command.taskType(), command.deviceId(), command.discId(), command.driveId(), command.requestId());
+        if (command.requestId() != null && !command.requestId().isBlank()) {
+            Task existing = taskRepository.findByRequestId(command.requestId()).orElse(null);
+            if (existing != null) {
+                log.info("[创建任务] 幂等命中 | requestId={}, taskId={}",
+                        command.requestId(), existing.getTaskId().value());
+                return toResult(existing);
+            }
+        }
         DeviceId hostDeviceId = resolveHostDeviceId(command);
         Device device = deviceRepository.load(hostDeviceId);
         if (device == null || !device.canDispatch()) {
@@ -54,19 +69,38 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         TaskCreationStrategy strategy = strategyRegistry.get(resolved.taskType());
         Task task = strategy.create(taskId, resolved);
         task.assignExecutor(hostDeviceId);
+        task.assignRequestId(resolved.requestId());
         taskRepository.save(task);
-        for (DomainEvent event : task.pullEvents()) {
-            eventBus.post(event);
-        }
+        publishAfterCommit(task);
         Task finished = taskRepository.getById(task.getTaskId()).orElse(task);
         log.info("[创建任务] 完成 | 任务ID={}, 任务类型={}, 状态={}",
                 task.getTaskId().value(), task.getTaskType(), finished.getStatus());
+        return toResult(finished);
+    }
+
+    private void publishAfterCommit(Task task) {
+        List<DomainEvent> events = new ArrayList<>(task.pullEvents());
+        if (events.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    events.forEach(eventBus::post);
+                }
+            });
+        } else {
+            events.forEach(eventBus::post);
+        }
+    }
+    private TaskResult toResult(Task task) {
         return TaskResult.builder()
                 .taskId(task.getTaskId().value())
-                .taskType(finished.getTaskType().name())
-                .status(finished.getStatus().name())
-                .errorCode(finished.getErrorCode())
-                .errorReason(finished.getErrorReason())
+                .taskType(task.getTaskType().name())
+                .status(task.getStatus().name())
+                .errorCode(task.getErrorCode())
+                .errorReason(task.getErrorReason())
                 .build();
     }
 
