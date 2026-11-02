@@ -1,4 +1,4 @@
-package org.dxy.type.constant;
+package org.dxy.domain.model.vo;
 
 /**
  * 盘匣开合状态（抓/放盘前置硬件事实）。

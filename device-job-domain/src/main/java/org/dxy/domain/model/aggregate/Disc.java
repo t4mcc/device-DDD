@@ -13,7 +13,7 @@ import org.dxy.domain.event.disc.DiscRecoveredEvent;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.DiscStatus;
+import org.dxy.domain.model.vo.DiscStatus;
 
 import java.time.LocalDateTime;
 

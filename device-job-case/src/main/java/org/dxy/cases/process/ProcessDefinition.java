@@ -1,6 +1,6 @@
 package org.dxy.cases.process;
 
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 
 import java.time.Duration;
 import java.util.Set;

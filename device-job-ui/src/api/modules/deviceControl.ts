@@ -3,19 +3,19 @@ import type {
   ActivateDeviceParams,
   CreateDeviceParams,
   DeviceQuery,
-  DeviceStatus,
+  DeviceVO,
   DeviceSummary,
-  DiscStatus,
+  DiscVO,
   DriveParams,
-  DriveStatus,
-  DrumStatus,
+  DriveVO,
+  DrumVO,
   MagazineParams,
-  MagazineStatus,
+  MagazineVO,
   MoveRobotArmParams,
   PickDiscParams,
   PlaceDiscParams,
   RobotParams,
-  RobotStatus,
+  RobotVO,
   RotateDrumParams
 } from "@/api/interface/deviceControl";
 
@@ -25,42 +25,42 @@ import type {
 export const queryDevicesApi = () => get<DeviceSummary[]>(`/api/devices`);
 
 /** 按 ID 查询完整设备详情 */
-export const queryDeviceDetailApi = (deviceId: number) => get<DeviceStatus>(`/api/devices/${deviceId}`);
+export const queryDeviceDetailApi = (deviceId: number) => get<DeviceVO>(`/api/devices/${deviceId}`);
 
 /** 添加设备（设备 ID 已存在则失败） */
-export const createDeviceApi = (params: CreateDeviceParams) => post<DeviceStatus>(`/api/devices`, params);
+export const createDeviceApi = (params: CreateDeviceParams) => post<DeviceVO>(`/api/devices`, params);
 
 /** 删除设备（忙碌/持锁时后端拒绝） */
 export const deleteDeviceApi = (deviceId: number) => del<void>(`/api/devices/${deviceId}`);
 
 /** 设备综合状态（内部兼容接口，设备页不再使用） */
-export const queryDeviceStatusApi = (params: DeviceQuery) => {
-  return post<DeviceStatus>(`/api/devices/query/status`, params);
+export const queryDeviceVOApi = (params: DeviceQuery) => {
+  return post<DeviceVO>(`/api/devices/query/status`, params);
 };
 
 /** 转筒状态（当前对位列） */
 export const queryDrumApi = (params: DeviceQuery) => {
-  return post<DrumStatus>(`/api/devices/query/drum`, params);
+  return post<DrumVO>(`/api/devices/query/drum`, params);
 };
 
 /** 光驱台账 */
 export const queryDrivesApi = (params: DeviceQuery) => {
-  return post<DriveStatus[]>(`/api/devices/query/drives`, params);
+  return post<DriveVO[]>(`/api/devices/query/drives`, params);
 };
 
 /** 机械手台账 */
 export const queryRobotsApi = (params: DeviceQuery) => {
-  return post<RobotStatus[]>(`/api/devices/query/robots`, params);
+  return post<RobotVO[]>(`/api/devices/query/robots`, params);
 };
 
 /** 盘匣台账 */
 export const queryMagazinesApi = (params: DeviceQuery) => {
-  return post<MagazineStatus[]>(`/api/devices/query/magazines`, params);
+  return post<MagazineVO[]>(`/api/devices/query/magazines`, params);
 };
 
 /** 光盘台账 */
 export const queryDiscsApi = (params: DeviceQuery) => {
-  return post<DiscStatus[]>(`/api/devices/query/discs`, params);
+  return post<DiscVO[]>(`/api/devices/query/discs`, params);
 };
 
 // ==================== 设备机构手动控制 ====================

@@ -1,7 +1,7 @@
 package org.dxy.cases.execution;
 
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.DeviceResult;
 
 /**
  * 单步任务执行结果收敛。

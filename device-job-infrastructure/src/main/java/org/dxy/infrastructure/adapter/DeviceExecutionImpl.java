@@ -11,8 +11,8 @@ import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.infrastructure.device.AxisResolver;
 import org.dxy.infrastructure.device.DeviceOperator;
-import org.dxy.type.constant.LocationType;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.LocationType;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 /**

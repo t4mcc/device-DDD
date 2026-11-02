@@ -25,7 +25,7 @@ import {
   createRotateDrumTaskApi
 } from "@/api/modules/taskControl";
 import type { TaskResult } from "@/api/modules/taskControl";
-import type { DeviceStatus, DeviceSummary } from "@/api/interface/deviceControl";
+import type { DeviceVO, DeviceSummary } from "@/api/interface/deviceControl";
 
 export type DrumState = "idle" | "rotating";
 export type ArmState = "idle" | "moving" | "grabbing" | "releasing";
@@ -347,6 +347,7 @@ export function useDrumAnimation(
       model.value.setDiscVisible(false);
       for (let i = 0; i < DRUM.DRIVES; i++) {
         model.value.setDriveLed(i, 0x333333, 0);
+        model.value.setDriveLoaded(i, false);
       }
     }
   }
@@ -367,21 +368,28 @@ export function useDrumAnimation(
    * <p>仅在布局变化时重建 3D；重建或常态下把机械手恢复到选中盘匣，
    * 避免 snapshot 到达时把机械手"弹回"默认位置。</p>
    */
-  function applySnapshot(status: DeviceStatus) {
+  function applySnapshot(status: DeviceVO) {
     if (!model.value || !status) return;
     animationQueue.length = 0;
     model.value.group.visible = true;
     deviceModel.value = status.model || "";
     deviceActivated.value = status.activated === true;
-    if (status.layout && layoutChanged(status.layout as DrumLayout)) {
-      model.value.configure(status.layout as DrumLayout);
+    const drum = status.drum;
+    const drumLayout = drum
+      ? ({
+          ...drum,
+          drives: (status.drives || []).length || DRUM.DRIVES
+        } as DrumLayout)
+      : null;
+    if (drumLayout && layoutChanged(drumLayout)) {
+      model.value.configure(drumLayout);
       syncLayout();
       // 重建后恢复选中光驱高亮
       model.value.setDriveSelected(selectedDrive.value);
     }
-    if (typeof status.currentColumn === "number" && drumState.value === "idle") {
-      selectedColumn.value = status.currentColumn - 1;
-      model.value.setDrumAngle(drumAngleForColumn(status.currentColumn - 1));
+    if (typeof drum?.currentColumn === "number" && drumState.value === "idle") {
+      selectedColumn.value = drum.currentColumn - 1;
+      model.value.setDrumAngle(drumAngleForColumn(drum.currentColumn - 1));
       refreshHighlight();
     }
     // 机械手恢复到选中盘匣（本地动画进行中或携盘时不打断）
@@ -398,6 +406,7 @@ export function useDrumAnimation(
     });
     for (let i = 0; i < DRUM.DRIVES; i++) {
       model.value.setDriveLed(i, occupied.has(i) ? 0x5ab06a : 0x333333, occupied.has(i) ? 0.8 : 0);
+      model.value.setDriveLoaded(i, occupied.has(i));
     }
     loadedDrives.value = Array.from(occupied)
       .filter(i => i >= 0 && i < DRUM.DRIVES)
@@ -453,7 +462,7 @@ export function useDrumAnimation(
     occupiedSlotDiscIds.value = slotDiscMap;
     openMagazines.value = magazines;
 
-    const carried = (status.robots || []).map(robot => robot.carryingDiscId).find(id => id != null);
+    const carried = status.robot?.carryingDiscId ?? null;
     carriedDiscId.value = carried != null ? Number(carried) : null;
 
     // 刻录/读写显示完全跟随后端光驱状态，不再本地计时
@@ -499,6 +508,15 @@ export function useDrumAnimation(
         break;
       }
       case "DISC_PICKED": {
+        if (discLocation.value === "drive") {
+          const idx = selectedDrive.value;
+          if (idx >= 0 && idx < DRUM.DRIVES) {
+            loadedDrives.value = loadedDrives.value.filter(i => i !== idx);
+            model.value.setDriveLoaded(idx, false);
+            const busy = String(payload.status ?? "") === "BUSY";
+            model.value.setDriveLed(idx, busy ? 0xe5a93a : 0x333333, busy ? 0.9 : 0);
+          }
+        }
         discLocation.value = "arm";
         if (payload.discId != null) {
           carriedDiscId.value = Number(payload.discId);
@@ -513,10 +531,20 @@ export function useDrumAnimation(
         }
         break;
       }
-      case "DISC_PLACED":
-        discLocation.value = String(payload.targetType ?? "") === "DRIVE" ? "drive" : "magazine";
+      case "DISC_PLACED": {
+        const targetType = String(payload.targetType ?? "");
+        discLocation.value = targetType === "DRIVE" ? "drive" : "magazine";
         carriedDiscId.value = null;
+        if (targetType === "DRIVE" && payload.targetRef != null) {
+          const idx = driveIds.value.indexOf(Number(payload.targetRef));
+          if (idx >= 0 && idx < DRUM.DRIVES) {
+            loadedDrives.value = Array.from(new Set([...loadedDrives.value, idx])).sort((a, b) => a - b);
+            model.value.setDriveLoaded(idx, true);
+            model.value.setDriveLed(idx, 0x5ab06a, 0.8);
+          }
+        }
         break;
+      }
       case "TRAY_EJECTED": {
         const idx = driveIds.value.indexOf(Number(payload.driveId));
         if (idx >= 0 && idx < DRUM.DRIVES) {

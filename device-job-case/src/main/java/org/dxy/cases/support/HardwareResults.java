@@ -1,6 +1,6 @@
 package org.dxy.cases.support;
 
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.DeviceResult;
 
 /**
  * 硬件动作结果校验。

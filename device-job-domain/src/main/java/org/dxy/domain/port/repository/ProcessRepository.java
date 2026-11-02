@@ -1,4 +1,6 @@
-package org.dxy.cases.process;
+package org.dxy.domain.port.repository;
+
+import org.dxy.domain.model.aggregate.ProcessInstance;
 
 import java.util.List;
 

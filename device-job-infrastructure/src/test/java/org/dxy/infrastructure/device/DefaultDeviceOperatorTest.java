@@ -4,8 +4,8 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.type.constant.LocationType;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.LocationType;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

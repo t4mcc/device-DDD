@@ -4,7 +4,7 @@ import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.TaskFactory;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 import org.springframework.stereotype.Component;
 
 @Component

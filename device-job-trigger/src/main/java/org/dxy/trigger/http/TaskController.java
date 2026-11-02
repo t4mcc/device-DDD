@@ -16,7 +16,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.dxy.type.dto.task.AcknowledgeAlarmRequest;
 import org.dxy.type.dto.task.BurnTaskRequest;
@@ -64,7 +64,7 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.BURN)
                 .discId(toDiscId(request.discId()))
-                .driveId(toDriveId(request.targetDriveId()))
+                .driveId(toDriveId(request.targetDriveId()))
                 .requestId(requestId())
                 .build()));
     }
@@ -76,7 +76,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.SCAN)
                 .discId(toDiscId(request.discId()))
-                .driveId(toDriveId(request.targetDriveId()))
+                .driveId(toDriveId(request.targetDriveId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -88,7 +89,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.MIGRATE)
                 .discId(toDiscId(request.discId()))
-                .driveId(toDriveId(request.targetDriveId()))
+                .driveId(toDriveId(request.targetDriveId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -100,7 +102,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.MOVE)
                 .discId(toDiscId(request.discId()))
-                .driveId(toDriveId(request.targetDriveId()))
+                .driveId(toDriveId(request.targetDriveId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -112,7 +115,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.OPEN_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
-                .magazineId(toMagazineId(request.magazineId()))
+                .magazineId(toMagazineId(request.magazineId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -124,7 +128,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLOSE_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
-                .magazineId(toMagazineId(request.magazineId()))
+                .magazineId(toMagazineId(request.magazineId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -136,7 +141,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.PICK_DISC)
                 .deviceId(toDeviceId(request.deviceId()))
-                .discId(toDiscId(request.discId()))
+                .discId(toDiscId(request.discId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -150,7 +156,8 @@ public class TaskController {
                 .taskType(TaskType.PLACE_DISC)
                 .deviceId(toDeviceId(request.deviceId()))
                 .discId(toDiscId(request.discId()))
-                .driveId(toDriveId(request.driveId()))
+                .driveId(toDriveId(request.driveId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -162,7 +169,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.EJECT_TRAY)
                 .deviceId(toDeviceId(request.deviceId()))
-                .driveId(toDriveId(request.driveId()))
+                .driveId(toDriveId(request.driveId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -174,7 +182,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.RETRACT_TRAY)
                 .deviceId(toDeviceId(request.deviceId()))
-                .driveId(toDriveId(request.driveId()))
+                .driveId(toDriveId(request.driveId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -186,7 +195,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.ROTATE_DRUM)
                 .deviceId(toDeviceId(request.deviceId()))
-                .targetColumn(request.column())
+                .targetColumn(request.column())
+
                 .requestId(requestId())
                 .build()));
     }
@@ -197,7 +207,8 @@ public class TaskController {
         log.info("[创建转筒归位任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.HOME_DRUM)
-                .deviceId(toDeviceId(request.deviceId()))
+                .deviceId(toDeviceId(request.deviceId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -210,7 +221,8 @@ public class TaskController {
                 .taskType(TaskType.MOVE_ROBOT_ARM)
                 .deviceId(toDeviceId(request.deviceId()))
                 .targetLayer(request.layer())
-                .targetSlot(request.slot())
+                .targetSlot(request.slot())
+
                 .requestId(requestId())
                 .build()));
     }
@@ -221,7 +233,8 @@ public class TaskController {
         log.info("[创建机械手归位任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.HOME_ROBOT_ARM)
-                .deviceId(toDeviceId(request.deviceId()))
+                .deviceId(toDeviceId(request.deviceId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -232,7 +245,8 @@ public class TaskController {
         log.info("[创建清除机械手故障任务] 请求={}", request);
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLEAR_ROBOT_FAULT)
-                .deviceId(toDeviceId(request.deviceId()))
+                .deviceId(toDeviceId(request.deviceId()))
+
                 .requestId(requestId())
                 .build()));
     }
@@ -244,7 +258,8 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLEAR_DRIVE_FAULT)
                 .deviceId(toDeviceId(request.deviceId()))
-                .driveId(toDriveId(request.driveId()))
+                .driveId(toDriveId(request.driveId()))
+
                 .requestId(requestId())
                 .build()));
     }

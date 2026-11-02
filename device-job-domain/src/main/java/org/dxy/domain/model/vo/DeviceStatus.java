@@ -1,4 +1,4 @@
-package org.dxy.type.constant;
+package org.dxy.domain.model.vo;
 
 /**
  * 设备运行状态。

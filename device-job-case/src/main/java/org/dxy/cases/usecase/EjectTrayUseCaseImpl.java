@@ -10,7 +10,7 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 /**

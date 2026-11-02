@@ -4,8 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.cases.process.ProcessInstance;
-import org.dxy.cases.process.ProcessStatus;
+import org.dxy.domain.model.aggregate.ProcessInstance;
+import org.dxy.domain.model.vo.ProcessStatus;
 import org.dxy.type.po.ProcessInstancePO;
 import org.springframework.stereotype.Component;
 

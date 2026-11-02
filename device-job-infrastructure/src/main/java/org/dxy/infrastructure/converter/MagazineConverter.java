@@ -3,7 +3,7 @@ package org.dxy.infrastructure.converter;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.type.constant.MagazineOpenState;
+import org.dxy.domain.model.vo.MagazineOpenState;
 import org.dxy.type.po.MagazinePO;
 import org.springframework.stereotype.Component;
 

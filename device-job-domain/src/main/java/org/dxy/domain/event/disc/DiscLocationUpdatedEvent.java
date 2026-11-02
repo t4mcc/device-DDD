@@ -5,7 +5,7 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.DiscStatus;
+import org.dxy.domain.model.vo.DiscStatus;
 
 /**
  * 领域事件：光盘位置/状态已登记

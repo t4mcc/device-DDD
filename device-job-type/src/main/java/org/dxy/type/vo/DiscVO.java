@@ -4,7 +4,7 @@ import lombok.Builder;
 
 /** 光盘状态视图 */
 @Builder
-public record DiscStatusVO(
+public record DiscVO(
         Long discId,
         String discCode,
         String status,

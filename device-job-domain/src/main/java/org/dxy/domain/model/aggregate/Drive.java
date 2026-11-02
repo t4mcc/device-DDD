@@ -14,8 +14,8 @@ import org.dxy.domain.event.drive.TrayRetractedEvent;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.DriveStatus;
-import org.dxy.type.constant.TrayState;
+import org.dxy.domain.model.vo.DriveStatus;
+import org.dxy.domain.model.vo.TrayState;
 
 import java.time.LocalDateTime;
 
@@ -33,7 +33,8 @@ public class Drive extends Aggregate {
     private DeviceId deviceId;
     /** 光驱状态：空闲/忙碌/故障/离线 */
     private DriveStatus status;
-    /** 当前装载的光盘（空=无盘） */
+    /** 当前装载的光盘；空表示无盘，通过 {@link #hasDisc()} / {@link #currentDisc()} 访问。 */
+    @Getter(AccessLevel.NONE)
     private DiscId currentDiscId;
     /** 抽片状态：收回/弹出 */
     private TrayState trayState;
@@ -59,6 +60,16 @@ public class Drive extends Aggregate {
 
     public boolean isIdle() {
         return status == DriveStatus.IDLE;
+    }
+
+    /** 光驱内是否装载光盘。 */
+    public boolean hasDisc() {
+        return currentDiscId != null;
+    }
+
+    /** 当前装载的光盘；无盘时返回 null。 */
+    public DiscId currentDisc() {
+        return currentDiscId;
     }
 
     public boolean reserve(TaskId taskId) {

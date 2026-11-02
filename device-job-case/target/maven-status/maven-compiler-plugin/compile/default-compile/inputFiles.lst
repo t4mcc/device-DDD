@@ -15,7 +15,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\conte
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\PlaceDiscTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\ClearRobotFaultTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessAction.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessRepository.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\migrate\MigrateProcessAction.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessActions.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessState.java
@@ -66,7 +65,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\Clear
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\ExplicitResourcePolicy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\EjectTrayUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\TaskExecutor.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessStatus.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\BurnTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessContext.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\alarm\AlarmService.java
@@ -78,7 +76,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\Cance
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\migrate\MigrateProcessState.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\TaskResourceResolver.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\ClearDriveFaultTaskExecutor.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessInstance.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\ScanTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RotateDrumUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RotateDrumUseCaseImpl.java

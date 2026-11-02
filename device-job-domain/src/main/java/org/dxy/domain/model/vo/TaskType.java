@@ -1,4 +1,4 @@
-package org.dxy.type.constant;
+package org.dxy.domain.model.vo;
 
 /**
  * 任务类型。

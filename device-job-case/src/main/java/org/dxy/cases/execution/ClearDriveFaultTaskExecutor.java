@@ -5,8 +5,8 @@ import org.dxy.cases.port.in.command.ClearDriveFaultUseCase;
 import org.dxy.domain.command.drive.ClearDriveFaultCommand;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
-import org.dxy.type.constant.TaskType;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.TaskType;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Component

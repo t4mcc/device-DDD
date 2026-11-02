@@ -1,4 +1,4 @@
-package org.dxy.type.constant;
+package org.dxy.domain.model.vo;
 
 /**
  * 任务生命周期状态（事件风暴 Task.status）。

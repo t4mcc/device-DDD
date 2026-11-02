@@ -39,7 +39,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.TaskStatus;
+import org.dxy.domain.model.vo.TaskStatus;
 
 /**
  * 任务工厂：每种任务类型一个创建方法。

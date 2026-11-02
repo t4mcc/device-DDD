@@ -19,8 +19,8 @@ import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.type.constant.DiscStatus;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.DiscStatus;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 /**

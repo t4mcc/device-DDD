@@ -25,8 +25,8 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.TaskStatus;
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskStatus;
+import org.dxy.domain.model.vo.TaskType;
 import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Component;
 

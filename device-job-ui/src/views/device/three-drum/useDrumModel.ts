@@ -102,6 +102,8 @@ export interface DrumModel {
   setDiscVisible: (v: boolean) => void;
   setDiscPosition: (x: number, y: number, z: number) => void;
   setDriveLed: (driveIndex: number, color: number, intensity?: number) => void;
+  /** 光驱内是否装载光盘（显示/隐藏内部光盘） */
+  setDriveLoaded: (driveIndex: number, loaded: boolean) => void;
   /** 高亮指定盘匣（列/层/匣，均 0 基） */
   setMagazineHighlight: (column: number, layer: number, slot: number, on: boolean) => void;
   /** 高亮选中的那张光盘（列/层/匣/盘位，均 0 基；column 传 -1 表示隐藏） */
@@ -127,6 +129,11 @@ export function useDrumModel(): DrumModel {
   let disc: THREE.Group;
 
   const driveLeds: THREE.Mesh[] = [];
+  /** 光驱内光盘（仅装载时可见，随托盘弹出） */
+  const driveDiscs: THREE.Object3D[] = [];
+  /** 光驱前脸状态条：有盘绿色、空盘灰色 */
+  const driveStatusBars: THREE.Mesh[] = [];
+  const driveWindowMats: THREE.MeshPhysicalMaterial[] = [];
   const magazineTrays: THREE.Mesh[] = [];
   /** 盘匣基准位置与拉出方向（用于开/合动画） */
   const magazineBasePos: THREE.Vector3[] = [];
@@ -184,8 +191,38 @@ export function useDrumModel(): DrumModel {
     metalness: 0.25,
     side: THREE.DoubleSide
   });
-  const driveMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6, metalness: 0.4 });
-  const driveTrayMat = new THREE.MeshStandardMaterial({ color: 0x505050, roughness: 0.5, metalness: 0.6 });
+  const driveMat = new THREE.MeshPhysicalMaterial({
+    color: 0x9cc4dc,
+    roughness: 0.16,
+    metalness: 0.12,
+    transparent: true,
+    opacity: 0.16,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const driveTrayMat = new THREE.MeshStandardMaterial({ color: 0x646b73, roughness: 0.35, metalness: 0.7 });
+  const driveWindowMat = new THREE.MeshPhysicalMaterial({
+    color: 0xcfe6ff,
+    roughness: 0.05,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.1,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const driveSlotMat = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.9, metalness: 0.1 });
+  const driveDiscMat = new THREE.MeshStandardMaterial({
+    color: 0xf2f7ff,
+    emissive: 0x6f9fc8,
+    emissiveIntensity: 0.35,
+    roughness: 0.1,
+    metalness: 0.8
+  });
+  const driveDiscHubMat = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.6, metalness: 0.4 });
   const gripperMat = new THREE.MeshStandardMaterial({ color: 0x5a5a5a, roughness: 0.4, metalness: 0.7 });
   const discMat = new THREE.MeshStandardMaterial({ color: 0xe0e0e0, roughness: 0.05, metalness: 0.98 });
   const discRimMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.02, metalness: 0.99 });
@@ -199,6 +236,9 @@ export function useDrumModel(): DrumModel {
     magazineOutDir.length = 0;
     trayIndex.clear();
     driveLeds.length = 0;
+    driveDiscs.length = 0;
+    driveStatusBars.length = 0;
+    driveWindowMats.length = 0;
     driveTrays.length = 0;
     driveTrayBaseZ.length = 0;
     driveHousingMats.length = 0;
@@ -437,41 +477,116 @@ export function useDrumModel(): DrumModel {
   }
 
   function buildDrives() {
+    const width = 3.2;
+    const height = 1.2;
+    const depth = 2.9;
+
+    const addPanel = (
+      target: THREE.Group,
+      material: THREE.Material,
+      sx: number,
+      sy: number,
+      sz: number,
+      px: number,
+      py: number,
+      pz: number
+    ) => {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+      panel.position.set(px, py, pz);
+      panel.castShadow = true;
+      panel.receiveShadow = true;
+      target.add(panel);
+      return panel;
+    };
+
     for (let i = 0; i < DRUM.DRIVES; i++) {
       const g = new THREE.Group();
       g.position.set(0, driveY(i), DRIVE_Z);
 
+      // 开放式外壳：前脸留出观察窗和抽片口，内部光盘直接可见
       const housingMat = driveMat.clone();
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.0, 2.6), housingMat);
-      housing.castShadow = true;
-      g.add(housing);
+      addPanel(g, housingMat, width, 0.1, depth, 0, height / 2, 0);
+      addPanel(g, housingMat, width, 0.1, depth, 0, -height / 2, 0);
+      addPanel(g, housingMat, 0.1, height, depth, -width / 2, 0, 0);
+      addPanel(g, housingMat, 0.1, height, depth, width / 2, 0, 0);
+      addPanel(g, housingMat, width, height, 0.1, 0, 0, -depth / 2);
+
+      // 透明外壳轮廓，保持光驱形状清晰
+      const shellEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(width, height, depth)),
+        new THREE.LineBasicMaterial({ color: 0x4f6270, transparent: true, opacity: 0.75 })
+      );
+      g.add(shellEdges);
+
+      // 前脸边框
+      addPanel(g, frameMat, width, 0.14, 0.12, 0, height / 2 - 0.07, depth / 2 - 0.06);
+      addPanel(g, frameMat, width, 0.14, 0.12, 0, -height / 2 + 0.07, depth / 2 - 0.06);
+      addPanel(g, frameMat, 0.14, height, 0.12, -width / 2 + 0.07, 0, depth / 2 - 0.06);
+      addPanel(g, frameMat, 0.14, height, 0.12, width / 2 - 0.07, 0, depth / 2 - 0.06);
       driveHousingMats.push(housingMat);
 
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 1.9), driveTrayMat);
-      tray.position.set(0, 0.3, 0.15);
+      // 深色观察窗：透明材质，能看见内部是否装载光盘
+      const windowMat = driveWindowMat.clone();
+      const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(width - 0.36, height - 0.3, 0.025), windowMat);
+      driveWindowMats.push(windowMat);
+      windowMesh.position.set(0, 0, depth / 2 - 0.02);
+      g.add(windowMesh);
+
+      // 前脸状态条：有盘时点亮绿色，空盘保持暗灰
+      const statusBar = new THREE.Mesh(
+        new THREE.BoxGeometry(width - 0.5, 0.06, 0.04),
+        new THREE.MeshStandardMaterial({
+          color: 0x26333c,
+          emissive: 0x000000,
+          emissiveIntensity: 0,
+          roughness: 0.5,
+          metalness: 0.3
+        })
+      );
+      statusBar.position.set(0, -height / 2 + 0.34, depth / 2 + 0.035);
+      g.add(statusBar);
+      driveStatusBars.push(statusBar);
+
+      // 抽片口
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(width - 0.6, 0.12, 0.05), driveSlotMat);
+      slot.position.set(0, -height / 2 + 0.2, depth / 2 + 0.01);
+      g.add(slot);
+
+      // 抽片托盘（可沿 +Z 弹出）
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(width - 0.5, 0.08, depth - 0.25), driveTrayMat);
+      tray.position.set(0, 0.18, 0.02);
+      tray.castShadow = true;
+      tray.receiveShadow = true;
       g.add(tray);
       driveTrays.push(tray);
       driveTrayBaseZ.push(tray.position.z);
 
-      const slot = new THREE.Mesh(
-        new THREE.BoxGeometry(2.2, 0.45, 0.05),
-        new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8, metalness: 0.2 })
-      );
-      slot.position.set(0, 0, 1.32);
-      g.add(slot);
+      // 装载光盘（随托盘运动，只有 currentDiscId 非空时显示）
+      const discGroup = new THREE.Group();
+      discGroup.visible = false;
+      const loadedDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.035, 48), driveDiscMat);
+      loadedDisc.castShadow = true;
+      discGroup.add(loadedDisc);
+      const hub = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 10, 28), driveDiscHubMat);
+      hub.rotation.x = Math.PI / 2;
+      hub.position.y = 0.03;
+      discGroup.add(hub);
+      discGroup.position.set(0, 0.07, 0.72);
+      tray.add(discGroup);
+      driveDiscs.push(discGroup);
 
+      // 状态灯
       const led = new THREE.Mesh(
         new THREE.SphereGeometry(0.07, 8, 8),
         new THREE.MeshStandardMaterial({ color: 0x333333, emissive: 0x000000, emissiveIntensity: 0 })
       );
-      led.position.set(1.2, 0.42, 1.32);
+      led.position.set(width / 2 - 0.35, height / 2 - 0.25, depth / 2 + 0.03);
       g.add(led);
       driveLeds.push(led);
 
       group.add(g);
     }
   }
-
   function buildDisc() {
     disc = new THREE.Group();
     disc.visible = false;
@@ -547,6 +662,24 @@ export function useDrumModel(): DrumModel {
   function setDiscPosition(x: number, y: number, z: number) {
     if (disc) disc.position.set(x, y, z);
   }
+  function setDriveLoaded(driveIndex: number, loaded: boolean) {
+    const loadedDisc = driveDiscs[driveIndex];
+    if (loadedDisc) loadedDisc.visible = loaded;
+    const bar = driveStatusBars[driveIndex];
+    const windowMat = driveWindowMats[driveIndex];
+    if (windowMat) {
+      windowMat.opacity = loaded ? 0.18 : 0.08;
+      windowMat.emissive.setHex(loaded ? 0x2a6b8a : 0x000000);
+      windowMat.emissiveIntensity = loaded ? 0.35 : 0;
+    }
+    if (bar) {
+      const mat = bar.material as THREE.MeshStandardMaterial;
+      mat.color.setHex(loaded ? 0x2c5a3c : 0x26333c);
+      mat.emissive.setHex(loaded ? 0x4fe08a : 0x000000);
+      mat.emissiveIntensity = loaded ? 0.9 : 0;
+    }
+  }
+
   function setDriveLed(driveIndex: number, color: number, intensity = 0.8) {
     const led = driveLeds[driveIndex];
     if (!led) return;
@@ -619,6 +752,7 @@ export function useDrumModel(): DrumModel {
     setDiscVisible,
     setDiscPosition,
     setDriveLed,
+    setDriveLoaded,
     setMagazineHighlight,
     setSelectedDisc,
     setMagazineOffset,

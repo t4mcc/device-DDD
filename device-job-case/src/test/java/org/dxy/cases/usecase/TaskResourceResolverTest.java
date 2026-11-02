@@ -14,7 +14,7 @@ import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

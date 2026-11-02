@@ -1,4 +1,4 @@
-import type { DeviceStatus } from "@/api/interface/deviceControl";
+import type { DeviceVO } from "@/api/interface/deviceControl";
 
 /**
  * 设备实时通道客户端（原生 WebSocket + JSON）。
@@ -25,7 +25,7 @@ export interface DeviceStreamErrorMessage {
 
 export interface DeviceStreamHandlers {
   onStatus?: (status: DeviceStreamStatus) => void;
-  onSnapshot?: (payload: DeviceStatus, deviceId: number) => void;
+  onSnapshot?: (payload: DeviceVO, deviceId: number) => void;
   onEvent?: (event: string, payload: Record<string, unknown>, deviceId: number) => void;
   onError?: (message: string) => void;
 }
@@ -184,7 +184,7 @@ export class DeviceStreamClient {
       if (seq > 0 && seq < this.lastSeq) return;
       if (seq > 0) this.lastSeq = seq;
       this.awaitingSnapshot = false;
-      this.handlers.onSnapshot?.(message.payload as DeviceStatus, deviceId);
+      this.handlers.onSnapshot?.(message.payload as DeviceVO, deviceId);
       return;
     }
     if (type === "event") {

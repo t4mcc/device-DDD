@@ -9,7 +9,7 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;

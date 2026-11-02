@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.cases.process.context.TaskExecutionContextFactory;
 import org.dxy.cases.process.migrate.MigrateProcessManager;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 import org.springframework.stereotype.Component;
 
 @Component

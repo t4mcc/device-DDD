@@ -264,6 +264,7 @@ const {
   magazineCount,
   discCount,
   selectedDrive,
+  loadedDrives,
   trayOpen,
   magazineOpen,
   errorMessage,
@@ -357,7 +358,10 @@ const discLabel = computed(() => {
   return map[discLocation.value] || discLocation.value;
 });
 
-const driveLabel = computed(() => `Drive ${selectedDrive.value + 1}`);
+const driveLabel = computed(() => {
+  const loaded = loadedDrives.value.includes(selectedDrive.value);
+  return `Drive ${selectedDrive.value + 1}${loaded ? " · 已装盘" : " · 空"}`;
+});
 
 const burnLabel = computed(() => {
   const map: Record<string, string> = { idle: "空闲", burning: "刻录中...", done: "完成" };

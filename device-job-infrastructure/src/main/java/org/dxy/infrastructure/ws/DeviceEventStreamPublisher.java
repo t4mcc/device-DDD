@@ -7,7 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
-import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.type.vo.DeviceVO;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;
@@ -95,7 +95,7 @@ public class DeviceEventStreamPublisher implements EventListener<DomainEvent> {
         scheduledDevices.remove(deviceId);
         dirtyDevices.remove(deviceId);
         try {
-            DeviceStatusVO status = queryService.getStatus(deviceId);
+            DeviceVO status = queryService.getStatus(deviceId);
             if (status != null) {
                 sender.broadcastSnapshot(deviceId, sequence.current(deviceId), status);
             }

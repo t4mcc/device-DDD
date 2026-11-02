@@ -13,8 +13,8 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.type.constant.DiscStatus;
-import org.dxy.type.constant.MagazineOpenState;
+import org.dxy.domain.model.vo.DiscStatus;
+import org.dxy.domain.model.vo.MagazineOpenState;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;

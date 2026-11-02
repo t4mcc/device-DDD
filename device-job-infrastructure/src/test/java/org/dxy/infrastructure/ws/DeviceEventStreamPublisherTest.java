@@ -6,8 +6,8 @@ import org.dxy.domain.event.robot.RobotStateChangedEvent;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
-import org.dxy.type.constant.RobotStatus;
-import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.domain.model.vo.RobotStatus;
+import org.dxy.type.vo.DeviceVO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +54,7 @@ class DeviceEventStreamPublisherTest {
     @Test
     void 设备事件逐条推送并在窗口后合并为一次快照() throws InterruptedException {
         when(resolver.resolve(any(), any(), any())).thenReturn(1L);
-        when(queryService.getStatus(1L)).thenReturn(DeviceStatusVO.builder().deviceId(1L).build());
+        when(queryService.getStatus(1L)).thenReturn(DeviceVO.builder().deviceId(1L).build());
 
         publisher.on(drumRotated(0, 1));
         publisher.on(drumRotated(1, 2));
@@ -70,7 +70,7 @@ class DeviceEventStreamPublisherTest {
     void 无法定位设备时广播给全部订阅会话() {
         when(resolver.resolve(any(), any(), any())).thenReturn(null);
         when(registry.subscribedDeviceIds()).thenReturn(Set.of(1L, 2L));
-        when(queryService.getStatus(anyLong())).thenReturn(DeviceStatusVO.builder().deviceId(1L).build());
+        when(queryService.getStatus(anyLong())).thenReturn(DeviceVO.builder().deviceId(1L).build());
 
         publisher.on(RobotStateChangedEvent.builder()
                 .deviceId(DeviceId.builder().value(1L).build())

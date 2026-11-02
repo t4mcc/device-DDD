@@ -1,4 +1,4 @@
-package org.dxy.type.constant;
+package org.dxy.domain.model.vo;
 
 /**
  * 光驱状态（事件风暴 Drive.status）。

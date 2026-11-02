@@ -11,7 +11,7 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceRepository;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 /**

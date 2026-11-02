@@ -1,9 +1,9 @@
 package org.dxy.app.watchdog;
 
-import org.dxy.cases.process.ProcessInstance;
+import org.dxy.domain.model.aggregate.ProcessInstance;
 import org.dxy.cases.process.ProcessManager;
 import org.dxy.cases.process.ProcessStateStore;
-import org.dxy.cases.process.ProcessStatus;
+import org.dxy.domain.model.vo.ProcessStatus;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

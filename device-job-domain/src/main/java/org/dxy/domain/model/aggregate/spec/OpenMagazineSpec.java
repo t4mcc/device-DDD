@@ -1,7 +1,7 @@
 package org.dxy.domain.model.aggregate.spec;
 
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 
 public record OpenMagazineSpec(MagazineId magazineId) implements TaskSpec {
 

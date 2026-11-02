@@ -8,7 +8,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 
 /**
  * 创建任务命令：所有任务类型共用，资源只通过 ID 定位。

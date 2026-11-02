@@ -4,7 +4,7 @@ import lombok.Builder;
 
 /** 盘匣状态视图 */
 @Builder
-public record MagazineStatusVO(
+public record MagazineVO(
         /** 盘匣ID */
         Long magazineId,
         /** 列号（1 基） */

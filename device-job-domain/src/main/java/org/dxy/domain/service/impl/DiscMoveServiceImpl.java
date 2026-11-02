@@ -17,10 +17,10 @@ import org.dxy.domain.service.DiscMoveContext;
 import org.dxy.domain.service.DiscMoveResult;
 import org.dxy.domain.service.DiscMoveService;
 import org.dxy.domain.service.MoveStep;
-import org.dxy.type.constant.LocationType;
-import org.dxy.type.constant.RobotStatus;
-import org.dxy.type.constant.DiscStatus;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.LocationType;
+import org.dxy.domain.model.vo.RobotStatus;
+import org.dxy.domain.model.vo.DiscStatus;
+import org.dxy.domain.model.vo.DeviceResult;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +69,7 @@ public class DiscMoveServiceImpl implements DiscMoveService {
             require(isInSlot(context.sourceMagazine(), context.from().discSlot(), context.disc()),
                     "源槽位没有该光盘");
             require(context.targetDrive() != null, "目标光驱不存在");
-            require(context.targetDrive().getCurrentDiscId() == null, "光驱内已有光盘");
+            require(!context.targetDrive().hasDisc(), "光驱内已有光盘");
 
             DiscPosition from = context.sourceMagazine().toPosition(context.from().discSlot());
             rotateIfNeeded(context.device(), from.column(), context.taskId(),

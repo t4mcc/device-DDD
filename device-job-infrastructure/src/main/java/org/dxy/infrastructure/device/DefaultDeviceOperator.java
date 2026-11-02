@@ -6,8 +6,8 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.type.constant.LocationType;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.LocationType;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 /**

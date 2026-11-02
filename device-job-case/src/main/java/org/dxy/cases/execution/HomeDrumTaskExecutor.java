@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.cases.port.in.command.HomeDrumUseCase;
 import org.dxy.domain.command.device.HomeDrumCommand;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.type.constant.TaskType;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.TaskType;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Component

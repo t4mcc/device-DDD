@@ -3,7 +3,7 @@ package org.dxy.infrastructure.ws;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.type.vo.DeviceVO;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -28,7 +28,7 @@ public class DeviceStreamSender {
     private final DeviceSubscriptionRegistry registry;
     private final Map<String, SessionQueue> queues = new ConcurrentHashMap<>();
 
-    public void sendSnapshot(WebSocketSession session, long deviceId, long seq, DeviceStatusVO status) {
+    public void sendSnapshot(WebSocketSession session, long deviceId, long seq, DeviceVO status) {
         sendToSession(session, DeviceStreamMessage.snapshot(deviceId, seq, status), true);
     }
 
@@ -36,7 +36,7 @@ public class DeviceStreamSender {
         sendToSession(session, DeviceStreamMessage.error(message), false);
     }
 
-    public void broadcastSnapshot(long deviceId, long seq, DeviceStatusVO status) {
+    public void broadcastSnapshot(long deviceId, long seq, DeviceVO status) {
         String json = serialize(DeviceStreamMessage.snapshot(deviceId, seq, status));
         if (json != null) {
             broadcast(deviceId, json, true);

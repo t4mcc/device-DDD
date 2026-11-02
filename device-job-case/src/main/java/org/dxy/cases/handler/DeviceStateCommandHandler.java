@@ -15,7 +15,7 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.type.constant.DriveStatus;
+import org.dxy.domain.model.vo.DriveStatus;
 import org.springframework.stereotype.Component;
 
 /**

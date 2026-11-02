@@ -9,9 +9,9 @@ import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
-import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.type.vo.DeviceVO;
 import org.dxy.type.vo.DeviceSummaryVO;
-import org.dxy.type.vo.DiscStatusVO;
+import org.dxy.type.vo.DiscVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,15 +59,15 @@ class DeviceStatusQueryServiceTest {
                 DiscPO.builder().id(302L).deviceId(1L).currentType("IN_MAGAZINE_SLOT")
                         .currentMagazineId(201L).currentSlotIndex(2).build()));
 
-        DeviceStatusVO status = queryService.getStatus(1L);
+        DeviceVO status = queryService.getStatus(1L);
 
-        assertEquals(6, status.layout().columns());
-        assertEquals(12, status.layout().layers());
+        assertEquals(6, status.drum().columns());
+        assertEquals(12, status.drum().layers());
         assertEquals(1, status.drives().size());
         assertEquals(101L, status.drives().get(0).driveId());
         assertEquals(201L, status.magazines().get(0).magazineId());
         assertEquals("1:301,2:302", status.magazines().get(0).slots());
-        assertEquals(220, status.robots().get(0).zPosition());
+        assertEquals(220, status.robot().zPosition());
     }
 
     @Test
@@ -92,7 +92,7 @@ class DeviceStatusQueryServiceTest {
         when(magazineService.getById(201L)).thenReturn(MagazinePO.builder()
                 .id(201L).deviceId(1L).columnNo(1).layerNo(2).magazineNo(3).build());
 
-        List<DiscStatusVO> discs = queryService.getDiscs(1L);
+        List<DiscVO> discs = queryService.getDiscs(1L);
 
         assertEquals(1, discs.size());
         assertEquals("1-2-3-3", discs.get(0).currentLocation());

@@ -1,5 +1,9 @@
 package org.dxy.cases.process;
 
+import org.dxy.domain.model.vo.ProcessStatus;
+
+import org.dxy.domain.model.aggregate.ProcessInstance;
+
 import com.google.common.eventbus.EventBus;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.TaskTerminationPolicy;
@@ -44,16 +48,10 @@ public abstract class ProcessManager {
         if (definition == null) {
             throw new IllegalArgumentException("未注册流程定义: " + instance.getDefinitionKey());
         }
-        instance.setDefinitionKey(definition.key());
-        if (instance.getCurrentState() == null) {
-            instance.setCurrentState(definition.initialState());
-        }
-        instance.setStatus(ProcessStatus.RUNNING);
-        instance.setMaxRetries(definition.maxRetries());
-        instance.setRetryCount(0);
-        instance.setCancelRequested(false);
-        instance.setLastProgressAt(LocalDateTime.now());
-        instance.setDeadline(LocalDateTime.now().plus(definition.timeout()));
+        String initialState = instance.getCurrentState() != null
+                ? instance.getCurrentState() : definition.initialState();
+        instance.start(definition.key(), initialState, definition.maxRetries(),
+                LocalDateTime.now().plus(definition.timeout()));
         persist(instance);
         runNext(instance);
     }
@@ -85,9 +83,8 @@ public abstract class ProcessManager {
                     instance.getProcessId(), instance.getCurrentState(), inFlight, eventType);
             return;
         }
-        instance.setInFlightAction(null);
-        instance.setRetryCount(0);
-        instance.setCurrentState(next);
+        instance.completeAction(inFlight, eventType);
+        instance.transitionTo(next);
         persist(instance);
         if (instance.isCancelRequested()) {
             cancelNow(instance, "取消请求已在动作边界生效");
@@ -118,34 +115,35 @@ public abstract class ProcessManager {
             finish(instance);
             return;
         }
-        instance.setInFlightAction(action);
+        instance.dispatchAction(action);
         persist(instance);
         try {
             definition.execute(action, context);
             if (definition.isCompletionAction(action)) {
-                instance.setInFlightAction(null);
+                instance.completeAction(action, "COMPLETED");
                 finish(instance);
             }
         } catch (RuntimeException ex) {
             log.error("[ProcessManager] action failed | processId={}, state={}, action={}",
                     instance.getProcessId(), instance.getCurrentState(), action, ex);
             if (definition.isRetryable(action) && instance.getRetryCount() < definition.maxRetries()) {
-                instance.setRetryCount(instance.getRetryCount() + 1);
-                instance.setInFlightAction(null);
+                instance.completeAction(action, "RETRY");
+                instance.incrementRetry();
                 persist(instance);
                 log.warn("[ProcessManager] retry action | processId={}, action={}, retry={}/{}",
                         instance.getProcessId(), action, instance.getRetryCount(), instance.getMaxRetries());
                 runNext(instance);
                 return;
             }
+            if (definition.isRetryable(action)) {
+                instance.retryExhausted(action);
+            }
             fail(instance, "PROCESS_ACTION_FAILED:" + action, ex.getMessage());
         }
     }
 
     protected void finish(ProcessInstance instance) {
-        instance.setInFlightAction(null);
-        instance.setCurrentState("COMPLETED");
-        instance.setStatus(ProcessStatus.COMPLETED);
+        instance.complete();
         persist(instance);
         try {
             onProcessCompleted(instance);
@@ -163,8 +161,7 @@ public abstract class ProcessManager {
                 || instance.getStatus() == ProcessStatus.MANUAL_REQUIRED) {
             return;
         }
-        instance.setStatus(ProcessStatus.FAILED);
-        instance.setLastError(code + ": " + reason);
+        instance.fail(code, reason);
         persist(instance);
 
         TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
@@ -184,8 +181,7 @@ public abstract class ProcessManager {
             return;
         }
         if (instance.getInFlightAction() != null) {
-            instance.setCancelRequested(true);
-            instance.setLastError("CANCEL_REQUESTED: " + reason);
+            instance.requestCancel(reason);
             persist(instance);
             log.info("[ProcessManager] cancel requested during in-flight action | processId={}, action={}",
                     instance.getProcessId(), instance.getInFlightAction());
@@ -195,9 +191,7 @@ public abstract class ProcessManager {
     }
 
     protected void cancelNow(ProcessInstance instance, String reason) {
-        instance.setStatus(ProcessStatus.CANCELLED);
-        instance.setCancelRequested(true);
-        instance.setLastError("CANCELLED: " + reason);
+        instance.cancel(reason);
         persist(instance);
 
         TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
@@ -221,14 +215,17 @@ public abstract class ProcessManager {
             cancelNow(instance, "重启前已请求取消");
             return;
         }
-        instance.setStatus(ProcessStatus.RUNNING);
+        instance.resume();
         persist(instance);
         runNext(instance);
     }
 
     public void markManualRequired(ProcessInstance instance, String reason) {
-        instance.setStatus(ProcessStatus.MANUAL_REQUIRED);
-        instance.setLastError(reason);
+        if ("PROCESS_TIMEOUT".equals(reason)) {
+            instance.deadlineExceeded(reason);
+        } else {
+            instance.requireManualIntervention(reason);
+        }
         persist(instance);
         TaskId taskId = TaskId.builder().value(instance.getProcessId()).build();
         DriveId driveId = new ProcessContext(instance).driveId();
@@ -242,8 +239,9 @@ public abstract class ProcessManager {
 
     private void persist(ProcessInstance instance) {
         if (instance.getStatus() == ProcessStatus.RUNNING) {
-            instance.setLastProgressAt(LocalDateTime.now());
+            instance.touch();
         }
         stateStore.save(instance);
+        instance.pullEvents().forEach(eventBus::post);
     }
 }

@@ -1,10 +1,10 @@
 package org.dxy.app.recovery;
 
-import org.dxy.cases.process.ProcessInstance;
+import org.dxy.domain.model.aggregate.ProcessInstance;
 import org.dxy.cases.process.ProcessManager;
-import org.dxy.cases.process.ProcessRepository;
+import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.cases.process.ProcessStateStore;
-import org.dxy.cases.process.ProcessStatus;
+import org.dxy.domain.model.vo.ProcessStatus;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.junit.jupiter.api.Test;
 

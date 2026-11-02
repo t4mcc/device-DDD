@@ -4,8 +4,8 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.type.constant.DriveStatus;
-import org.dxy.type.constant.TrayState;
+import org.dxy.domain.model.vo.DriveStatus;
+import org.dxy.domain.model.vo.TrayState;
 import org.dxy.type.po.DrivePO;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +20,7 @@ public class DriveConverter {
                 .id(drive.getDriveId().value())
                 .deviceId(drive.getDeviceId() != null ? drive.getDeviceId().value() : null)
                 .status(drive.getStatus() != null ? drive.getStatus().name() : null)
-                .currentDiscId(drive.getCurrentDiscId() != null ? drive.getCurrentDiscId().value() : null)
+                .currentDiscId(drive.hasDisc() ? drive.currentDisc().value() : null)
                 .trayState(drive.getTrayState() != null ? drive.getTrayState().name() : null)
                 .build();
     }

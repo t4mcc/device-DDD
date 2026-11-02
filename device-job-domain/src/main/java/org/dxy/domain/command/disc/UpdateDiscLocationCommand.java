@@ -6,7 +6,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.DiscStatus;
+import org.dxy.domain.model.vo.DiscStatus;
 
 /**
  * 命令：登记光盘位置/状态

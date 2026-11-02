@@ -10,7 +10,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.MagazineOpenState;
+import org.dxy.domain.model.vo.MagazineOpenState;
 
 import java.time.LocalDateTime;
 

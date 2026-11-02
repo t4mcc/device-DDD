@@ -1,6 +1,6 @@
 package org.dxy.cases.execution;
 
-import org.dxy.type.constant.TaskType;
+import org.dxy.domain.model.vo.TaskType;
 import org.springframework.stereotype.Component;
 
 import java.util.EnumMap;

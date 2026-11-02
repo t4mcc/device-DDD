@@ -1,5 +1,7 @@
 package org.dxy.cases.process;
 
+import org.dxy.domain.model.aggregate.ProcessInstance;
+
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;

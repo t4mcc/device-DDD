@@ -6,7 +6,7 @@ import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.LocationType;
+import org.dxy.domain.model.vo.LocationType;
 
 import java.time.LocalDateTime;
 

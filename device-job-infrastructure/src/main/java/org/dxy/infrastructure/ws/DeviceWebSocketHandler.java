@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
-import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.type.vo.DeviceVO;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PongMessage;
@@ -57,7 +57,7 @@ public class DeviceWebSocketHandler extends TextWebSocketHandler {
     }
 
     private void handleSubscribe(WebSocketSession session, long deviceId) {
-        DeviceStatusVO status = queryService.getStatus(deviceId);
+        DeviceVO status = queryService.getStatus(deviceId);
         if (status == null) {
             log.info("[WS] 订阅失败，设备不存在 | sessionId={}, deviceId={}", session.getId(), deviceId);
             sender.sendError(session, "设备不存在: " + deviceId);
@@ -72,7 +72,7 @@ public class DeviceWebSocketHandler extends TextWebSocketHandler {
             sender.sendError(session, "未订阅设备: " + deviceId);
             return;
         }
-        DeviceStatusVO status = queryService.getStatus(deviceId);
+        DeviceVO status = queryService.getStatus(deviceId);
         if (status == null) {
             sender.sendError(session, "设备不存在: " + deviceId);
             return;

@@ -1,4 +1,4 @@
-package org.dxy.type.constant;
+package org.dxy.domain.model.vo;
 
 /**
  * 机械手状态（规则1单盘限制 / 规则3串行）。

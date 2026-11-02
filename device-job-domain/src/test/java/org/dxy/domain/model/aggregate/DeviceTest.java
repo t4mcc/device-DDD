@@ -5,8 +5,8 @@ import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.type.constant.DeviceStatus;
-import org.dxy.type.constant.DrumStatus;
+import org.dxy.domain.model.vo.DeviceStatus;
+import org.dxy.domain.model.vo.DrumStatus;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

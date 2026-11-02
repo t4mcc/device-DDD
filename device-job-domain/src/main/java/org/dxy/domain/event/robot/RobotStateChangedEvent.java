@@ -5,7 +5,7 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import lombok.Builder;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.vo.CarryTarget;
-import org.dxy.type.constant.RobotStatus;
+import org.dxy.domain.model.vo.RobotStatus;
 
 /**
  * 领域事件：机械手状态变更（可携带目标位置）；机械手由 deviceId 标识

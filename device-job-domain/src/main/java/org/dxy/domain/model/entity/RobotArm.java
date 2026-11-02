@@ -18,8 +18,8 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.LocationType;
-import org.dxy.type.constant.RobotStatus;
+import org.dxy.domain.model.vo.LocationType;
+import org.dxy.domain.model.vo.RobotStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;

@@ -32,8 +32,8 @@ import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.type.constant.LocationType;
-import org.dxy.type.dto.DeviceResult;
+import org.dxy.domain.model.vo.LocationType;
+import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
 @Slf4j

@@ -10,9 +10,9 @@ import org.dxy.domain.model.vo.MagazinePosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.type.constant.DeviceStatus;
-import org.dxy.type.constant.DrumStatus;
-import org.dxy.type.constant.RobotStatus;
+import org.dxy.domain.model.vo.DeviceStatus;
+import org.dxy.domain.model.vo.DrumStatus;
+import org.dxy.domain.model.vo.RobotStatus;
 import org.dxy.type.po.DevicePO;
 import org.springframework.stereotype.Component;
 

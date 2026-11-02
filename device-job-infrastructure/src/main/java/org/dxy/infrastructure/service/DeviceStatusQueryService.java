@@ -15,13 +15,12 @@ import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
-import org.dxy.type.vo.DeviceLayoutVO;
-import org.dxy.type.vo.DeviceStatusVO;
-import org.dxy.type.vo.DiscStatusVO;
-import org.dxy.type.vo.DriveStatusVO;
-import org.dxy.type.vo.DrumStatusVO;
-import org.dxy.type.vo.MagazineStatusVO;
-import org.dxy.type.vo.RobotStatusVO;
+import org.dxy.type.vo.DeviceVO;
+import org.dxy.type.vo.DiscVO;
+import org.dxy.type.vo.DriveVO;
+import org.dxy.type.vo.DrumVO;
+import org.dxy.type.vo.MagazineVO;
+import org.dxy.type.vo.RobotVO;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -42,20 +41,23 @@ public class DeviceStatusQueryService {
     private final MagazineService magazineService;
     private final DiscService discService;
 
-    public DrumStatusVO getDrum(Long deviceId) {
+    public DrumVO getDrum(Long deviceId) {
         DevicePO po = deviceService.getById(deviceId);
         if (po == null) {
             return null;
         }
-        return DrumStatusVO.builder()
+        return DrumVO.builder()
                 .deviceId(po.getId())
-                .drumStatus(po.getDrumStatus())
+                .columns(po.getColumns())
+                .layers(po.getLayers())
+                .magazinesPerLayer(po.getMagazines())
+                .slotsPerMagazine(po.getSlotsPerMagazine())
+                .status(po.getDrumStatus())
                 .currentColumn(po.getCurrentColumn())
-                .columnCount(po.getColumns())
                 .build();
     }
 
-    public List<DriveStatusVO> getDrives(Long deviceId) {
+    public List<DriveVO> getDrives(Long deviceId) {
         LambdaQueryWrapper<DrivePO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DrivePO::getDeviceId, deviceId).orderByAsc(DrivePO::getId);
         return driveService.list(wrapper).stream()
@@ -63,20 +65,20 @@ public class DeviceStatusQueryService {
                 .toList();
     }
 
-    public List<RobotStatusVO> getRobots(Long deviceId) {
+    public RobotVO getRobot(Long deviceId) {
         DevicePO po = deviceService.getById(deviceId);
         if (po == null) {
-            return List.of();
+            return null;
         }
-        return List.of(RobotStatusVO.builder()
+        return RobotVO.builder()
                 .deviceId(po.getId())
                 .status(po.getRobotStatus())
                 .carryingDiscId(po.getRobotCarryingDiscId())
                 .zPosition(robotZ(po))
-                .build());
+                .build();
     }
 
-    public List<MagazineStatusVO> getMagazines(Long deviceId) {
+    public List<MagazineVO> getMagazines(Long deviceId) {
         LambdaQueryWrapper<MagazinePO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(MagazinePO::getDeviceId, deviceId).orderByAsc(MagazinePO::getId);
         Map<Long, Map<Integer, Long>> slotOccupancy = loadSlotOccupancy(deviceId);
@@ -101,7 +103,7 @@ public class DeviceStatusQueryService {
         return occupancy;
     }
 
-    public List<DiscStatusVO> getDiscs(Long deviceId) {
+    public List<DiscVO> getDiscs(Long deviceId) {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DiscPO::getDeviceId, deviceId).orderByAsc(DiscPO::getId);
         return discService.list(wrapper).stream()
@@ -132,38 +134,27 @@ public class DeviceStatusQueryService {
         return "设备-" + po.getId();
     }
 
-    public DeviceStatusVO getStatus(Long deviceId) {
+    public DeviceVO getStatus(Long deviceId) {
         DevicePO po = deviceService.getById(deviceId);
         if (po == null) {
             return null;
         }
-        List<DriveStatusVO> drives = getDrives(deviceId);
-        List<RobotStatusVO> robots = getRobots(deviceId);
-        List<MagazineStatusVO> magazines = getMagazines(deviceId);
-        return DeviceStatusVO.builder()
+        return DeviceVO.builder()
                 .deviceId(po.getId())
                 .ip(po.getIp())
                 .port(po.getPort())
                 .model(po.getModel())
                 .status(po.getStatus())
                 .activated(po.getActivated())
-                .drumStatus(po.getDrumStatus())
-                .currentColumn(po.getCurrentColumn())
-                .layout(DeviceLayoutVO.builder()
-                        .columns(po.getColumns())
-                        .layers(po.getLayers())
-                        .magazinesPerLayer(po.getMagazines())
-                        .slotsPerMagazine(po.getSlotsPerMagazine())
-                        .drives(po.getDrives() != null ? po.getDrives() : drives.size())
-                        .build())
-                .drives(drives)
-                .robots(robots)
-                .magazines(magazines)
+                .drum(getDrum(deviceId))
+                .drives(getDrives(deviceId))
+                .robot(getRobot(deviceId))
+                .magazines(getMagazines(deviceId))
                 .build();
     }
 
-    private DriveStatusVO toDriveVO(DrivePO po) {
-        return DriveStatusVO.builder()
+    private DriveVO toDriveVO(DrivePO po) {
+        return DriveVO.builder()
                 .deviceId(po.getDeviceId())
                 .driveId(po.getId())
                 .status(po.getStatus())
@@ -173,8 +164,8 @@ public class DeviceStatusQueryService {
                 .build();
     }
 
-    private MagazineStatusVO toMagazineVO(MagazinePO po, Map<Integer, Long> slots) {
-        return MagazineStatusVO.builder()
+    private MagazineVO toMagazineVO(MagazinePO po, Map<Integer, Long> slots) {
+        return MagazineVO.builder()
                 .magazineId(po.getId())
                 .columnNo(po.getColumnNo())
                 .layerNo(po.getLayerNo())
@@ -198,8 +189,8 @@ public class DeviceStatusQueryService {
         return sb.toString();
     }
 
-    private DiscStatusVO toDiscVO(DiscPO po) {
-        return DiscStatusVO.builder()
+    private DiscVO toDiscVO(DiscPO po) {
+        return DiscVO.builder()
                 .discId(po.getId())
                 .discCode(po.getDiscCode())
                 .status(po.getStatus())

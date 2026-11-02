@@ -1,5 +1,9 @@
 package org.dxy.cases.process;
 
+import org.dxy.domain.port.repository.ProcessRepository;
+
+import org.dxy.domain.model.aggregate.ProcessInstance;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

@@ -30,7 +30,7 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.type.constant.TaskStatus;
+import org.dxy.domain.model.vo.TaskStatus;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -178,16 +178,16 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         if (drive == null) {
             return;
         }
-        if (drive.getCurrentDiscId() == null) {
+        if (!drive.hasDisc()) {
             drive.forceRelease(taskId);
             driveRepository.save(drive);
             flush(drive);
         } else {
             commandHandler.handle(MarkDiscAbnormalCommand.builder()
-                    .discId(drive.getCurrentDiscId()).taskId(taskId)
+                    .discId(drive.currentDisc()).taskId(taskId)
                     .reason("终态收敛: 光驱内仍有盘").build());
             log.warn("[Termination] drive still holds disc, keep currentDiscId | driveId={}, discId={}",
-                    driveId.value(), drive.getCurrentDiscId().value());
+                    driveId.value(), drive.currentDisc().value());
         }
     }
 

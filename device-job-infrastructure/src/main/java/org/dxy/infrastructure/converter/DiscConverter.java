@@ -6,7 +6,7 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.type.constant.DiscStatus;
+import org.dxy.domain.model.vo.DiscStatus;
 import org.dxy.type.po.DiscPO;
 import org.springframework.stereotype.Component;
 

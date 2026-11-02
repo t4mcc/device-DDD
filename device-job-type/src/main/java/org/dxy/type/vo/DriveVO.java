@@ -4,7 +4,7 @@ import lombok.Builder;
 
 /** 光驱状态视图 */
 @Builder
-public record DriveStatusVO(
+public record DriveVO(
         /** 设备ID */
         Long deviceId,
         /** 光驱ID */

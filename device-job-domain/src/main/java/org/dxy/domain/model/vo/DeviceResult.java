@@ -1,4 +1,4 @@
-package org.dxy.type.dto;
+package org.dxy.domain.model.vo;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

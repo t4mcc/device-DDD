@@ -9,7 +9,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.type.constant.DiscStatus;
+import org.dxy.domain.model.vo.DiscStatus;
 import org.springframework.stereotype.Component;
 
 /**

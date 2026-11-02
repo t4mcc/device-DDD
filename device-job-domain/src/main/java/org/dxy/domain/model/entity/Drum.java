@@ -5,7 +5,7 @@ import org.dxy.domain.event.device.DrumRotatedEvent;
 import org.dxy.domain.model.vo.MagazinePosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.constant.DrumStatus;
+import org.dxy.domain.model.vo.DrumStatus;
 
 import java.time.LocalDateTime;
 

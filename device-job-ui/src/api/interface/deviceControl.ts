@@ -1,20 +1,23 @@
 // 设备控制 / 状态查询 —— 与后端 device-job-type 的 DTO/VO 对应
 
-export interface DrumStatus {
+export interface DrumVO {
   deviceId: number;
-  drumStatus: string; // ROTATING | LOCKED
+  columns: number;
+  layers: number;
+  magazinesPerLayer: number;
+  slotsPerMagazine: number;
+  status: string; // ROTATING | LOCKED
   currentColumn: number; // 当前对准机械手的列（1 基）
-  columnCount: number;
 }
 
-export interface RobotStatus {
+export interface RobotVO {
   robotId: number;
   status: string;
   carryingDiscId: number | null;
   zPosition: number | null;
 }
 
-export interface DriveStatus {
+export interface DriveVO {
   deviceId: number;
   driveId: number;
   status: string;
@@ -24,7 +27,7 @@ export interface DriveStatus {
   trayOpen?: boolean;
 }
 
-export interface MagazineStatus {
+export interface MagazineVO {
   magazineId: number;
   columnNo: number | null;
   layerNo: number | null;
@@ -34,20 +37,12 @@ export interface MagazineStatus {
   open?: boolean;
 }
 
-export interface DiscStatus {
+export interface DiscVO {
   discId: number;
   discCode: string;
   status: string;
   currentLocation: string;
   currentDriveId: number | null;
-}
-
-export interface DeviceLayout {
-  columns: number;
-  layers: number;
-  magazinesPerLayer: number;
-  slotsPerMagazine: number;
-  drives: number;
 }
 
 /** 设备摘要：Tab/列表使用，不含光驱/机械手/盘匣。 */
@@ -59,7 +54,7 @@ export interface DeviceSummary {
   activated?: boolean;
 }
 
-export interface DeviceStatus {
+export interface DeviceVO {
   deviceId: number;
   ip: string;
   port: number;
@@ -68,13 +63,11 @@ export interface DeviceStatus {
   status: string;
   /** 是否已激活（未激活不能下发任务） */
   activated?: boolean;
-  drumStatus: string;
-  /** 当前对准机械手的列（1 基） */
-  currentColumn: number;
-  layout: DeviceLayout;
-  drives: DriveStatus[];
-  robots: RobotStatus[];
-  magazines: MagazineStatus[];
+  /** 转筒：配置 + 状态 */
+  drum: DrumVO;
+  drives: DriveVO[];
+  robot: RobotVO;
+  magazines: MagazineVO[];
 }
 
 export interface DeviceQuery {

@@ -11,7 +11,7 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.dto.device.ActivateDeviceRequest;
 import org.dxy.type.dto.device.CreateDeviceRequest;
-import org.dxy.type.vo.DeviceStatusVO;
+import org.dxy.type.vo.DeviceVO;
 import org.dxy.type.vo.DeviceSummaryVO;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
@@ -40,8 +40,8 @@ public class DeviceController {
 
     /** 按 ID 查询完整设备详情。 */
     @GetMapping("/{deviceId}")
-    public R<DeviceStatusVO> detail(@PathVariable Long deviceId) {
-        DeviceStatusVO status = queryService.getStatus(deviceId);
+    public R<DeviceVO> detail(@PathVariable Long deviceId) {
+        DeviceVO status = queryService.getStatus(deviceId);
         return status == null ? R.fail("设备不存在: " + deviceId) : R.ok(status);
     }
 

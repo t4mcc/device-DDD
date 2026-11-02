@@ -1,5 +1,9 @@
 package org.dxy.cases.process;
 
+import org.dxy.domain.model.vo.ProcessStatus;
+
+import org.dxy.domain.model.aggregate.ProcessInstance;
+
 import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import lombok.extern.slf4j.Slf4j;
