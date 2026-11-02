@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * ID 生成器：单调递增序列
  */
 @Component
-public class HutoolIdGenerator implements IdGenerator {
+public class HutoolIdGeneratorImpl implements IdGenerator {
 
     private final AtomicLong sequence = new AtomicLong(System.currentTimeMillis() * 1000);
 

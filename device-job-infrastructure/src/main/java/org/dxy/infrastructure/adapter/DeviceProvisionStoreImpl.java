@@ -25,9 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Repository
 @RequiredArgsConstructor
-public class DeviceProvisionStoreAdapter implements DeviceProvisionStore {
-
-    private static final int BATCH_SIZE = 500;
+public class DeviceProvisionStoreImpl implements DeviceProvisionStore {
 
     private final DeviceService deviceService;
     private final DriveService driveService;
@@ -46,13 +44,13 @@ public class DeviceProvisionStoreAdapter implements DeviceProvisionStore {
         deviceService.saveOrUpdate(devicePO);
 
         if (!plan.drives().isEmpty()) {
-            driveService.saveBatch(plan.drives().stream().map(driveConverter::toPO).toList(), BATCH_SIZE);
+            driveService.saveBatch(plan.drives().stream().map(driveConverter::toPO).toList());
         }
         if (!plan.magazines().isEmpty()) {
-            magazineService.saveBatch(plan.magazines().stream().map(magazineConverter::toPO).toList(), BATCH_SIZE);
+            magazineService.saveBatch(plan.magazines().stream().map(magazineConverter::toPO).toList());
         }
         if (!plan.discs().isEmpty()) {
-            discService.saveBatch(plan.discs().stream().map(discConverter::toPO).toList(), BATCH_SIZE);
+            discService.saveBatch(plan.discs().stream().map(discConverter::toPO).toList());
         }
         log.info("[设备建档存储] 完成 | deviceId={}, drives={}, magazines={}, discs={}",
                 plan.device().getDeviceId().value(), plan.drives().size(),

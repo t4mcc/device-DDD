@@ -20,7 +20,7 @@ import java.util.Map;
 @AllArgsConstructor
 public class ProcessInstance {
 
-    /** 流程 ID（当前等于 taskId）。 */
+    /** 流程 ID */
     private Long processId;
     /** 流程定义标识，例如 MOVE。 */
     private String definitionKey;

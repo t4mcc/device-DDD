@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Repository
 @RequiredArgsConstructor
-public class DeviceLifecycleAdapter implements DeviceLifecyclePort {
+public class DeviceLifecycleImpl implements DeviceLifecyclePort {
 
     private final DeviceService deviceService;
     private final DriveService driveService;

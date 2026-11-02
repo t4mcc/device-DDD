@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class DeviceExecutionAdapter implements DeviceExecution {
+public class DeviceExecutionImpl implements DeviceExecution {
 
     private final DeviceOperator deviceOperator;
 

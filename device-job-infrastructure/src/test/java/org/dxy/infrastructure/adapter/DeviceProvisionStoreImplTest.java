@@ -25,18 +25,17 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class DeviceProvisionStoreAdapterTest {
+class DeviceProvisionStoreImplTest {
 
     private DeviceService deviceService;
     private DriveService driveService;
     private MagazineService magazineService;
     private DiscService discService;
-    private DeviceProvisionStoreAdapter adapter;
+    private DeviceProvisionStoreImpl adapter;
 
     @BeforeEach
     void setUp() {
@@ -44,7 +43,7 @@ class DeviceProvisionStoreAdapterTest {
         driveService = mock(DriveService.class);
         magazineService = mock(MagazineService.class);
         discService = mock(DiscService.class);
-        adapter = new DeviceProvisionStoreAdapter(
+        adapter = new DeviceProvisionStoreImpl(
                 deviceService, driveService, magazineService, discService,
                 new DeviceConverter(), new DriveConverter(),
                 new MagazineConverter(), new DiscConverter());
@@ -64,15 +63,15 @@ class DeviceProvisionStoreAdapterTest {
         assertEquals("设备A", deviceCaptor.getValue().getDeviceName());
 
         ArgumentCaptor<Collection<DrivePO>> driveCaptor = ArgumentCaptor.forClass(Collection.class);
-        verify(driveService).saveBatch(driveCaptor.capture(), anyInt());
+        verify(driveService).saveBatch(driveCaptor.capture());
         assertEquals(2, driveCaptor.getValue().size());
 
         ArgumentCaptor<Collection<MagazinePO>> magazineCaptor = ArgumentCaptor.forClass(Collection.class);
-        verify(magazineService).saveBatch(magazineCaptor.capture(), anyInt());
+        verify(magazineService).saveBatch(magazineCaptor.capture());
         assertEquals(120, magazineCaptor.getValue().size());
 
         ArgumentCaptor<Collection<DiscPO>> discCaptor = ArgumentCaptor.forClass(Collection.class);
-        verify(discService).saveBatch(discCaptor.capture(), anyInt());
+        verify(discService).saveBatch(discCaptor.capture());
         assertEquals(1440, discCaptor.getValue().size());
     }
 
