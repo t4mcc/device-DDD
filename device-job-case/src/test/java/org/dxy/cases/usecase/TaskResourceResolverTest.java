@@ -3,6 +3,7 @@ package org.dxy.cases.usecase;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.vo.DiscLocation;
@@ -139,5 +140,81 @@ class TaskResourceResolverTest {
 
         assertEquals(carried, resolved.discId());
         assertEquals(home, resolved.targetLocation());
+    }
+    @Test
+    void 光驱还盘按光驱内光盘补全discId() {
+        Device device = mock(Device.class);
+        Drive drive = mock(Drive.class);
+        Disc disc = mock(Disc.class);
+        Magazine magazine = mock(Magazine.class);
+        DriveId driveId = DriveId.builder().value(2L).build();
+        DiscId discId = DiscId.builder().value(20L).build();
+        MagazineId magazineId = MagazineId.builder().value(5L).build();
+        when(device.getDeviceId()).thenReturn(DEVICE);
+        when(drive.hasDisc()).thenReturn(true);
+        when(drive.currentDisc()).thenReturn(discId);
+        when(drive.getDriveId()).thenReturn(driveId);
+        when(drive.getDeviceId()).thenReturn(DEVICE);
+        when(discRepository.getById(discId)).thenReturn(disc);
+        when(disc.getCurrentLocation()).thenReturn(new DiscLocation.InDrive(driveId));
+        when(disc.getHomeLocation()).thenReturn(new DiscLocation.InMagazineSlot(magazineId, 3));
+        when(disc.getDiscId()).thenReturn(discId);
+        when(disc.getDeviceId()).thenReturn(DEVICE);
+        when(magazineRepository.getById(magazineId)).thenReturn(magazine);
+        when(magazine.getDeviceId()).thenReturn(DEVICE);
+        when(driveRepository.getById(driveId)).thenReturn(drive);
+
+        CreateTaskCommand resolved = resolver.resolve(CreateTaskCommand.builder()
+                .taskType(TaskType.MOVE)
+                .deviceId(DEVICE)
+                .driveId(driveId)
+                .build(), device);
+
+        assertEquals(discId, resolved.discId());
+    }
+
+    @Test
+    void 光驱为空时拒绝还盘() {
+        Device device = mock(Device.class);
+        Drive drive = mock(Drive.class);
+        DriveId driveId = DriveId.builder().value(2L).build();
+        when(drive.hasDisc()).thenReturn(false);
+        when(driveRepository.getById(driveId)).thenReturn(drive);
+
+        assertThrows(IllegalStateException.class, () -> resolver.resolve(CreateTaskCommand.builder()
+                .taskType(TaskType.MOVE)
+                .deviceId(DEVICE)
+                .driveId(driveId)
+                .build(), device));
+    }
+
+    @Test
+    void 还盘原盘匣跨设备时拒绝() {
+        Device device = mock(Device.class);
+        Drive drive = mock(Drive.class);
+        Disc disc = mock(Disc.class);
+        Magazine magazine = mock(Magazine.class);
+        DriveId driveId = DriveId.builder().value(2L).build();
+        DiscId discId = DiscId.builder().value(20L).build();
+        MagazineId magazineId = MagazineId.builder().value(5L).build();
+        when(device.getDeviceId()).thenReturn(DEVICE);
+        when(drive.hasDisc()).thenReturn(true);
+        when(drive.currentDisc()).thenReturn(discId);
+        when(drive.getDriveId()).thenReturn(driveId);
+        when(drive.getDeviceId()).thenReturn(DEVICE);
+        when(discRepository.getById(discId)).thenReturn(disc);
+        when(disc.getCurrentLocation()).thenReturn(new DiscLocation.InDrive(driveId));
+        when(disc.getHomeLocation()).thenReturn(new DiscLocation.InMagazineSlot(magazineId, 3));
+        when(disc.getDiscId()).thenReturn(discId);
+        when(disc.getDeviceId()).thenReturn(DEVICE);
+        when(magazineRepository.getById(magazineId)).thenReturn(magazine);
+        when(magazine.getDeviceId()).thenReturn(DeviceId.builder().value(2L).build());
+        when(driveRepository.getById(driveId)).thenReturn(drive);
+
+        assertThrows(IllegalStateException.class, () -> resolver.resolve(CreateTaskCommand.builder()
+                .taskType(TaskType.MOVE)
+                .deviceId(DEVICE)
+                .driveId(driveId)
+                .build(), device));
     }
 }

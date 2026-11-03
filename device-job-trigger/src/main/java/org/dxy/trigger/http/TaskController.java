@@ -30,6 +30,7 @@ import org.dxy.type.dto.task.HomeRobotArmTaskRequest;
 import org.dxy.type.dto.task.MigrateTaskRequest;
 import org.dxy.type.dto.task.MoveRobotArmTaskRequest;
 import org.dxy.type.dto.task.MoveTaskRequest;
+import org.dxy.type.dto.task.ReturnDriveDiscTaskRequest;
 import org.dxy.type.dto.task.OpenMagazineTaskRequest;
 import org.dxy.type.dto.task.PickDiscTaskRequest;
 import org.dxy.type.dto.task.PlaceDiscTaskRequest;
@@ -109,6 +110,17 @@ public class TaskController {
     }
 
     /** 创建拉开盘匣任务。 */
+    /** 光驱一键还盘：将光驱内光盘还回其原盘匣槽位。 */
+    @PostMapping("/drive/return")
+    public R<TaskResult> returnDriveDisc(@RequestBody ReturnDriveDiscTaskRequest request) {
+        log.info("[创建光驱还盘任务] 请求={}", request);
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.MOVE)
+                .driveId(toDriveId(request.driveId()))
+                .requestId(requestId())
+                .build()));
+    }
+
     @PostMapping("/magazine/open")
     public R<TaskResult> openMagazine(@RequestBody OpenMagazineTaskRequest request) {
         log.info("[创建拉开盘匣任务] 请求={}", request);

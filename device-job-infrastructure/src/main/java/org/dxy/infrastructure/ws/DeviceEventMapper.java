@@ -19,6 +19,7 @@ import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.event.robot.DiscReturnedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
+import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -107,10 +108,21 @@ public class DeviceEventMapper {
                     "targetRef", e.targetRef()));
         }
         if (event instanceof DiscMovedEvent e) {
-            return new MappedDeviceEvent(DISC_MOVED, e.deviceId().value(), e.discId().value(), null, payload(
+            CarryTarget target = e.target();
+            Long targetDriveId = target instanceof CarryTarget.DriveTarget drive
+                    ? drive.driveId().value() : null;
+            DiscPosition targetPosition = target instanceof CarryTarget.SlotTarget slot
+                    ? slot.position() : null;
+            return new MappedDeviceEvent(DISC_MOVED, e.deviceId().value(), e.discId().value(), targetDriveId, payload(
                     "taskId", id(e.taskId()),
                     "discId", e.discId().value(),
-                    "targetZ", AxisResolver.zFor(e.target())));
+                    "targetType", targetType(target),
+                    "targetDriveId", targetDriveId,
+                    "targetColumn", targetPosition != null ? targetPosition.column() : null,
+                    "targetLayer", targetPosition != null ? targetPosition.layer() : null,
+                    "targetMagazineSlot", targetPosition != null ? targetPosition.magazineSlot() : null,
+                    "targetDiscSlot", targetPosition != null ? targetPosition.discSlot() : null,
+                    "targetZ", AxisResolver.zFor(target)));
         }
         if (event instanceof DiscReturnedEvent e) {
             return new MappedDeviceEvent(DISC_RETURNED, e.deviceId().value(), e.discId().value(), null, payload(
@@ -225,6 +237,18 @@ public class DeviceEventMapper {
                 + position.magazineSlot() + "-" + position.discSlot();
     }
 
+    private String targetType(CarryTarget target) {
+        if (target instanceof CarryTarget.DriveTarget) {
+            return "DRIVE";
+        }
+        if (target instanceof CarryTarget.SlotTarget) {
+            return "SLOT";
+        }
+        if (target instanceof CarryTarget.MagazineTarget) {
+            return "MAGAZINE";
+        }
+        return "HOME";
+    }
     private String name(Enum<?> value) {
         return value != null ? value.name() : null;
     }

@@ -184,7 +184,8 @@
               <button class="td-btn td-btn-ctrl td-btn-disc" @click="moveDiscToDrive">一键移盘</button>
               <button class="td-btn td-btn-ctrl td-btn-disc" @click="deliverToDrive">向后交盘</button>
               <button class="td-btn td-btn-ctrl td-btn-burn" @click="startBurn">开始刻录</button>
-              <button class="td-btn td-btn-ctrl td-btn-disc" @click="returnDisc">归还盘匣</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="returnDriveDisc">光驱还盘</button>
+              <button class="td-btn td-btn-ctrl td-btn-disc" @click="returnDisc">机械手还盘</button>
             </div>
           </div>
 
@@ -296,6 +297,7 @@ const {
   deliverToDrive,
   moveDiscToDrive,
   startBurn,
+  returnDriveDisc,
   returnDisc,
   resetAll
 } = useDrumAnimation(drumModel, { deviceId, onNeedSnapshot: () => stream?.resync() });

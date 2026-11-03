@@ -14,6 +14,7 @@ import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
 import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
@@ -22,8 +23,10 @@ import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.service.DiscMoveContext;
 import org.dxy.domain.service.DiscMoveResult;
-import org.dxy.domain.service.DiscMoveService;
+import org.dxy.domain.service.DiscMoveDomainService;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 /**
  * MOVE 任务处理：应用层加载聚合、构造上下文并调用 DiscMoveService。
@@ -39,7 +42,7 @@ public class MoveTaskHandler {
     private final DeviceRepository deviceRepository;
     private final MagazineRepository magazineRepository;
     private final DriveRepository driveRepository;
-    private final DiscMoveService discMoveService;
+    private final DiscMoveDomainService discMoveDomainService;
     private final TaskTerminationPolicy terminationPolicy;
     private final EventBus eventBus;
     private final TransactionRunner transactionRunner;
@@ -61,34 +64,79 @@ public class MoveTaskHandler {
                     "光盘不存在: " + spec.discId().value());
             return;
         }
-        if (!(disc.getCurrentLocation() instanceof DiscLocation.InMagazineSlot from)) {
-            terminationPolicy.onFailure(taskId, spec.driveId(), "INVALID_SOURCE",
-                    "光盘不在盘匣槽位: " + disc.getCurrentLocation());
-            return;
-        }
-        Magazine source = magazineRepository.getById(from.magazineId());
-        Drive drive = driveRepository.getById(spec.driveId());
-        DiscLocation.InDrive to = new DiscLocation.InDrive(spec.driveId());
-        if (source == null || drive == null) {
-            terminationPolicy.onFailure(taskId, spec.driveId(), "RESOURCE_NOT_FOUND",
-                    "源盘匣或目标光驱不存在");
-            return;
-        }
         Device device = deviceRepository.load(task.getDeviceId());
         if (device == null) {
             terminationPolicy.onFailure(taskId, spec.driveId(), "DEVICE_NOT_FOUND",
                     "设备不存在: " + task.getDeviceId().value());
             return;
         }
-        DiscMoveContext.SlotToDrive context = new DiscMoveContext.SlotToDrive(
-                taskId, disc, device, source, from, drive, to);
-        DiscMoveResult result = discMoveService.move(context);
 
+        if (disc.getCurrentLocation() instanceof DiscLocation.InMagazineSlot from) {
+            handleSlotToDrive(task, spec, disc, device, from);
+            return;
+        }
+        if (disc.getCurrentLocation() instanceof DiscLocation.InDrive from) {
+            handleDriveToSlot(task, spec, disc, device, from);
+            return;
+        }
+        terminationPolicy.onFailure(taskId, spec.driveId(), "INVALID_SOURCE",
+                "光盘不在可移盘位置: " + disc.getCurrentLocation());
+    }
+
+    private void handleSlotToDrive(Task task, MoveSpec spec, Disc disc, Device device,
+                                   DiscLocation.InMagazineSlot from) {
+        Magazine source = magazineRepository.getById(from.magazineId());
+        Drive drive = driveRepository.getById(spec.driveId());
+        if (source == null || drive == null) {
+            terminationPolicy.onFailure(task.getTaskId(), spec.driveId(), "RESOURCE_NOT_FOUND",
+                    "源盘匣或目标光驱不存在");
+            return;
+        }
+        DiscMoveContext.SlotToDrive context = new DiscMoveContext.SlotToDrive(
+                task.getTaskId(), disc, device, source, from, drive,
+                new DiscLocation.InDrive(spec.driveId()));
+        applyResult(task, spec, discMoveDomainService.moveDiscFromSlotToDrive(context), List.of(device, source, drive, disc));
+    }
+
+    private void handleDriveToSlot(Task task, MoveSpec spec, Disc disc, Device device,
+                                   DiscLocation.InDrive from) {
+        if (!from.driveId().equals(spec.driveId())) {
+            terminationPolicy.onFailure(task.getTaskId(), spec.driveId(), "INVALID_SOURCE",
+                    "光盘不在指定光驱内");
+            return;
+        }
+        Drive sourceDrive = driveRepository.getById(spec.driveId());
+        if (sourceDrive == null) {
+            terminationPolicy.onFailure(task.getTaskId(), spec.driveId(), "DRIVE_NOT_FOUND",
+                    "源光驱不存在");
+            return;
+        }
+        if (!(disc.getHomeLocation() instanceof DiscLocation.InMagazineSlot home)) {
+            terminationPolicy.onFailure(task.getTaskId(), spec.driveId(), "HOME_LOCATION_INVALID",
+                    "光盘没有原盘匣位置");
+            return;
+        }
+        Magazine target = magazineRepository.getById(home.magazineId());
+        if (target == null) {
+            terminationPolicy.onFailure(task.getTaskId(), spec.driveId(), "MAGAZINE_NOT_FOUND",
+                    "光盘原盘匣不存在");
+            return;
+        }
+        if (!sameDevice(device.getDeviceId(), sourceDrive.getDeviceId(),
+                disc.getDeviceId(), target.getDeviceId())) {
+            terminationPolicy.onFailure(task.getTaskId(), spec.driveId(), "CROSS_DEVICE_RETURN",
+                    "不允许跨设备还盘");
+            return;
+        }
+        DiscMoveContext.DriveToSlot context = new DiscMoveContext.DriveToSlot(
+                task.getTaskId(), disc, device, sourceDrive, from, target, home);
+        applyResult(task, spec, discMoveDomainService.moveDiscFromDriveToSlot(context),
+                List.of(device, sourceDrive, target, disc));
+    }
+
+    private void applyResult(Task task, MoveSpec spec, DiscMoveResult result, List<Aggregate> aggregates) {
         transactionRunner.run(() -> {
-            save(device);
-            save(source);
-            save(drive);
-            save(disc);
+            aggregates.forEach(this::save);
             result.events().forEach(eventBus::post);
 
             if (result.success()) {
@@ -96,10 +144,22 @@ public class MoveTaskHandler {
                 taskRepository.update(task);
                 postTaskEvents(task);
             } else {
-                terminationPolicy.onFailure(taskId, spec.driveId(),
+                terminationPolicy.onFailure(task.getTaskId(), spec.driveId(),
                         result.errorCode(), result.message());
             }
         });
+    }
+
+    private boolean sameDevice(DeviceId taskDevice, DeviceId... ids) {
+        if (taskDevice == null) {
+            return false;
+        }
+        for (DeviceId id : ids) {
+            if (!taskDevice.equals(id)) {
+                return false;
+            }
+        }
+        return true;
     }
     private void postTaskEvents(Task task) {
         for (DomainEvent event : task.pullEvents()) {

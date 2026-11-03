@@ -147,6 +147,10 @@ export interface MoveTaskParams {
   targetDriveId?: number;
 }
 
+export interface ReturnDriveDiscTaskParams {
+  driveId: number;
+}
+
 export interface OpenMagazineTaskParams {
   deviceId: number;
   magazineId?: number;

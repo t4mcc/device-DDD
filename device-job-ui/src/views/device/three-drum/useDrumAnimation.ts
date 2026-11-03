@@ -1,6 +1,6 @@
 import { ref, reactive, computed, type Ref } from "vue";
 import type { DrumModel, DrumLayout } from "./useDrumModel";
-import { DRUM, drumAngleForColumn, magazineY } from "./useDrumModel";
+import { DRUM, driveY, drumAngleForColumn, magazineY } from "./useDrumModel";
 import {
   activateDeviceApi,
   createDeviceApi,
@@ -22,6 +22,7 @@ import {
   createPickDiscTaskApi,
   createPlaceDiscTaskApi,
   createRetractTrayTaskApi,
+  createReturnDriveDiscTaskApi,
   createRotateDrumTaskApi
 } from "@/api/modules/taskControl";
 import type { TaskResult } from "@/api/modules/taskControl";
@@ -508,13 +509,25 @@ export function useDrumAnimation(
         break;
       }
       case "DISC_PICKED": {
-        if (discLocation.value === "drive") {
+        const fromDrive = discLocation.value === "drive";
+        if (fromDrive) {
           const idx = selectedDrive.value;
           if (idx >= 0 && idx < DRUM.DRIVES) {
             loadedDrives.value = loadedDrives.value.filter(i => i !== idx);
             model.value.setDriveLoaded(idx, false);
             const busy = String(payload.status ?? "") === "BUSY";
             model.value.setDriveLed(idx, busy ? 0xe5a93a : 0x333333, busy ? 0.9 : 0);
+            const driveArmY = driveY(idx);
+            animateArmToY(driveArmY, 320, () => {
+              armState.value = "grabbing";
+              animateGripper(-0.9, 180);
+              model.value?.setDiscVisible(true);
+              model.value?.setDiscPosition(0, driveArmY, -2.4);
+              window.setTimeout(() => {
+                animateGripper(0, 180);
+                armState.value = "idle";
+              }, 240);
+            });
           }
         }
         discLocation.value = "arm";
@@ -526,8 +539,49 @@ export function useDrumAnimation(
           .split("-")
           .map(Number);
         if (parts.length === 4 && parts.every(Number.isFinite)) {
-          selectedMagazine.value = (parts[1] - 1) * DRUM.MAGAZINES_PER_LAYER + (parts[2] - 1);
+          const layer = parts[1] - 1;
+          const slot = parts[2] - 1;
+          selectedMagazine.value = layer * DRUM.MAGAZINES_PER_LAYER + slot;
+          const sourceY = magazineY(layer, slot);
+          animateArmToY(sourceY, 320, () => {
+            armState.value = "grabbing";
+            animateGripper(1.05, 180);
+            model.value?.setDiscVisible(true);
+            model.value?.setDiscPosition(0, sourceY, 1.2);
+            window.setTimeout(() => {
+              animateGripper(0, 180);
+              armState.value = "idle";
+            }, 240);
+          });
           refreshHighlight();
+        }
+        break;
+      }
+      case "DISC_MOVED": {
+        const targetType = String(payload.targetType ?? "");
+        if (targetType === "SLOT") {
+          const layer = Number(payload.targetLayer) - 1;
+          const slot = Number(payload.targetMagazineSlot) - 1;
+          if (Number.isFinite(layer) && Number.isFinite(slot)) {
+            selectedMagazine.value = layer * DRUM.MAGAZINES_PER_LAYER + slot;
+            const targetY = magazineY(layer, slot);
+            model.value.setDiscVisible(true);
+            animateArmToY(targetY, 460, () => {
+              model.value?.setDiscPosition(0, targetY, 1.2);
+              armState.value = "idle";
+            });
+          }
+          break;
+        }
+        const targetDriveId = Number(payload.targetDriveId);
+        const idx = driveIds.value.indexOf(targetDriveId);
+        if (idx >= 0 && idx < DRUM.DRIVES) {
+          const targetY = driveY(idx);
+          model.value.setDiscVisible(true);
+          animateArmToY(targetY, 460, () => {
+            model.value?.setDiscPosition(0, targetY, -2.7);
+            armState.value = "idle";
+          });
         }
         break;
       }
@@ -535,6 +589,8 @@ export function useDrumAnimation(
         const targetType = String(payload.targetType ?? "");
         discLocation.value = targetType === "DRIVE" ? "drive" : "magazine";
         carriedDiscId.value = null;
+        model.value.setDiscVisible(false);
+        animateGripper(0, 180);
         if (targetType === "DRIVE" && payload.targetRef != null) {
           const idx = driveIds.value.indexOf(Number(payload.targetRef));
           if (idx >= 0 && idx < DRUM.DRIVES) {
@@ -636,6 +692,9 @@ export function useDrumAnimation(
   function animationDelay(event: string): number {
     if (event === "DRUM_ROTATED") return 600;
     if (event === "ROBOT_STATE_CHANGED") return 300;
+    if (event === "DISC_PICKED") return 700;
+    if (event === "DISC_MOVED") return 500;
+    if (event === "DISC_PLACED") return 450;
     if (event === "TRAY_EJECTED" || event === "TRAY_RETRACTED") return 450;
     if (event === "MAGAZINE_OPENED" || event === "MAGAZINE_CLOSED") return 450;
     return 0;
@@ -686,6 +745,30 @@ export function useDrumAnimation(
   }
 
   /** 抽片滑出/滑回动画（命令成功或收到推送时播放） */
+  function animateArmToY(targetY: number, duration = 350, onComplete?: () => void) {
+    if (!model.value) return;
+    const startY = model.value.getArmY();
+    if (Math.abs(targetY - startY) < 0.01) {
+      onComplete?.();
+      return;
+    }
+    armState.value = "moving";
+    tween(
+      duration,
+      p => model.value?.setArmY(startY + (targetY - startY) * easeInOutCubic(p)),
+      () => {
+        armState.value = "idle";
+        onComplete?.();
+      }
+    );
+  }
+
+  function animateGripper(z: number, duration = 220) {
+    if (!model.value) return;
+    const start = model.value.getGripperExtended();
+    tween(duration, p => model.value?.setGripperExtended(start + (z - start) * easeInOutCubic(p)));
+  }
+
   function animateDriveTray(index: number, open: boolean) {
     if (!model.value) return;
     const from = open ? 0 : 1;
@@ -790,10 +873,16 @@ export function useDrumAnimation(
     void runTask(() => createBurnTaskApi({ discId, targetDriveId }));
   }
 
-  /** 归还盘匣：后端按携带盘片的原位归还 */
+  /** 机械手还盘：后端按携带盘片的原位归还 */
   function returnDisc() {
     const discId = carriedDiscId.value ?? selectedDiscId.value ?? undefined;
     void runTask(() => createPlaceDiscTaskApi({ deviceId: deviceId.value, discId }));
+  }
+
+  /** 光驱还盘：将当前选中光驱内的光盘还回其原盘匣槽位 */
+  function returnDriveDisc() {
+    const driveId = driveIds.value[selectedDrive.value];
+    void runTask(() => createReturnDriveDiscTaskApi({ driveId }));
   }
 
   /** 重置：只发送归位任务，界面状态由快照/事件校正 */
@@ -853,6 +942,7 @@ export function useDrumAnimation(
     deliverToDrive,
     moveDiscToDrive,
     startBurn,
+    returnDriveDisc,
     returnDisc,
     resetAll
   };

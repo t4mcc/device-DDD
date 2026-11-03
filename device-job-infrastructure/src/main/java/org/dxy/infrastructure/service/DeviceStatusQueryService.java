@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.MagazinePosition;
-import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.infrastructure.dao.service.DeviceService;
 import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.infrastructure.dao.service.DriveService;
@@ -225,8 +224,13 @@ public class DeviceStatusQueryService {
 
     private Integer robotZ(DevicePO po) {
         if (po.getRobotTargetDriveId() != null) {
-            return AxisResolver.zFor(CarryTarget.toDrive(
-                    DriveId.builder().value(po.getRobotTargetDriveId()).build()));
+            List<DriveVO> drives = getDrives(po.getId());
+            for (int i = 0; i < drives.size(); i++) {
+                if (po.getRobotTargetDriveId().equals(drives.get(i).driveId())) {
+                    return AxisResolver.zForDriveIndex(i);
+                }
+            }
+            return 0;
         }
         if (po.getRobotTargetLayer() != null && po.getRobotTargetSlot() != null) {
             int column = po.getRobotTargetColumn() != null && po.getRobotTargetColumn() > 0

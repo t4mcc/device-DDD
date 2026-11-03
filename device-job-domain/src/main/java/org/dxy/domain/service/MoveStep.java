@@ -2,7 +2,7 @@ package org.dxy.domain.service;
 
 /**
  * 移盘执行步骤（领域意图，不是 PLC 指令）。
- * <p>由 {@link DiscMoveService} 在对应方向中直接执行并记录。</p>
+ * <p>由 {@link DiscMoveDomainService} 在对应方向中直接执行并记录。</p>
  */
 public enum MoveStep {
 

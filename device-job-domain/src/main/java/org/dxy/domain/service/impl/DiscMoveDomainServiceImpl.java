@@ -15,7 +15,7 @@ import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.service.DiscMoveContext;
 import org.dxy.domain.service.DiscMoveResult;
-import org.dxy.domain.service.DiscMoveService;
+import org.dxy.domain.service.DiscMoveDomainService;
 import org.dxy.domain.service.MoveStep;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.RobotStatus;
@@ -29,36 +29,12 @@ import java.util.List;
  * 移盘领域服务实现：按密封上下文的方向直接执行，旋转在执行时实时判断。
  */
 @RequiredArgsConstructor
-public class DiscMoveServiceImpl implements DiscMoveService {
+public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
 
     private final DeviceExecution deviceExecution;
 
     @Override
-    public DiscMoveResult move(DiscMoveContext context) {
-        if (context == null) {
-            return failure("INVALID_MOVE_REQUEST", "缺少移盘上下文");
-        }
-        return switch (direction(context)) {
-            case SLOT_TO_DRIVE -> slotToDrive((DiscMoveContext.SlotToDrive) context);
-            case SLOT_TO_SLOT -> slotToSlot((DiscMoveContext.SlotToSlot) context);
-            case DRIVE_TO_SLOT -> driveToSlot((DiscMoveContext.DriveToSlot) context);
-        };
-    }
-
-    private Direction direction(DiscMoveContext context) {
-        if (context instanceof DiscMoveContext.SlotToDrive) {
-            return Direction.SLOT_TO_DRIVE;
-        }
-        if (context instanceof DiscMoveContext.SlotToSlot) {
-            return Direction.SLOT_TO_SLOT;
-        }
-        if (context instanceof DiscMoveContext.DriveToSlot) {
-            return Direction.DRIVE_TO_SLOT;
-        }
-        throw new IllegalArgumentException("未知移盘上下文: " + context.getClass());
-    }
-
-    private DiscMoveResult slotToDrive(DiscMoveContext.SlotToDrive context) {
+    public DiscMoveResult moveDiscFromSlotToDrive(DiscMoveContext.SlotToDrive context) {
         List<MoveStep> completed = new ArrayList<>();
         List<DomainEvent> events = new ArrayList<>();
         try {
@@ -94,7 +70,8 @@ public class DiscMoveServiceImpl implements DiscMoveService {
         }
     }
 
-    private DiscMoveResult slotToSlot(DiscMoveContext.SlotToSlot context) {
+    @Override
+    public DiscMoveResult moveDiscFromSlotToSlot(DiscMoveContext.SlotToSlot context) {
         List<MoveStep> completed = new ArrayList<>();
         List<DomainEvent> events = new ArrayList<>();
         try {
@@ -133,7 +110,8 @@ public class DiscMoveServiceImpl implements DiscMoveService {
         }
     }
 
-    private DiscMoveResult driveToSlot(DiscMoveContext.DriveToSlot context) {
+    @Override
+    public DiscMoveResult moveDiscFromDriveToSlot(DiscMoveContext.DriveToSlot context) {
         List<MoveStep> completed = new ArrayList<>();
         List<DomainEvent> events = new ArrayList<>();
         try {
@@ -355,10 +333,6 @@ public class DiscMoveServiceImpl implements DiscMoveService {
         return new DiscMoveResult(true, List.copyOf(completed), null, List.copyOf(events), null, null);
     }
 
-    private DiscMoveResult failure(String code, String message) {
-        return new DiscMoveResult(false, List.of(), null, List.of(), code, message);
-    }
-
     private DiscMoveResult failure(MoveStep step, List<MoveStep> completed, List<DomainEvent> events,
                                    String code, String message) {
         return new DiscMoveResult(false, List.copyOf(completed), step, List.copyOf(events), code, message);
@@ -368,10 +342,6 @@ public class DiscMoveServiceImpl implements DiscMoveService {
         if (!condition) {
             throw new IllegalArgumentException(message);
         }
-    }
-
-    private enum Direction {
-        SLOT_TO_DRIVE, SLOT_TO_SLOT, DRIVE_TO_SLOT
     }
 
     private static class MoveStepException extends RuntimeException {

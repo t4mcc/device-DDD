@@ -1,8 +1,8 @@
 package org.dxy.app.config;
 
 import org.dxy.domain.port.DeviceExecution;
-import org.dxy.domain.service.DiscMoveService;
-import org.dxy.domain.service.impl.DiscMoveServiceImpl;
+import org.dxy.domain.service.DiscMoveDomainService;
+import org.dxy.domain.service.impl.DiscMoveDomainServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 public class DomainServiceConfig {
 
     @Bean
-    public DiscMoveService discMoveService(DeviceExecution deviceExecution) {
-        return new DiscMoveServiceImpl(deviceExecution);
+    public DiscMoveDomainService discMoveService(DeviceExecution deviceExecution) {
+        return new DiscMoveDomainServiceImpl(deviceExecution);
     }
 }

@@ -33,6 +33,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\package-in
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\PlaceDiscTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\MoveRobotArmTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DrumVO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\ReturnDriveDiscTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\SystemStatusVo.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CloseMagazineRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\TaskPO.java

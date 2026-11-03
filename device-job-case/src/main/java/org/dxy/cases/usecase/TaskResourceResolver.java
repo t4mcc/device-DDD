@@ -4,9 +4,11 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
@@ -41,7 +43,8 @@ public class TaskResourceResolver {
                 requireDisc(command.discId());
                 yield command;
             }
-            case MOVE, BURN, SCAN, MIGRATE -> {
+            case MOVE -> resolveMove(command, device);
+            case BURN, SCAN, MIGRATE -> {
                 requireDrive(command.driveId());
                 requireDisc(command.discId());
                 yield command;
@@ -74,6 +77,47 @@ public class TaskResourceResolver {
         return builder.targetLocation(target).build();
     }
 
+    private CreateTaskCommand resolveMove(CreateTaskCommand command, Device device) {
+        requireDrive(command.driveId());
+        Drive drive = driveRepository.getById(command.driveId());
+        if (drive == null) {
+            throw new IllegalArgumentException("光驱不存在: " + command.driveId().value());
+        }
+        if (command.discId() != null) {
+            requireDisc(command.discId());
+            return command;
+        }
+        if (!drive.hasDisc()) {
+            throw new IllegalStateException("光驱内没有光盘: " + command.driveId().value());
+        }
+        Disc disc = discRepository.getById(drive.currentDisc());
+        if (disc == null) {
+            throw new IllegalStateException("光驱当前光盘不存在: " + drive.currentDisc().value());
+        }
+        if (!(disc.getCurrentLocation() instanceof DiscLocation.InDrive from)
+                || !from.driveId().equals(drive.getDriveId())) {
+            throw new IllegalStateException("光盘不在该光驱内: " + disc.getDiscId().value());
+        }
+        if (!(disc.getHomeLocation() instanceof DiscLocation.InMagazineSlot home)) {
+            throw new IllegalStateException("光盘没有原盘匣位置: " + disc.getDiscId().value());
+        }
+        Magazine magazine = magazineRepository.getById(home.magazineId());
+        if (magazine == null) {
+            throw new IllegalStateException("光盘原盘匣不存在: " + home.magazineId().value());
+        }
+        requireSameDevice(device, drive, disc, magazine);
+        return copy(command).discId(disc.getDiscId()).build();
+    }
+
+    private void requireSameDevice(Device device, Drive drive, Disc disc, Magazine magazine) {
+        DeviceId deviceId = device != null ? device.getDeviceId() : null;
+        if (deviceId == null
+                || !deviceId.equals(drive.getDeviceId())
+                || !deviceId.equals(disc.getDeviceId())
+                || !deviceId.equals(magazine.getDeviceId())) {
+            throw new IllegalStateException("不允许跨设备还盘: " + (deviceId != null ? deviceId.value() : null));
+        }
+    }
     private DiscPosition homePosition(Disc disc) {
         DiscLocation.InMagazineSlot slot = disc.requireHomeMagazineLocation();
         Magazine magazine = magazineRepository.getById(slot.magazineId());

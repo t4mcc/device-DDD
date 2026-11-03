@@ -17,6 +17,7 @@ import type {
   PlaceDiscTaskParams,
   RecoverDiscParams,
   RetractTrayTaskParams,
+  ReturnDriveDiscTaskParams,
   RotateDrumTaskParams,
   ScanTaskParams
 } from "@/api/interface/deviceControl";
@@ -36,6 +37,9 @@ export const createScanTaskApi = (params: ScanTaskParams) => post<TaskResult>(`/
 export const createMigrateTaskApi = (params: MigrateTaskParams) => post<TaskResult>(`/api/tasks/migrate`, params);
 
 export const createMoveTaskApi = (params: MoveTaskParams) => post<TaskResult>(`/api/tasks/move`, params);
+
+export const createReturnDriveDiscTaskApi = (params: ReturnDriveDiscTaskParams) =>
+  post<TaskResult>(`/api/tasks/drive/return`, params);
 
 export const createOpenMagazineTaskApi = (params: OpenMagazineTaskParams) => post<TaskResult>(`/api/tasks/magazine/open`, params);
 

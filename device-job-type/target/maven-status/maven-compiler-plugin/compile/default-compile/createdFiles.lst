@@ -61,6 +61,7 @@ org\dxy\type\dto\task\ClearDriveFaultTaskRequest.class
 org\dxy\type\constant\FailType.class
 org\dxy\type\po\TaskPO.class
 org\dxy\type\dto\task\MoveRobotArmTaskRequest.class
+org\dxy\type\dto\task\ReturnDriveDiscTaskRequest.class
 org\dxy\type\dto\device\ClearRobotFaultRequest.class
 org\dxy\type\dto\device\DeviceConfigSnapshot.class
 org\dxy\type\dto\device\TaskResult$TaskResultBuilder.class

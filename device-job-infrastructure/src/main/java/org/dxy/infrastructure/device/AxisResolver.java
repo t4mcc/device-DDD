@@ -15,6 +15,11 @@ public final class AxisResolver {
     private AxisResolver() {
     }
 
+    /** 按光驱在当前设备内的顺序索引解析 Z 高度。 */
+    public static int zForDriveIndex(int driveIndex) {
+        return Math.max(driveIndex, 0) * DRIVE_SPACING;
+    }
+
     public static int zFor(CarryTarget target) {
         if (target instanceof CarryTarget.DriveTarget drive) {
             return drive.driveId().value().intValue() * DRIVE_SPACING;

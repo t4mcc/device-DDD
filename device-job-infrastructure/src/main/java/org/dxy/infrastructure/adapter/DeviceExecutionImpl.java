@@ -2,6 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -11,6 +12,8 @@ import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.infrastructure.device.AxisResolver;
 import org.dxy.infrastructure.device.DeviceOperator;
+import org.dxy.infrastructure.dao.service.DriveService;
+import org.dxy.type.po.DrivePO;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
@@ -24,6 +27,7 @@ import org.springframework.stereotype.Component;
 public class DeviceExecutionImpl implements DeviceExecution {
 
     private final DeviceOperator deviceOperator;
+    private final DriveService driveService;
 
     @Override
     public String readDeviceModel(String ip, Integer port) {
@@ -67,7 +71,22 @@ public class DeviceExecutionImpl implements DeviceExecution {
 
     @Override
     public DeviceResult carryMove(DeviceId deviceId, CarryTarget target) {
-        return deviceOperator.carryMove(deviceId, AxisResolver.zFor(target));
+        int targetZ = target instanceof CarryTarget.DriveTarget drive
+                ? AxisResolver.zForDriveIndex(driveIndex(deviceId, drive.driveId()))
+                : AxisResolver.zFor(target);
+        return deviceOperator.carryMove(deviceId, targetZ);
+    }
+
+    private int driveIndex(DeviceId deviceId, DriveId driveId) {
+        LambdaQueryWrapper<DrivePO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DrivePO::getDeviceId, deviceId.value()).orderByAsc(DrivePO::getId);
+        var drives = driveService.list(wrapper);
+        for (int i = 0; i < drives.size(); i++) {
+            if (driveId.value().equals(drives.get(i).getId())) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     @Override
