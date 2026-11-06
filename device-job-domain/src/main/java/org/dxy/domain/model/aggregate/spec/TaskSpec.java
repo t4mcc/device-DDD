@@ -6,7 +6,7 @@ public sealed interface TaskSpec
         permits DiscDriveSpec, OpenMagazineSpec, CloseMagazineSpec,
         PickDiscSpec, PlaceDiscSpec, EjectTraySpec, RetractTraySpec,
         RotateDrumSpec, HomeDrumSpec, MoveRobotArmSpec, HomeRobotArmSpec,
-        ClearRobotFaultSpec, ClearDriveFaultSpec {
+        ClearRobotFaultSpec, ClearDriveFaultSpec, CleanSpec {
 
     TaskType type();
 }

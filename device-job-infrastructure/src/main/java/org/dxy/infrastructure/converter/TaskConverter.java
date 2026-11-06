@@ -2,6 +2,7 @@ package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.BurnSpec;
+import org.dxy.domain.model.aggregate.spec.CleanSpec;
 import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
 import org.dxy.domain.model.aggregate.spec.ClearRobotFaultSpec;
 import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
@@ -23,12 +24,16 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.FileId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.model.vo.TaskType;
 import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 /**
  * 转换器：Task 聚合 ↔ TaskPO。
@@ -53,6 +58,8 @@ public class TaskConverter {
                 .errorCode(task.getErrorCode())
                 .errorReason(task.getErrorReason())
                 .requestId(task.getRequestId())
+                .logicalDiscId(logicalDiscId(spec))
+                .fileIds(fileIds(spec))
                 .build();
     }
 
@@ -81,9 +88,9 @@ public class TaskConverter {
         MagazineId magazineId = toMagazineId(po.getMagazineId());
         DiscPosition target = toTarget(po);
         return switch (type) {
-            case BURN -> new BurnSpec(discId, driveId);
+            case BURN -> new BurnSpec(discId, driveId, toLogicalDiscId(po.getLogicalDiscId()));
             case SCAN -> new ScanSpec(discId, driveId);
-            case MIGRATE -> new MigrateSpec(discId, driveId);
+            case MIGRATE -> new MigrateSpec(discId, driveId, toLogicalDiscId(po.getLogicalDiscId()));
             case MOVE -> new MoveSpec(discId, driveId);
             case OPEN_MAGAZINE -> new OpenMagazineSpec(magazineId);
             case CLOSE_MAGAZINE -> new CloseMagazineSpec(magazineId);
@@ -97,6 +104,7 @@ public class TaskConverter {
             case HOME_ROBOT_ARM -> new HomeRobotArmSpec();
             case CLEAR_ROBOT_FAULT -> new ClearRobotFaultSpec();
             case CLEAR_DRIVE_FAULT -> new ClearDriveFaultSpec(driveId);
+            case CLEAN -> new CleanSpec(toFileIds(po.getFileIds()));
         };
     }
 
@@ -109,6 +117,37 @@ public class TaskConverter {
         return spec instanceof DiscDriveSpec s && s.discId() != null ? s.discId().value()
                 : spec instanceof PickDiscSpec s ? s.discId().value()
                 : spec instanceof PlaceDiscSpec s ? s.discId().value() : null;
+    }
+
+    private Long logicalDiscId(TaskSpec spec) {
+        if (spec instanceof BurnSpec burnSpec && burnSpec.logicalDiscId() != null) {
+            return burnSpec.logicalDiscId().value();
+        }
+        if (spec instanceof MigrateSpec migrateSpec && migrateSpec.logicalDiscId() != null) {
+            return migrateSpec.logicalDiscId().value();
+        }
+        return null;
+    }
+
+    private String fileIds(TaskSpec spec) {
+        if (!(spec instanceof CleanSpec cleanSpec) || cleanSpec.fileIds().isEmpty()) {
+            return null;
+        }
+        return cleanSpec.fileIds().stream()
+                .map(fileId -> String.valueOf(fileId.value()))
+                .reduce((a, b) -> a + "," + b)
+                .orElse(null);
+    }
+
+    private List<FileId> toFileIds(String fileIds) {
+        if (fileIds == null || fileIds.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(fileIds.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(id -> FileId.builder().value(Long.parseLong(id)).build())
+                .toList();
     }
 
     private Long driveId(TaskSpec spec) {
@@ -147,6 +186,10 @@ public class TaskConverter {
 
     private DiscId toDiscId(Long id) {
         return id == null ? null : DiscId.builder().value(id).build();
+    }
+
+    private LogicalDiscId toLogicalDiscId(Long id) {
+        return id == null ? null : LogicalDiscId.builder().value(id).build();
     }
 
     private DriveId toDriveId(Long id) {

@@ -5,6 +5,7 @@ import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.spec.BurnSpec;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
@@ -34,6 +35,7 @@ public class TaskExecutionContextFactory {
                 .deviceId(task.getDeviceId())
                 .discId(spec.discId())
                 .driveId(spec.driveId())
+                .logicalDiscId(spec instanceof BurnSpec burnSpec ? burnSpec.logicalDiscId() : null)
                 .sourceLocation(positionOf(disc != null ? disc.getCurrentLocation() : null))
                 .homeLocation(task.getTaskType() == TaskType.MOVE ? null
                         : disc != null ? positionOf(disc.getHomeLocation()) : null)

@@ -5,6 +5,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.DeviceResult;
@@ -47,6 +48,13 @@ public interface DeviceExecution {
     DeviceResult clearDriveFault(DriveId driveId);
 
     DeviceResult startBurn(DriveId driveId);
+
+    /**
+     * 带逻辑盘清单的刻录入口；未实现清单能力的适配器可沿用旧刻录行为。
+     */
+    default DeviceResult startBurn(DriveId driveId, LogicalDiscId logicalDiscId) {
+        return startBurn(driveId);
+    }
 
     DeviceResult startScan(DriveId driveId);
 

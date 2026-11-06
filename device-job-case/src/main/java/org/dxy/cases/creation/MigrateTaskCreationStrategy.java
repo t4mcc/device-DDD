@@ -17,6 +17,6 @@ public class MigrateTaskCreationStrategy implements TaskCreationStrategy {
 
     @Override
     public Task create(TaskId taskId, CreateTaskCommand command) {
-        return TaskFactory.createMigrate(taskId, command.discId(), command.driveId());
+        return TaskFactory.createMigrate(taskId, command.discId(), command.driveId(), command.logicalDiscId());
     }
 }

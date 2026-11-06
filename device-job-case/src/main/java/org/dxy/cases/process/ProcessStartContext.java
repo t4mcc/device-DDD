@@ -6,6 +6,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.TaskType;
 
@@ -21,6 +22,7 @@ public class ProcessStartContext {
     private DeviceId deviceId;
     private DiscId discId;
     private DriveId driveId;
+    private LogicalDiscId logicalDiscId;
     private DiscPosition sourceLocation;
     private DiscPosition homeLocation;
 }

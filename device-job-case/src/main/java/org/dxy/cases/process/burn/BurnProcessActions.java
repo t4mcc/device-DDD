@@ -173,7 +173,9 @@ public class BurnProcessActions {
 
     /** 执行阶段只调用刻录，事件类型保持与拆分前一致。 */
     public void execute(ProcessContext context) {
-        DeviceResult result = deviceExecution.startBurn(context.driveId());
+        DeviceResult result = context.logicalDiscId() != null
+                ? deviceExecution.startBurn(context.driveId(), context.logicalDiscId())
+                : deviceExecution.startBurn(context.driveId());
         eventBus.post(BurnStartedEvent.builder()
                 .deviceId(context.deviceId()).taskId(context.taskId())
                 .discId(context.discId()).driveId(context.driveId()).build());

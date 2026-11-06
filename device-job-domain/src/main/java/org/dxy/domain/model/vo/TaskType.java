@@ -35,5 +35,7 @@ public enum TaskType {
     /** 清除机械手故障 */
     CLEAR_ROBOT_FAULT,
     /** 清除光驱故障 */
-    CLEAR_DRIVE_FAULT
+    CLEAR_DRIVE_FAULT,
+    /** 清理对象存储文件 */
+    CLEAN
 }

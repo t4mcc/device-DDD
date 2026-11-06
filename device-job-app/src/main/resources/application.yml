@@ -7,6 +7,19 @@ spring:
   profiles:
     active: dev
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 1
+        concurrency: 1
+        max-concurrency: 1
+        default-requeue-rejected: true
+
   # MyBatis-Plus配置
   mybatis-plus:
     configuration:
@@ -36,3 +49,17 @@ logging:
     com.baomidou.mybatisplus: INFO
   pattern:
     level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+
+device-job:
+  logical-disc:
+    physical-capacity-bytes: 107374182400
+    usable-ratio: 0.8
+    sweep-interval-ms: 30000
+    mq:
+      enabled: false
+      exchange: device-job.logical-disc
+      routing-key: file.created
+      queue: device-job.logical-disc.file
+      dead-letter-exchange: device-job.logical-disc.dlx
+      dead-letter-routing-key: logical-disc.file.dead
+      dead-letter-queue: device-job.logical-disc.file.dlq

@@ -1,0 +1,183 @@
+package org.dxy.domain.model.aggregate;
+
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import org.dxy.domain.event.logicaldisc.LogicalDiscBurnFailedEvent;
+import org.dxy.domain.event.logicaldisc.LogicalDiscBurnStartedEvent;
+import org.dxy.domain.event.logicaldisc.LogicalDiscBurnedEvent;
+import org.dxy.domain.event.logicaldisc.LogicalDiscFullEvent;
+import org.dxy.domain.model.vo.LogicalDiscStatus;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
+import org.dxy.domain.model.vo.id.TaskId;
+
+import java.time.LocalDateTime;
+
+/**
+ * 聚合根：逻辑盘。
+ * <p>只维护容量、已用容量、文件数和状态；文件/文件块按需从仓储读取，避免单盘海量文件全部载入内存。</p>
+ */
+@Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+public class LogicalDisc extends Aggregate {
+
+    /** 逻辑盘ID */
+    private LogicalDiscId logicalDiscId;
+    /** 逻辑容量（字节），小于物理光盘容量 */
+    private long capacityBytes;
+    /** 已用容量（字节） */
+    private long usedBytes;
+    /** 已装入文件数 */
+    private int fileCount;
+    /** 生命周期状态 */
+    private LogicalDiscStatus status;
+    /** 绑定的物理光盘（选盘后写入） */
+    private DiscId discId;
+    /** 对应的刻录任务 */
+    private TaskId burnTaskId;
+    /** 失败错误码 */
+    private String errorCode;
+    /** 失败原因 */
+    private String errorReason;
+
+    public static LogicalDisc open(LogicalDiscId logicalDiscId, long capacityBytes) {
+        if (logicalDiscId == null) {
+            throw new IllegalArgumentException("逻辑盘ID不能为空");
+        }
+        if (capacityBytes <= 0) {
+            throw new IllegalArgumentException("逻辑盘容量必须大于0");
+        }
+        return LogicalDisc.builder()
+                .logicalDiscId(logicalDiscId)
+                .capacityBytes(capacityBytes)
+                .usedBytes(0L)
+                .fileCount(0)
+                .status(LogicalDiscStatus.OPEN)
+                .build();
+    }
+
+    public static LogicalDisc load(LogicalDiscId logicalDiscId, long capacityBytes, long usedBytes,
+                                   int fileCount, LogicalDiscStatus status, DiscId discId,
+                                   TaskId burnTaskId, String errorCode, String errorReason) {
+        return LogicalDisc.builder()
+                .logicalDiscId(logicalDiscId)
+                .capacityBytes(capacityBytes)
+                .usedBytes(usedBytes)
+                .fileCount(fileCount)
+                .status(status)
+                .discId(discId)
+                .burnTaskId(burnTaskId)
+                .errorCode(errorCode)
+                .errorReason(errorReason)
+                .build();
+    }
+
+    /**
+     * 追加一个文件；文件元数据由独立仓储保存，聚合只维护容量和文件数。
+     * 容量刚好用完时自动封盘。
+     */
+    public void addFile(long fileSize) {
+        if (fileSize <= 0) {
+            throw new IllegalArgumentException("文件大小必须大于0");
+        }
+        if (status != LogicalDiscStatus.OPEN) {
+            throw new IllegalStateException("逻辑盘不在接收文件状态: " + status);
+        }
+        if (fileSize > capacityBytes - usedBytes) {
+            throw new IllegalStateException("逻辑盘剩余容量不足: " + logicalDiscId.value());
+        }
+        if (fileCount == Integer.MAX_VALUE) {
+            throw new IllegalStateException("逻辑盘文件数超出上限");
+        }
+        usedBytes += fileSize;
+        fileCount++;
+        if (usedBytes == capacityBytes) {
+            seal();
+        }
+    }
+
+    /**
+     * 封盘；重复调用不会重复发布事件。
+     */
+    public void seal() {
+        if (status != LogicalDiscStatus.OPEN) {
+            return;
+        }
+        status = LogicalDiscStatus.FULL;
+        addEvent(LogicalDiscFullEvent.builder()
+                .logicalDiscId(logicalDiscId)
+                .capacityBytes(capacityBytes)
+                .usedBytes(usedBytes)
+                .sealedTime(LocalDateTime.now())
+                .build());
+    }
+
+    /**
+     * 绑定物理盘，进入刻录中；光驱属于 BURN 任务，不进入逻辑盘状态。
+     */
+    public void markBurning(DiscId discId, TaskId taskId) {
+        if (status == LogicalDiscStatus.BURNING && taskId != null && taskId.equals(burnTaskId)) {
+            return;
+        }
+        if (status != LogicalDiscStatus.FULL) {
+            throw new IllegalStateException("只有 FULL 逻辑盘可以创建刻录任务: " + status);
+        }
+        this.discId = discId;
+        this.burnTaskId = taskId;
+        this.status = LogicalDiscStatus.BURNING;
+        addEvent(LogicalDiscBurnStartedEvent.builder()
+                .logicalDiscId(logicalDiscId)
+                .discId(discId)
+                .taskId(taskId)
+                .build());
+    }
+
+    /**
+     * 刻录成功；重复事件保持幂等。
+     */
+    public void markBurned() {
+        if (status != LogicalDiscStatus.BURNING) {
+            return;
+        }
+        status = LogicalDiscStatus.BURNED;
+        addEvent(LogicalDiscBurnedEvent.builder()
+                .logicalDiscId(logicalDiscId)
+                .taskId(burnTaskId)
+                .build());
+    }
+
+    /**
+     * 刻录失败或取消；重复事件保持幂等。
+     */
+    public void markBurnFailed(String errorCode, String errorReason) {
+        if (status != LogicalDiscStatus.BURNING) {
+            return;
+        }
+        this.status = LogicalDiscStatus.BURN_FAILED;
+        this.errorCode = errorCode;
+        this.errorReason = errorReason;
+        addEvent(LogicalDiscBurnFailedEvent.builder()
+                .logicalDiscId(logicalDiscId)
+                .taskId(burnTaskId)
+                .errorCode(errorCode)
+                .errorReason(errorReason)
+                .build());
+    }
+
+    public boolean canAccept(long fileSize) {
+        return status == LogicalDiscStatus.OPEN
+                && fileSize > 0
+                && fileSize <= capacityBytes - usedBytes;
+    }
+
+    public boolean isOpen() {
+        return status == LogicalDiscStatus.OPEN;
+    }
+
+    public boolean isTerminal() {
+        return status == LogicalDiscStatus.BURNED || status == LogicalDiscStatus.BURN_FAILED;
+    }
+}

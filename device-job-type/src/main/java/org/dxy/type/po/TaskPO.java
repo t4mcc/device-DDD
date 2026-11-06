@@ -45,6 +45,12 @@ public class TaskPO {
     /** 创建请求幂等键 */
     private String requestId;
 
+    /** 逻辑盘ID（仅自动逻辑盘刻录） */
+    private Long logicalDiscId;
+
+    /** 文件ID列表，逗号分隔（仅清理任务） */
+    private String fileIds;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

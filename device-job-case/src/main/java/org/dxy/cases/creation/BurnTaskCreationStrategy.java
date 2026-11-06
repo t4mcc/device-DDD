@@ -17,6 +17,6 @@ public class BurnTaskCreationStrategy implements TaskCreationStrategy {
 
     @Override
     public Task create(TaskId taskId, CreateTaskCommand command) {
-        return TaskFactory.createBurn(taskId, command.discId(), command.driveId());
+        return TaskFactory.createBurn(taskId, command.discId(), command.driveId(), command.logicalDiscId());
     }
 }

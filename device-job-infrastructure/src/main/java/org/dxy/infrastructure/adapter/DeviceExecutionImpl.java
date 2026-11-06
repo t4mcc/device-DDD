@@ -8,6 +8,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.infrastructure.device.AxisResolver;

@@ -6,6 +6,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 
 import java.util.Map;
@@ -59,6 +60,15 @@ public class ProcessContext {
     public DriveId driveId() {
         Long id = driveIdRaw();
         return id == null ? null : DriveId.builder().value(id).build();
+    }
+
+    public Long logicalDiscIdRaw() {
+        return longValue("logicalDiscId");
+    }
+
+    public LogicalDiscId logicalDiscId() {
+        Long id = logicalDiscIdRaw();
+        return id == null ? null : LogicalDiscId.builder().value(id).build();
     }
 
     public DiscPosition sourceLocation() {

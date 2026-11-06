@@ -6,9 +6,13 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.FileId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 
 import org.dxy.domain.model.vo.TaskType;
+
+import java.util.List;
 
 /**
  * 创建任务命令：所有任务类型共用，资源只通过 ID 定位。
@@ -24,6 +28,8 @@ public record CreateTaskCommand(
         Integer targetColumn,
         Integer targetLayer,
         Integer targetSlot,
-        String requestId
+        String requestId,
+        LogicalDiscId logicalDiscId,
+        List<FileId> fileIds
 ) implements Command {
 }

@@ -9,13 +9,21 @@ import org.dxy.cases.port.in.command.CreateTaskUseCase;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.aggregate.File;
+import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
+import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
+import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.domain.port.repository.IdGenerator;
+import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.model.vo.TaskType;
 import org.dxy.type.dto.device.TaskResult;
@@ -38,6 +46,9 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final TaskRepository taskRepository;
     private final DeviceRepository deviceRepository;
     private final DriveRepository driveRepository;
+    private final DiscRepository discRepository;
+    private final LogicalDiscRepository logicalDiscRepository;
+    private final FileRepository fileRepository;
     private final IdGenerator idGenerator;
     private final TaskCreationStrategyRegistry strategyRegistry;
     private final TaskResourceResolver taskResourceResolver;
@@ -109,6 +120,9 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
             return command.deviceId();
         }
         if (command.driveId() == null) {
+            if (command.taskType() == TaskType.CLEAN) {
+                return resolveHostDeviceIdForClean(command);
+            }
             throw new IllegalArgumentException("缺少设备ID或光驱ID，无法确定宿主设备");
         }
         Drive drive = driveRepository.getById(command.driveId());
@@ -116,5 +130,26 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
             throw new IllegalArgumentException("光驱不存在或未绑定设备: " + command.driveId().value());
         }
         return drive.getDeviceId();
+    }
+
+    private DeviceId resolveHostDeviceIdForClean(CreateTaskCommand command) {
+        if (command.fileIds() == null || command.fileIds().isEmpty()) {
+            throw new IllegalArgumentException("清理任务必须指定文件");
+        }
+        FileId firstFileId = command.fileIds().get(0);
+        File file = fileRepository.findById(firstFileId).orElse(null);
+        if (file == null) {
+            throw new IllegalArgumentException("文件不存在: " + firstFileId.value());
+        }
+        LogicalDisc logicalDisc = logicalDiscRepository.findById(file.getLogicalDiscId()).orElse(null);
+        DiscId discId = logicalDisc != null ? logicalDisc.getDiscId() : null;
+        if (discId == null) {
+            throw new IllegalStateException("逻辑盘尚未绑定物理盘，无法确定清理设备");
+        }
+        Disc disc = discRepository.getById(discId);
+        if (disc == null || disc.getDeviceId() == null) {
+            throw new IllegalStateException("物理盘不存在或未绑定设备: " + discId.value());
+        }
+        return disc.getDeviceId();
     }
 }

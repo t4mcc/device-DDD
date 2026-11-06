@@ -14,6 +14,7 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.TaskType;
@@ -21,6 +22,7 @@ import org.dxy.type.dto.device.TaskResult;
 import org.dxy.type.dto.task.AcknowledgeAlarmRequest;
 import org.dxy.type.dto.task.BurnTaskRequest;
 import org.dxy.type.dto.task.CancelTaskRequest;
+import org.dxy.type.dto.task.CleanTaskRequest;
 import org.dxy.type.dto.task.ClearDriveFaultTaskRequest;
 import org.dxy.type.dto.task.ClearRobotFaultTaskRequest;
 import org.dxy.type.dto.task.CloseMagazineTaskRequest;
@@ -42,6 +44,8 @@ import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.util.List;
 
 /**
  * 对外任务接口：每种任务一个请求类型和入口。
@@ -97,6 +101,17 @@ public class TaskController {
     }
 
     /** 创建移盘任务。 */
+    /** 创建清理任务：删除对象存储文件 */
+    @PostMapping("/file/clean")
+    public R<TaskResult> createClean(@RequestBody CleanTaskRequest request) {
+        log.info("[创建清理任务] 请求={}", request);
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.CLEAN)
+                .fileIds(toFileIds(request.fileIds()))
+                .requestId(requestId())
+                .build()));
+    }
+
     @PostMapping("/move")
     public R<TaskResult> createMove(@RequestBody MoveTaskRequest request) {
         log.info("[创建移盘任务] 请求={}", request);
@@ -350,6 +365,15 @@ public class TaskController {
 
     private DriveId toDriveId(Long driveId) {
         return driveId == null ? null : DriveId.builder().value(driveId).build();
+    }
+
+    private List<FileId> toFileIds(List<Long> fileIds) {
+        if (fileIds == null) {
+            return null;
+        }
+        return fileIds.stream()
+                .map(id -> FileId.builder().value(id).build())
+                .toList();
     }
 
     private DiscPosition toPosition(Integer column, Integer layer, Integer slot, Integer discIndex) {

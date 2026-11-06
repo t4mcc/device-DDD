@@ -1,6 +1,7 @@
 package org.dxy.domain.model.aggregate;
 
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
+import org.dxy.domain.event.task.CleanTaskCreatedEvent;
 import org.dxy.domain.event.task.ClearDriveFaultTaskCreatedEvent;
 import org.dxy.domain.event.task.ClearRobotFaultTaskCreatedEvent;
 import org.dxy.domain.event.task.CloseMagazineTaskCreatedEvent;
@@ -17,6 +18,7 @@ import org.dxy.domain.event.task.RetractTrayTaskCreatedEvent;
 import org.dxy.domain.event.task.RotateDrumTaskCreatedEvent;
 import org.dxy.domain.event.task.ScanTaskCreatedEvent;
 import org.dxy.domain.model.aggregate.spec.BurnSpec;
+import org.dxy.domain.model.aggregate.spec.CleanSpec;
 import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
 import org.dxy.domain.model.aggregate.spec.ClearRobotFaultSpec;
 import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
@@ -37,9 +39,13 @@ import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.FileId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.TaskStatus;
+
+import java.util.List;
 
 /**
  * 任务工厂：每种任务类型一个创建方法。
@@ -50,9 +56,13 @@ public final class TaskFactory {
     }
 
     public static Task createBurn(TaskId taskId, DiscId discId, DriveId driveId) {
-        Task task = base(taskId, new BurnSpec(discId, driveId));
+        return createBurn(taskId, discId, driveId, null);
+    }
+
+    public static Task createBurn(TaskId taskId, DiscId discId, DriveId driveId, LogicalDiscId logicalDiscId) {
+        Task task = base(taskId, new BurnSpec(discId, driveId, logicalDiscId));
         task.addEvent(BurnTaskCreatedEvent.builder()
-                .taskId(taskId).targetDriveId(driveId).build());
+                .taskId(taskId).targetDriveId(driveId).logicalDiscId(logicalDiscId).build());
         return task;
     }
 
@@ -64,9 +74,20 @@ public final class TaskFactory {
     }
 
     public static Task createMigrate(TaskId taskId, DiscId discId, DriveId driveId) {
-        Task task = base(taskId, new MigrateSpec(discId, driveId));
+        return createMigrate(taskId, discId, driveId, null);
+    }
+
+    public static Task createMigrate(TaskId taskId, DiscId discId, DriveId driveId, LogicalDiscId logicalDiscId) {
+        Task task = base(taskId, new MigrateSpec(discId, driveId, logicalDiscId));
         task.addEvent(MigrateTaskCreatedEvent.builder()
-                .taskId(taskId).targetDriveId(driveId).build());
+                .taskId(taskId).targetDriveId(driveId).logicalDiscId(logicalDiscId).build());
+        return task;
+    }
+
+    public static Task createClean(TaskId taskId, List<FileId> fileIds) {
+        Task task = base(taskId, new CleanSpec(fileIds));
+        task.addEvent(CleanTaskCreatedEvent.builder()
+                .taskId(taskId).fileIds(fileIds).build());
         return task;
     }
 
