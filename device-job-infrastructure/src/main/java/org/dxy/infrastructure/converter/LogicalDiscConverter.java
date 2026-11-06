@@ -1,13 +1,10 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.LogicalDisc;
-import org.dxy.domain.model.aggregate.LogicalDiscFile;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.type.po.LogicalDiscFileChunkPO;
-import org.dxy.type.po.LogicalDiscFilePO;
 import org.dxy.type.po.LogicalDiscPO;
 import org.springframework.stereotype.Component;
 
@@ -46,26 +43,5 @@ public class LogicalDiscConverter {
                 po.getErrorCode(),
                 po.getErrorReason()
         );
-    }
-
-    public LogicalDiscFilePO toFilePO(LogicalDiscFile file, int sequenceNo) {
-        return LogicalDiscFilePO.builder()
-                .logicalDiscId(file.logicalDiscId().value())
-                .fileId(file.fileId())
-                .fileSize(file.fileSize())
-                .filePath(file.filePath())
-                .sequenceNo(sequenceNo)
-                .build();
-    }
-
-    public LogicalDiscFileChunkPO toChunkPO(Long chunkId, long chunkSize, String chunkPath,
-                                            Long logicalDiscFileId, int sequenceNo) {
-        return LogicalDiscFileChunkPO.builder()
-                .logicalDiscFileId(logicalDiscFileId)
-                .chunkId(chunkId)
-                .chunkSize(chunkSize)
-                .chunkPath(chunkPath)
-                .sequenceNo(sequenceNo)
-                .build();
     }
 }

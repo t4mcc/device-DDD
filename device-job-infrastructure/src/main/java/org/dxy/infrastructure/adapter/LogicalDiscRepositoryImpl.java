@@ -4,17 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.LogicalDisc;
-import org.dxy.domain.model.aggregate.LogicalDiscFile;
-import org.dxy.domain.model.vo.LogicalDiscChunk;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.infrastructure.converter.LogicalDiscConverter;
-import org.dxy.infrastructure.dao.mapper.LogicalDiscFileChunkMapper;
-import org.dxy.infrastructure.dao.mapper.LogicalDiscFileMapper;
 import org.dxy.infrastructure.dao.mapper.LogicalDiscMapper;
-import org.dxy.type.po.LogicalDiscFileChunkPO;
-import org.dxy.type.po.LogicalDiscFilePO;
 import org.dxy.type.po.LogicalDiscPO;
 import org.springframework.stereotype.Repository;
 
@@ -25,15 +19,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 仓储实现：逻辑盘根状态与文件/文件块分离存储，避免加载海量文件到聚合。
+ * 仓储实现：逻辑盘根状态；文件与文件块由 {@code FileRepository} 维护。
  */
 @Repository
 @RequiredArgsConstructor
 public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
 
     private final LogicalDiscMapper logicalDiscMapper;
-    private final LogicalDiscFileMapper logicalDiscFileMapper;
-    private final LogicalDiscFileChunkMapper logicalDiscFileChunkMapper;
     private final LogicalDiscConverter logicalDiscConverter;
 
     @Override
@@ -58,17 +50,6 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
                 .last("limit 1 for update");
         return Optional.ofNullable(logicalDiscConverter.toDomain(
                 logicalDiscMapper.selectOne(wrapper)));
-    }
-
-    @Override
-    public Optional<LogicalDiscFile> findFileByFileId(Long fileId) {
-        if (fileId == null) {
-            return Optional.empty();
-        }
-        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(LogicalDiscFilePO::getFileId, fileId).last("limit 1");
-        LogicalDiscFilePO filePO = logicalDiscFileMapper.selectOne(wrapper);
-        return filePO == null ? Optional.empty() : Optional.of(toDomain(filePO));
     }
 
     @Override
@@ -111,35 +92,5 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
         } else {
             logicalDiscMapper.updateById(po);
         }
-    }
-
-    @Override
-    public void saveFile(LogicalDiscFile file, int sequenceNo) {
-        LogicalDiscFilePO filePO = logicalDiscConverter.toFilePO(file, sequenceNo);
-        filePO.setCreateTime(LocalDateTime.now());
-        logicalDiscFileMapper.insert(filePO);
-        List<LogicalDiscChunk> chunks = file.chunks();
-        for (int chunkIndex = 0; chunkIndex < chunks.size(); chunkIndex++) {
-            LogicalDiscChunk chunk = chunks.get(chunkIndex);
-            LogicalDiscFileChunkPO chunkPO = logicalDiscConverter.toChunkPO(
-                    chunk.chunkId(), chunk.chunkSize(), chunk.chunkPath(), filePO.getId(), chunkIndex + 1);
-            logicalDiscFileChunkMapper.insert(chunkPO);
-        }
-    }
-
-    private LogicalDiscFile toDomain(LogicalDiscFilePO filePO) {
-        LambdaQueryWrapper<LogicalDiscFileChunkPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(LogicalDiscFileChunkPO::getLogicalDiscFileId, filePO.getId())
-                .orderByAsc(LogicalDiscFileChunkPO::getSequenceNo)
-                .orderByAsc(LogicalDiscFileChunkPO::getId);
-        List<LogicalDiscChunk> chunks = logicalDiscFileChunkMapper.selectList(wrapper).stream()
-                .map(chunk -> new LogicalDiscChunk(chunk.getChunkId(), chunk.getChunkSize(), chunk.getChunkPath()))
-                .toList();
-        return new LogicalDiscFile(
-                LogicalDiscId.builder().value(filePO.getLogicalDiscId()).build(),
-                filePO.getFileId(),
-                filePO.getFileSize(),
-                filePO.getFilePath(),
-                chunks);
     }
 }

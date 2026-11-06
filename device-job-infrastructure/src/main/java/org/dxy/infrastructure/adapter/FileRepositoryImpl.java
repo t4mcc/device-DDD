@@ -3,29 +3,38 @@ package org.dxy.infrastructure.adapter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.File;
+import org.dxy.domain.model.entity.FileBlock;
+import org.dxy.domain.model.vo.id.FileBlockId;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.infrastructure.converter.FileConverter;
+import org.dxy.infrastructure.dao.mapper.LogicalDiscFileChunkMapper;
 import org.dxy.infrastructure.dao.mapper.LogicalDiscFileMapper;
+import org.dxy.type.po.LogicalDiscFileChunkPO;
 import org.dxy.type.po.LogicalDiscFilePO;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * 仓储实现：文件归档状态聚合。
+ * 仓储实现：文件元数据与归档状态；文件块按需单独读写。
  */
 @Repository
 @RequiredArgsConstructor
 public class FileRepositoryImpl implements FileRepository {
 
     private final LogicalDiscFileMapper logicalDiscFileMapper;
+    private final LogicalDiscFileChunkMapper logicalDiscFileChunkMapper;
     private final FileConverter fileConverter;
 
     @Override
     public Optional<File> findById(FileId fileId) {
+        if (fileId == null) {
+            return Optional.empty();
+        }
         return findByFileId(fileId.value())
                 .map(fileConverter::toDomain);
     }
@@ -54,16 +63,84 @@ public class FileRepositoryImpl implements FileRepository {
     }
 
     @Override
+    public List<FileBlock> findBlocksByFileId(FileId fileId) {
+        if (fileId == null) {
+            return List.of();
+        }
+        return findByFileId(fileId.value())
+                .map(this::findBlocksByFile)
+                .orElse(List.of());
+    }
+
+    @Override
     public void save(File file) {
+        upsert(file);
+    }
+
+    @Override
+    public void save(File file, List<FileBlock> blocks) {
+        if (blocks == null || blocks.isEmpty()) {
+            throw new IllegalArgumentException("文件块列表不能为空: " + file.getFileId().value());
+        }
+        for (FileBlock block : blocks) {
+            if (!file.getFileId().equals(block.getFileId())) {
+                throw new IllegalArgumentException("文件块不属于当前文件: " + block.getBlockId().value());
+            }
+            if (!file.getLogicalDiscId().equals(block.getLogicalDiscId())) {
+                throw new IllegalArgumentException("文件块不属于当前逻辑盘: " + block.getBlockId().value());
+            }
+            if (block.getAllocatedSize() == null || block.getLogicalOffset() == null) {
+                throw new IllegalArgumentException("文件块未分配逻辑盘地址: " + block.getBlockId().value());
+            }
+        }
+        LogicalDiscFilePO inserted = upsert(file);
+        if (inserted != null) {
+            saveBlocks(inserted, blocks);
+        }
+    }
+
+    /**
+     * 保存文件行；返回新插入的行，更新时返回 null。
+     */
+    private LogicalDiscFilePO upsert(File file) {
         LogicalDiscFilePO po = fileConverter.toPO(file);
         LogicalDiscFilePO existing = findByFileId(file.getFileId().value()).orElse(null);
         if (existing == null) {
+            po.setCreateTime(LocalDateTime.now());
             logicalDiscFileMapper.insert(po);
-        } else {
-            po.setId(existing.getId());
-            po.setCreateTime(existing.getCreateTime());
-            logicalDiscFileMapper.updateById(po);
+            return po;
         }
+        // 文件块和入盘顺序不可变，更新时只回写归档状态
+        po.setId(existing.getId());
+        po.setCreateTime(existing.getCreateTime());
+        logicalDiscFileMapper.updateById(po);
+        return null;
+    }
+
+    private void saveBlocks(LogicalDiscFilePO filePO, List<FileBlock> blocks) {
+        for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
+            LogicalDiscFileChunkPO blockPO = fileConverter.toBlockPO(blocks.get(blockIndex), filePO.getId(), blockIndex + 1);
+            logicalDiscFileChunkMapper.insert(blockPO);
+        }
+    }
+
+    private List<FileBlock> findBlocksByFile(LogicalDiscFilePO filePO) {
+        LambdaQueryWrapper<LogicalDiscFileChunkPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(LogicalDiscFileChunkPO::getLogicalDiscFileId, filePO.getId())
+                .orderByAsc(LogicalDiscFileChunkPO::getSequenceNo)
+                .orderByAsc(LogicalDiscFileChunkPO::getId);
+        LogicalDiscId logicalDiscId = LogicalDiscId.builder().value(filePO.getLogicalDiscId()).build();
+        FileId fileId = FileId.builder().value(filePO.getFileId()).build();
+        return logicalDiscFileChunkMapper.selectList(wrapper).stream()
+                .map(block -> new FileBlock(
+                        FileBlockId.builder().value(block.getChunkId()).build(),
+                        logicalDiscId,
+                        fileId,
+                        block.getChunkSize(),
+                        block.getChunkPath(),
+                        block.getAllocatedSize(),
+                        block.getLogicalOffset()))
+                .toList();
     }
 
     private Optional<LogicalDiscFilePO> findByFileId(Long fileId) {

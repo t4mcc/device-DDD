@@ -28,7 +28,7 @@ public class LogicalDisc extends Aggregate {
     private LogicalDiscId logicalDiscId;
     /** 逻辑容量（字节），小于物理光盘容量 */
     private long capacityBytes;
-    /** 已用容量（字节） */
+    /** 已分配地址空间（字节，文件块按 64KB 对齐后累加） */
     private long usedBytes;
     /** 已装入文件数 */
     private int fileCount;
@@ -76,23 +76,26 @@ public class LogicalDisc extends Aggregate {
     }
 
     /**
-     * 追加一个文件；文件元数据由独立仓储保存，聚合只维护容量和文件数。
-     * 容量刚好用完时自动封盘。
+     * 追加一个文件；{@code allocatedBytes} 是文件块按对齐规则占用后的地址空间。
+     * 文件元数据由独立仓储保存，聚合只维护容量和文件数；容量刚好用完时自动封盘。
      */
-    public void addFile(long fileSize) {
+    public void addFile(long fileSize, long allocatedBytes) {
         if (fileSize <= 0) {
             throw new IllegalArgumentException("文件大小必须大于0");
+        }
+        if (allocatedBytes < fileSize) {
+            throw new IllegalArgumentException("分配空间不能小于文件大小");
         }
         if (status != LogicalDiscStatus.OPEN) {
             throw new IllegalStateException("逻辑盘不在接收文件状态: " + status);
         }
-        if (fileSize > capacityBytes - usedBytes) {
+        if (allocatedBytes > capacityBytes - usedBytes) {
             throw new IllegalStateException("逻辑盘剩余容量不足: " + logicalDiscId.value());
         }
         if (fileCount == Integer.MAX_VALUE) {
             throw new IllegalStateException("逻辑盘文件数超出上限");
         }
-        usedBytes += fileSize;
+        usedBytes += allocatedBytes;
         fileCount++;
         if (usedBytes == capacityBytes) {
             seal();
@@ -167,10 +170,10 @@ public class LogicalDisc extends Aggregate {
                 .build());
     }
 
-    public boolean canAccept(long fileSize) {
+    public boolean canAccept(long allocatedBytes) {
         return status == LogicalDiscStatus.OPEN
-                && fileSize > 0
-                && fileSize <= capacityBytes - usedBytes;
+                && allocatedBytes > 0
+                && allocatedBytes <= capacityBytes - usedBytes;
     }
 
     public boolean isOpen() {

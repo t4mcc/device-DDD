@@ -4,12 +4,17 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.File;
 import org.dxy.domain.model.aggregate.LogicalDisc;
-import org.dxy.domain.model.aggregate.LogicalDiscFile;
-import org.dxy.domain.model.vo.LogicalDiscChunk;
+import org.dxy.domain.model.entity.FileBlock;
+import org.dxy.domain.model.vo.id.FileBlockId;
+import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
+import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
+import org.dxy.domain.service.LogicalDiscAllocation;
+import org.dxy.domain.service.LogicalDiscAllocationService;
 import org.dxy.type.dto.logicaldisc.LogicalDiscFileChunkMessage;
 import org.dxy.type.dto.logicaldisc.LogicalDiscFileMessage;
 import org.springframework.stereotype.Component;
@@ -31,6 +36,8 @@ import java.util.Set;
 public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUseCase {
 
     private final LogicalDiscRepository logicalDiscRepository;
+    private final FileRepository fileRepository;
+    private final LogicalDiscAllocationService allocationService;
     private final LogicalDiscCapacityPolicy capacityPolicy;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
@@ -39,12 +46,15 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
     @Transactional
     public void ingest(LogicalDiscFileMessage message) {
         ParsedFile parsed = parse(message);
-        log.info("[逻辑盘] 收到文件 | fileId={}, size={}, chunks={}",
-                parsed.fileId(), parsed.fileSize(), parsed.chunks().size());
+        log.info("[逻辑盘] 收到文件 | fileId={}, size={}, blocks={}",
+                parsed.fileId(), parsed.fileSize(), parsed.blocks().size());
 
-        LogicalDiscFile existingFile = logicalDiscRepository.findFileByFileId(parsed.fileId()).orElse(null);
+        FileId fileId = FileId.builder().value(parsed.fileId()).build();
+        File existingFile = fileRepository.findById(fileId).orElse(null);
         if (existingFile != null) {
-            if (existingFile.sameContent(parsed.fileId(), parsed.fileSize(), parsed.filePath(), parsed.chunks())) {
+            List<FileBlock> existingBlocks = fileRepository.findBlocksByFileId(fileId);
+            if (existingFile.sameContent(parsed.fileSize(), parsed.filePath())
+                    && sameBlocks(existingBlocks, parsed.blocks())) {
                 log.info("[逻辑盘] 幂等命中 | fileId={}", parsed.fileId());
                 return;
             }
@@ -58,29 +68,51 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
 
         List<LogicalDisc> changed = new ArrayList<>();
         LogicalDisc open = logicalDiscRepository.findOpenForUpdate().orElse(null);
-        if (open != null && !open.canAccept(parsed.fileSize())) {
-            open.seal();
-            logicalDiscRepository.save(open);
-            changed.add(open);
-            open = null;
+        LogicalDiscAllocation allocation = null;
+        if (open != null) {
+            allocation = allocationService.allocate(open.getUsedBytes(),
+                    newBlocks(open.getLogicalDiscId(), fileId, parsed.blocks()));
+            if (!open.canAccept(allocation.occupiedBytes())) {
+                open.seal();
+                logicalDiscRepository.save(open);
+                changed.add(open);
+                open = null;
+                allocation = null;
+            }
         }
         if (open == null) {
             open = LogicalDisc.open(nextLogicalDiscId(), capacityBytes);
+            allocation = allocationService.allocate(0L,
+                    newBlocks(open.getLogicalDiscId(), fileId, parsed.blocks()));
         }
-        LogicalDiscFile file = new LogicalDiscFile(open.getLogicalDiscId(), parsed.fileId(),
-                parsed.fileSize(), parsed.filePath(), parsed.chunks());
-        open.addFile(file.fileSize());
+        if (allocation == null) {
+            throw new LogicalDiscValidationException("文件块分配失败: " + parsed.fileId());
+        }
+        if (allocation.occupiedBytes() > capacityBytes) {
+            throw new LogicalDiscValidationException("文件块对齐后超过逻辑盘容量: " + parsed.fileId());
+        }
+
+        open.addFile(parsed.fileSize(), allocation.occupiedBytes());
+        File file = File.create(fileId, open.getLogicalDiscId(), parsed.fileSize(), parsed.filePath(),
+                open.getFileCount());
         logicalDiscRepository.save(open);
-        logicalDiscRepository.saveFile(file, open.getFileCount());
+        fileRepository.save(file, allocation.blocks());
         changed.add(open);
         publishAfterCommit(changed);
         log.info("[逻辑盘] 文件已入盘 | fileId={}, logicalDiscId={}, used={}, capacity={}, status={}",
-                file.fileId(), open.getLogicalDiscId().value(), open.getUsedBytes(),
+                file.getFileId().value(), open.getLogicalDiscId().value(), open.getUsedBytes(),
                 open.getCapacityBytes(), open.getStatus());
     }
 
     private LogicalDiscId nextLogicalDiscId() {
         return LogicalDiscId.builder().value(idGenerator.generateId()).build();
+    }
+
+    private List<FileBlock> newBlocks(LogicalDiscId logicalDiscId, FileId fileId, List<ParsedBlock> parsedBlocks) {
+        return parsedBlocks.stream()
+                .map(block -> new FileBlock(block.blockId(), logicalDiscId, fileId,
+                        block.blockSize(), block.blockPath(), null, null))
+                .toList();
     }
 
     private ParsedFile parse(LogicalDiscFileMessage message) {
@@ -100,17 +132,17 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
             if (message.chunks() == null || message.chunks().isEmpty()) {
                 throw new IllegalArgumentException("文件块列表不能为空: " + message.fileId());
             }
-            List<LogicalDiscChunk> chunks = message.chunks().stream()
-                    .map(this::toDomainChunk)
+            List<ParsedBlock> blocks = message.chunks().stream()
+                    .map(this::toParsedBlock)
                     .toList();
-            Set<Long> chunkIds = new HashSet<>();
+            Set<Long> blockIds = new HashSet<>();
             long total = 0L;
-            for (LogicalDiscChunk chunk : chunks) {
-                if (!chunkIds.add(chunk.chunkId())) {
-                    throw new IllegalArgumentException("文件块ID重复: " + chunk.chunkId());
+            for (ParsedBlock block : blocks) {
+                if (!blockIds.add(block.blockId().value())) {
+                    throw new IllegalArgumentException("文件块ID重复: " + block.blockId().value());
                 }
                 try {
-                    total = Math.addExact(total, chunk.chunkSize());
+                    total = Math.addExact(total, block.blockSize());
                 } catch (ArithmeticException ex) {
                     throw new IllegalArgumentException("文件块大小总和溢出: " + message.fileId(), ex);
                 }
@@ -118,17 +150,33 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
             if (total != message.fileSize()) {
                 throw new IllegalArgumentException("文件块大小之和与文件大小不一致: " + message.fileId());
             }
-            return new ParsedFile(message.fileId(), message.fileSize(), message.filePath(), chunks);
+            return new ParsedFile(message.fileId(), message.fileSize(), message.filePath(), blocks);
         } catch (IllegalArgumentException ex) {
             throw new LogicalDiscValidationException(ex.getMessage(), ex);
         }
     }
 
-    private LogicalDiscChunk toDomainChunk(LogicalDiscFileChunkMessage chunk) {
+    private ParsedBlock toParsedBlock(LogicalDiscFileChunkMessage chunk) {
         if (chunk == null) {
             throw new IllegalArgumentException("文件块不能为空");
         }
-        return new LogicalDiscChunk(chunk.chunkId(), chunk.chunkSize(), chunk.chunkPath());
+        return new ParsedBlock(FileBlockId.builder().value(chunk.chunkId()).build(),
+                chunk.chunkSize(), chunk.chunkPath());
+    }
+
+    private boolean sameBlocks(List<FileBlock> existingBlocks, List<ParsedBlock> parsedBlocks) {
+        if (existingBlocks.size() != parsedBlocks.size()) {
+            return false;
+        }
+        for (int i = 0; i < existingBlocks.size(); i++) {
+            FileBlock existing = existingBlocks.get(i);
+            ParsedBlock parsed = parsedBlocks.get(i);
+            if (!existing.getBlockId().equals(parsed.blockId())
+                    || !existing.sameContent(parsed.blockSize(), parsed.blockPath())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void publishAfterCommit(List<LogicalDisc> logicalDiscs) {
@@ -151,6 +199,21 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         }
     }
 
-    private record ParsedFile(Long fileId, long fileSize, String filePath, List<LogicalDiscChunk> chunks) {
+    private record ParsedFile(Long fileId, long fileSize, String filePath, List<ParsedBlock> blocks) {
+    }
+
+    private record ParsedBlock(FileBlockId blockId, long blockSize, String blockPath) {
+
+        private ParsedBlock {
+            if (blockId == null || blockId.value() == null) {
+                throw new IllegalArgumentException("文件块ID不能为空");
+            }
+            if (blockSize <= 0) {
+                throw new IllegalArgumentException("文件块大小必须大于0: " + blockId.value());
+            }
+            if (blockPath == null || blockPath.isBlank()) {
+                throw new IllegalArgumentException("文件块路径不能为空: " + blockId.value());
+            }
+        }
     }
 }

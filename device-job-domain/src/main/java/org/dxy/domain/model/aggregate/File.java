@@ -7,10 +7,12 @@ import org.dxy.domain.event.file.FileOnlineRestoredEvent;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 
+import java.util.Objects;
+
 /**
- * 聚合根：文件归档状态。
- * <p>只维护 online（对象存储在线副本）和 archived（已归档到光盘）两个最终状态；
- * 进行中状态由任务负责，不进入本聚合。</p>
+ * 聚合根：文件。
+ * <p>维护文件在逻辑盘中的顺序，以及 online（对象存储在线副本）和 archived（已归档到光盘）
+ * 两个最终状态；文件块数量可能很大，不进入聚合，按需从仓储读取。进行中状态由任务负责。</p>
  */
 @Getter
 public class File extends Aggregate {
@@ -23,13 +25,15 @@ public class File extends Aggregate {
     private final long fileSize;
     /** 文件路径 */
     private final String filePath;
+    /** 文件在逻辑盘中的顺序（1 基） */
+    private final int sequenceNo;
     /** 对象存储在线副本是否存在 */
     private boolean online;
     /** 是否已归档到光盘 */
     private boolean archived;
 
     private File(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
-                 boolean online, boolean archived) {
+                 int sequenceNo, boolean online, boolean archived) {
         if (fileId == null) {
             throw new IllegalArgumentException("文件ID不能为空");
         }
@@ -42,6 +46,9 @@ public class File extends Aggregate {
         if (filePath == null || filePath.isBlank()) {
             throw new IllegalArgumentException("文件路径不能为空: " + fileId.value());
         }
+        if (sequenceNo <= 0) {
+            throw new IllegalArgumentException("文件顺序必须大于0: " + fileId.value());
+        }
         if (!online && !archived) {
             throw new IllegalStateException("文件不能同时没有在线副本和归档副本: " + fileId.value());
         }
@@ -49,18 +56,27 @@ public class File extends Aggregate {
         this.logicalDiscId = logicalDiscId;
         this.fileSize = fileSize;
         this.filePath = filePath;
+        this.sequenceNo = sequenceNo;
         this.online = online;
         this.archived = archived;
     }
 
     /** 文件入盘后只有在线副本，尚未归档。 */
-    public static File create(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath) {
-        return new File(fileId, logicalDiscId, fileSize, filePath, true, false);
+    public static File create(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
+                              int sequenceNo) {
+        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, true, false);
     }
 
     public static File load(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
-                            boolean online, boolean archived) {
-        return new File(fileId, logicalDiscId, fileSize, filePath, online, archived);
+                            int sequenceNo, boolean online, boolean archived) {
+        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, online, archived);
+    }
+
+    /**
+     * 比较文件元数据，用于 MQ 幂等判断；文件块由仓储单独比较。
+     */
+    public boolean sameContent(long fileSize, String filePath) {
+        return this.fileSize == fileSize && Objects.equals(this.filePath, filePath);
     }
 
     /** 刻录成功后标记已归档；重复调用幂等。 */

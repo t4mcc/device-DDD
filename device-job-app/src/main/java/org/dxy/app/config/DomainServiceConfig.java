@@ -2,7 +2,9 @@ package org.dxy.app.config;
 
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.service.DiscMoveDomainService;
+import org.dxy.domain.service.LogicalDiscAllocationService;
 import org.dxy.domain.service.impl.DiscMoveDomainServiceImpl;
+import org.dxy.domain.service.impl.LogicalDiscAllocationServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,5 +17,10 @@ public class DomainServiceConfig {
     @Bean
     public DiscMoveDomainService discMoveService(DeviceExecution deviceExecution) {
         return new DiscMoveDomainServiceImpl(deviceExecution);
+    }
+
+    @Bean
+    public LogicalDiscAllocationService logicalDiscAllocationService() {
+        return new LogicalDiscAllocationServiceImpl();
     }
 }
