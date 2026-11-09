@@ -4,10 +4,11 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import org.dxy.domain.model.vo.BurnMode;
-import org.dxy.domain.model.vo.CleanMode;
+import org.dxy.domain.model.vo.BurnPolicy;
+import org.dxy.domain.model.vo.CleanPolicy;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.MigrateReturnMode;
+import org.dxy.domain.model.vo.id.BucketId;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.StrategyId;
@@ -18,9 +19,10 @@ import java.util.Set;
 
 /**
  * 聚合根：作业策略。
- * <p>策略绑定设备，固定一种光盘型号，持有盘匣集合，并配置刻录、清理和回迁行为。
- * 创建策略时必须至少绑定一个盘匣。逻辑盘创建时只快照策略配置，不快照盘匣绑定；
- * 执行时按 {@code strategyId} 读取策略当前的盘匣集合选择资源。</p>
+ * <p>策略归属一个文件桶（1:1），绑定设备，固定一种光盘型号，持有盘匣集合，
+ * 并配置刻录、清理和回迁行为。创建策略时必须至少绑定一个盘匣。
+ * 策略一旦产生逻辑盘即冻结配置；逻辑盘只保存 {@code strategyId}，
+ * 执行时按 {@code strategyId} 读取策略配置和盘匣集合。</p>
  */
 @Getter
 @Builder
@@ -29,43 +31,44 @@ public class OperationStrategy extends Aggregate {
 
     /** 策略ID */
     private StrategyId strategyId;
+    /** 策略所属文件桶；与文件桶 1:1，创建后不可修改 */
+    private BucketId bucketId;
     /** 策略所属设备；绑定的盘匣必须与该设备一致 */
     private DeviceId deviceId;
     /** 策略固定的光盘型号；决定选盘型号和逻辑盘目标容量 */
     private DiscModel discModel;
     /** 策略绑定的盘匣集合；创建时必须至少绑定一个，后续可增删 */
     private Set<MagazineId> magazineIds;
-    /** 刻录模式：人工 / 满盘自动 / 定时 */
-    private BurnMode burnMode;
-    /** 定时刻录 cron；仅 SCHEDULED 模式使用 */
-    private String burnCron;
-    /** 清理模式：人工 / 刻录后 / 定时 */
-    private CleanMode cleanMode;
-    /** 定时清理 cron；仅 SCHEDULED 模式使用 */
-    private String cleanCron;
+    /** 刻录模式与 cron */
+    private BurnPolicy burnPolicy;
+    /** 清理模式与 cron */
+    private CleanPolicy cleanPolicy;
     /** 回迁还盘模式：还盘 / 不还盘 */
     private MigrateReturnMode migrateReturnMode;
 
     /**
      * 创建策略。
-     * <p>创建时必须至少绑定一个盘匣；设备、型号和业务模式都不能为空。</p>
+     * <p>创建时必须归属一个文件桶、至少绑定一个盘匣；设备、型号和业务模式都不能为空。</p>
      */
     public static OperationStrategy create(StrategyId strategyId,
+                                           BucketId bucketId,
                                            DeviceId deviceId,
                                            DiscModel discModel,
                                            Set<MagazineId> magazineIds,
-                                           BurnMode burnMode, String burnCron,
-                                           CleanMode cleanMode, String cleanCron,
+                                           BurnPolicy burnPolicy,
+                                           CleanPolicy cleanPolicy,
                                            MigrateReturnMode migrateReturnMode) {
+        if (bucketId == null) {
+            throw new IllegalArgumentException("策略必须归属一个文件桶");
+        }
         OperationStrategy strategy = OperationStrategy.builder()
                 .strategyId(strategyId)
+                .bucketId(bucketId)
                 .deviceId(deviceId)
                 .discModel(discModel)
                 .magazineIds(new LinkedHashSet<>(magazineIds))
-                .burnMode(burnMode)
-                .burnCron(burnCron)
-                .cleanMode(cleanMode)
-                .cleanCron(cleanCron)
+                .burnPolicy(burnPolicy)
+                .cleanPolicy(cleanPolicy)
                 .migrateReturnMode(migrateReturnMode)
                 .build();
         strategy.validate();
@@ -77,37 +80,39 @@ public class OperationStrategy extends Aggregate {
      * <p>盘匣集合由仓储单独加载后传入。</p>
      */
     public static OperationStrategy load(StrategyId strategyId,
+                                         BucketId bucketId,
                                          DeviceId deviceId,
                                          DiscModel discModel,
                                          Set<MagazineId> magazineIds,
-                                         BurnMode burnMode, String burnCron,
-                                         CleanMode cleanMode, String cleanCron,
+                                         BurnPolicy burnPolicy,
+                                         CleanPolicy cleanPolicy,
                                          MigrateReturnMode migrateReturnMode) {
         OperationStrategy strategy = OperationStrategy.builder()
                 .strategyId(strategyId)
+                .bucketId(bucketId)
                 .deviceId(deviceId)
                 .discModel(discModel)
                 .magazineIds(magazineIds != null ? new LinkedHashSet<>(magazineIds) : new LinkedHashSet<>())
-                .burnMode(burnMode)
-                .burnCron(burnCron)
-                .cleanMode(cleanMode)
-                .cleanCron(cleanCron)
+                .burnPolicy(burnPolicy)
+                .cleanPolicy(cleanPolicy)
                 .migrateReturnMode(migrateReturnMode)
                 .build();
         strategy.validate();
         return strategy;
     }
 
-    /** 整体替换策略业务配置和盘匣集合。 */
-    public void update(Set<MagazineId> magazineIds,
-                       BurnMode burnMode, String burnCron,
-                       CleanMode cleanMode, String cleanCron,
+    /** 整体替换策略业务配置和盘匣集合；仅在策略尚未产生逻辑盘时允许调用。 */
+    public void update(DeviceId deviceId,
+                       DiscModel discModel,
+                       Set<MagazineId> magazineIds,
+                       BurnPolicy burnPolicy,
+                       CleanPolicy cleanPolicy,
                        MigrateReturnMode migrateReturnMode) {
+        this.deviceId = deviceId;
+        this.discModel = discModel;
         this.magazineIds = magazineIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(magazineIds);
-        this.burnMode = burnMode;
-        this.burnCron = burnCron;
-        this.cleanMode = cleanMode;
-        this.cleanCron = cleanCron;
+        this.burnPolicy = burnPolicy;
+        this.cleanPolicy = cleanPolicy;
         this.migrateReturnMode = migrateReturnMode;
         validate();
     }
@@ -135,14 +140,8 @@ public class OperationStrategy extends Aggregate {
         if (magazineIds == null || magazineIds.isEmpty()) {
             throw new IllegalArgumentException("策略必须至少绑定一个盘匣");
         }
-        if (burnMode == null || cleanMode == null || migrateReturnMode == null) {
+        if (burnPolicy == null || cleanPolicy == null || migrateReturnMode == null) {
             throw new IllegalArgumentException("策略业务模式不能为空");
-        }
-        if (burnMode == BurnMode.SCHEDULED && isBlank(burnCron)) {
-            throw new IllegalArgumentException("定时刻录必须配置 cron");
-        }
-        if (cleanMode == CleanMode.SCHEDULED && isBlank(cleanCron)) {
-            throw new IllegalArgumentException("定时清理必须配置 cron");
         }
         if (targetCapacityBytes() <= 0) {
             throw new IllegalArgumentException("策略目标容量必须大于0");
@@ -151,5 +150,10 @@ public class OperationStrategy extends Aggregate {
 
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    /** 是否已绑定文件桶；历史数据可能为空。 */
+    public boolean hasBucket() {
+        return bucketId != null;
     }
 }

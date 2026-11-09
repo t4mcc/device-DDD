@@ -1,10 +1,12 @@
 package org.dxy.infrastructure.adapter;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.model.vo.BurnMode;
 import org.dxy.domain.model.vo.CleanMode;
+import org.dxy.domain.model.vo.id.BucketId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.StrategyId;
 import org.dxy.domain.port.repository.OperationStrategyRepository;
@@ -36,6 +38,38 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
     public Optional<OperationStrategy> findById(StrategyId strategyId) {
         OperationStrategyPO po = mapper.selectById(strategyId.value());
         return po == null ? Optional.empty() : Optional.of(toDomain(po));
+    }
+
+    @Override
+    public Optional<OperationStrategy> findByIdForUpdate(StrategyId strategyId) {
+        if (strategyId == null) {
+            return Optional.empty();
+        }
+        QueryWrapper<OperationStrategyPO> wrapper = new QueryWrapper<>();
+        wrapper.eq("id", strategyId.value()).last("limit 1 for update");
+        OperationStrategyPO po = mapper.selectOne(wrapper);
+        return po == null ? Optional.empty() : Optional.of(toDomain(po));
+    }
+
+    @Override
+    public Optional<OperationStrategy> findByBucketId(BucketId bucketId) {
+        if (bucketId == null) {
+            return Optional.empty();
+        }
+        LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(OperationStrategyPO::getBucketId, bucketId.value()).last("limit 1");
+        OperationStrategyPO po = mapper.selectOne(wrapper);
+        return po == null ? Optional.empty() : Optional.of(toDomain(po));
+    }
+
+    @Override
+    public boolean existsByBucketId(BucketId bucketId) {
+        if (bucketId == null) {
+            return false;
+        }
+        LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(OperationStrategyPO::getBucketId, bucketId.value());
+        return mapper.selectCount(wrapper) > 0;
     }
 
     @Override

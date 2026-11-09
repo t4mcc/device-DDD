@@ -15,6 +15,7 @@ import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.LogicalDisc;
+import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.BurnSpec;
 import org.dxy.domain.model.vo.BurnMode;
@@ -65,8 +66,11 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
     @Subscribe
     public void on(LogicalDiscFullEvent event) {
         LogicalDisc disc = logicalDiscRepository.findById(event.logicalDiscId()).orElse(null);
-        if (disc != null && (disc.getBurnMode() == BurnMode.MANUAL
-                || disc.getBurnMode() == BurnMode.SCHEDULED)) {
+        if (disc == null) {
+            return;
+        }
+        BurnMode mode = burnModeOf(disc);
+        if (mode == BurnMode.MANUAL || mode == BurnMode.SCHEDULED) {
             return;
         }
         processFull(event.logicalDiscId());
@@ -93,7 +97,8 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
     @Scheduled(fixedDelayString = "${device-job.logical-disc.sweep-interval-ms:30000}")
     public void sweep() {
         for (LogicalDisc disc : logicalDiscRepository.findByStatus(LogicalDiscStatus.FULL)) {
-            if (disc.getBurnMode() == BurnMode.MANUAL || disc.getBurnMode() == BurnMode.SCHEDULED) {
+            BurnMode mode = burnModeOf(disc);
+            if (mode == BurnMode.MANUAL || mode == BurnMode.SCHEDULED) {
                 continue;
             }
             try {
@@ -119,7 +124,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
             if (disc == null || disc.getStatus() != LogicalDiscStatus.FULL) {
                 return;
             }
-            if (disc.getBurnMode() == BurnMode.MANUAL) {
+            if (burnModeOf(disc) == BurnMode.MANUAL) {
                 return;
             }
 
@@ -221,16 +226,32 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
         }
     }
 
+    /** 逻辑盘当前策略；历史逻辑盘可能没有策略。 */
+    private OperationStrategy strategyOf(LogicalDisc logicalDisc) {
+        if (logicalDisc == null || !logicalDisc.hasStrategy()) {
+            return null;
+        }
+        return strategyRepository.findById(logicalDisc.getStrategyId()).orElse(null);
+    }
+
+    /**
+     * 有策略时读取策略刻录模式；策略缺失时按 MANUAL 处理，避免误用全局选盘。
+     * 没有策略的历史逻辑盘按旧的满盘自动刻录处理。
+     */
+    private BurnMode burnModeOf(LogicalDisc logicalDisc) {
+        if (logicalDisc != null && logicalDisc.hasStrategy()) {
+            OperationStrategy strategy = strategyOf(logicalDisc);
+            return strategy != null ? strategy.getBurnPolicy().mode() : BurnMode.MANUAL;
+        }
+        return BurnMode.ON_FULL;
+    }
+
     private ResourcePair selectPair(LogicalDisc logicalDisc) {
         Set<Long> boundDiscIds = logicalDiscRepository.findBoundDiscIds();
-        List<org.dxy.domain.model.vo.id.MagazineId> magazineIds = logicalDisc.hasStrategy()
-                ? strategyRepository.findById(logicalDisc.getStrategyId())
-                        .map(strategy -> List.copyOf(strategy.getMagazineIds()))
-                        .orElse(List.of())
-                : List.of();
-        List<Disc> available = logicalDisc.hasStrategy()
-                ? discRepository.findAvailableForStrategy(logicalDisc.getDeviceId(), magazineIds,
-                        logicalDisc.getDiscModel())
+        OperationStrategy strategy = strategyOf(logicalDisc);
+        List<Disc> available = strategy != null
+                ? discRepository.findAvailableForStrategy(strategy.getDeviceId(),
+                        List.copyOf(strategy.getMagazineIds()), strategy.getDiscModel())
                 : discRepository.findAvailable();
         List<Disc> discs = available.stream()
                 .filter(Disc::isAvailableForBurn)

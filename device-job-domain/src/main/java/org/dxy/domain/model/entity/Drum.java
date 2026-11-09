@@ -2,6 +2,7 @@ package org.dxy.domain.model.entity;
 
 import lombok.Getter;
 import org.dxy.domain.event.device.DrumRotatedEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.MagazinePosition;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -92,10 +93,10 @@ public class Drum {
      */
     public MagazinePosition resolveCurrentMagazinePosition(Integer layer, Integer magazineSlot) {
         if (status != DrumStatus.LOCKED) {
-            throw new IllegalStateException("转筒未锁定，不能移动机械手: " + status);
+            throw new DomainException("转筒未锁定，不能移动机械手: " + status);
         }
         if (currentColumn == null || currentColumn < 1 || currentColumn > columns) {
-            throw new IllegalStateException("转筒当前列无效: " + currentColumn);
+            throw new DomainException("转筒当前列无效: " + currentColumn);
         }
         if (layer == null || layer < 1 || layer > layers) {
             throw new IllegalArgumentException(

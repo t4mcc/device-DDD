@@ -20,13 +20,8 @@ public class LogicalDiscPO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    /** 策略快照 */
+    /** 所属策略ID；不保存策略配置快照 */
     private Long strategyId;
-    private Long deviceId;
-    private String discModel;
-    private String burnMode;
-    private String cleanMode;
-    private String migrateReturnMode;
 
     private Long capacityBytes;
 

@@ -7,9 +7,12 @@ import org.dxy.domain.command.strategy.CreateOperationStrategyCommand;
 import org.dxy.domain.command.strategy.UpdateOperationStrategyCommand;
 import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.model.vo.BurnMode;
+import org.dxy.domain.model.vo.BurnPolicy;
 import org.dxy.domain.model.vo.CleanMode;
+import org.dxy.domain.model.vo.CleanPolicy;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.MigrateReturnMode;
+import org.dxy.domain.model.vo.id.BucketId;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.StrategyId;
@@ -45,13 +48,12 @@ public class StrategyController {
     @PostMapping
     public R<Long> create(@RequestBody CreateOperationStrategyRequest request) {
         StrategyId id = useCase.create(CreateOperationStrategyCommand.builder()
+                .bucketId(toBucketId(request.bucketId()))
                 .deviceId(toDeviceId(request.deviceId()))
                 .discModel(parseDiscModel(request.discModel()))
                 .magazineIds(toMagazineIds(request.magazineIds()))
-                .burnMode(parseBurnMode(request.burnMode()))
-                .burnCron(request.burnCron())
-                .cleanMode(parseCleanMode(request.cleanMode()))
-                .cleanCron(request.cleanCron())
+                .burnPolicy(new BurnPolicy(parseBurnMode(request.burnMode()), request.burnCron()))
+                .cleanPolicy(new CleanPolicy(parseCleanMode(request.cleanMode()), request.cleanCron()))
                 .migrateReturnMode(parseMigrateReturnMode(request.migrateReturnMode()))
                 .build());
         return R.ok(id.value());
@@ -61,11 +63,11 @@ public class StrategyController {
     public R<Void> update(@PathVariable Long strategyId, @RequestBody UpdateOperationStrategyRequest request) {
         useCase.update(UpdateOperationStrategyCommand.builder()
                 .strategyId(StrategyId.builder().value(strategyId).build())
+                .deviceId(toDeviceId(request.deviceId()))
+                .discModel(parseDiscModel(request.discModel()))
                 .magazineIds(toMagazineIds(request.magazineIds()))
-                .burnMode(parseBurnMode(request.burnMode()))
-                .burnCron(request.burnCron())
-                .cleanMode(parseCleanMode(request.cleanMode()))
-                .cleanCron(request.cleanCron())
+                .burnPolicy(new BurnPolicy(parseBurnMode(request.burnMode()), request.burnCron()))
+                .cleanPolicy(new CleanPolicy(parseCleanMode(request.cleanMode()), request.cleanCron()))
                 .migrateReturnMode(parseMigrateReturnMode(request.migrateReturnMode()))
                 .build());
         return R.ok();
@@ -80,14 +82,15 @@ public class StrategyController {
     private OperationStrategyVO toVO(OperationStrategy strategy) {
         return OperationStrategyVO.builder()
                 .strategyId(strategy.getStrategyId().value())
+                .bucketId(strategy.getBucketId() != null ? strategy.getBucketId().value() : null)
                 .deviceId(strategy.getDeviceId().value())
                 .discModel(strategy.getDiscModel().getModel())
                 .magazineIds(strategy.getMagazineIds().stream().map(MagazineId::value)
                         .collect(java.util.stream.Collectors.toSet()))
-                .burnMode(strategy.getBurnMode() != null ? strategy.getBurnMode().name() : null)
-                .burnCron(strategy.getBurnCron())
-                .cleanMode(strategy.getCleanMode() != null ? strategy.getCleanMode().name() : null)
-                .cleanCron(strategy.getCleanCron())
+                .burnMode(strategy.getBurnPolicy().mode().name())
+                .burnCron(strategy.getBurnPolicy().cron())
+                .cleanMode(strategy.getCleanPolicy().mode().name())
+                .cleanCron(strategy.getCleanPolicy().cron())
                 .migrateReturnMode(strategy.getMigrateReturnMode() != null
                         ? strategy.getMigrateReturnMode().name() : null)
                 .build();
@@ -95,6 +98,10 @@ public class StrategyController {
 
     private DeviceId toDeviceId(Long id) {
         return id == null ? null : DeviceId.builder().value(id).build();
+    }
+
+    private BucketId toBucketId(Long id) {
+        return id == null ? null : BucketId.builder().value(id).build();
     }
 
     private java.util.Set<MagazineId> toMagazineIds(java.util.Set<Long> ids) {

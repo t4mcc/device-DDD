@@ -7,6 +7,7 @@ import lombok.Getter;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceActivatedEvent;
 import org.dxy.domain.event.device.DeviceDeactivatedEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.model.entity.Drum;
@@ -148,7 +149,7 @@ public class Device extends Aggregate {
     public DiscId requireCarriedDiscId() {
         DiscId discId = getCarriedDiscId();
         if (discId == null) {
-            throw new IllegalStateException("机械手未携带光盘");
+            throw new DomainException("机械手未携带光盘");
         }
         return discId;
     }

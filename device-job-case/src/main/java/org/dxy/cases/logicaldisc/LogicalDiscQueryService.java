@@ -42,12 +42,6 @@ public class LogicalDiscQueryService {
         return LogicalDiscVO.builder()
                 .logicalDiscId(disc.getLogicalDiscId().value())
                 .strategyId(disc.getStrategyId() != null ? disc.getStrategyId().value() : null)
-                .deviceId(disc.getDeviceId() != null ? disc.getDeviceId().value() : null)
-                .discModel(disc.getDiscModel() != null ? disc.getDiscModel().getModel() : null)
-                .burnMode(disc.getBurnMode() != null ? disc.getBurnMode().name() : null)
-                .cleanMode(disc.getCleanMode() != null ? disc.getCleanMode().name() : null)
-                .migrateReturnMode(disc.getMigrateReturnMode() != null
-                        ? disc.getMigrateReturnMode().name() : null)
                 .status(disc.getStatus() != null ? disc.getStatus().name() : null)
                 .capacityBytes(disc.getCapacityBytes())
                 .usedBytes(disc.getUsedBytes())

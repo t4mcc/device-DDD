@@ -4,6 +4,7 @@ import lombok.Getter;
 import org.dxy.domain.event.file.FileArchivedEvent;
 import org.dxy.domain.event.file.FileOnlineRemovedEvent;
 import org.dxy.domain.event.file.FileOnlineRestoredEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 
@@ -52,7 +53,7 @@ public class File extends Aggregate {
             throw new IllegalArgumentException("文件顺序必须大于0: " + fileId.value());
         }
         if (!online && !archived) {
-            throw new IllegalStateException("文件不能同时没有在线副本和归档副本: " + fileId.value());
+            throw new DomainException("文件不能同时没有在线副本和归档副本: " + fileId.value());
         }
         this.fileId = fileId;
         this.logicalDiscId = logicalDiscId;
@@ -94,7 +95,7 @@ public class File extends Aggregate {
     /** 清理成功后移除在线副本；必须已归档，避免出现 false,false。 */
     public void markOnlineRemoved() {
         if (!archived) {
-            throw new IllegalStateException("文件尚未归档，不能清理在线副本: " + fileId.value());
+            throw new DomainException("文件尚未归档，不能清理在线副本: " + fileId.value());
         }
         if (!online) {
             return;
@@ -107,7 +108,7 @@ public class File extends Aggregate {
     /** 标记已向上层文件系统发起异步清理请求。 */
     public void markCleanupRequested() {
         if (!archived) {
-            throw new IllegalStateException("文件尚未归档，不能发起清理: " + fileId.value());
+            throw new DomainException("文件尚未归档，不能发起清理: " + fileId.value());
         }
         cleanupRequested = true;
     }

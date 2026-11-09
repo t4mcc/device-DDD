@@ -16,6 +16,7 @@ import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.port.FileCleanupPort;
 import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
+import org.dxy.domain.port.repository.OperationStrategyRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
 public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArchivedEvent> {
 
     private final LogicalDiscRepository logicalDiscRepository;
+    private final OperationStrategyRepository strategyRepository;
     private final FileRepository fileRepository;
     private final FileCleanupPort fileCleanupPort;
 
@@ -38,7 +40,8 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
     @Subscribe
     public void on(LogicalDiscArchivedEvent event) {
         LogicalDisc disc = logicalDiscRepository.findById(event.logicalDiscId()).orElse(null);
-        if (disc == null || disc.getCleanMode() != CleanMode.AFTER_BURN) {
+        OperationStrategy strategy = strategyOf(disc);
+        if (strategy == null || strategy.getCleanPolicy().mode() != CleanMode.AFTER_BURN) {
             return;
         }
         clean(disc);
@@ -46,12 +49,21 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
 
     /** 定时清理：处理指定策略下已刻录逻辑盘的在线文件。 */
     public void cleanForStrategy(OperationStrategy strategy) {
+        if (!strategy.getCleanPolicy().isScheduled()) {
+            return;
+        }
         for (LogicalDisc disc : logicalDiscRepository.findByStrategyIdAndStatus(
                 strategy.getStrategyId(), LogicalDiscStatus.BURNED)) {
-            if (disc.getCleanMode() == CleanMode.SCHEDULED) {
-                clean(disc);
-            }
+            clean(disc);
         }
+    }
+
+    /** 逻辑盘当前策略；历史逻辑盘可能没有策略。 */
+    private OperationStrategy strategyOf(LogicalDisc disc) {
+        if (disc == null || !disc.hasStrategy()) {
+            return null;
+        }
+        return strategyRepository.findById(disc.getStrategyId()).orElse(null);
     }
 
     private void clean(LogicalDisc disc) {

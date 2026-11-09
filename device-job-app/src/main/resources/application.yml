@@ -52,11 +52,8 @@ logging:
 
 device-job:
   strategy:
-    enabled: true
     sweep-interval-ms: 30000
   logical-disc:
-    physical-capacity-bytes: 107374182400
-    usable-ratio: 0.8
     sweep-interval-ms: 30000
     mq:
       enabled: false

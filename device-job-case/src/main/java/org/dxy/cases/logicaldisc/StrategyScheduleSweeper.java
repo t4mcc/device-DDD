@@ -48,7 +48,8 @@ public class StrategyScheduleSweeper {
     }
 
     private void runBurn(OperationStrategy strategy, LocalDateTime now) {
-        strategyRepository.markBurnRun(strategy.getStrategyId(), next(strategy.getBurnCron(), now));
+        strategyRepository.markBurnRun(strategy.getStrategyId(),
+                next(strategy.getBurnPolicy().cron(), now));
         if (!logicalDiscRepository.findByStrategyIdAndStatus(
                 strategy.getStrategyId(), LogicalDiscStatus.BURNING).isEmpty()) {
             log.info("[策略巡检] 上一轮刻录仍在执行，跳过 | strategyId={}",
@@ -62,7 +63,8 @@ public class StrategyScheduleSweeper {
     }
 
     private void runClean(OperationStrategy strategy, LocalDateTime now) {
-        strategyRepository.markCleanRun(strategy.getStrategyId(), next(strategy.getCleanCron(), now));
+        strategyRepository.markCleanRun(strategy.getStrategyId(),
+                next(strategy.getCleanPolicy().cron(), now));
         cleanupCoordinator.cleanForStrategy(strategy);
     }
 

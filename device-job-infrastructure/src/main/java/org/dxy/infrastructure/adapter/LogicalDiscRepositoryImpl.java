@@ -44,16 +44,6 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     }
 
     @Override
-    public Optional<LogicalDisc> findOpenForUpdate() {
-        LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(LogicalDiscPO::getStatus, LogicalDiscStatus.OPEN.name())
-                .orderByAsc(LogicalDiscPO::getId)
-                .last("limit 1 for update");
-        return Optional.ofNullable(logicalDiscConverter.toDomain(
-                logicalDiscMapper.selectOne(wrapper)));
-    }
-
-    @Override
     public Optional<LogicalDisc> findOpenForUpdate(StrategyId strategyId) {
         if (strategyId == null) {
             return Optional.empty();
@@ -88,6 +78,16 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
         return logicalDiscMapper.selectList(wrapper).stream()
                 .map(logicalDiscConverter::toDomain)
                 .toList();
+    }
+
+    @Override
+    public boolean existsByStrategyId(StrategyId strategyId) {
+        if (strategyId == null) {
+            return false;
+        }
+        LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(LogicalDiscPO::getStrategyId, strategyId.value());
+        return logicalDiscMapper.selectCount(wrapper) > 0;
     }
 
     @Override

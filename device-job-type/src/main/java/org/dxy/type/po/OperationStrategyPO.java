@@ -20,6 +20,8 @@ public class OperationStrategyPO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    /** 所属文件桶；与文件桶 1:1 */
+    private Long bucketId;
     private Long deviceId;
     private String discModel;
     private String burnMode;

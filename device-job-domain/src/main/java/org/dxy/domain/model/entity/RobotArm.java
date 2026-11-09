@@ -13,6 +13,7 @@ import org.dxy.domain.event.robot.DiscReturnedEvent;
 import org.dxy.domain.event.robot.ReturnFailedEvent;
 import org.dxy.domain.event.robot.ReturnStartedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -87,7 +88,7 @@ public class RobotArm {
     /** 校验机械手是否可抓盘。 */
     public void validatePickDisc() {
         if (status != RobotStatus.IDLE || carryingDiscId != null) {
-            throw new IllegalStateException("Robot is not idle, cannot pick disc");
+            throw new DomainException("Robot is not idle, cannot pick disc");
         }
     }
 
@@ -116,7 +117,7 @@ public class RobotArm {
      */
     public List<DomainEvent> carryMove(DeviceId deviceId, TaskId taskId, DiscId discId, CarryTarget target) {
         if (carryingDiscId == null) {
-            throw new IllegalStateException("Robot carries no disc, cannot move");
+            throw new DomainException("Robot carries no disc, cannot move");
         }
         DomainEvent started = DiscMoveStartedEvent.builder()
                 .deviceId(deviceId)
@@ -147,7 +148,7 @@ public class RobotArm {
      */
     public List<DomainEvent> placeDisc(DeviceId deviceId, TaskId taskId, DiscId discId, LocationType targetType, Long targetRef) {
         if (carryingDiscId == null || !carryingDiscId.equals(discId)) {
-            throw new IllegalStateException("Robot does not carry the disc: " + discId);
+            throw new DomainException("Robot does not carry the disc: " + discId);
         }
         this.carryingDiscId = null;
         DomainEvent state = transitionTo(deviceId, RobotStatus.IDLE);
@@ -217,7 +218,7 @@ public class RobotArm {
     /** 校验机械手是否可归位。 */
     public void validateHome() {
         if (carryingDiscId != null) {
-            throw new IllegalStateException("机械手携带光盘，不能归位");
+            throw new DomainException("机械手携带光盘，不能归位");
         }
     }
 

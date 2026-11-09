@@ -1,6 +1,7 @@
 package org.dxy.domain.model.entity;
 
 import lombok.Getter;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.id.FileBlockId;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
@@ -71,7 +72,7 @@ public class FileBlock {
     /** 文件块结束地址，也是下一个文件块的起始地址。 */
     public long nextOffset() {
         if (logicalOffset == null || allocatedSize == null) {
-            throw new IllegalStateException("文件块尚未分配逻辑盘地址: " + blockId.value());
+            throw new DomainException("文件块尚未分配逻辑盘地址: " + blockId.value());
         }
         return Math.addExact(logicalOffset, allocatedSize);
     }

@@ -16,15 +16,15 @@ public interface LogicalDiscRepository {
     /** 读取并锁定逻辑盘行，供刻录编排事务使用。 */
     Optional<LogicalDisc> findByIdForUpdate(LogicalDiscId logicalDiscId);
 
-    /** 读取并锁定当前 OPEN 逻辑盘，保证文件顺序追加（历史无策略逻辑盘）。 */
-    Optional<LogicalDisc> findOpenForUpdate();
-
     /** 读取并锁定指定策略当前 OPEN 逻辑盘。 */
     Optional<LogicalDisc> findOpenForUpdate(StrategyId strategyId);
 
     List<LogicalDisc> findByStatus(LogicalDiscStatus status);
 
     List<LogicalDisc> findByStrategyIdAndStatus(StrategyId strategyId, LogicalDiscStatus status);
+
+    /** 策略是否已经产生过逻辑盘；用于判断策略配置是否已冻结。 */
+    boolean existsByStrategyId(StrategyId strategyId);
 
     List<LogicalDisc> findAll();
 

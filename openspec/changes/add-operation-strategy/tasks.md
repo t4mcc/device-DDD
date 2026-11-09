@@ -2,56 +2,67 @@
 
 > 按 `AGENTS.md`：当前阶段不新增、不运行测试。以下验证以编译、迁移 SQL 检查、手动接口/日志检查和现有硬件桩流程为主。
 
-## 1. 领域模型与策略快照
+## 1. 文件桶
 
-- [x] 1.1 新增 `OperationStrategy` 聚合及 `BurnMode`、`CleanMode`、`MigrateReturnMode`，校验设备/型号必填、`SCHEDULED` 必填 cron；聚合持有 `Set<MagazineId>` 并支持整体替换，编译通过
-- [x] 1.2 为 `LogicalDisc` 增加策略快照字段（`strategyId`、`deviceId`、`discModel`、`burnMode`、`cleanMode`、`migrateReturnMode`），容量改为按型号 `usableCapacity` 计算；`device-job-domain` 编译通过
-- [x] 1.3 将 `LogicalDiscRepository.findOpenForUpdate()` 改为按 `strategyId` 查找 OPEN 逻辑盘，并保留 `strategyId` 为空的历史逻辑盘处理路径；编译通过
-- [x] 1.4 为 `MigrateSpec` 增加 `returnMode`，默认 `RETURN_DISC`，并在任务创建与转换器中透传；编译通过
+- [x] 1.1 新增 `BucketId`、`Bucket` 聚合，校验 `bucketId` / `bucketName` 必填
+- [x] 1.2 新增 `BucketRepository` 端口（按 ID、按桶名、存在性、列表、保存）
+- [x] 1.3 新增 `BucketPO`、Mapper、Converter、Repository 实现；`bucketName` 唯一索引
+- [x] 1.4 新增 `BucketUseCase`：创建时校验桶名唯一，提供详情和列表；不提供改名、删除入口
+- [x] 1.5 新增 `BucketController`：`GET /api/buckets`、`GET /api/buckets/{id}`、`POST /api/buckets`
+- [x] 1.6 新增 Flyway `V57__file_bucket.sql`：创建 `file_bucket` 表和桶名唯一索引
 
-## 2. 策略持久化与配置接口
+## 2. 策略归属文件桶
 
-- [x] 2.1 新增 Flyway 迁移：`operation_strategy` 表、`strategy_magazine_binding` 表、`logical_disc` 策略快照列和 `(strategy_id, status)` 索引；检查迁移 SQL 可在 MySQL 8 执行
-- [x] 2.2 新增 `OperationStrategyPO`、Mapper、Converter、Repository，并在仓储中加载/保存策略的盘匣 ID 集合；`device-job-type` 与 infrastructure 编译通过
-- [x] 2.3 新增策略创建、修改、详情/列表 UseCase；创建和修改都接收完整盘匣集合并整体替换，调用领域服务校验同设备；编译通过
-- [x] 2.4 新增 `StrategyController` 配置端点和策略-盘匣绑定端点，错误信息覆盖缺少设备/型号、非法 cron、跨设备绑定；手动调用端点验证返回结构
-- [x] 2.5 更新 `AGENTS.md` 中的策略绑定、快照、cron 和迁移 head 说明；文档内容与实现一致
+- [x] 2.1 `OperationStrategy` 增加 `bucketId`，创建时必须归属文件桶；`bucketId` 创建后不可修改
+- [x] 2.2 `CreateOperationStrategyCommand`、`CreateOperationStrategyRequest`、`OperationStrategyVO` 增加 `bucketId`
+- [x] 2.3 创建策略时校验桶存在，并拒绝“一个桶绑定多个策略”
+- [x] 2.4 `V57` 给 `operation_strategy.bucket_id` 增加唯一索引（历史行允许 `NULL`）
+- [x] 2.5 策略 PO / Converter / Repository 支持 `bucketId` 读写，并提供 `findByBucketId` / `existsByBucketId`
 
-## 3. 文件路由与逻辑盘
+## 3. 策略冻结
 
-- [x] 3.1 为 `LogicalDiscFileMessage` 增加 `strategyId`，入盘用例按策略路由；缺失 `strategyId` 时仅在单策略下回退，否则拒绝；手动构造 MQ 消息验证
-- [x] 3.2 创建逻辑盘时复制策略快照并按型号计算目标容量；观察入盘日志中的 `strategyId`、型号和容量
-- [x] 3.3 历史 `strategy_id` 为空的逻辑盘继续走旧容量与旧协调逻辑，避免升级后中断；编译并手动检查历史数据路径
+- [x] 3.1 更新策略前通过 `logicalDiscRepository.existsByStrategyId` 判断是否已产生逻辑盘
+- [x] 3.2 已产生逻辑盘时拒绝修改策略配置，并返回明确错误
+- [x] 3.3 更新策略和入盘创建逻辑盘都锁定同一策略行，消除冻结校验竞态
+- [x] 3.4 策略更新不接收 `bucketId`，桶归属保持不可变
 
-## 4. 刻录编排
+## 4. 逻辑盘解耦
 
-- [x] 4.1 新增策略范围选盘查询：设备、绑定盘匣列表、型号、`AVAILABLE`、剩余可写容量；用查询结果验证不会跨盘匣/跨型号选盘
-- [x] 4.2 改造 `LogicalDiscBurnCoordinator`：`MANUAL` 不自动创建、`ON_FULL` 封盘后创建、稳定幂等键 `strategy-burn:<logicalDiscId>`、无资源保持 `FULL`；编译并检查重复事件不产生重复任务
-- [x] 4.3 新增 `StrategyScheduleSweeper`，用 `CronExpression` 维护 `burnNextRunAt`，处理 `SCHEDULED` 刻录并跳过上一轮未结束的触发；巡检日志验证
-- [x] 4.4 确认自动 BURN 仍通过 `CreateTaskUseCase` 创建并由 `TaskScheduler` 串行执行，不直接调用硬件；代码审查与运行日志验证
+- [x] 4.1 `LogicalDisc` 删除 `deviceId`、`discModel`、`burnMode`、`cleanMode`、`migrateReturnMode` 快照字段
+- [x] 4.2 `LogicalDisc` 只保留 `strategyId`；创建时仍由策略型号推导并固化 `capacityBytes`
+- [x] 4.3 更新 `LogicalDiscPO`、`LogicalDiscConverter`、`LogicalDiscVO`，移除对应持久化列和查询字段
+- [x] 4.4 `V57` 删除 `logical_disc` 上的策略快照列，保留 `strategy_id` 与 `(strategy_id, status)` 索引
+- [x] 4.5 删除不再使用的全局容量回退路径 `LogicalDiscCapacityPolicy` 和相关配置
 
-## 5. 清理编排
+## 5. 文件入盘
 
-- [x] 5.1 新增 `FileCleanupPort` 及异步适配器边界，定义幂等请求键 `strategy-clean:<logicalDiscId>:<batchKey>`；编译通过
-- [x] 5.2 修改 `FileArchiveStatePolicy`：文件归档状态保存后发布 `LogicalDiscArchivedEvent`；编译并检查事件发布时机
-- [x] 5.3 新增清理协调器：`MANUAL` 不自动触发、`AFTER_BURN` 监听归档事件、`SCHEDULED` 由 sweeper 触发；重复事件不重复提交
-- [x] 5.4 定义清理成功/失败回调边界：成功后才允许 `File.markOnlineRemoved()`，失败保持可重试；手动 `CLEAN` 入口保持可用
-- [x] 5.5 验证自动清理不再创建占用设备队列的 `CLEAN` 任务，清理请求不阻塞 BURN/MIGRATE；检查任务表与日志
+- [x] 5.1 `LogicalDiscFileMessage` 由 `strategyId` 改为 `bucketName`
+- [x] 5.2 入盘按 `bucketName → Bucket → OperationStrategy` 解析策略，并锁定策略行
+- [x] 5.3 桶名缺失、桶不存在、桶未配置策略时拒绝消息
+- [x] 5.4 逻辑盘查找改为按 `strategyId` 获取 OPEN 逻辑盘；`fileId` 继续全局幂等
+- [x] 5.5 删除 `device-job.strategy.enabled` 回退开关，策略改为必选路径
 
-## 6. 回迁编排
+## 6. 刻录与清理
 
-- [x] 6.1 修改 `MigrateProcessDefinition`：`RETURN_DISC` 保持现有归还链路，`KEEP_DISC` 在 `EXECUTED` 后直接完成；编译通过
-- [x] 6.2 `KEEP_DISC` 后续回迁检测到目标光驱已有同一光盘时跳过 `RESERVE_DRIVE` 和装载动作；用硬件桩手动跑两次回迁验证
-- [x] 6.3 保留人工还盘：通过现有 `/api/tasks/drive/return` 的 MOVE 任务归还原盘匣；手动调用验证
-- [x] 6.4 确认不还盘后光驱查询仍显示当前光盘和占用状态，避免被误判为空闲；查询接口验证
+- [x] 6.1 `LogicalDiscBurnCoordinator` 通过 `LogicalDisc.strategyId` 加载策略，读取刻录模式和选盘范围
+- [x] 6.2 选盘使用策略当前 `deviceId`、`magazineIds`、`discModel`；无策略的历史逻辑盘保留旧的满盘路径
+- [x] 6.3 `StrategyCleanupCoordinator` 通过 `strategyId` 读取 `CleanPolicy`，支持 `AFTER_BURN` 和 `SCHEDULED`
+- [x] 6.4 `StrategyScheduleSweeper` 继续按 cron 巡检，`nextRunAt` 仅作为持久化调度状态
+- [x] 6.5 BURN 仍通过 `CreateTaskUseCase` 创建并由 `TaskScheduler` 串行执行，幂等键保持 `strategy-burn:<logicalDiscId>`
 
-## 7. 集成与回归
+## 7. 文档
 
-- [x] 7.1 将策略快照接入自动 BURN、CLEAN、MIGRATE 的创建参数和幂等键；检查任务表字段与请求 ID
-- [x] 7.2 增加策略驱动开关或等价回滚路径，可临时恢复旧满盘刻录和默认还盘行为；配置检查
-- [ ] 7.3 执行 `.\mvnw.cmd -pl device-job-app -am -DskipTests compile`，并手动走一遍“策略配置 → 入盘 → 满盘刻录 → 清理请求 → 回迁”冒烟流程
+- [x] 7.1 更新 `AGENTS.md`：桶 → 策略 → 逻辑盘层级、冻结规则、`bucketName` 入盘、迁移 head `V57`
+- [x] 7.2 更新 OpenSpec `proposal` / `design` / `specs` / `tasks` 为桶驱动模型
+- [x] 7.3 增加 `file-bucket` capability 规格
+
+## 8. 验证
+
+- [x] 8.1 执行 `.\mvnw.cmd -pl device-job-app -am -DskipTests clean compile` 通过
+- [x] 8.2 执行 `openspec validate add-operation-strategy --strict` 通过
+- [ ] 8.3 手动冒烟：创建桶 → 配置策略 → 入盘 → 满盘刻录 → 清理请求 → 回迁（MySQL 未启动，待环境恢复）
 
 ## Workflow follow-up
 
 - 在评审通过后归档本 change。
-- 归档后确认策略配置接口、迁移和 `AGENTS.md` 已同步到主规格。
+- 归档后确认桶/策略接口、`V57` 迁移和 `AGENTS.md` 已同步到主规格。

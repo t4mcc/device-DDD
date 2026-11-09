@@ -1,5 +1,6 @@
 package org.dxy.domain.service.impl;
 
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.service.StrategyMagazineService;
@@ -16,7 +17,7 @@ public class StrategyMagazineServiceImpl implements StrategyMagazineService {
         }
         if (strategy.getDeviceId() == null || magazine.getDeviceId() == null
                 || !strategy.getDeviceId().equals(magazine.getDeviceId())) {
-            throw new IllegalArgumentException("策略与盘匣不属于同一设备");
+            throw new DomainException("策略与盘匣不属于同一设备");
         }
     }
 }

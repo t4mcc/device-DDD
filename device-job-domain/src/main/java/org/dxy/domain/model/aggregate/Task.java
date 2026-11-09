@@ -10,6 +10,7 @@ import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.event.task.TaskStartedEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
 import org.dxy.domain.model.aggregate.spec.TaskSpec;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -128,7 +129,7 @@ public class Task extends Aggregate {
     /** 取消任务；成功或已取消的任务不允许再次取消。 */
     public void cancel(String reason) {
         if (status == TaskStatus.SUCCESS || status == TaskStatus.CANCELLED) {
-            throw new IllegalStateException("Cannot cancel task at status: " + status);
+            throw new DomainException("Cannot cancel task at status: " + status);
         }
         this.status = TaskStatus.CANCELLED;
         addEvent(TaskCancelledEvent.builder()

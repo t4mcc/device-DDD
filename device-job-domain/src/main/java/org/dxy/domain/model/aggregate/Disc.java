@@ -10,6 +10,7 @@ import org.dxy.domain.event.disc.DiscBoundEvent;
 import org.dxy.domain.event.disc.DiscBindingFailedEvent;
 import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
 import org.dxy.domain.event.disc.DiscRecoveredEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscModel;
@@ -93,7 +94,7 @@ public class Disc extends Aggregate {
             throw new IllegalArgumentException("光盘序列号不能为空");
         }
         if (this.serialNumber != null && !this.serialNumber.equals(serialNumber)) {
-            throw new IllegalStateException("光盘序列号已存在，不能覆盖: " + discId.value());
+            throw new DomainException("光盘序列号已存在，不能覆盖: " + discId.value());
         }
         this.serialNumber = serialNumber;
     }
@@ -104,7 +105,7 @@ public class Disc extends Aggregate {
             throw new IllegalArgumentException("光盘型号不能为空");
         }
         if (usedCapacity > model.getUsableCapacity()) {
-            throw new IllegalArgumentException("实际可写容量不能小于已写入空间");
+            throw new DomainException("实际可写容量不能小于已写入空间");
         }
         this.model = model;
         if (availability != DiscAvailability.DISABLED) {
@@ -146,13 +147,13 @@ public class Disc extends Aggregate {
     /** 刻录前校验业务可用性，给出具体失败原因。 */
     public void ensureAvailableForBurn() {
         if (model == null) {
-            throw new IllegalStateException("光盘未登记型号: " + discId.value());
+            throw new DomainException("光盘未登记型号: " + discId.value());
         }
         if (availability != DiscAvailability.AVAILABLE) {
-            throw new IllegalStateException("光盘不可用: " + discId.value() + "（" + availability + "）");
+            throw new DomainException("光盘不可用: " + discId.value() + "（" + availability + "）");
         }
         if (status != DiscStatus.IN_LIBRARY) {
-            throw new IllegalStateException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
+            throw new DomainException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
         }
     }
 
@@ -163,11 +164,11 @@ public class Disc extends Aggregate {
         }
         Long usableCapacity = getUsableCapacity();
         if (usableCapacity == null) {
-            throw new IllegalStateException("光盘未登记型号: " + discId.value());
+            throw new DomainException("光盘未登记型号: " + discId.value());
         }
         long nextUsed = Math.addExact(usedCapacity, bytes);
         if (nextUsed > usableCapacity) {
-            throw new IllegalStateException("光盘实际可写容量不足: " + discId.value());
+            throw new DomainException("光盘实际可写容量不足: " + discId.value());
         }
         this.usedCapacity = nextUsed;
     }
@@ -245,14 +246,14 @@ public class Disc extends Aggregate {
     /** 校验光盘可用于抓取。 */
     public void ensureInLibrary() {
         if (!isInLibrary()) {
-            throw new IllegalStateException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
+            throw new DomainException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
         }
     }
 
     /** 取光盘当前所在的盘匣槽位；不在盘匣时拒绝。 */
     public DiscLocation.InMagazineSlot requireMagazineLocation() {
         if (!(currentLocation instanceof DiscLocation.InMagazineSlot slot)) {
-            throw new IllegalStateException("光盘不在盘匣槽位: " + discId.value());
+            throw new DomainException("光盘不在盘匣槽位: " + discId.value());
         }
         return slot;
     }
@@ -260,7 +261,7 @@ public class Disc extends Aggregate {
     /** 取光盘归属的盘匣槽位；没有归属位置时拒绝。 */
     public DiscLocation.InMagazineSlot requireHomeMagazineLocation() {
         if (!(homeLocation instanceof DiscLocation.InMagazineSlot slot)) {
-            throw new IllegalStateException("光盘没有盘匣原位: " + discId.value());
+            throw new DomainException("光盘没有盘匣原位: " + discId.value());
         }
         return slot;
     }

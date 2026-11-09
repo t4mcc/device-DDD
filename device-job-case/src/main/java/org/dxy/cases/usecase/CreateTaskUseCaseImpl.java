@@ -8,6 +8,7 @@ import org.dxy.cases.creation.TaskCreationStrategyRegistry;
 import org.dxy.cases.port.in.command.CreateTaskUseCase;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
@@ -73,7 +74,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         DeviceId hostDeviceId = resolveHostDeviceId(command);
         Device device = deviceRepository.load(hostDeviceId);
         if (device == null || !device.canDispatch()) {
-            throw new IllegalStateException("设备未激活，不能下发任务");
+            throw new DomainException("设备未激活，不能下发任务");
         }
         TaskId taskId = TaskId.builder().value(idGenerator.generateId()).build();
         CreateTaskCommand resolved = taskResourceResolver.resolve(command, device);
@@ -144,7 +145,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         LogicalDisc logicalDisc = logicalDiscRepository.findById(file.getLogicalDiscId()).orElse(null);
         DiscId discId = logicalDisc != null ? logicalDisc.getDiscId() : null;
         if (discId == null) {
-            throw new IllegalStateException("逻辑盘尚未绑定物理盘，无法确定清理设备");
+            throw new DomainException("逻辑盘尚未绑定物理盘，无法确定清理设备");
         }
         Disc disc = discRepository.getById(discId);
         if (disc == null || disc.getDeviceId() == null) {

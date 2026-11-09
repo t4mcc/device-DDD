@@ -1,12 +1,7 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.LogicalDisc;
-import org.dxy.domain.model.vo.BurnMode;
-import org.dxy.domain.model.vo.CleanMode;
-import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
-import org.dxy.domain.model.vo.MigrateReturnMode;
-import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.StrategyId;
@@ -24,12 +19,6 @@ public class LogicalDiscConverter {
         return LogicalDiscPO.builder()
                 .id(logicalDisc.getLogicalDiscId().value())
                 .strategyId(logicalDisc.getStrategyId() != null ? logicalDisc.getStrategyId().value() : null)
-                .deviceId(logicalDisc.getDeviceId() != null ? logicalDisc.getDeviceId().value() : null)
-                .discModel(logicalDisc.getDiscModel() != null ? logicalDisc.getDiscModel().getModel() : null)
-                .burnMode(logicalDisc.getBurnMode() != null ? logicalDisc.getBurnMode().name() : null)
-                .cleanMode(logicalDisc.getCleanMode() != null ? logicalDisc.getCleanMode().name() : null)
-                .migrateReturnMode(logicalDisc.getMigrateReturnMode() != null
-                        ? logicalDisc.getMigrateReturnMode().name() : null)
                 .capacityBytes(logicalDisc.getCapacityBytes())
                 .usedBytes(logicalDisc.getUsedBytes())
                 .fileCount(logicalDisc.getFileCount())
@@ -55,12 +44,7 @@ public class LogicalDiscConverter {
                 po.getBurnTaskId() != null ? TaskId.builder().value(po.getBurnTaskId()).build() : null,
                 po.getErrorCode(),
                 po.getErrorReason(),
-                po.getStrategyId() != null ? StrategyId.builder().value(po.getStrategyId()).build() : null,
-                po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null,
-                DiscModel.fromModelOrNull(po.getDiscModel()),
-                po.getBurnMode() != null ? BurnMode.valueOf(po.getBurnMode()) : null,
-                po.getCleanMode() != null ? CleanMode.valueOf(po.getCleanMode()) : null,
-                po.getMigrateReturnMode() != null ? MigrateReturnMode.valueOf(po.getMigrateReturnMode()) : null
+                po.getStrategyId() != null ? StrategyId.builder().value(po.getStrategyId()).build() : null
         );
     }
 }

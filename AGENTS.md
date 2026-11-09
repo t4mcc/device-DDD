@@ -4,6 +4,17 @@
 
 - 所有回复使用中文
 - 代码注释使用中文；类名/方法名/变量名保持英文
+- 值对象统一使用 `record + @Builder`；聚合/实体使用 `class` + Lombok，不要用普通 class 表达值对象
+
+## 异常约定
+
+- **参数错误**使用 `IllegalArgumentException`：空值、空白字符串、非法 ID、非正数、格式错误、缺少必填字段、非法枚举值。
+- **业务规则违反**使用 `DomainException`（`org.dxy.domain.exception.DomainException`）：状态迁移非法、资源冲突、容量不足、配置已冻结、跨聚合业务约束不满足。
+- `IllegalStateException` 只保留给技术/编程错误，不用来表达业务拒绝。
+- **不要机械替换**：逐处判断“参数本身是否合法”。参数校验不得改成 `DomainException`，业务规则也不得继续用 `IllegalArgumentException` 掩盖。
+- 新增具体业务异常必须继承 `DomainException`，保留自身语义，例如 `DiscSerialNumberConflictException`。
+- 应用层命令参数校验仍用 `IllegalArgumentException`；领域抛出的 `DomainException` 直接向上传播，不重复包装。
+- 保留示例：`BurnSpec` 缺少光盘/光驱 ID → `IllegalArgumentException`；`LogicalDisc` 剩余容量不足 → `DomainException`。
 
 ## Project
 
@@ -18,10 +29,10 @@ Java 17 / Spring Boot 3.5.0 / Maven 多模块；DDD + 六边形架构，事件�
 | Module | Role |
 |--------|------|
 | `device-job-type` | 请求 DTO、`*PO`、VO、`R`、`TaskResult`、逻辑盘 MQ 消息 |
-| `device-job-domain` | 聚合（`Task`、`Disc`、`Drive`、`Magazine`、`Device`、`LogicalDisc`、`File`、`OperationStrategy`）、值对象（含 `DeviceResult`）、`TaskSpec`、事件、端口、`TaskType`/`TaskStatus` |
+| `device-job-domain` | 聚合（`Task`、`Disc`、`Drive`、`Magazine`、`Device`、`LogicalDisc`、`File`、`Bucket`、`OperationStrategy`）、值对象（含 `DeviceResult`）、`TaskSpec`、事件、端口、`TaskType`/`TaskStatus` |
 | `device-job-case` | `*UseCase`、任务创建策略、`TaskScheduler`/`TaskExecutor`、Policies、Process Manager、逻辑盘编排 |
 | `device-job-infrastructure` | 仓储/设备适配器、MyBatis-Plus、WebSocket、RabbitMQ、对象存储 |
-| `device-job-trigger` | `TaskController`、`DeviceController`、`ProcessController`、`LogicalDiscQueryController`、`FileStatusQueryController` |
+| `device-job-trigger` | `TaskController`、`DeviceController`、`ProcessController`、`BucketController`、`StrategyController`、`LogicalDiscQueryController`、`FileStatusQueryController` |
 | `device-job-app` | Spring Boot main、配置、Flyway migrations、`ProcessWatchdog` |
 | `device-job-admin` | 独立 RuoYi admin；不属于 DDD core |
 
@@ -109,22 +120,29 @@ TaskScheduler 按 TaskType 选 TaskExecutor
   `AVAILABLE` 且型号非空的光盘。BURN 选盘还要求
   `usableCapacity - usedCapacity >= logicalDisc.usedBytes`。
 
-### 作业策略
+### 文件桶 / 作业策略
 
-- `OperationStrategy` 绑定设备、固定一个 `DiscModel`，配置 `BurnMode` / `CleanMode` / `MigrateReturnMode`；没有启用/停用状态。
+- 层级固定为 `Bucket → OperationStrategy → LogicalDisc`：一个桶绑定一个策略（1:1），一个策略产生多个逻辑盘。
+- `Bucket` 只有 `bucketId`、`bucketName`；桶名全局唯一、创建后不可修改，桶永久不允许删除。接口为
+  `GET /api/buckets`、`GET /api/buckets/{id}`、`POST /api/buckets`。
+- `OperationStrategy` 保存 `bucketId`（唯一索引），绑定设备、固定一个 `DiscModel`，配置 `BurnPolicy` / `CleanPolicy` /
+  `MigrateReturnMode`；没有启用/停用状态。
 - `OperationStrategy` 持有 `Set<MagazineId>`，创建和更新都接收完整集合并整体替换；创建时必须至少绑定一个盘匣。一个盘匣可被多个策略绑定。
-- 逻辑盘创建时快照策略（设备、型号、目标容量、三种模式）；策略修改不影响在途逻辑盘；选盘时按策略当前绑定的盘匣列表查询。
-- `device-job.strategy.enabled=false` 可回退到旧的全局容量/满盘逻辑；历史逻辑盘 `strategy_id` 为空。
+- 策略在产生第一个逻辑盘之前可以任意修改；`update` 先锁策略行，再按 `logicalDiscRepository.existsByStrategyId` 判断，
+  已产生逻辑盘则拒绝修改。要换配置只能新建桶 + 策略。
+- `LogicalDisc` 只保存 `strategyId`，不保存设备、型号、模式等策略快照；`capacityBytes` 创建时由策略型号
+  `usableCapacity` 推导并固化。执行时按 `strategyId` 读取策略当前配置和盘匣集合。
 - 定时模式用 cron + `StrategyScheduleSweeper` 巡检；`nextRunAt` 只是持久化调度状态，不在聚合中。
 - 自动清理走 `FileCleanupPort` 异步请求，不创建占用设备队列的 CLEAN 任务；手动 CLEAN 仍保留。
 - MIGRATE 的 `KEEP_DISC` 会在回迁后保留光盘在光驱；后续回迁复用，人工还盘仍走 MOVE。
 
 ### 逻辑盘 / 文件归档
 
-- 入盘入口只有 RabbitMQ：`LogicalDiscFileMessage` → `IngestLogicalDiscFileUseCaseImpl`；按 `fileId` 幂等，
-  按容量装盘，装满后封盘并开新盘。MQ 默认关闭（`device-job.logical-disc.mq.enabled=false`）。
-- `LogicalDiscBurnCoordinator` 订阅 `LogicalDiscFullEvent` 和 BURN 终态事件：从策略绑定的盘匣中选空闲光盘+光驱，
-  以 `requestId=logical-disc-burn:<logicalDiscId>` 幂等创建 BURN 任务；另有 30s 巡检。
+- 入盘入口只有 RabbitMQ：`LogicalDiscFileMessage`（携带 `bucketName`）→ `IngestLogicalDiscFileUseCaseImpl`；
+  按 `fileId` 全局幂等，`bucketName → Bucket → OperationStrategy` 解析策略，按容量装盘，装满后封盘并开新盘。
+  桶不存在或桶未绑定策略时拒绝消息。MQ 默认关闭（`device-job.logical-disc.mq.enabled=false`）。
+- `LogicalDiscBurnCoordinator` 订阅 `LogicalDiscFullEvent` 和 BURN 终态事件：通过 `LogicalDisc.strategyId` 读取策略，
+  从策略绑定的盘匣中选空闲光盘+光驱，以 `requestId=strategy-burn:<logicalDiscId>` 幂等创建 BURN 任务；另有 30s 巡检。
 - `File` 是唯一文件聚合（元数据、入盘顺序、`online`/`archived`），映射 `logical_disc_file`；
   文件块不进入聚合，按需读写 `logical_disc_file_chunk`。`FileBlock` 是实体（`blockId`、
   `logicalDiscId`、`fileId`、`blockSize`、`allocatedSize`、`logicalOffset`），逻辑盘地址由
@@ -132,12 +150,13 @@ TaskScheduler 按 TaskType 选 TaskExecutor
   `nextOffset = logicalOffset + allocatedSize`。`LogicalDiscRepository` 只维护逻辑盘根状态，
   不要再引入 `LogicalDiscFile`。`FileArchiveStatePolicy` 在 Burn/Migrate/Clean 成功后维护归档状态。
   CLEAN 只允许清理已归档文件，通过 `ObjectStorage` 删除在线副本。
-- 查询接口：`GET /api/logical-discs`、`GET /api/logical-discs/{id}`、`GET /api/files/{id}`。
+- 查询接口：`GET /api/buckets`、`GET /api/buckets/{id}`、`GET /api/strategies`、`GET /api/logical-discs`、
+  `GET /api/logical-discs/{id}`、`GET /api/files/{id}`。
 
 ### Persistence / Query
 
 - `task` / `process_instance` / 资源表通过 MyBatis-Plus 持久化；Flyway 在
-  `device-job-app/src/main/resources/db/migration`，当前 head `V56`，新增迁移从 `V57` 开始。
+  `device-job-app/src/main/resources/db/migration`，当前 head `V57`，新增迁移从 `V58` 开始。
   Flyway 配置为 `out-of-order: true`、`validateOnMigrate: false`，不要改历史迁移。
 - `V42` 已删除全部旧读模型视图；查询直接读写侧 PO 并在应用层组装 VO。不要新增 `*ViewPO`、
   `*ViewListener` 或投影表。`TaskConverter` 负责 `TaskSpec` ↔ `TaskPO`；`TaskPO` 另存
@@ -147,9 +166,9 @@ TaskScheduler 按 TaskType 选 TaskExecutor
   `task.logical_disc_id/file_ids`；`V53` 文件块 `logical_disc_file_chunk.allocated_size` /
   `logical_offset` 按 64KB 对齐回填（同时重算 `logical_disc.used_bytes`）；`V54` 增加
   `disc.model/used_capacity/availability`（标称/可写容量都不入库，由型号推导）；`V55` 增加
-  `operation_strategy` / `strategy_magazine_binding`、逻辑盘策略快照、`task.migrate_return_mode`、
-  `logical_disc_file.cleanup_requested`；
-  `V56` 增加 `disc.serial_number`。
+  `operation_strategy` / `strategy_magazine_binding`、`task.migrate_return_mode`、
+  `logical_disc_file.cleanup_requested`；`V56` 增加 `disc.serial_number`；`V57` 增加 `file_bucket`、
+  `operation_strategy.bucket_id` 唯一索引，并删除逻辑盘上的策略快照列（只保留 `strategy_id`）。
 - 首屏/降级用 `GET /api/devices`（摘要）和 `GET /api/devices/{id}`（完整 `DeviceVO`）；
   实时设备状态必须走 WebSocket。
 
