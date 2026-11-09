@@ -4,6 +4,7 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscModel;
+import org.dxy.domain.model.vo.DiscSerialNumber;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -29,6 +30,7 @@ public class DiscConverter {
         return DiscPO.builder()
                 .id(disc.getDiscId().value())
                 .discCode(disc.getDiscCode())
+                .serialNumber(disc.getSerialNumber() != null ? disc.getSerialNumber().value() : null)
                 .model(disc.getModel() != null ? disc.getModel().getModel() : null)
                 .usedCapacity(disc.getUsedCapacity())
                 .availability(disc.getAvailability() != null ? disc.getAvailability().name() : null)
@@ -52,6 +54,7 @@ public class DiscConverter {
         return Disc.load(
                 DiscId.builder().value(po.getId()).build(),
                 po.getDiscCode(),
+                po.getSerialNumber() != null ? new DiscSerialNumber(po.getSerialNumber()) : null,
                 DiscModel.fromModelOrNull(po.getModel()),
                 po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L,
                 po.getAvailability() != null ? DiscAvailability.valueOf(po.getAvailability())

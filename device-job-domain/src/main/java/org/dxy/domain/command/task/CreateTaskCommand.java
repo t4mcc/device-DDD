@@ -3,6 +3,7 @@ package org.dxy.domain.command.task;
 import lombok.Builder;
 import org.dxy.domain.command.Command;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -30,6 +31,7 @@ public record CreateTaskCommand(
         Integer targetSlot,
         String requestId,
         LogicalDiscId logicalDiscId,
-        List<FileId> fileIds
+        List<FileId> fileIds,
+        MigrateReturnMode migrateReturnMode
 ) implements Command {
 }

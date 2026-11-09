@@ -7,6 +7,7 @@ import lombok.Builder;
 public record DiscVO(
         Long discId,
         String discCode,
+        String serialNumber,
         String model,
         Long capacityBytes,
         Long usableCapacityBytes,

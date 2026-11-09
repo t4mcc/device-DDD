@@ -40,6 +40,7 @@ export interface MagazineVO {
 export interface DiscVO {
   discId: number;
   discCode: string;
+  serialNumber?: string | null;
   model?: string | null;
   capacityBytes?: number | null;
   usableCapacityBytes?: number | null;

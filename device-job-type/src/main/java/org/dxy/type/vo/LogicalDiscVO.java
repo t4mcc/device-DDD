@@ -8,6 +8,12 @@ import lombok.Builder;
 @Builder
 public record LogicalDiscVO(
         Long logicalDiscId,
+        Long strategyId,
+        Long deviceId,
+        String discModel,
+        String burnMode,
+        String cleanMode,
+        String migrateReturnMode,
         String status,
         long capacityBytes,
         long usedBytes,

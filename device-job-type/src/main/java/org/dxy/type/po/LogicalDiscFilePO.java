@@ -36,5 +36,8 @@ public class LogicalDiscFilePO {
     /** 已归档到光盘 */
     private Boolean archived;
 
+    /** 是否已发起异步清理请求 */
+    private Boolean cleanupRequested;
+
     private LocalDateTime createTime;
 }

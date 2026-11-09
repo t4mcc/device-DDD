@@ -23,6 +23,7 @@ public class FileConverter {
                 .sequenceNo(file.getSequenceNo())
                 .online(file.isOnline())
                 .archived(file.isArchived())
+                .cleanupRequested(file.isCleanupRequested())
                 .build();
     }
 
@@ -37,7 +38,8 @@ public class FileConverter {
                 po.getFilePath(),
                 po.getSequenceNo() != null ? po.getSequenceNo() : 1,
                 po.getOnline() == null || po.getOnline(),
-                po.getArchived() != null && po.getArchived()
+                po.getArchived() != null && po.getArchived(),
+                po.getCleanupRequested() != null && po.getCleanupRequested()
         );
     }
 

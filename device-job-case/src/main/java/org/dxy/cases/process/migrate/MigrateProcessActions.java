@@ -7,6 +7,8 @@ import org.dxy.cases.policy.StateSyncPolicy;
 import org.dxy.cases.process.ProcessContext;
 import org.dxy.cases.support.HardwareResults;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.event.disc.DiscBoundEvent;
+import org.dxy.domain.event.drive.DriveReservedEvent;
 import org.dxy.domain.event.exec.MigrationCompletedEvent;
 import org.dxy.domain.event.exec.MigrationFailedEvent;
 import org.dxy.domain.event.exec.MigrationStartedEvent;
@@ -25,6 +27,8 @@ import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
 
 /**
  * MIGRATE 流程动作：装载、回迁、归还全部由本类独立实现。
@@ -47,6 +51,15 @@ public class MigrateProcessActions {
         if (disc == null) {
             throw new IllegalStateException("光盘不存在: " + context.discIdRaw());
         }
+        if (context.discAlreadyInDrive()) {
+            eventBus.post(DiscBoundEvent.builder()
+                    .taskId(context.taskId())
+                    .discId(context.discId())
+                    .sourceLocation(null)
+                    .boundTime(LocalDateTime.now())
+                    .build());
+            return;
+        }
         if (!disc.bind(context.taskId())) {
             save(disc);
             return;
@@ -56,6 +69,15 @@ public class MigrateProcessActions {
 
     public void reserveDrive(ProcessContext context) {
         Drive drive = drive(context);
+        if (context.discAlreadyInDrive()) {
+            eventBus.post(DriveReservedEvent.builder()
+                    .taskId(context.taskId())
+                    .deviceId(context.deviceId())
+                    .driveId(context.driveId())
+                    .reservedTime(LocalDateTime.now())
+                    .build());
+            return;
+        }
         if (!drive.reserve(context.taskId())) {
             save(drive);
             return;

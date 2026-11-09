@@ -51,6 +51,9 @@ public class TaskPO {
     /** 文件ID列表，逗号分隔（仅清理任务） */
     private String fileIds;
 
+    /** 回迁还盘模式（仅 MIGRATE） */
+    private String migrateReturnMode;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

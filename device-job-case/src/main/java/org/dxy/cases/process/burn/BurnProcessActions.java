@@ -10,6 +10,7 @@ import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.exec.BurnCompletedEvent;
 import org.dxy.domain.event.exec.BurnFailedEvent;
 import org.dxy.domain.event.exec.BurnStartedEvent;
+import org.dxy.domain.exception.DiscSerialNumberConflictException;
 import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
@@ -24,6 +25,7 @@ import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.DeviceResult;
+import org.dxy.domain.model.vo.DiscSerialNumber;
 import org.springframework.stereotype.Component;
 
 /**
@@ -186,6 +188,7 @@ public class BurnProcessActions {
                 .deviceId(context.deviceId()).taskId(context.taskId())
                 .discId(context.discId()).driveId(context.driveId()).build());
         if (result.isSuccess()) {
+            assignSerialNumber(context, result);
             eventBus.post(BurnCompletedEvent.builder()
                     .deviceId(context.deviceId()).taskId(context.taskId())
                     .discId(context.discId()).driveId(context.driveId()).result("SUCCESS").build());
@@ -201,6 +204,25 @@ public class BurnProcessActions {
 
     public void complete(ProcessContext context) {
         // 完成由 PM 统一处理
+    }
+
+    private void assignSerialNumber(ProcessContext context, DeviceResult result) {
+        if (result.getSerialNumber() == null || result.getSerialNumber().isBlank() || context.discId() == null) {
+            return;
+        }
+        Disc disc = discRepository.getById(context.discId());
+        if (disc == null) {
+            log.warn("[刻录] 序列号回写时光盘不存在 | discId={}", context.discId().value());
+            return;
+        }
+        DiscSerialNumber serialNumber = new DiscSerialNumber(result.getSerialNumber());
+        if (discRepository.existsBySerialNumber(serialNumber)
+                && !serialNumber.equals(disc.getSerialNumber())) {
+            throw new DiscSerialNumberConflictException(
+                    "光盘序列号已被其他光盘绑定: " + serialNumber.value());
+        }
+        disc.assignSerialNumber(serialNumber);
+        discRepository.save(disc);
     }
 
     private Device device(ProcessContext context) {

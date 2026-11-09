@@ -8,9 +8,15 @@ import org.dxy.domain.event.logicaldisc.LogicalDiscBurnFailedEvent;
 import org.dxy.domain.event.logicaldisc.LogicalDiscBurnStartedEvent;
 import org.dxy.domain.event.logicaldisc.LogicalDiscBurnedEvent;
 import org.dxy.domain.event.logicaldisc.LogicalDiscFullEvent;
+import org.dxy.domain.model.vo.BurnMode;
+import org.dxy.domain.model.vo.CleanMode;
+import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
+import org.dxy.domain.model.vo.MigrateReturnMode;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
+import org.dxy.domain.model.vo.id.StrategyId;
 import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
@@ -18,6 +24,8 @@ import java.time.LocalDateTime;
 /**
  * 聚合根：逻辑盘。
  * <p>只维护容量、已用容量、文件数和状态；文件/文件块按需从仓储读取，避免单盘海量文件全部载入内存。</p>
+ * <p>策略快照只保存执行配置（设备、型号、模式、容量），不保存盘匣绑定；
+ * 执行选盘时通过 {@code strategyId} 读取策略当前的盘匣集合。</p>
  */
 @Getter
 @Builder
@@ -26,7 +34,19 @@ public class LogicalDisc extends Aggregate {
 
     /** 逻辑盘ID */
     private LogicalDiscId logicalDiscId;
-    /** 逻辑容量（字节），小于物理光盘容量 */
+    /** 创建时关联的策略ID；历史逻辑盘为空。执行时用它读取策略当前盘匣绑定 */
+    private StrategyId strategyId;
+    /** 策略快照：设备（创建时固定，后续策略修改不影响本逻辑盘） */
+    private DeviceId deviceId;
+    /** 策略快照：光盘型号（决定选盘型号和容量） */
+    private DiscModel discModel;
+    /** 策略快照：刻录模式（MANUAL / ON_FULL / SCHEDULED） */
+    private BurnMode burnMode;
+    /** 策略快照：清理模式（MANUAL / AFTER_BURN / SCHEDULED） */
+    private CleanMode cleanMode;
+    /** 策略快照：回迁还盘模式（RETURN_DISC / KEEP_DISC） */
+    private MigrateReturnMode migrateReturnMode;
+    /** 逻辑容量（字节），由策略快照型号的 usableCapacity 推导 */
     private long capacityBytes;
     /** 已分配地址空间（字节，文件块按 64KB 对齐后累加） */
     private long usedBytes;
@@ -59,9 +79,35 @@ public class LogicalDisc extends Aggregate {
                 .build();
     }
 
+    /** 按策略创建逻辑盘，并快照策略关键字段。 */
+    public static LogicalDisc openWithStrategy(LogicalDiscId logicalDiscId, OperationStrategy strategy) {
+        if (logicalDiscId == null) {
+            throw new IllegalArgumentException("逻辑盘ID不能为空");
+        }
+        if (strategy == null) {
+            throw new IllegalArgumentException("逻辑盘必须绑定策略");
+        }
+        return LogicalDisc.builder()
+                .logicalDiscId(logicalDiscId)
+                .strategyId(strategy.getStrategyId())
+                .deviceId(strategy.getDeviceId())
+                .discModel(strategy.getDiscModel())
+                .burnMode(strategy.getBurnMode())
+                .cleanMode(strategy.getCleanMode())
+                .migrateReturnMode(strategy.getMigrateReturnMode())
+                .capacityBytes(strategy.targetCapacityBytes())
+                .usedBytes(0L)
+                .fileCount(0)
+                .status(LogicalDiscStatus.OPEN)
+                .build();
+    }
+
     public static LogicalDisc load(LogicalDiscId logicalDiscId, long capacityBytes, long usedBytes,
                                    int fileCount, LogicalDiscStatus status, DiscId discId,
-                                   TaskId burnTaskId, String errorCode, String errorReason) {
+                                   TaskId burnTaskId, String errorCode, String errorReason,
+                                   StrategyId strategyId, DeviceId deviceId,
+                                   DiscModel discModel, BurnMode burnMode, CleanMode cleanMode,
+                                   MigrateReturnMode migrateReturnMode) {
         return LogicalDisc.builder()
                 .logicalDiscId(logicalDiscId)
                 .capacityBytes(capacityBytes)
@@ -72,7 +118,17 @@ public class LogicalDisc extends Aggregate {
                 .burnTaskId(burnTaskId)
                 .errorCode(errorCode)
                 .errorReason(errorReason)
+                .strategyId(strategyId)
+                .deviceId(deviceId)
+                .discModel(discModel)
+                .burnMode(burnMode)
+                .cleanMode(cleanMode)
+                .migrateReturnMode(migrateReturnMode)
                 .build();
+    }
+
+    public boolean hasStrategy() {
+        return strategyId != null;
     }
 
     /**

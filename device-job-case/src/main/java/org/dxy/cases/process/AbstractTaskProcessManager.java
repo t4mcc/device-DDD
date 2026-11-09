@@ -208,6 +208,9 @@ public abstract class AbstractTaskProcessManager extends ProcessManager
         map.put("driveId", context.getDriveId() != null ? context.getDriveId().value() : null);
         map.put("sourceLocation", ProcessContext.formatPosition(context.getSourceLocation()));
         map.put("homeLocation", ProcessContext.formatPosition(context.getHomeLocation()));
+        map.put("migrateReturnMode", context.getMigrateReturnMode() != null
+                ? context.getMigrateReturnMode().name() : null);
+        map.put("discAlreadyInDrive", context.isDiscAlreadyInDrive());
         return map;
     }
 }

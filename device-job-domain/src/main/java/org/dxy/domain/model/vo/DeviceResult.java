@@ -4,9 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * @ description:
- * @ author: dxy
- * @ createTime: 2026/3/19 23:23
+ * 设备动作执行结果。
  */
 @Getter
 @RequiredArgsConstructor
@@ -14,14 +12,19 @@ public class DeviceResult {
     private final boolean success;   // 是否成功
     private final String errorCode;  // 错误码，可为空
     private final String message;    // 错误描述，可为空
+    /** 底层设备返回的光盘序列号（仅刻录等动作使用，可为空） */
+    private final String serialNumber;
 
-    // 成功静态工厂方法
     public static DeviceResult ok() {
-        return new DeviceResult(true, null, null);
+        return new DeviceResult(true, null, null, null);
     }
 
-    // 失败静态工厂方法
+    /** 成功并携带底层分配的序列号。 */
+    public static DeviceResult ok(String serialNumber) {
+        return new DeviceResult(true, null, null, serialNumber);
+    }
+
     public static DeviceResult fail(String errorCode, String message) {
-        return new DeviceResult(false, errorCode, message);
+        return new DeviceResult(false, errorCode, message, null);
     }
 }

@@ -60,6 +60,7 @@ public class TaskConverter {
                 .requestId(task.getRequestId())
                 .logicalDiscId(logicalDiscId(spec))
                 .fileIds(fileIds(spec))
+                .migrateReturnMode(migrateReturnMode(spec))
                 .build();
     }
 
@@ -90,7 +91,8 @@ public class TaskConverter {
         return switch (type) {
             case BURN -> new BurnSpec(discId, driveId, toLogicalDiscId(po.getLogicalDiscId()));
             case SCAN -> new ScanSpec(discId, driveId);
-            case MIGRATE -> new MigrateSpec(discId, driveId, toLogicalDiscId(po.getLogicalDiscId()));
+            case MIGRATE -> new MigrateSpec(discId, driveId, toLogicalDiscId(po.getLogicalDiscId()),
+                    toMigrateReturnMode(po.getMigrateReturnMode()));
             case MOVE -> new MoveSpec(discId, driveId);
             case OPEN_MAGAZINE -> new OpenMagazineSpec(magazineId);
             case CLOSE_MAGAZINE -> new CloseMagazineSpec(magazineId);
@@ -127,6 +129,15 @@ public class TaskConverter {
             return migrateSpec.logicalDiscId().value();
         }
         return null;
+    }
+
+    private String migrateReturnMode(TaskSpec spec) {
+        return spec instanceof MigrateSpec migrateSpec && migrateSpec.returnMode() != null
+                ? migrateSpec.returnMode().name() : null;
+    }
+
+    private org.dxy.domain.model.vo.MigrateReturnMode toMigrateReturnMode(String value) {
+        return value != null ? org.dxy.domain.model.vo.MigrateReturnMode.valueOf(value) : null;
     }
 
     private String fileIds(TaskSpec spec) {

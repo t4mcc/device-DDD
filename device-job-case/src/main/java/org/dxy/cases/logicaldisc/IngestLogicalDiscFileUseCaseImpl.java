@@ -6,17 +6,21 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.File;
 import org.dxy.domain.model.aggregate.LogicalDisc;
+import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.model.entity.FileBlock;
 import org.dxy.domain.model.vo.id.FileBlockId;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
+import org.dxy.domain.model.vo.id.StrategyId;
 import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
+import org.dxy.domain.port.repository.OperationStrategyRepository;
 import org.dxy.domain.service.LogicalDiscAllocation;
 import org.dxy.domain.service.LogicalDiscAllocationService;
 import org.dxy.type.dto.logicaldisc.LogicalDiscFileChunkMessage;
 import org.dxy.type.dto.logicaldisc.LogicalDiscFileMessage;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -37,10 +41,14 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
 
     private final LogicalDiscRepository logicalDiscRepository;
     private final FileRepository fileRepository;
+    private final OperationStrategyRepository strategyRepository;
     private final LogicalDiscAllocationService allocationService;
     private final LogicalDiscCapacityPolicy capacityPolicy;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
+
+    @Value("${device-job.strategy.enabled:true}")
+    private boolean strategyEnabled;
 
     @Override
     @Transactional
@@ -61,13 +69,16 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
             throw new LogicalDiscValidationException("同一文件ID收到不同内容: " + parsed.fileId());
         }
 
-        long capacityBytes = capacityPolicy.capacityBytes();
+        OperationStrategy strategy = resolveStrategy(message);
+        long capacityBytes = strategy != null ? strategy.targetCapacityBytes() : capacityPolicy.capacityBytes();
         if (parsed.fileSize() > capacityBytes) {
             throw new LogicalDiscValidationException("文件超过逻辑盘容量: " + parsed.fileId());
         }
 
         List<LogicalDisc> changed = new ArrayList<>();
-        LogicalDisc open = logicalDiscRepository.findOpenForUpdate().orElse(null);
+        LogicalDisc open = strategy != null
+                ? logicalDiscRepository.findOpenForUpdate(strategy.getStrategyId()).orElse(null)
+                : logicalDiscRepository.findOpenForUpdate().orElse(null);
         LogicalDiscAllocation allocation = null;
         if (open != null) {
             allocation = allocationService.allocate(open.getUsedBytes(),
@@ -81,7 +92,9 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
             }
         }
         if (open == null) {
-            open = LogicalDisc.open(nextLogicalDiscId(), capacityBytes);
+            open = strategy != null
+                    ? LogicalDisc.openWithStrategy(nextLogicalDiscId(), strategy)
+                    : LogicalDisc.open(nextLogicalDiscId(), capacityBytes);
             allocation = allocationService.allocate(0L,
                     newBlocks(open.getLogicalDiscId(), fileId, parsed.blocks()));
         }
@@ -102,6 +115,23 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         log.info("[逻辑盘] 文件已入盘 | fileId={}, logicalDiscId={}, used={}, capacity={}, status={}",
                 file.getFileId().value(), open.getLogicalDiscId().value(), open.getUsedBytes(),
                 open.getCapacityBytes(), open.getStatus());
+    }
+
+    private OperationStrategy resolveStrategy(LogicalDiscFileMessage message) {
+        if (!strategyEnabled) {
+            return null;
+        }
+        if (message.strategyId() != null) {
+            return strategyRepository.findById(
+                            StrategyId.builder().value(message.strategyId()).build())
+                    .orElseThrow(() -> new LogicalDiscValidationException(
+                            "策略不存在: " + message.strategyId()));
+        }
+        List<OperationStrategy> strategies = strategyRepository.findAll();
+        if (strategies.size() == 1) {
+            return strategies.get(0);
+        }
+        throw new LogicalDiscValidationException("文件未指定策略，且当前策略不唯一");
     }
 
     private LogicalDiscId nextLogicalDiscId() {

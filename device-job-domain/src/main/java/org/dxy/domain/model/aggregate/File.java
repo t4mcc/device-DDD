@@ -31,9 +31,11 @@ public class File extends Aggregate {
     private boolean online;
     /** 是否已归档到光盘 */
     private boolean archived;
+    /** 是否已发起异步清理请求 */
+    private boolean cleanupRequested;
 
     private File(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
-                 int sequenceNo, boolean online, boolean archived) {
+                 int sequenceNo, boolean online, boolean archived, boolean cleanupRequested) {
         if (fileId == null) {
             throw new IllegalArgumentException("文件ID不能为空");
         }
@@ -59,17 +61,18 @@ public class File extends Aggregate {
         this.sequenceNo = sequenceNo;
         this.online = online;
         this.archived = archived;
+        this.cleanupRequested = cleanupRequested;
     }
 
     /** 文件入盘后只有在线副本，尚未归档。 */
     public static File create(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
                               int sequenceNo) {
-        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, true, false);
+        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, true, false, false);
     }
 
     public static File load(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
-                            int sequenceNo, boolean online, boolean archived) {
-        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, online, archived);
+                            int sequenceNo, boolean online, boolean archived, boolean cleanupRequested) {
+        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, online, archived, cleanupRequested);
     }
 
     /**
@@ -97,7 +100,16 @@ public class File extends Aggregate {
             return;
         }
         online = false;
+        cleanupRequested = true;
         addEvent(FileOnlineRemovedEvent.builder().fileId(fileId).logicalDiscId(logicalDiscId).build());
+    }
+
+    /** 标记已向上层文件系统发起异步清理请求。 */
+    public void markCleanupRequested() {
+        if (!archived) {
+            throw new IllegalStateException("文件尚未归档，不能发起清理: " + fileId.value());
+        }
+        cleanupRequested = true;
     }
 
     /** 回迁成功后恢复在线副本；重复调用幂等。 */
@@ -106,6 +118,7 @@ public class File extends Aggregate {
             return;
         }
         online = true;
+        cleanupRequested = false;
         addEvent(FileOnlineRestoredEvent.builder().fileId(fileId).logicalDiscId(logicalDiscId).build());
     }
 

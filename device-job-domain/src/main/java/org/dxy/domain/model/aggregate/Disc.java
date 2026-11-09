@@ -13,6 +13,7 @@ import org.dxy.domain.event.disc.DiscRecoveredEvent;
 import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscModel;
+import org.dxy.domain.model.vo.DiscSerialNumber;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.DiscStatus;
@@ -23,7 +24,8 @@ import java.time.LocalDateTime;
  * 聚合根：光盘（归属位置/当前位置分离、物理状态与业务可用性分离）。
  * <p>位置用类型化 {@link DiscLocation} 表达（容器 + 槽内位置），不再散落多个可空字段。
  * 型号由人工登记，标称容量和实际可写容量都由型号推导；未登记型号的光盘保持
- * {@link DiscAvailability#PENDING}，不能参与刻录分配。</p>
+ * {@link DiscAvailability#PENDING}，不能参与刻录分配。
+ * {@code discCode} 是系统登记的业务编码，{@code serialNumber} 是底层刻录后返回的介质序列号。</p>
  */
 @Getter
 @Builder
@@ -32,8 +34,10 @@ public class Disc extends Aggregate {
 
     /** 光盘ID */
     private DiscId discId;
-    /** 光盘编码（业务标识） */
+    /** 光盘编码（系统登记的业务标识） */
     private String discCode;
+    /** 底层设备分配的光盘序列号（刻录后回写） */
+    private DiscSerialNumber serialNumber;
     /** 光盘型号（人工登记） */
     private DiscModel model;
     /** 已分配/已写入空间（字节） */
@@ -61,7 +65,7 @@ public class Disc extends Aggregate {
                 .build();
     }
 
-    public static Disc load(DiscId discId, String discCode, DiscModel model,
+    public static Disc load(DiscId discId, String discCode, DiscSerialNumber serialNumber, DiscModel model,
                             long usedCapacity, DiscAvailability availability,
                             DiscLocation homeLocation, DiscStatus status,
                             DiscLocation currentLocation, DeviceId deviceId) {
@@ -72,6 +76,7 @@ public class Disc extends Aggregate {
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)
+                .serialNumber(serialNumber)
                 .model(model)
                 .usedCapacity(usedCapacity)
                 .homeLocation(homeLocation)
@@ -80,6 +85,17 @@ public class Disc extends Aggregate {
                 .currentLocation(currentLocation)
                 .deviceId(deviceId)
                 .build();
+    }
+
+    /** 回写底层设备分配的序列号；同一序列号重复回写幂等，冲突值拒绝覆盖。 */
+    public void assignSerialNumber(DiscSerialNumber serialNumber) {
+        if (serialNumber == null) {
+            throw new IllegalArgumentException("光盘序列号不能为空");
+        }
+        if (this.serialNumber != null && !this.serialNumber.equals(serialNumber)) {
+            throw new IllegalStateException("光盘序列号已存在，不能覆盖: " + discId.value());
+        }
+        this.serialNumber = serialNumber;
     }
 
     /** 人工确认型号；标称容量和实际可写容量都由型号推导，已禁用的光盘不会自动恢复可用。 */

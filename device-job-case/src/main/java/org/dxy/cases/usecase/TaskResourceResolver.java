@@ -49,14 +49,21 @@ public class TaskResourceResolver {
                 requireBurnableDisc(command.discId());
                 yield command;
             }
-            case SCAN, MIGRATE -> {
+            case SCAN -> {
                 requireDrive(command.driveId());
                 requireDisc(command.discId());
                 yield command;
             }
+            case MIGRATE -> resolveMigrate(command);
             case PLACE_DISC -> resolvePlaceDisc(command, device);
             default -> command;
         };
+    }
+
+    private CreateTaskCommand resolveMigrate(CreateTaskCommand command) {
+        requireDrive(command.driveId());
+        requireDisc(command.discId());
+        return command;
     }
 
     private CreateTaskCommand resolvePlaceDisc(CreateTaskCommand command, Device device) {
@@ -184,6 +191,7 @@ public class TaskResourceResolver {
                 .targetSlot(command.targetSlot())
                 .requestId(command.requestId())
                 .logicalDiscId(command.logicalDiscId())
-                .fileIds(command.fileIds());
+                .fileIds(command.fileIds())
+                .migrateReturnMode(command.migrateReturnMode());
     }
 }

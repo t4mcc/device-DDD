@@ -22,6 +22,9 @@ public class DiscPO {
 
     private String discCode;
 
+    /** 底层设备分配的光盘序列号 */
+    private String serialNumber;
+
     /** 光盘型号（人工登记，容量由型号推导） */
     private String model;
     /** 已分配/已写入空间（字节） */

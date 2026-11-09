@@ -193,6 +193,7 @@ public class DeviceStatusQueryService {
         return DiscVO.builder()
                 .discId(po.getId())
                 .discCode(po.getDiscCode())
+                .serialNumber(po.getSerialNumber())
                 .model(po.getModel())
                 .capacityBytes(capacityBytesOf(po.getModel()))
                 .usableCapacityBytes(usableCapacityBytesOf(po.getModel()))

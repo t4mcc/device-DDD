@@ -3,6 +3,7 @@ package org.dxy.cases.process;
 import org.dxy.domain.model.aggregate.ProcessInstance;
 
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -77,6 +78,16 @@ public class ProcessContext {
 
     public DiscPosition homeLocation() {
         return position("homeLocation");
+    }
+
+    public MigrateReturnMode migrateReturnMode() {
+        String value = stringValue("migrateReturnMode");
+        return value == null ? MigrateReturnMode.RETURN_DISC : MigrateReturnMode.valueOf(value);
+    }
+
+    public boolean discAlreadyInDrive() {
+        Object value = instance.getContext().get("discAlreadyInDrive");
+        return value instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(value));
     }
 
     public String stringValue(String key) {

@@ -3,6 +3,7 @@ package org.dxy.cases.process;
 import lombok.Builder;
 import lombok.Data;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -25,4 +26,6 @@ public class ProcessStartContext {
     private LogicalDiscId logicalDiscId;
     private DiscPosition sourceLocation;
     private DiscPosition homeLocation;
+    private MigrateReturnMode migrateReturnMode;
+    private boolean discAlreadyInDrive;
 }

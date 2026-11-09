@@ -14,6 +14,7 @@ import org.dxy.domain.event.magazine.MagazineOpenedEvent;
 import org.dxy.domain.event.robot.DiscMovedEvent;
 import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
+import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.TaskType;
 import org.springframework.stereotype.Component;
 
@@ -71,7 +72,8 @@ public class MigrateProcessDefinition implements ProcessDefinition {
         return switch (state) {
             case LOCKED -> is(eventType, DiscBoundEvent.class) ? MigrateProcessState.BOUND.name() : null;
             case BOUND -> is(eventType, DriveReservedEvent.class) ? MigrateProcessState.RESERVED.name() : null;
-            case RESERVED -> is(eventType, DrumRotatedEvent.class) ? MigrateProcessState.SOURCE_ROTATED.name() : null;
+            case RESERVED -> is(eventType, DrumRotatedEvent.class) ? MigrateProcessState.SOURCE_ROTATED.name()
+                    : is(eventType, MigrationCompletedEvent.class) ? MigrateProcessState.EXECUTED.name() : null;
             case SOURCE_ROTATED -> is(eventType, MagazineOpenedEvent.class) ? MigrateProcessState.SOURCE_OPENED.name() : null;
             case SOURCE_OPENED -> is(eventType, DiscPickedEvent.class) ? MigrateProcessState.SOURCE_PICKED.name() : null;
             case SOURCE_PICKED -> is(eventType, MagazineClosedEvent.class) ? MigrateProcessState.SOURCE_CLOSED.name() : null;
@@ -101,7 +103,8 @@ public class MigrateProcessDefinition implements ProcessDefinition {
         return switch (state) {
             case LOCKED -> MigrateProcessAction.BIND_DISC.name();
             case BOUND -> MigrateProcessAction.RESERVE_DRIVE.name();
-            case RESERVED -> MigrateProcessAction.ROTATE_SOURCE.name();
+            case RESERVED -> context.discAlreadyInDrive()
+                    ? MigrateProcessAction.EXECUTE.name() : MigrateProcessAction.ROTATE_SOURCE.name();
             case SOURCE_ROTATED -> MigrateProcessAction.OPEN_SOURCE.name();
             case SOURCE_OPENED -> MigrateProcessAction.PICK_DISC.name();
             case SOURCE_PICKED -> MigrateProcessAction.CLOSE_SOURCE.name();
@@ -110,7 +113,8 @@ public class MigrateProcessDefinition implements ProcessDefinition {
             case LOAD_TRAY_EJECTED -> MigrateProcessAction.PLACE_TO_DRIVE.name();
             case LOAD_PLACED -> MigrateProcessAction.RETRACT_TRAY_LOAD.name();
             case LOAD_TRAY_RETRACTED -> MigrateProcessAction.EXECUTE.name();
-            case EXECUTED -> MigrateProcessAction.EJECT_TRAY_RETURN.name();
+            case EXECUTED -> context.migrateReturnMode() == MigrateReturnMode.KEEP_DISC
+                    ? MigrateProcessAction.COMPLETE.name() : MigrateProcessAction.EJECT_TRAY_RETURN.name();
             case RETURN_TRAY_EJECTED -> MigrateProcessAction.PICK_FROM_DRIVE.name();
             case RETURN_PICKED -> MigrateProcessAction.RETRACT_TRAY_RETURN.name();
             case RETURN_TRAY_RETRACTED -> MigrateProcessAction.ROTATE_HOME.name();

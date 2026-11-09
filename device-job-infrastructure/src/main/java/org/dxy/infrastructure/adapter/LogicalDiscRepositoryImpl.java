@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
+import org.dxy.domain.model.vo.id.StrategyId;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.infrastructure.converter.LogicalDiscConverter;
 import org.dxy.infrastructure.dao.mapper.LogicalDiscMapper;
@@ -53,9 +54,37 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     }
 
     @Override
+    public Optional<LogicalDisc> findOpenForUpdate(StrategyId strategyId) {
+        if (strategyId == null) {
+            return Optional.empty();
+        }
+        LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(LogicalDiscPO::getStrategyId, strategyId.value())
+                .eq(LogicalDiscPO::getStatus, LogicalDiscStatus.OPEN.name())
+                .orderByAsc(LogicalDiscPO::getId)
+                .last("limit 1 for update");
+        return Optional.ofNullable(logicalDiscConverter.toDomain(
+                logicalDiscMapper.selectOne(wrapper)));
+    }
+
+    @Override
     public List<LogicalDisc> findByStatus(LogicalDiscStatus status) {
         LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(LogicalDiscPO::getStatus, status.name()).orderByAsc(LogicalDiscPO::getId);
+        return logicalDiscMapper.selectList(wrapper).stream()
+                .map(logicalDiscConverter::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<LogicalDisc> findByStrategyIdAndStatus(StrategyId strategyId, LogicalDiscStatus status) {
+        if (strategyId == null) {
+            return List.of();
+        }
+        LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(LogicalDiscPO::getStrategyId, strategyId.value())
+                .eq(LogicalDiscPO::getStatus, status.name())
+                .orderByAsc(LogicalDiscPO::getId);
         return logicalDiscMapper.selectList(wrapper).stream()
                 .map(logicalDiscConverter::toDomain)
                 .toList();

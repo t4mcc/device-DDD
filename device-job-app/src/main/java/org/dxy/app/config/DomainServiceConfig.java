@@ -3,8 +3,10 @@ package org.dxy.app.config;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.service.DiscMoveDomainService;
 import org.dxy.domain.service.LogicalDiscAllocationService;
+import org.dxy.domain.service.StrategyMagazineService;
 import org.dxy.domain.service.impl.DiscMoveDomainServiceImpl;
 import org.dxy.domain.service.impl.LogicalDiscAllocationServiceImpl;
+import org.dxy.domain.service.impl.StrategyMagazineServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -22,5 +24,10 @@ public class DomainServiceConfig {
     @Bean
     public LogicalDiscAllocationService logicalDiscAllocationService() {
         return new LogicalDiscAllocationServiceImpl();
+    }
+
+    @Bean
+    public StrategyMagazineService strategyMagazineService() {
+        return new StrategyMagazineServiceImpl();
     }
 }

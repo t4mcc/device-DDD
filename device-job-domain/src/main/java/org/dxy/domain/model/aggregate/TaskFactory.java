@@ -36,6 +36,7 @@ import org.dxy.domain.model.aggregate.spec.RotateDrumSpec;
 import org.dxy.domain.model.aggregate.spec.ScanSpec;
 import org.dxy.domain.model.aggregate.spec.TaskSpec;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -74,11 +75,16 @@ public final class TaskFactory {
     }
 
     public static Task createMigrate(TaskId taskId, DiscId discId, DriveId driveId) {
-        return createMigrate(taskId, discId, driveId, null);
+        return createMigrate(taskId, discId, driveId, null, null);
     }
 
     public static Task createMigrate(TaskId taskId, DiscId discId, DriveId driveId, LogicalDiscId logicalDiscId) {
-        Task task = base(taskId, new MigrateSpec(discId, driveId, logicalDiscId));
+        return createMigrate(taskId, discId, driveId, logicalDiscId, null);
+    }
+
+    public static Task createMigrate(TaskId taskId, DiscId discId, DriveId driveId, LogicalDiscId logicalDiscId,
+                                     MigrateReturnMode returnMode) {
+        Task task = base(taskId, new MigrateSpec(discId, driveId, logicalDiscId, returnMode));
         task.addEvent(MigrateTaskCreatedEvent.builder()
                 .taskId(taskId).targetDriveId(driveId).logicalDiscId(logicalDiscId).build());
         return task;

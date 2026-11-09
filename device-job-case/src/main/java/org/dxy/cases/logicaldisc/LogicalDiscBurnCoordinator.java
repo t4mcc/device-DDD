@@ -17,6 +17,7 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.BurnSpec;
+import org.dxy.domain.model.vo.BurnMode;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.model.vo.TaskType;
@@ -27,6 +28,7 @@ import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
+import org.dxy.domain.port.repository.OperationStrategyRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.type.dto.device.TaskResult;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -53,6 +55,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
     private final LogicalDiscRepository logicalDiscRepository;
     private final DiscRepository discRepository;
     private final DriveRepository driveRepository;
+    private final OperationStrategyRepository strategyRepository;
     private final TaskRepository taskRepository;
     private final CreateTaskUseCase createTaskUseCase;
     private final PlatformTransactionManager transactionManager;
@@ -61,6 +64,11 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
     @Override
     @Subscribe
     public void on(LogicalDiscFullEvent event) {
+        LogicalDisc disc = logicalDiscRepository.findById(event.logicalDiscId()).orElse(null);
+        if (disc != null && (disc.getBurnMode() == BurnMode.MANUAL
+                || disc.getBurnMode() == BurnMode.SCHEDULED)) {
+            return;
+        }
         processFull(event.logicalDiscId());
     }
 
@@ -85,6 +93,9 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
     @Scheduled(fixedDelayString = "${device-job.logical-disc.sweep-interval-ms:30000}")
     public void sweep() {
         for (LogicalDisc disc : logicalDiscRepository.findByStatus(LogicalDiscStatus.FULL)) {
+            if (disc.getBurnMode() == BurnMode.MANUAL || disc.getBurnMode() == BurnMode.SCHEDULED) {
+                continue;
+            }
             try {
                 processFull(disc.getLogicalDiscId());
             } catch (RuntimeException ex) {
@@ -102,10 +113,13 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
         }
     }
 
-    private void processFull(LogicalDiscId logicalDiscId) {
+    public void processFull(LogicalDiscId logicalDiscId) {
         transactionTemplate().executeWithoutResult(status -> {
             LogicalDisc disc = logicalDiscRepository.findByIdForUpdate(logicalDiscId).orElse(null);
             if (disc == null || disc.getStatus() != LogicalDiscStatus.FULL) {
+                return;
+            }
+            if (disc.getBurnMode() == BurnMode.MANUAL) {
                 return;
             }
 
@@ -209,7 +223,16 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
 
     private ResourcePair selectPair(LogicalDisc logicalDisc) {
         Set<Long> boundDiscIds = logicalDiscRepository.findBoundDiscIds();
-        List<Disc> discs = discRepository.findAvailable().stream()
+        List<org.dxy.domain.model.vo.id.MagazineId> magazineIds = logicalDisc.hasStrategy()
+                ? strategyRepository.findById(logicalDisc.getStrategyId())
+                        .map(strategy -> List.copyOf(strategy.getMagazineIds()))
+                        .orElse(List.of())
+                : List.of();
+        List<Disc> available = logicalDisc.hasStrategy()
+                ? discRepository.findAvailableForStrategy(logicalDisc.getDeviceId(), magazineIds,
+                        logicalDisc.getDiscModel())
+                : discRepository.findAvailable();
+        List<Disc> discs = available.stream()
                 .filter(Disc::isAvailableForBurn)
                 .filter(disc -> disc.getUsableCapacity() != null
                         && disc.getUsableCapacity() - disc.getUsedCapacity() >= logicalDisc.getUsedBytes())
@@ -245,6 +268,9 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
     }
 
     private String requestId(LogicalDisc disc) {
+        if (disc.hasStrategy()) {
+            return "strategy-burn:" + disc.getLogicalDiscId().value();
+        }
         return "logical-disc-burn:" + disc.getLogicalDiscId().value();
     }
 
