@@ -112,7 +112,7 @@ TaskScheduler 按 TaskType 选 TaskExecutor
 ### 作业策略
 
 - `OperationStrategy` 绑定设备、固定一个 `DiscModel`，配置 `BurnMode` / `CleanMode` / `MigrateReturnMode`；没有启用/停用状态。
-- `OperationStrategy` 持有 `Set<MagazineId>`，创建时必须至少绑定一个盘匣且至少保留一个；一个策略可绑定多个盘匣，一个盘匣也可被多个策略绑定。
+- `OperationStrategy` 持有 `Set<MagazineId>`，创建和更新都接收完整集合并整体替换；创建时必须至少绑定一个盘匣。一个盘匣可被多个策略绑定。
 - 逻辑盘创建时快照策略（设备、型号、目标容量、三种模式）；策略修改不影响在途逻辑盘；选盘时按策略当前绑定的盘匣列表查询。
 - `device-job.strategy.enabled=false` 可回退到旧的全局容量/满盘逻辑；历史逻辑盘 `strategy_id` 为空。
 - 定时模式用 cron + `StrategyScheduleSweeper` 巡检；`nextRunAt` 只是持久化调度状态，不在聚合中。

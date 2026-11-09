@@ -61,33 +61,13 @@ public class StrategyController {
     public R<Void> update(@PathVariable Long strategyId, @RequestBody UpdateOperationStrategyRequest request) {
         useCase.update(UpdateOperationStrategyCommand.builder()
                 .strategyId(StrategyId.builder().value(strategyId).build())
+                .magazineIds(toMagazineIds(request.magazineIds()))
                 .burnMode(parseBurnMode(request.burnMode()))
                 .burnCron(request.burnCron())
                 .cleanMode(parseCleanMode(request.cleanMode()))
                 .cleanCron(request.cleanCron())
                 .migrateReturnMode(parseMigrateReturnMode(request.migrateReturnMode()))
                 .build());
-        return R.ok();
-    }
-
-    @GetMapping("/{strategyId}/magazines")
-    public R<List<Long>> listMagazines(@PathVariable Long strategyId) {
-        return R.ok(useCase.listMagazines(StrategyId.builder().value(strategyId).build()).stream()
-                .map(MagazineId::value)
-                .toList());
-    }
-
-    @PostMapping("/{strategyId}/magazines/{magazineId}")
-    public R<Void> bindMagazine(@PathVariable Long strategyId, @PathVariable Long magazineId) {
-        useCase.bindMagazine(StrategyId.builder().value(strategyId).build(),
-                MagazineId.builder().value(magazineId).build());
-        return R.ok();
-    }
-
-    @DeleteMapping("/{strategyId}/magazines/{magazineId}")
-    public R<Void> unbindMagazine(@PathVariable Long strategyId, @PathVariable Long magazineId) {
-        useCase.unbindMagazine(StrategyId.builder().value(strategyId).build(),
-                MagazineId.builder().value(magazineId).build());
         return R.ok();
     }
 
@@ -102,6 +82,8 @@ public class StrategyController {
                 .strategyId(strategy.getStrategyId().value())
                 .deviceId(strategy.getDeviceId().value())
                 .discModel(strategy.getDiscModel().getModel())
+                .magazineIds(strategy.getMagazineIds().stream().map(MagazineId::value)
+                        .collect(java.util.stream.Collectors.toSet()))
                 .burnMode(strategy.getBurnMode() != null ? strategy.getBurnMode().name() : null)
                 .burnCron(strategy.getBurnCron())
                 .cleanMode(strategy.getCleanMode() != null ? strategy.getCleanMode().name() : null)

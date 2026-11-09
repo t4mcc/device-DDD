@@ -57,9 +57,6 @@ public class OperationStrategy extends Aggregate {
                                            BurnMode burnMode, String burnCron,
                                            CleanMode cleanMode, String cleanCron,
                                            MigrateReturnMode migrateReturnMode) {
-        if (magazineIds == null || magazineIds.isEmpty()) {
-            throw new IllegalArgumentException("创建策略时必须至少绑定一个盘匣");
-        }
         OperationStrategy strategy = OperationStrategy.builder()
                 .strategyId(strategyId)
                 .deviceId(deviceId)
@@ -101,35 +98,18 @@ public class OperationStrategy extends Aggregate {
         return strategy;
     }
 
-    /** 修改策略业务配置；盘匣集合通过绑定/解绑方法单独维护。 */
-    public void update(BurnMode burnMode, String burnCron,
+    /** 整体替换策略业务配置和盘匣集合。 */
+    public void update(Set<MagazineId> magazineIds,
+                       BurnMode burnMode, String burnCron,
                        CleanMode cleanMode, String cleanCron,
                        MigrateReturnMode migrateReturnMode) {
+        this.magazineIds = magazineIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(magazineIds);
         this.burnMode = burnMode;
         this.burnCron = burnCron;
         this.cleanMode = cleanMode;
         this.cleanCron = cleanCron;
         this.migrateReturnMode = migrateReturnMode;
         validate();
-    }
-
-    /** 绑定一个盘匣；重复绑定同一盘匣幂等。 */
-    public void bindMagazine(MagazineId magazineId) {
-        if (magazineId == null) {
-            throw new IllegalArgumentException("盘匣ID不能为空");
-        }
-        magazineIds.add(magazineId);
-    }
-
-    /** 解绑盘匣；策略必须至少保留一个盘匣。 */
-    public void unbindMagazine(MagazineId magazineId) {
-        if (magazineId == null) {
-            return;
-        }
-        if (magazineIds.size() <= 1 && magazineIds.contains(magazineId)) {
-            throw new IllegalArgumentException("策略至少保留一个盘匣");
-        }
-        magazineIds.remove(magazineId);
     }
 
     /** 对外只读的盘匣集合。 */

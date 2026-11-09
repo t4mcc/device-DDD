@@ -32,9 +32,9 @@
 - **WHEN** 绑定时策略和盘匣不属于同一设备
 - **THEN** 系统拒绝绑定并返回明确错误
 
-#### Scenario: 解绑最后一个盘匣
-- **WHEN** 策略只剩一个盘匣时尝试解绑
-- **THEN** 系统拒绝解绑并保留该盘匣
+#### Scenario: 更新时提交空盘匣集合
+- **WHEN** 编辑策略时提交空的盘匣集合
+- **THEN** 系统拒绝更新并保留原盘匣集合
 
 ### Requirement: 刻录策略模式
 刻录策略 SHALL 只能是 `MANUAL`、`ON_FULL` 或 `SCHEDULED`；`SCHEDULED` 模式 MUST 配置合法的 cron 表达式。

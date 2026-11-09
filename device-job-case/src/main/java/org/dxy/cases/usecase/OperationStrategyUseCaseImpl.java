@@ -84,40 +84,27 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
     @Transactional
     public void update(UpdateOperationStrategyCommand command) {
         OperationStrategy strategy = requireStrategy(command.strategyId());
+        if (command.magazineIds() == null || command.magazineIds().isEmpty()) {
+            throw new IllegalArgumentException("策略必须至少绑定一个盘匣");
+        }
+        List<Magazine> magazines = command.magazineIds().stream()
+                .map(magazineId -> {
+                    Magazine magazine = magazineRepository.getById(magazineId);
+                    if (magazine == null) {
+                        throw new IllegalArgumentException("盘匣不存在: " + magazineId.value());
+                    }
+                    return magazine;
+                })
+                .toList();
         validateCron(command.burnMode(), command.burnCron(), "定时刻录");
         validateCron(command.cleanMode(), command.cleanCron(), "定时清理");
-        strategy.update(command.burnMode(), command.burnCron(),
+        for (Magazine magazine : magazines) {
+            strategyMagazineService.validateBinding(strategy, magazine);
+        }
+        strategy.update(command.magazineIds(), command.burnMode(), command.burnCron(),
                 command.cleanMode(), command.cleanCron(), command.migrateReturnMode());
         strategyRepository.save(strategy);
         updateSchedule(strategy);
-    }
-
-    @Override
-    @Transactional
-    public void bindMagazine(StrategyId strategyId, MagazineId magazineId) {
-        OperationStrategy strategy = requireStrategy(strategyId);
-        require(magazineId, "缺少盘匣ID");
-        Magazine magazine = magazineRepository.getById(magazineId);
-        if (magazine == null) {
-            throw new IllegalArgumentException("盘匣不存在: " + magazineId.value());
-        }
-        strategyMagazineService.validateBinding(strategy, magazine);
-        strategy.bindMagazine(magazineId);
-        strategyRepository.save(strategy);
-    }
-
-    @Override
-    @Transactional
-    public void unbindMagazine(StrategyId strategyId, MagazineId magazineId) {
-        OperationStrategy strategy = requireStrategy(strategyId);
-        require(magazineId, "缺少盘匣ID");
-        strategy.unbindMagazine(magazineId);
-        strategyRepository.save(strategy);
-    }
-
-    @Override
-    public List<MagazineId> listMagazines(StrategyId strategyId) {
-        return List.copyOf(requireStrategy(strategyId).getMagazineIds());
     }
 
     @Override

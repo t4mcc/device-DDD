@@ -4,7 +4,7 @@
 
 ## 1. 领域模型与策略快照
 
-- [x] 1.1 新增 `OperationStrategy` 聚合及 `BurnMode`、`CleanMode`、`MigrateReturnMode`，校验设备/型号必填、`SCHEDULED` 必填 cron；聚合持有 `Set<MagazineId>` 并提供绑定/解绑行为，编译通过
+- [x] 1.1 新增 `OperationStrategy` 聚合及 `BurnMode`、`CleanMode`、`MigrateReturnMode`，校验设备/型号必填、`SCHEDULED` 必填 cron；聚合持有 `Set<MagazineId>` 并支持整体替换，编译通过
 - [x] 1.2 为 `LogicalDisc` 增加策略快照字段（`strategyId`、`deviceId`、`discModel`、`burnMode`、`cleanMode`、`migrateReturnMode`），容量改为按型号 `usableCapacity` 计算；`device-job-domain` 编译通过
 - [x] 1.3 将 `LogicalDiscRepository.findOpenForUpdate()` 改为按 `strategyId` 查找 OPEN 逻辑盘，并保留 `strategyId` 为空的历史逻辑盘处理路径；编译通过
 - [x] 1.4 为 `MigrateSpec` 增加 `returnMode`，默认 `RETURN_DISC`，并在任务创建与转换器中透传；编译通过
@@ -13,7 +13,7 @@
 
 - [x] 2.1 新增 Flyway 迁移：`operation_strategy` 表、`strategy_magazine_binding` 表、`logical_disc` 策略快照列和 `(strategy_id, status)` 索引；检查迁移 SQL 可在 MySQL 8 执行
 - [x] 2.2 新增 `OperationStrategyPO`、Mapper、Converter、Repository，并在仓储中加载/保存策略的盘匣 ID 集合；`device-job-type` 与 infrastructure 编译通过
-- [x] 2.3 新增策略创建、修改、详情/列表 UseCase，创建时必须至少绑定一个盘匣，并调用领域服务校验同设备；同时提供绑定/解绑/查询盘匣 UseCase；编译通过
+- [x] 2.3 新增策略创建、修改、详情/列表 UseCase；创建和修改都接收完整盘匣集合并整体替换，调用领域服务校验同设备；编译通过
 - [x] 2.4 新增 `StrategyController` 配置端点和策略-盘匣绑定端点，错误信息覆盖缺少设备/型号、非法 cron、跨设备绑定；手动调用端点验证返回结构
 - [x] 2.5 更新 `AGENTS.md` 中的策略绑定、快照、cron 和迁移 head 说明；文档内容与实现一致
 
