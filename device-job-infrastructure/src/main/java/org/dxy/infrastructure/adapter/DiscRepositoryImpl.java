@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.port.repository.DiscRepository;
@@ -47,7 +48,9 @@ public class DiscRepositoryImpl implements DiscRepository {
     @Override
     public List<Disc> findAvailable() {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DiscPO::getStatus, IN_LIBRARY);
+        wrapper.eq(DiscPO::getStatus, IN_LIBRARY)
+                .eq(DiscPO::getAvailability, DiscAvailability.AVAILABLE.name())
+                .isNotNull(DiscPO::getModel);
         return discMapper.selectList(wrapper).stream().map(discConverter::toDomain).toList();
     }
 

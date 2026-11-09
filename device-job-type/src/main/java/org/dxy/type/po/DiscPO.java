@@ -22,6 +22,13 @@ public class DiscPO {
 
     private String discCode;
 
+    /** 光盘型号（人工登记，容量由型号推导） */
+    private String model;
+    /** 已分配/已写入空间（字节） */
+    private Long usedCapacity;
+    /** 业务可用性：PENDING/AVAILABLE/DISABLED */
+    private String availability;
+
     /** 归属盘匣（入库固化，归还目标） */
     private Long homeMagazineId;
     /** 归属盘匣内槽位 */

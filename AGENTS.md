@@ -98,6 +98,15 @@ TaskScheduler 按 TaskType 选 TaskExecutor
 - 每个设备任务使用独立 `*TaskCreatedEvent`（如 `OpenMagazineTaskCreatedEvent`、`CleanTaskCreatedEvent`）；
   不存在通用 `DeviceActionTaskCreatedEvent`。
 
+### Disc 状态
+
+- `DiscStatus` 是物理状态；`DiscAvailability` 是业务可用性（PENDING/AVAILABLE/DISABLED）。
+- 型号由人工登记，`DiscModel` 只有 `model/capacity/usableCapacity` 三个业务字段
+  （如 `BD_R_25G` / 25G / 22G）；`Disc` 不保存容量字段，也不要单独登记容量。
+  `model` 未登记或 `DISABLED` 的光盘不参与 BURN 分配；`findAvailable()` 只返回
+  `AVAILABLE` 且型号非空的光盘。BURN 选盘还要求
+  `usableCapacity - usedCapacity >= logicalDisc.usedBytes`。
+
 ### 逻辑盘 / 文件归档
 
 - 入盘入口只有 RabbitMQ：`LogicalDiscFileMessage` → `IngestLogicalDiscFileUseCaseImpl`；按 `fileId` 幂等，
@@ -116,7 +125,7 @@ TaskScheduler 按 TaskType 选 TaskExecutor
 ### Persistence / Query
 
 - `task` / `process_instance` / 资源表通过 MyBatis-Plus 持久化；Flyway 在
-  `device-job-app/src/main/resources/db/migration`，当前 head `V53`，新增迁移从 `V54` 开始。
+  `device-job-app/src/main/resources/db/migration`，当前 head `V54`，新增迁移从 `V55` 开始。
   Flyway 配置为 `out-of-order: true`、`validateOnMigrate: false`，不要改历史迁移。
 - `V42` 已删除全部旧读模型视图；查询直接读写侧 PO 并在应用层组装 VO。不要新增 `*ViewPO`、
   `*ViewListener` 或投影表。`TaskConverter` 负责 `TaskSpec` ↔ `TaskPO`；`TaskPO` 另存
@@ -124,7 +133,8 @@ TaskScheduler 按 TaskType 选 TaskExecutor
 - 关键迁移：`V44` 删除 `device.lock_owner_task_id`；`V45` 删除 `magazine.slots`；`V46` 列号 1 基；
   `V47` `task.request_id` 唯一索引；`V48`–`V52` 逻辑盘/文件/文件块、文件归档列、
   `task.logical_disc_id/file_ids`；`V53` 文件块 `logical_disc_file_chunk.allocated_size` /
-  `logical_offset` 按 64KB 对齐回填（同时重算 `logical_disc.used_bytes`）。
+  `logical_offset` 按 64KB 对齐回填（同时重算 `logical_disc.used_bytes`）；`V54` 增加
+  `disc.model/used_capacity/availability`（标称/可写容量都不入库，由型号推导）。
 - 首屏/降级用 `GET /api/devices`（摘要）和 `GET /api/devices/{id}`（完整 `DeviceVO`）；
   实时设备状态必须走 WebSocket。
 

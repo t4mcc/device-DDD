@@ -7,7 +7,12 @@ import lombok.Builder;
 public record DiscVO(
         Long discId,
         String discCode,
+        String model,
+        Long capacityBytes,
+        Long usableCapacityBytes,
+        Long usedCapacity,
         String status,
+        String availability,
         String currentLocation,
         Long currentDriveId
 ) {

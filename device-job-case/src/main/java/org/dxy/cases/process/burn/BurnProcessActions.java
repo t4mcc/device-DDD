@@ -47,6 +47,12 @@ public class BurnProcessActions {
         if (disc == null) {
             throw new IllegalStateException("光盘不存在: " + context.discIdRaw());
         }
+        if (!disc.isAvailableForBurn()) {
+            disc.bindFailed(context.taskId(), "DISC_NOT_AVAILABLE",
+                    "光盘未登记型号/容量、已禁用或不在库");
+            save(disc);
+            return;
+        }
         if (!disc.bind(context.taskId())) {
             save(disc);
             return;

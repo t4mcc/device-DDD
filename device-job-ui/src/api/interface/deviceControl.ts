@@ -40,7 +40,12 @@ export interface MagazineVO {
 export interface DiscVO {
   discId: number;
   discCode: string;
+  model?: string | null;
+  capacityBytes?: number | null;
+  usableCapacityBytes?: number | null;
+  usedCapacity?: number;
   status: string;
+  availability?: string;
   currentLocation: string;
   currentDriveId: number | null;
 }

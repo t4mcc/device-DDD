@@ -10,7 +10,9 @@ import org.dxy.domain.event.disc.DiscBoundEvent;
 import org.dxy.domain.event.disc.DiscBindingFailedEvent;
 import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
 import org.dxy.domain.event.disc.DiscRecoveredEvent;
+import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.DiscStatus;
@@ -18,8 +20,10 @@ import org.dxy.domain.model.vo.DiscStatus;
 import java.time.LocalDateTime;
 
 /**
- * 聚合根：光盘（归属位置/当前位置分离、物理状态）。
- * <p>位置用类型化 {@link DiscLocation} 表达（容器 + 槽内位置），不再散落多个可空字段。</p>
+ * 聚合根：光盘（归属位置/当前位置分离、物理状态与业务可用性分离）。
+ * <p>位置用类型化 {@link DiscLocation} 表达（容器 + 槽内位置），不再散落多个可空字段。
+ * 型号由人工登记，标称容量和实际可写容量都由型号推导；未登记型号的光盘保持
+ * {@link DiscAvailability#PENDING}，不能参与刻录分配。</p>
  */
 @Getter
 @Builder
@@ -30,12 +34,18 @@ public class Disc extends Aggregate {
     private DiscId discId;
     /** 光盘编码（业务标识） */
     private String discCode;
+    /** 光盘型号（人工登记） */
+    private DiscModel model;
+    /** 已分配/已写入空间（字节） */
+    private long usedCapacity;
     /** 所属设备 */
     private DeviceId deviceId;
     /** 归属位置（入库登记时固化，永不变化；归还目标） */
     private DiscLocation homeLocation;
     /** 物理状态：在库/机械手携带/在光驱/异常暂态/出库离线/故障损坏 */
     private DiscStatus status;
+    /** 业务可用性：待确认规格/可用/人工禁用 */
+    private DiscAvailability availability;
     /** 当前实时位置（在库/在光驱/携带/未知） */
     private DiscLocation currentLocation;
 
@@ -43,22 +53,107 @@ public class Disc extends Aggregate {
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)
+                .usedCapacity(0L)
                 .homeLocation(homeLocation)
                 .status(DiscStatus.IN_LIBRARY)
+                .availability(DiscAvailability.PENDING)
                 .currentLocation(homeLocation)
                 .build();
     }
 
-    public static Disc load(DiscId discId, String discCode, DiscLocation homeLocation, DiscStatus status,
+    public static Disc load(DiscId discId, String discCode, DiscModel model,
+                            long usedCapacity, DiscAvailability availability,
+                            DiscLocation homeLocation, DiscStatus status,
                             DiscLocation currentLocation, DeviceId deviceId) {
+        DiscAvailability resolvedAvailability = availability != null ? availability : DiscAvailability.PENDING;
+        if (resolvedAvailability == DiscAvailability.AVAILABLE && model == null) {
+            resolvedAvailability = DiscAvailability.PENDING;
+        }
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)
+                .model(model)
+                .usedCapacity(usedCapacity)
                 .homeLocation(homeLocation)
                 .status(status)
+                .availability(resolvedAvailability)
                 .currentLocation(currentLocation)
                 .deviceId(deviceId)
                 .build();
+    }
+
+    /** 人工确认型号；标称容量和实际可写容量都由型号推导，已禁用的光盘不会自动恢复可用。 */
+    public void confirmSpec(DiscModel model) {
+        if (model == null) {
+            throw new IllegalArgumentException("光盘型号不能为空");
+        }
+        if (usedCapacity > model.getUsableCapacity()) {
+            throw new IllegalArgumentException("实际可写容量不能小于已写入空间");
+        }
+        this.model = model;
+        if (availability != DiscAvailability.DISABLED) {
+            this.availability = DiscAvailability.AVAILABLE;
+        }
+    }
+
+    /** 标称容量（字节）；未登记型号时返回 null。 */
+    public Long getCapacity() {
+        return model != null ? model.getCapacity() : null;
+    }
+
+    /** 实际可写容量（字节）；未登记型号时返回 null。 */
+    public Long getUsableCapacity() {
+        return model != null ? model.getUsableCapacity() : null;
+    }
+
+    /** 人工禁用，禁止参与新的刻录分配。 */
+    public void disable() {
+        this.availability = DiscAvailability.DISABLED;
+    }
+
+    /** 人工恢复；规格未登记时保持待确认。 */
+    public void enable() {
+        this.availability = hasRegisteredSpec() ? DiscAvailability.AVAILABLE : DiscAvailability.PENDING;
+    }
+
+    public boolean hasRegisteredSpec() {
+        return model != null;
+    }
+
+    /** 是否具备参与刻录分配的业务条件（仍需物理在库）。 */
+    public boolean isAvailableForBurn() {
+        return status == DiscStatus.IN_LIBRARY
+                && availability == DiscAvailability.AVAILABLE
+                && hasRegisteredSpec();
+    }
+
+    /** 刻录前校验业务可用性，给出具体失败原因。 */
+    public void ensureAvailableForBurn() {
+        if (model == null) {
+            throw new IllegalStateException("光盘未登记型号: " + discId.value());
+        }
+        if (availability != DiscAvailability.AVAILABLE) {
+            throw new IllegalStateException("光盘不可用: " + discId.value() + "（" + availability + "）");
+        }
+        if (status != DiscStatus.IN_LIBRARY) {
+            throw new IllegalStateException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
+        }
+    }
+
+    /** 记录已分配/已写入空间；未登记型号或超出实际可写容量时拒绝。 */
+    public void addUsedCapacity(long bytes) {
+        if (bytes <= 0) {
+            throw new IllegalArgumentException("写入空间必须大于0");
+        }
+        Long usableCapacity = getUsableCapacity();
+        if (usableCapacity == null) {
+            throw new IllegalStateException("光盘未登记型号: " + discId.value());
+        }
+        long nextUsed = Math.addExact(usedCapacity, bytes);
+        if (nextUsed > usableCapacity) {
+            throw new IllegalStateException("光盘实际可写容量不足: " + discId.value());
+        }
+        this.usedCapacity = nextUsed;
     }
 
     public boolean bind(TaskId taskId) {

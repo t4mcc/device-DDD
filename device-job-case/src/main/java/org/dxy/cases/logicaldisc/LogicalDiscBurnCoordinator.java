@@ -119,7 +119,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
                 return;
             }
 
-            ResourcePair pair = selectPair();
+            ResourcePair pair = selectPair(disc);
             if (pair == null) {
                 log.info("[逻辑盘] 暂无可用光盘/光驱 | logicalDiscId={}", logicalDiscId.value());
                 return;
@@ -165,6 +165,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
         }
         if (task.getStatus() == TaskStatus.SUCCESS) {
             ensureBurning(disc, spec, task.getTaskId());
+            recordPhysicalDiscUsage(spec, disc);
             disc.markBurned();
             saveAndPublish(disc);
             return;
@@ -206,9 +207,12 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
         }
     }
 
-    private ResourcePair selectPair() {
+    private ResourcePair selectPair(LogicalDisc logicalDisc) {
         Set<Long> boundDiscIds = logicalDiscRepository.findBoundDiscIds();
         List<Disc> discs = discRepository.findAvailable().stream()
+                .filter(Disc::isAvailableForBurn)
+                .filter(disc -> disc.getUsableCapacity() != null
+                        && disc.getUsableCapacity() - disc.getUsedCapacity() >= logicalDisc.getUsedBytes())
                 .filter(disc -> disc.getDeviceId() != null)
                 .filter(disc -> !boundDiscIds.contains(disc.getDiscId().value()))
                 .sorted(Comparator.comparing(disc -> disc.getDiscId().value()))
@@ -225,6 +229,19 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
             }
         }
         return null;
+    }
+
+    private void recordPhysicalDiscUsage(BurnSpec spec, LogicalDisc logicalDisc) {
+        if (logicalDisc.getUsedBytes() <= 0) {
+            return;
+        }
+        Disc physical = discRepository.getById(spec.discId());
+        if (physical == null) {
+            log.warn("[逻辑盘] 物理光盘不存在，跳过容量回写 | discId={}", spec.discId().value());
+            return;
+        }
+        physical.addUsedCapacity(logicalDisc.getUsedBytes());
+        discRepository.save(physical);
     }
 
     private String requestId(LogicalDisc disc) {

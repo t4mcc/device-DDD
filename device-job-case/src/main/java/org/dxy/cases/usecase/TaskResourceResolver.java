@@ -44,7 +44,12 @@ public class TaskResourceResolver {
                 yield command;
             }
             case MOVE -> resolveMove(command, device);
-            case BURN, SCAN, MIGRATE -> {
+            case BURN -> {
+                requireDrive(command.driveId());
+                requireBurnableDisc(command.discId());
+                yield command;
+            }
+            case SCAN, MIGRATE -> {
                 requireDrive(command.driveId());
                 requireDisc(command.discId());
                 yield command;
@@ -141,6 +146,19 @@ public class TaskResourceResolver {
         }
         if (discRepository.getById(discId) == null) {
             throw new IllegalArgumentException("光盘不存在: " + discId.value());
+        }
+    }
+
+    private void requireBurnableDisc(DiscId discId) {
+        if (discId == null) {
+            throw new IllegalArgumentException("缺少光盘 ID");
+        }
+        Disc disc = discRepository.getById(discId);
+        if (disc == null) {
+            throw new IllegalArgumentException("光盘不存在: " + discId.value());
+        }
+        if (!disc.isAvailableForBurn()) {
+            disc.ensureAvailableForBurn();
         }
     }
 

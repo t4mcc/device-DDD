@@ -3,6 +3,7 @@ package org.dxy.infrastructure.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.vo.CarryTarget;
+import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.MagazinePosition;
 import org.dxy.infrastructure.dao.service.DeviceService;
@@ -192,10 +193,27 @@ public class DeviceStatusQueryService {
         return DiscVO.builder()
                 .discId(po.getId())
                 .discCode(po.getDiscCode())
+                .model(po.getModel())
+                .capacityBytes(capacityBytesOf(po.getModel()))
+                .usableCapacityBytes(usableCapacityBytesOf(po.getModel()))
+                .usedCapacity(po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L)
                 .status(po.getStatus())
+                .availability(po.getAvailability())
                 .currentLocation(locationOf(po))
                 .currentDriveId(po.getCurrentDriveId())
                 .build();
+    }
+
+    /** 标称容量由型号推导；型号未登记或未知时返回 null。 */
+    private Long capacityBytesOf(String modelCode) {
+        DiscModel model = DiscModel.fromModelOrNull(modelCode);
+        return model != null ? model.getCapacity() : null;
+    }
+
+    /** 实际可写容量由型号推导；型号未登记或未知时返回 null。 */
+    private Long usableCapacityBytesOf(String modelCode) {
+        DiscModel model = DiscModel.fromModelOrNull(modelCode);
+        return model != null ? model.getUsableCapacity() : null;
     }
 
     /** 由写侧位置字段推导台账字符串；盘匣坐标从 magazine PO 取。 */
