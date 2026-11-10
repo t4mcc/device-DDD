@@ -125,14 +125,11 @@ logicalDiscRepository.existsByStrategyId(strategyId)
 ```text
 LogicalDisc
   logicalDiscId
-  strategyId
-  capacityBytes
+  spec                // LogicalDiscSpec(strategyId, capacityBytes)
   usedBytes
   fileCount
   status
   discId
-  burnTaskId
-  errorCode / errorReason
 ```
 
 删除字段：
@@ -152,6 +149,17 @@ capacityBytes = strategy.discModel.usableCapacity
 ```
 
 容量是逻辑盘自身事实，封盘后不再变化，因此保留在聚合中。
+
+逻辑盘状态只有三种：
+
+```text
+OPEN       接收中，可写
+SEALED     已封盘，数据冻结，等待刻录；刻录期间保持该状态
+COMPLETED  刻录成功，生命周期结束，允许清理
+```
+
+刻录任务进度不进入逻辑盘状态。BURN 任务失败时逻辑盘保持 `SEALED`，调度器可以选择另一张物理光盘重试；
+任务成功时由应用层调用 `markCompleted()` 并发布 `LogicalDiscCompletedEvent`。
 
 ### 6. 文件入盘按桶名路由
 
@@ -191,7 +199,8 @@ bucketName
 - 由 `LogicalDisc.strategyId` 加载策略。
 - `BurnPolicy.mode` 决定 `MANUAL / ON_FULL / SCHEDULED`。
 - 选盘使用 `strategy.deviceId`、`strategy.magazineIds`、`strategy.discModel`。
-- 幂等键保持 `strategy-burn:<logicalDiscId>`。
+- 逻辑盘在刻录期间保持 `SEALED`；成功时 `markCompleted()`，失败时保持 `SEALED` 等待换盘重试。
+- 幂等键为 `strategy-burn:<logicalDiscId>:<discId>`，同一逻辑盘换盘重试不会复用失败任务。
 
 `StrategyCleanupCoordinator`：
 
@@ -206,8 +215,8 @@ bucketName
 `StrategyScheduleSweeper` 每 30 秒扫描到期策略：
 
 - 使用 Spring `CronExpression` 计算下一次时间。
-- 触发后先更新 `nextRunAt`，再创建任务。
-- 上一轮未结束时跳过本轮。
+- 触发后先更新 `nextRunAt`，再处理该策略下所有 `SEALED` 逻辑盘。
+- `processSealed` 通过“逻辑盘 + 物理盘”幂等键判断已有任务，重复巡检不会重复创建。
 - 重启后按当前时间补偿一次。
 
 ### 9. BURN 编排保持统一任务入口

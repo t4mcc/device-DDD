@@ -62,7 +62,7 @@ public class BucketController {
                 .orElse(null);
         return BucketVO.builder()
                 .bucketId(bucket.getBucketId().value())
-                .bucketName(bucket.getBucketName())
+                .bucketName(bucket.getBucketName().value())
                 .strategyId(strategyId)
                 .build();
     }

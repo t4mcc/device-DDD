@@ -120,6 +120,30 @@
 - **WHEN** BURN 或 CLEAN 执行时需要设备、型号或模式
 - **THEN** 系统通过逻辑盘 `strategyId` 读取策略
 
+### Requirement: 逻辑盘生命周期状态
+
+`LogicalDiscStatus` MUST 只包含 `OPEN`、`SEALED`、`COMPLETED` 三个状态；逻辑盘不保存刻录任务进度状态。
+
+#### Scenario: 接收中
+- **WHEN** 逻辑盘正在接收文件
+- **THEN** 状态为 `OPEN`
+
+#### Scenario: 容量满或人工结束
+- **WHEN** 逻辑盘写满容量或人工结束接收
+- **THEN** 状态变为 `SEALED`，数据冻结并等待刻录
+
+#### Scenario: 刻录期间
+- **WHEN** BURN 任务正在执行
+- **THEN** 逻辑盘保持 `SEALED`，不进入刻录中状态
+
+#### Scenario: 刻录成功
+- **WHEN** BURN 任务成功并回写逻辑盘
+- **THEN** 状态变为 `COMPLETED` 并发布完成事件
+
+#### Scenario: 刻录失败
+- **WHEN** BURN 任务失败或被取消
+- **THEN** 逻辑盘保持 `SEALED`，允许后续换盘重试
+
 ### Requirement: 逻辑盘目标容量由策略型号推导
 逻辑盘目标容量 SHALL 在创建时直接使用策略当前光盘型号的可写容量，并固化到逻辑盘。
 

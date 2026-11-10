@@ -50,15 +50,9 @@ public class StrategyScheduleSweeper {
     private void runBurn(OperationStrategy strategy, LocalDateTime now) {
         strategyRepository.markBurnRun(strategy.getStrategyId(),
                 next(strategy.getBurnPolicy().cron(), now));
-        if (!logicalDiscRepository.findByStrategyIdAndStatus(
-                strategy.getStrategyId(), LogicalDiscStatus.BURNING).isEmpty()) {
-            log.info("[策略巡检] 上一轮刻录仍在执行，跳过 | strategyId={}",
-                    strategy.getStrategyId().value());
-            return;
-        }
         for (LogicalDisc disc : logicalDiscRepository.findByStrategyIdAndStatus(
-                strategy.getStrategyId(), LogicalDiscStatus.FULL)) {
-            burnCoordinator.processFull(disc.getLogicalDiscId());
+                strategy.getStrategyId(), LogicalDiscStatus.SEALED)) {
+            burnCoordinator.processSealed(disc.getLogicalDiscId());
         }
     }
 

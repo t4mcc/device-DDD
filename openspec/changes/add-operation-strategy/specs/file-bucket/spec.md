@@ -28,6 +28,34 @@
 - **WHEN** 两个请求同时创建同一桶名
 - **THEN** 数据库唯一索引保证只有一个成功，另一个返回明确错误
 
+### Requirement: 桶名格式
+
+`bucketName` MUST 是值对象 `BucketName`，并满足 S3 / JuiceFS 桶名格式约束。
+
+#### Scenario: 合法桶名
+- **WHEN** 提交 `my-bucket-01` 或 `data.archive.2026`
+- **THEN** 系统接受该桶名
+
+#### Scenario: 长度非法
+- **WHEN** 桶名少于 3 个字符或多于 63 个字符
+- **THEN** 系统拒绝创建并返回明确错误
+
+#### Scenario: 字符非法
+- **WHEN** 桶名包含大写字母、下划线或其他不允许的字符
+- **THEN** 系统拒绝创建并返回明确错误
+
+#### Scenario: 开头或结尾非法
+- **WHEN** 桶名以 `-` 或 `.` 开头或结尾
+- **THEN** 系统拒绝创建并返回明确错误
+
+#### Scenario: 连续点或相邻符号非法
+- **WHEN** 桶名包含 `..`、`-.` 或 `.-`
+- **THEN** 系统拒绝创建并返回明确错误
+
+#### Scenario: IP 地址形式
+- **WHEN** 桶名是 `192.168.1.1` 这类 IP 地址形式
+- **THEN** 系统拒绝创建并返回明确错误
+
 ### Requirement: 桶名不可修改
 文件桶创建后，`bucketName` MUST NOT 被修改；系统不提供改名接口。
 

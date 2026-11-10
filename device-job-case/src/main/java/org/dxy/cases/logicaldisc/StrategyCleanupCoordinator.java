@@ -53,7 +53,7 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
             return;
         }
         for (LogicalDisc disc : logicalDiscRepository.findByStrategyIdAndStatus(
-                strategy.getStrategyId(), LogicalDiscStatus.BURNED)) {
+                strategy.getStrategyId(), LogicalDiscStatus.COMPLETED)) {
             clean(disc);
         }
     }

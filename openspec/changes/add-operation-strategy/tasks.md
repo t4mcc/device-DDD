@@ -48,7 +48,7 @@
 - [x] 6.2 选盘使用策略当前 `deviceId`、`magazineIds`、`discModel`；无策略的历史逻辑盘保留旧的满盘路径
 - [x] 6.3 `StrategyCleanupCoordinator` 通过 `strategyId` 读取 `CleanPolicy`，支持 `AFTER_BURN` 和 `SCHEDULED`
 - [x] 6.4 `StrategyScheduleSweeper` 继续按 cron 巡检，`nextRunAt` 仅作为持久化调度状态
-- [x] 6.5 BURN 仍通过 `CreateTaskUseCase` 创建并由 `TaskScheduler` 串行执行，幂等键保持 `strategy-burn:<logicalDiscId>`
+- [x] 6.5 BURN 仍通过 `CreateTaskUseCase` 创建并由 `TaskScheduler` 串行执行，幂等键为 `strategy-burn:<logicalDiscId>:<discId>`
 
 ## 7. 文档
 

@@ -47,9 +47,6 @@ public class LogicalDiscQueryService {
                 .usedBytes(disc.getUsedBytes())
                 .fileCount(disc.getFileCount())
                 .discId(disc.getDiscId() != null ? disc.getDiscId().value() : null)
-                .burnTaskId(disc.getBurnTaskId() != null ? disc.getBurnTaskId().value() : null)
-                .errorCode(disc.getErrorCode())
-                .errorReason(disc.getErrorReason())
                 .build();
     }
 }

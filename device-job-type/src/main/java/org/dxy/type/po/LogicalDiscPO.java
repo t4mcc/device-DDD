@@ -33,12 +33,6 @@ public class LogicalDiscPO {
 
     private Long discId;
 
-    private Long burnTaskId;
-
-    private String errorCode;
-
-    private String errorReason;
-
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

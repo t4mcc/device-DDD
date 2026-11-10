@@ -8,7 +8,7 @@ import org.dxy.cases.listener.EventListener;
 import org.dxy.cases.port.in.command.CreateTaskUseCase;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.event.logicaldisc.LogicalDiscFullEvent;
+import org.dxy.domain.event.logicaldisc.LogicalDiscSealedEvent;
 import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
@@ -46,12 +46,13 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * 逻辑盘刻录编排：封盘后选盘/选光驱，创建 BURN 任务，并回写任务终态。
+ * 逻辑盘刻录编排：封盘后选盘/选光驱，创建 BURN 任务，并在任务成功后把逻辑盘收敛为 COMPLETED。
+ * <p>逻辑盘在刻录期间保持 SEALED，不感知任务进度；任务失败后仍保持 SEALED，可换盘重试。</p>
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFullEvent> {
+public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSealedEvent> {
 
     private final LogicalDiscRepository logicalDiscRepository;
     private final DiscRepository discRepository;
@@ -64,7 +65,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
 
     @Override
     @Subscribe
-    public void on(LogicalDiscFullEvent event) {
+    public void on(LogicalDiscSealedEvent event) {
         LogicalDisc disc = logicalDiscRepository.findById(event.logicalDiscId()).orElse(null);
         if (disc == null) {
             return;
@@ -73,7 +74,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
         if (mode == BurnMode.MANUAL || mode == BurnMode.SCHEDULED) {
             return;
         }
-        processFull(event.logicalDiscId());
+        processSealed(event.logicalDiscId());
     }
 
     @Subscribe
@@ -92,50 +93,42 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
     }
 
     /**
-     * 兜底巡检：处理 FULL 未创建任务、BURNING 但任务已终态的逻辑盘。
+     * 兜底巡检：处理所有 SEALED 逻辑盘。
+     * <p>已创建任务或正在刻录的逻辑盘仍保持 SEALED，通过稳定 requestId 找回任务并收敛状态。</p>
      */
     @Scheduled(fixedDelayString = "${device-job.logical-disc.sweep-interval-ms:30000}")
     public void sweep() {
-        for (LogicalDisc disc : logicalDiscRepository.findByStatus(LogicalDiscStatus.FULL)) {
+        for (LogicalDisc disc : logicalDiscRepository.findByStatus(LogicalDiscStatus.SEALED)) {
             BurnMode mode = burnModeOf(disc);
             if (mode == BurnMode.MANUAL || mode == BurnMode.SCHEDULED) {
                 continue;
             }
             try {
-                processFull(disc.getLogicalDiscId());
+                processSealed(disc.getLogicalDiscId());
             } catch (RuntimeException ex) {
                 log.error("[逻辑盘] 巡检选盘失败 | logicalDiscId={}", disc.getLogicalDiscId().value(), ex);
             }
         }
-        for (LogicalDisc disc : logicalDiscRepository.findByStatus(LogicalDiscStatus.BURNING)) {
-            if (disc.getBurnTaskId() != null) {
-                try {
-                    reconcileTask(disc.getBurnTaskId());
-                } catch (RuntimeException ex) {
-                    log.error("[逻辑盘] 巡检状态回写失败 | logicalDiscId={}", disc.getLogicalDiscId().value(), ex);
-                }
-            }
-        }
     }
 
-    public void processFull(LogicalDiscId logicalDiscId) {
+    public void processSealed(LogicalDiscId logicalDiscId) {
         transactionTemplate().executeWithoutResult(status -> {
             LogicalDisc disc = logicalDiscRepository.findByIdForUpdate(logicalDiscId).orElse(null);
-            if (disc == null || disc.getStatus() != LogicalDiscStatus.FULL) {
+            if (disc == null || disc.getStatus() != LogicalDiscStatus.SEALED) {
                 return;
             }
             if (burnModeOf(disc) == BurnMode.MANUAL) {
                 return;
             }
 
-            Optional<Task> existingTask = taskRepository.findByRequestId(requestId(disc));
-            if (existingTask.isPresent()) {
-                syncFromTask(disc, existingTask.get());
-                return;
-            }
-            if (disc.getBurnTaskId() != null) {
-                taskRepository.getById(disc.getBurnTaskId()).ifPresent(task -> syncFromTask(disc, task));
-                return;
+            // 当前已绑定光盘的任务：成功/进行中直接收敛；失败则换盘重试
+            if (disc.getDiscId() != null) {
+                Optional<Task> currentTask = taskRepository.findByRequestId(
+                        requestId(disc, disc.getDiscId()));
+                if (currentTask.isPresent() && !isFailure(currentTask.get())) {
+                    syncFromTask(disc, currentTask.get());
+                    return;
+                }
             }
 
             ResourcePair pair = selectPair(disc);
@@ -144,12 +137,19 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
                 return;
             }
 
+            String requestId = requestId(disc, pair.discId());
+            Optional<Task> existingTask = taskRepository.findByRequestId(requestId);
+            if (existingTask.isPresent()) {
+                syncFromTask(disc, existingTask.get());
+                return;
+            }
+
             TaskResult result = createTaskUseCase.create(CreateTaskCommand.builder()
                     .taskType(TaskType.BURN)
                     .discId(pair.discId())
                     .driveId(pair.driveId())
                     .logicalDiscId(logicalDiscId)
-                    .requestId(requestId(disc))
+                    .requestId(requestId)
                     .build());
             Task task = taskRepository.getById(TaskId.builder().value(result.taskId()).build()).orElse(null);
             if (task == null) {
@@ -169,8 +169,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
                 return;
             }
             LogicalDisc disc = logicalDiscRepository.findByIdForUpdate(burnSpec.logicalDiscId()).orElse(null);
-            if (disc == null || disc.getStatus() == LogicalDiscStatus.BURNED
-                    || disc.getStatus() == LogicalDiscStatus.BURN_FAILED) {
+            if (disc == null || disc.getStatus() == LogicalDiscStatus.COMPLETED) {
                 return;
             }
             syncFromTask(disc, task);
@@ -182,30 +181,29 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
                 || !spec.logicalDiscId().equals(disc.getLogicalDiscId())) {
             return;
         }
+        boolean bound = bindIfNecessary(disc, spec.discId());
         if (task.getStatus() == TaskStatus.SUCCESS) {
-            ensureBurning(disc, spec, task.getTaskId());
             recordPhysicalDiscUsage(spec, disc);
-            disc.markBurned();
+            disc.markCompleted();
             saveAndPublish(disc);
             return;
         }
-        if (task.getStatus() == TaskStatus.FAILED || task.getStatus() == TaskStatus.CANCELLED) {
-            ensureBurning(disc, spec, task.getTaskId());
-            disc.markBurnFailed(task.getErrorCode() != null ? task.getErrorCode() : "TASK_CANCELLED",
-                    task.getErrorReason() != null ? task.getErrorReason() : "任务已取消");
-            saveAndPublish(disc);
-            return;
-        }
-        if (disc.getStatus() == LogicalDiscStatus.FULL) {
-            disc.markBurning(spec.discId(), task.getTaskId());
+        // PENDING / RUNNING / FAILED / CANCELLED：逻辑盘保持 SEALED，只记录本次使用的物理光盘
+        if (bound) {
             saveAndPublish(disc);
         }
     }
 
-    private void ensureBurning(LogicalDisc disc, BurnSpec spec, TaskId taskId) {
-        if (disc.getStatus() == LogicalDiscStatus.FULL) {
-            disc.markBurning(spec.discId(), taskId);
+    private boolean bindIfNecessary(LogicalDisc disc, DiscId discId) {
+        if (discId == null || discId.equals(disc.getDiscId())) {
+            return false;
         }
+        disc.bindDisc(discId);
+        return true;
+    }
+
+    private boolean isFailure(Task task) {
+        return task.getStatus() == TaskStatus.FAILED || task.getStatus() == TaskStatus.CANCELLED;
     }
 
     private void saveAndPublish(LogicalDisc disc) {
@@ -288,11 +286,10 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscFull
         discRepository.save(physical);
     }
 
-    private String requestId(LogicalDisc disc) {
-        if (disc.hasStrategy()) {
-            return "strategy-burn:" + disc.getLogicalDiscId().value();
-        }
-        return "logical-disc-burn:" + disc.getLogicalDiscId().value();
+    /** 每个逻辑盘 + 物理盘组合一个稳定幂等键，允许失败后换盘重试。 */
+    private String requestId(LogicalDisc disc, DiscId discId) {
+        String prefix = disc.hasStrategy() ? "strategy-burn:" : "logical-disc-burn:";
+        return prefix + disc.getLogicalDiscId().value() + ":" + discId.value();
     }
 
     private TransactionTemplate transactionTemplate() {

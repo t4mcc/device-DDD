@@ -3,7 +3,9 @@ package org.dxy.cases.usecase;
 import lombok.RequiredArgsConstructor;
 import org.dxy.cases.port.in.command.BucketUseCase;
 import org.dxy.domain.command.bucket.CreateBucketCommand;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.aggregate.Bucket;
+import org.dxy.domain.model.vo.BucketName;
 import org.dxy.domain.model.vo.id.BucketId;
 import org.dxy.domain.port.repository.BucketRepository;
 import org.dxy.domain.port.repository.IdGenerator;
@@ -25,16 +27,12 @@ public class BucketUseCaseImpl implements BucketUseCase {
     @Override
     @Transactional
     public BucketId create(CreateBucketCommand command) {
-        String bucketName = command.bucketName();
-        if (bucketName == null || bucketName.isBlank()) {
-            throw new IllegalArgumentException("桶名不能为空");
-        }
-        String normalized = bucketName.trim();
-        if (bucketRepository.existsByName(normalized)) {
-            throw new IllegalArgumentException("桶名已存在: " + normalized);
+        BucketName bucketName = BucketName.of(command.bucketName());
+        if (bucketRepository.existsByName(bucketName)) {
+            throw new DomainException("桶名已存在: " + bucketName.value());
         }
         BucketId bucketId = BucketId.builder().value(idGenerator.generateId()).build();
-        bucketRepository.save(Bucket.create(bucketId, normalized));
+        bucketRepository.save(Bucket.create(bucketId, bucketName));
         return bucketId;
     }
 

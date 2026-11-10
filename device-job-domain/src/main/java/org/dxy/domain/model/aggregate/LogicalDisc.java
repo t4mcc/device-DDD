@@ -4,24 +4,22 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import org.dxy.domain.event.logicaldisc.LogicalDiscBurnFailedEvent;
-import org.dxy.domain.event.logicaldisc.LogicalDiscBurnStartedEvent;
-import org.dxy.domain.event.logicaldisc.LogicalDiscBurnedEvent;
-import org.dxy.domain.event.logicaldisc.LogicalDiscFullEvent;
+import org.dxy.domain.event.logicaldisc.LogicalDiscCompletedEvent;
+import org.dxy.domain.event.logicaldisc.LogicalDiscSealedEvent;
 import org.dxy.domain.exception.DomainException;
+import org.dxy.domain.model.vo.LogicalDiscSpec;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.StrategyId;
-import org.dxy.domain.model.vo.id.TaskId;
 
 import java.time.LocalDateTime;
 
 /**
  * 聚合根：逻辑盘。
  * <p>只维护容量、已用容量、文件数和状态；文件/文件块按需从仓储读取，避免单盘海量文件全部载入内存。</p>
- * <p>逻辑盘只保存 {@code strategyId}，不保存任何策略配置快照；容量在创建时由策略型号推导并固化。
- * 执行时通过 {@code strategyId} 读取策略配置和盘匣集合。</p>
+ * <p>逻辑盘只保存策略引用和由其推导的容量规格，不保存任何策略配置快照；容量在创建时固化。
+ * 状态只有接收中、已封盘、已完成三种，不感知刻录任务进度。</p>
  */
 @Getter
 @Builder
@@ -30,63 +28,62 @@ public class LogicalDisc extends Aggregate {
 
     /** 逻辑盘ID */
     private LogicalDiscId logicalDiscId;
-    /** 所属策略ID；执行时据此读取策略配置。历史逻辑盘可能为空 */
-    private StrategyId strategyId;
-    /** 逻辑容量（字节），创建时由策略型号的 usableCapacity 推导并固化 */
-    private long capacityBytes;
+    /** 创建规格：所属策略与逻辑容量；创建时一次性确定，之后不可变。对外通过委托 Getter 访问 */
+    @Getter(AccessLevel.NONE)
+    private LogicalDiscSpec spec;
     /** 已分配地址空间（字节，文件块按 64KB 对齐后累加） */
     private long usedBytes;
     /** 已装入文件数 */
     private int fileCount;
-    /** 生命周期状态 */
+    /** 生命周期状态：OPEN / SEALED / COMPLETED */
     private LogicalDiscStatus status;
-    /** 绑定的物理光盘（选盘后写入） */
+    /** 当前安排的物理光盘（选盘后写入，可随重试更换） */
     private DiscId discId;
-    /** 对应的刻录任务 */
-    private TaskId burnTaskId;
-    /** 失败错误码 */
-    private String errorCode;
-    /** 失败原因 */
-    private String errorReason;
 
-    /** 按策略创建逻辑盘：只记录策略ID，容量由策略型号推导。 */
-    public static LogicalDisc openWithStrategy(LogicalDiscId logicalDiscId, OperationStrategy strategy) {
+    /** 按创建规格创建逻辑盘：只记录策略引用和由型号推导出的容量。 */
+    public static LogicalDisc open(LogicalDiscId logicalDiscId, LogicalDiscSpec spec) {
         if (logicalDiscId == null) {
             throw new IllegalArgumentException("逻辑盘ID不能为空");
         }
-        if (strategy == null) {
-            throw new IllegalArgumentException("逻辑盘必须绑定策略");
+        if (spec == null) {
+            throw new IllegalArgumentException("逻辑盘创建规格不能为空");
         }
         return LogicalDisc.builder()
                 .logicalDiscId(logicalDiscId)
-                .strategyId(strategy.getStrategyId())
-                .capacityBytes(strategy.targetCapacityBytes())
+                .spec(spec)
                 .usedBytes(0L)
                 .fileCount(0)
                 .status(LogicalDiscStatus.OPEN)
                 .build();
     }
 
-    public static LogicalDisc load(LogicalDiscId logicalDiscId, long capacityBytes, long usedBytes,
-                                   int fileCount, LogicalDiscStatus status, DiscId discId,
-                                   TaskId burnTaskId, String errorCode, String errorReason,
-                                   StrategyId strategyId) {
+    public static LogicalDisc load(LogicalDiscId logicalDiscId, LogicalDiscSpec spec, long usedBytes,
+                                   int fileCount, LogicalDiscStatus status, DiscId discId) {
+        if (spec == null) {
+            throw new IllegalArgumentException("逻辑盘创建规格不能为空");
+        }
         return LogicalDisc.builder()
                 .logicalDiscId(logicalDiscId)
-                .capacityBytes(capacityBytes)
+                .spec(spec)
                 .usedBytes(usedBytes)
                 .fileCount(fileCount)
                 .status(status)
                 .discId(discId)
-                .burnTaskId(burnTaskId)
-                .errorCode(errorCode)
-                .errorReason(errorReason)
-                .strategyId(strategyId)
                 .build();
     }
 
+    /** 所属策略；历史逻辑盘可能为空。 */
+    public StrategyId getStrategyId() {
+        return spec != null ? spec.strategyId() : null;
+    }
+
+    /** 逻辑容量（字节）。 */
+    public long getCapacityBytes() {
+        return spec != null ? spec.capacityBytes() : 0L;
+    }
+
     public boolean hasStrategy() {
-        return strategyId != null;
+        return spec != null && spec.hasStrategy();
     }
 
     /**
@@ -103,7 +100,7 @@ public class LogicalDisc extends Aggregate {
         if (status != LogicalDiscStatus.OPEN) {
             throw new DomainException("逻辑盘不在接收文件状态: " + status);
         }
-        if (allocatedBytes > capacityBytes - usedBytes) {
+        if (allocatedBytes > spec.capacityBytes() - usedBytes) {
             throw new DomainException("逻辑盘剩余容量不足: " + logicalDiscId.value());
         }
         if (fileCount == Integer.MAX_VALUE) {
@@ -111,83 +108,63 @@ public class LogicalDisc extends Aggregate {
         }
         usedBytes += allocatedBytes;
         fileCount++;
-        if (usedBytes == capacityBytes) {
+        if (usedBytes == spec.capacityBytes()) {
             seal();
         }
     }
 
     /**
-     * 封盘；重复调用不会重复发布事件。
+     * 封盘：容量写满或人工结束接收，数据冻结，等待刻录。
+     * <p>重复调用不会重复发布事件。</p>
      */
     public void seal() {
         if (status != LogicalDiscStatus.OPEN) {
             return;
         }
-        status = LogicalDiscStatus.FULL;
-        addEvent(LogicalDiscFullEvent.builder()
+        status = LogicalDiscStatus.SEALED;
+        addEvent(LogicalDiscSealedEvent.builder()
                 .logicalDiscId(logicalDiscId)
-                .capacityBytes(capacityBytes)
+                .capacityBytes(spec.capacityBytes())
                 .usedBytes(usedBytes)
                 .sealedTime(LocalDateTime.now())
                 .build());
     }
 
     /**
-     * 绑定物理盘，进入刻录中；光驱属于 BURN 任务，不进入逻辑盘状态。
+     * 绑定本次刻录使用的物理光盘；重试时可以更换，但已完成逻辑盘不允许再改。
      */
-    public void markBurning(DiscId discId, TaskId taskId) {
-        if (status == LogicalDiscStatus.BURNING && taskId != null && taskId.equals(burnTaskId)) {
-            return;
+    public void bindDisc(DiscId discId) {
+        if (discId == null) {
+            throw new IllegalArgumentException("物理光盘ID不能为空");
         }
-        if (status != LogicalDiscStatus.FULL) {
-            throw new DomainException("只有 FULL 逻辑盘可以创建刻录任务: " + status);
+        if (status == LogicalDiscStatus.COMPLETED) {
+            throw new DomainException("已完成逻辑盘不能更换物理光盘: " + logicalDiscId.value());
         }
         this.discId = discId;
-        this.burnTaskId = taskId;
-        this.status = LogicalDiscStatus.BURNING;
-        addEvent(LogicalDiscBurnStartedEvent.builder()
-                .logicalDiscId(logicalDiscId)
-                .discId(discId)
-                .taskId(taskId)
-                .build());
     }
 
     /**
-     * 刻录成功；重复事件保持幂等。
+     * 刻录完成：由 BURN 任务成功事件驱动，逻辑盘只记录最终结果。
+     * <p>重复事件保持幂等。</p>
      */
-    public void markBurned() {
-        if (status != LogicalDiscStatus.BURNING) {
+    public void markCompleted() {
+        if (status == LogicalDiscStatus.COMPLETED) {
             return;
         }
-        status = LogicalDiscStatus.BURNED;
-        addEvent(LogicalDiscBurnedEvent.builder()
-                .logicalDiscId(logicalDiscId)
-                .taskId(burnTaskId)
-                .build());
-    }
-
-    /**
-     * 刻录失败或取消；重复事件保持幂等。
-     */
-    public void markBurnFailed(String errorCode, String errorReason) {
-        if (status != LogicalDiscStatus.BURNING) {
-            return;
+        if (status != LogicalDiscStatus.SEALED) {
+            throw new DomainException("只有 SEALED 逻辑盘可以完成: " + status);
         }
-        this.status = LogicalDiscStatus.BURN_FAILED;
-        this.errorCode = errorCode;
-        this.errorReason = errorReason;
-        addEvent(LogicalDiscBurnFailedEvent.builder()
+        status = LogicalDiscStatus.COMPLETED;
+        addEvent(LogicalDiscCompletedEvent.builder()
                 .logicalDiscId(logicalDiscId)
-                .taskId(burnTaskId)
-                .errorCode(errorCode)
-                .errorReason(errorReason)
+                .completedTime(LocalDateTime.now())
                 .build());
     }
 
     public boolean canAccept(long allocatedBytes) {
         return status == LogicalDiscStatus.OPEN
                 && allocatedBytes > 0
-                && allocatedBytes <= capacityBytes - usedBytes;
+                && allocatedBytes <= spec.capacityBytes() - usedBytes;
     }
 
     public boolean isOpen() {
@@ -195,6 +172,6 @@ public class LogicalDisc extends Aggregate {
     }
 
     public boolean isTerminal() {
-        return status == LogicalDiscStatus.BURNED || status == LogicalDiscStatus.BURN_FAILED;
+        return status == LogicalDiscStatus.COMPLETED;
     }
 }

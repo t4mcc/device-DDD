@@ -13,9 +13,6 @@ public record LogicalDiscVO(
         long capacityBytes,
         long usedBytes,
         int fileCount,
-        Long discId,
-        Long burnTaskId,
-        String errorCode,
-        String errorReason
+        Long discId
 ) {
 }

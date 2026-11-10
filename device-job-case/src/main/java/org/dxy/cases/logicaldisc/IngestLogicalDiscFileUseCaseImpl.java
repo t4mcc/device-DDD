@@ -9,6 +9,8 @@ import org.dxy.domain.model.aggregate.Bucket;
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.model.entity.FileBlock;
+import org.dxy.domain.model.vo.BucketName;
+import org.dxy.domain.model.vo.LogicalDiscSpec;
 import org.dxy.domain.model.vo.id.FileBlockId;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
@@ -88,7 +90,8 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
             }
         }
         if (open == null) {
-            open = LogicalDisc.openWithStrategy(nextLogicalDiscId(), strategy);
+            open = LogicalDisc.open(nextLogicalDiscId(),
+                    LogicalDiscSpec.of(strategy.getStrategyId(), strategy.targetCapacityBytes()));
             allocation = allocationService.allocate(0L,
                     newBlocks(open.getLogicalDiscId(), fileId, parsed.blocks()));
         }
@@ -120,7 +123,13 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         if (bucketName == null || bucketName.isBlank()) {
             throw new LogicalDiscValidationException("文件消息必须携带桶名");
         }
-        Bucket bucket = bucketRepository.findByName(bucketName.trim())
+        BucketName name;
+        try {
+            name = BucketName.of(bucketName);
+        } catch (IllegalArgumentException ex) {
+            throw new LogicalDiscValidationException(ex.getMessage(), ex);
+        }
+        Bucket bucket = bucketRepository.findByName(name)
                 .orElseThrow(() -> new LogicalDiscValidationException("文件桶不存在: " + bucketName));
         OperationStrategy strategy = strategyRepository.findByBucketId(bucket.getBucketId())
                 .orElseThrow(() -> new LogicalDiscValidationException(

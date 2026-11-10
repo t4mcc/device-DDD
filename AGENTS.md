@@ -30,7 +30,7 @@ Java 17 / Spring Boot 3.5.0 / Maven 多模块；DDD + 六边形架构，事件�
 |--------|------|
 | `device-job-type` | 请求 DTO、`*PO`、VO、`R`、`TaskResult`、逻辑盘 MQ 消息 |
 | `device-job-domain` | 聚合（`Task`、`Disc`、`Drive`、`Magazine`、`Device`、`LogicalDisc`、`File`、`Bucket`、`OperationStrategy`）、值对象（含 `DeviceResult`）、`TaskSpec`、事件、端口、`TaskType`/`TaskStatus` |
-| `device-job-case` | `*UseCase`、任务创建策略、`TaskScheduler`/`TaskExecutor`、Policies、Process Manager、逻辑盘编排 |
+| `device-job-case` | 应用层：`*UseCase`、查重/幂等、跨聚合编排、第三方端口调用、事务边界、afterCommit 事件发布；`TaskScheduler`/`TaskExecutor`、Policies、Process Manager、逻辑盘编排 |
 | `device-job-infrastructure` | 仓储/设备适配器、MyBatis-Plus、WebSocket、RabbitMQ、对象存储 |
 | `device-job-trigger` | `TaskController`、`DeviceController`、`ProcessController`、`BucketController`、`StrategyController`、`LogicalDiscQueryController`、`FileStatusQueryController` |
 | `device-job-app` | Spring Boot main、配置、Flyway migrations、`ProcessWatchdog` |
@@ -56,6 +56,58 @@ TaskScheduler 按 TaskType 选 TaskExecutor
   ├─ 设备动作执行器 → DeviceActionTaskHandler / 手动 UseCase
   └─ CleanTaskExecutor → ObjectStorage
 ```
+
+### 应用层职责
+
+应用层（`device-job-case`）只做编排和边界控制，不承载领域规则。`*UseCase`、Coordinator、`TaskExecutor`、
+ProcessManager 的职责固定为以下五类。
+
+#### 1. 查重与幂等
+
+- 先按业务幂等键查询既有结果，再决定是否继续：`Task.requestId`（`Idempotency-Key`）、`File.fileId`、
+  按 `strategyId` 查找 OPEN 逻辑盘、桶/策略唯一性等。
+- 幂等命中时直接返回既有结果或跳过，不重复创建任务、逻辑盘、文件块或重复发布事件。
+- 唯一性预检查放应用层（如桶名、桶-策略 1:1、光盘序列号），数据库唯一索引作为并发兜底。
+- 查重和幂等属于应用层职责，不要放到 Controller，也不要塞进聚合。
+
+#### 2. 编排
+
+- 按业务顺序调用领域服务、聚合方法和 Repository/设备端口，例如 `CreateTaskUseCase`、
+  `IngestLogicalDiscFileUseCaseImpl`、`LogicalDiscBurnCoordinator`、`StrategyCleanupCoordinator`。
+- 选择具体实现：`TaskExecutorRegistry`、`TaskCreationStrategyRegistry`、`TaskFactory`、
+  BURN/SCAN/MIGRATE 流程定义。
+- 跨聚合流程由应用层协调，负责“先后顺序 + 参数转换 + 结果收敛 + 失败分支”。
+- 应用层只编排，不写“当前状态是否允许操作”的领域规则；这类规则放聚合或领域服务。
+
+#### 3. 调用第三方接口
+
+- 统一通过领域端口调用外部能力：`DeviceExecution`、`ObjectStorage`、`FileCleanupPort`、MQ、Repository 等。
+- 应用层负责调用时机、参数组装、结果判断、失败重试/补偿/转人工；第三方 SDK 类型和协议细节留在
+  Infrastructure 适配器。
+- 领域层不直接访问第三方系统、Spring 容器或硬件 SDK。
+- 外部副作用尽量放在事务提交后；必须与数据库状态一致的场景由应用层决定回滚、重试或标记人工处理。
+
+#### 4. 发布事件
+
+- 聚合只通过 `pullEvents()` 暴露事件，应用层负责发布时机和投递。
+- 创建任务/逻辑盘、任务终态、归档状态等事件必须在事务提交后（`afterCommit`）投递到 `EventBus`。
+- 应用层可以合并或筛选待发布事件，但不得修改事件语义。
+- Repository 和 Controller 不直接发布领域事件。
+
+#### 5. 事务控制
+
+- 事务边界在 UseCase / Coordinator / TaskExecutor 入口，使用 `@Transactional` 或 `TransactionTemplate`。
+- 一个用例一个事务；领域层、Repository 和 Controller 不管理事务。
+- 事务内只做数据库状态变更；硬件动作、对象存储、MQ 等外部副作用放在事务提交后或通过幂等键/补偿处理。
+- 失败时由应用层决定回滚、转人工或重试；**没有 LIFO 反向补偿**，不要重新引入。
+
+#### 应用层不做什么
+
+- 不写领域不变量、状态机和业务约束（放聚合/领域服务）。
+- 不直接操作 Mapper/PO（通过 Repository 端口）。
+- 不解析 HTTP 请求、不组装响应（Controller 负责）。
+- 不硬编码设备协议、第三方 SDK 或文件系统实现（Infrastructure 负责）。
+- 不在用例中直接调用 Controller 或 Trigger 层，避免反向依赖。
 
 ### 调度与执行
 
@@ -123,8 +175,10 @@ TaskScheduler 按 TaskType 选 TaskExecutor
 ### 文件桶 / 作业策略
 
 - 层级固定为 `Bucket → OperationStrategy → LogicalDisc`：一个桶绑定一个策略（1:1），一个策略产生多个逻辑盘。
-- `Bucket` 只有 `bucketId`、`bucketName`；桶名全局唯一、创建后不可修改，桶永久不允许删除。接口为
-  `GET /api/buckets`、`GET /api/buckets/{id}`、`POST /api/buckets`。
+- `Bucket` 只有 `bucketId`、`bucketName`；`bucketName` 是值对象 `BucketName`，全局唯一、创建后不可修改，
+  桶永久不允许删除。接口为 `GET /api/buckets`、`GET /api/buckets/{id}`、`POST /api/buckets`。
+- `BucketName` 规则：3-63 字符；仅小写字母、数字、`-`、`.`；以字母或数字开头和结尾；不能包含 `..`、`-.`、`.-`；
+  不能是 IP 地址形式。全局唯一由应用层预检查 + 数据库唯一索引保证，值对象只保证格式。
 - `OperationStrategy` 保存 `bucketId`（唯一索引），绑定设备、固定一个 `DiscModel`，配置 `BurnPolicy` / `CleanPolicy` /
   `MigrateReturnMode`；没有启用/停用状态。
 - `OperationStrategy` 持有 `Set<MagazineId>`，创建和更新都接收完整集合并整体替换；创建时必须至少绑定一个盘匣。一个盘匣可被多个策略绑定。
@@ -141,8 +195,14 @@ TaskScheduler 按 TaskType 选 TaskExecutor
 - 入盘入口只有 RabbitMQ：`LogicalDiscFileMessage`（携带 `bucketName`）→ `IngestLogicalDiscFileUseCaseImpl`；
   按 `fileId` 全局幂等，`bucketName → Bucket → OperationStrategy` 解析策略，按容量装盘，装满后封盘并开新盘。
   桶不存在或桶未绑定策略时拒绝消息。MQ 默认关闭（`device-job.logical-disc.mq.enabled=false`）。
-- `LogicalDiscBurnCoordinator` 订阅 `LogicalDiscFullEvent` 和 BURN 终态事件：通过 `LogicalDisc.strategyId` 读取策略，
-  从策略绑定的盘匣中选空闲光盘+光驱，以 `requestId=strategy-burn:<logicalDiscId>` 幂等创建 BURN 任务；另有 30s 巡检。
+- `LogicalDiscBurnCoordinator` 订阅 `LogicalDiscSealedEvent` 和 BURN 终态事件：通过 `LogicalDisc.strategyId` 读取策略，
+  从策略绑定的盘匣中选空闲光盘+光驱，以 `requestId=strategy-burn:<logicalDiscId>:<discId>` 幂等创建 BURN 任务；另有 30s 巡检。
+- `LogicalDisc` 状态只有 `OPEN / SEALED / COMPLETED`：刻录期间保持 `SEALED`，任务成功时 `markCompleted()`，
+  失败/取消时保持 `SEALED` 供换盘重试。**不保存 `burnTaskId`**：任务通过 `Task.spec.logicalDiscId` 单向引用逻辑盘；
+  逻辑盘事件只表达封盘和完成，不携带任务 ID。
+- 逻辑盘的 `strategyId` 和 `capacityBytes` 合并为值对象 `LogicalDiscSpec`，在创建时一次性确定；
+  容量由策略型号 `usableCapacity` 推导，之后不可变。聚合根对外只暴露 `getStrategyId()` / `getCapacityBytes()`。
+- 自动清理按 `COMPLETED` 逻辑盘处理；`LogicalDiscArchivedEvent` 仍是 `AFTER_BURN` 清理的触发点，确保文件归档状态已收敛。
 - `File` 是唯一文件聚合（元数据、入盘顺序、`online`/`archived`），映射 `logical_disc_file`；
   文件块不进入聚合，按需读写 `logical_disc_file_chunk`。`FileBlock` 是实体（`blockId`、
   `logicalDiscId`、`fileId`、`blockSize`、`allocatedSize`、`logicalOffset`），逻辑盘地址由
@@ -156,7 +216,7 @@ TaskScheduler 按 TaskType 选 TaskExecutor
 ### Persistence / Query
 
 - `task` / `process_instance` / 资源表通过 MyBatis-Plus 持久化；Flyway 在
-  `device-job-app/src/main/resources/db/migration`，当前 head `V57`，新增迁移从 `V58` 开始。
+  `device-job-app/src/main/resources/db/migration`，当前 head `V60`，新增迁移从 `V61` 开始。
   Flyway 配置为 `out-of-order: true`、`validateOnMigrate: false`，不要改历史迁移。
 - `V42` 已删除全部旧读模型视图；查询直接读写侧 PO 并在应用层组装 VO。不要新增 `*ViewPO`、
   `*ViewListener` 或投影表。`TaskConverter` 负责 `TaskSpec` ↔ `TaskPO`；`TaskPO` 另存
@@ -168,7 +228,9 @@ TaskScheduler 按 TaskType 选 TaskExecutor
   `disc.model/used_capacity/availability`（标称/可写容量都不入库，由型号推导）；`V55` 增加
   `operation_strategy` / `strategy_magazine_binding`、`task.migrate_return_mode`、
   `logical_disc_file.cleanup_requested`；`V56` 增加 `disc.serial_number`；`V57` 增加 `file_bucket`、
-  `operation_strategy.bucket_id` 唯一索引，并删除逻辑盘上的策略快照列（只保留 `strategy_id`）。
+  `operation_strategy.bucket_id` 唯一索引，并删除逻辑盘上的策略快照列（只保留 `strategy_id`）；
+  `V58` 删除 `logical_disc.burn_task_id`；`V59` 把逻辑盘历史状态收敛为 `OPEN/SEALED/COMPLETED`；
+  `V60` 删除逻辑盘上的 `error_code/error_reason`（错误属于任务/读模型）。
 - 首屏/降级用 `GET /api/devices`（摘要）和 `GET /api/devices/{id}`（完整 `DeviceVO`）；
   实时设备状态必须走 WebSocket。
 

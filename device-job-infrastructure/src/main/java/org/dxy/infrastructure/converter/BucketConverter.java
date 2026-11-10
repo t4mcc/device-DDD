@@ -1,6 +1,7 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Bucket;
+import org.dxy.domain.model.vo.BucketName;
 import org.dxy.domain.model.vo.id.BucketId;
 import org.dxy.type.po.BucketPO;
 import org.springframework.stereotype.Component;
@@ -14,7 +15,7 @@ public class BucketConverter {
     public BucketPO toPO(Bucket bucket) {
         return BucketPO.builder()
                 .id(bucket.getBucketId().value())
-                .bucketName(bucket.getBucketName())
+                .bucketName(bucket.getBucketName().value())
                 .build();
     }
 
@@ -24,7 +25,7 @@ public class BucketConverter {
         }
         return Bucket.load(
                 BucketId.builder().value(po.getId()).build(),
-                po.getBucketName()
+                BucketName.of(po.getBucketName())
         );
     }
 }

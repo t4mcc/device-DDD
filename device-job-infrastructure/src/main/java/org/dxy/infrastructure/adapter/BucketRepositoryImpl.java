@@ -3,6 +3,7 @@ package org.dxy.infrastructure.adapter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Bucket;
+import org.dxy.domain.model.vo.BucketName;
 import org.dxy.domain.model.vo.id.BucketId;
 import org.dxy.domain.port.repository.BucketRepository;
 import org.dxy.infrastructure.converter.BucketConverter;
@@ -33,22 +34,22 @@ public class BucketRepositoryImpl implements BucketRepository {
     }
 
     @Override
-    public Optional<Bucket> findByName(String bucketName) {
-        if (bucketName == null || bucketName.isBlank()) {
+    public Optional<Bucket> findByName(BucketName bucketName) {
+        if (bucketName == null) {
             return Optional.empty();
         }
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(BucketPO::getBucketName, bucketName).last("limit 1");
+        wrapper.eq(BucketPO::getBucketName, bucketName.value()).last("limit 1");
         return Optional.ofNullable(converter.toDomain(mapper.selectOne(wrapper)));
     }
 
     @Override
-    public boolean existsByName(String bucketName) {
-        if (bucketName == null || bucketName.isBlank()) {
+    public boolean existsByName(BucketName bucketName) {
+        if (bucketName == null) {
             return false;
         }
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(BucketPO::getBucketName, bucketName);
+        wrapper.eq(BucketPO::getBucketName, bucketName.value());
         return mapper.selectCount(wrapper) > 0;
     }
 
