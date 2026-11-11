@@ -41,9 +41,21 @@ public class FileRepositoryImpl implements FileRepository {
 
     @Override
     public List<File> findByLogicalDiscId(LogicalDiscId logicalDiscId) {
+        if (logicalDiscId == null) {
+            return List.of();
+        }
+        LambdaQueryWrapper<LogicalDiscFileChunkPO> chunkWrapper = new LambdaQueryWrapper<>();
+        chunkWrapper.select(LogicalDiscFileChunkPO::getLogicalDiscFileId)
+                .eq(LogicalDiscFileChunkPO::getLogicalDiscId, logicalDiscId.value());
+        List<Long> fileRowIds = logicalDiscFileChunkMapper.selectList(chunkWrapper).stream()
+                .map(LogicalDiscFileChunkPO::getLogicalDiscFileId)
+                .distinct()
+                .toList();
+        if (fileRowIds.isEmpty()) {
+            return List.of();
+        }
         LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(LogicalDiscFilePO::getLogicalDiscId, logicalDiscId.value())
-                .orderByAsc(LogicalDiscFilePO::getSequenceNo);
+        wrapper.in(LogicalDiscFilePO::getId, fileRowIds).orderByAsc(LogicalDiscFilePO::getId);
         return logicalDiscFileMapper.selectList(wrapper).stream()
                 .map(fileConverter::toDomain)
                 .toList();
@@ -86,8 +98,8 @@ public class FileRepositoryImpl implements FileRepository {
             if (!file.getFileId().equals(block.getFileId())) {
                 throw new IllegalArgumentException("文件块不属于当前文件: " + block.getBlockId().value());
             }
-            if (!file.getLogicalDiscId().equals(block.getLogicalDiscId())) {
-                throw new IllegalArgumentException("文件块不属于当前逻辑盘: " + block.getBlockId().value());
+            if (block.getLogicalDiscId() == null) {
+                throw new IllegalArgumentException("文件块未分配逻辑盘: " + block.getBlockId().value());
             }
             if (block.getAllocatedSize() == null || block.getLogicalOffset() == null) {
                 throw new IllegalArgumentException("文件块未分配逻辑盘地址: " + block.getBlockId().value());
@@ -129,12 +141,11 @@ public class FileRepositoryImpl implements FileRepository {
         wrapper.eq(LogicalDiscFileChunkPO::getLogicalDiscFileId, filePO.getId())
                 .orderByAsc(LogicalDiscFileChunkPO::getSequenceNo)
                 .orderByAsc(LogicalDiscFileChunkPO::getId);
-        LogicalDiscId logicalDiscId = LogicalDiscId.builder().value(filePO.getLogicalDiscId()).build();
         FileId fileId = FileId.builder().value(filePO.getFileId()).build();
         return logicalDiscFileChunkMapper.selectList(wrapper).stream()
                 .map(block -> new FileBlock(
                         FileBlockId.builder().value(block.getChunkId()).build(),
-                        logicalDiscId,
+                        LogicalDiscId.builder().value(block.getLogicalDiscId()).build(),
                         fileId,
                         block.getChunkSize(),
                         block.getChunkPath(),

@@ -6,42 +6,34 @@ import org.dxy.domain.event.file.FileOnlineRemovedEvent;
 import org.dxy.domain.event.file.FileOnlineRestoredEvent;
 import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.id.FileId;
-import org.dxy.domain.model.vo.id.LogicalDiscId;
 
 import java.util.Objects;
 
 /**
  * 聚合根：文件。
- * <p>维护文件在逻辑盘中的顺序，以及 online（对象存储在线副本）和 archived（已归档到光盘）
- * 两个最终状态；文件块数量可能很大，不进入聚合，按需从仓储读取。进行中状态由任务负责。</p>
+ * <p>维护文件整体信息和 online（对象存储在线副本）/ archived（已归档到光盘）两个最终状态。
+ * 文件块不进入聚合，按需从仓储读取；文件通过文件块与一个或多个逻辑盘建立存储映射。</p>
  */
 @Getter
 public class File extends Aggregate {
 
     /** 文件ID */
     private final FileId fileId;
-    /** 所属逻辑盘 */
-    private final LogicalDiscId logicalDiscId;
     /** 文件大小（字节） */
     private final long fileSize;
     /** 文件路径 */
     private final String filePath;
-    /** 文件在逻辑盘中的顺序（1 基） */
-    private final int sequenceNo;
+    /** 是否跨盘文件 */
+    private final boolean crossDisc;
     /** 对象存储在线副本是否存在 */
     private boolean online;
     /** 是否已归档到光盘 */
     private boolean archived;
-    /** 是否已发起异步清理请求 */
-    private boolean cleanupRequested;
 
-    private File(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
-                 int sequenceNo, boolean online, boolean archived, boolean cleanupRequested) {
+    private File(FileId fileId, long fileSize, String filePath, boolean crossDisc,
+                 boolean online, boolean archived) {
         if (fileId == null) {
             throw new IllegalArgumentException("文件ID不能为空");
-        }
-        if (logicalDiscId == null) {
-            throw new IllegalArgumentException("逻辑盘ID不能为空");
         }
         if (fileSize <= 0) {
             throw new IllegalArgumentException("文件大小必须大于0: " + fileId.value());
@@ -49,31 +41,25 @@ public class File extends Aggregate {
         if (filePath == null || filePath.isBlank()) {
             throw new IllegalArgumentException("文件路径不能为空: " + fileId.value());
         }
-        if (sequenceNo <= 0) {
-            throw new IllegalArgumentException("文件顺序必须大于0: " + fileId.value());
-        }
         if (!online && !archived) {
             throw new DomainException("文件不能同时没有在线副本和归档副本: " + fileId.value());
         }
         this.fileId = fileId;
-        this.logicalDiscId = logicalDiscId;
         this.fileSize = fileSize;
         this.filePath = filePath;
-        this.sequenceNo = sequenceNo;
+        this.crossDisc = crossDisc;
         this.online = online;
         this.archived = archived;
-        this.cleanupRequested = cleanupRequested;
     }
 
     /** 文件入盘后只有在线副本，尚未归档。 */
-    public static File create(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
-                              int sequenceNo) {
-        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, true, false, false);
+    public static File create(FileId fileId, long fileSize, String filePath, boolean crossDisc) {
+        return new File(fileId, fileSize, filePath, crossDisc, true, false);
     }
 
-    public static File load(FileId fileId, LogicalDiscId logicalDiscId, long fileSize, String filePath,
-                            int sequenceNo, boolean online, boolean archived, boolean cleanupRequested) {
-        return new File(fileId, logicalDiscId, fileSize, filePath, sequenceNo, online, archived, cleanupRequested);
+    public static File load(FileId fileId, long fileSize, String filePath, boolean crossDisc,
+                            boolean online, boolean archived) {
+        return new File(fileId, fileSize, filePath, crossDisc, online, archived);
     }
 
     /**
@@ -89,7 +75,7 @@ public class File extends Aggregate {
             return;
         }
         archived = true;
-        addEvent(FileArchivedEvent.builder().fileId(fileId).logicalDiscId(logicalDiscId).build());
+        addEvent(FileArchivedEvent.builder().fileId(fileId).build());
     }
 
     /** 清理成功后移除在线副本；必须已归档，避免出现 false,false。 */
@@ -101,16 +87,7 @@ public class File extends Aggregate {
             return;
         }
         online = false;
-        cleanupRequested = true;
-        addEvent(FileOnlineRemovedEvent.builder().fileId(fileId).logicalDiscId(logicalDiscId).build());
-    }
-
-    /** 标记已向上层文件系统发起异步清理请求。 */
-    public void markCleanupRequested() {
-        if (!archived) {
-            throw new DomainException("文件尚未归档，不能发起清理: " + fileId.value());
-        }
-        cleanupRequested = true;
+        addEvent(FileOnlineRemovedEvent.builder().fileId(fileId).build());
     }
 
     /** 回迁成功后恢复在线副本；重复调用幂等。 */
@@ -119,8 +96,7 @@ public class File extends Aggregate {
             return;
         }
         online = true;
-        cleanupRequested = false;
-        addEvent(FileOnlineRestoredEvent.builder().fileId(fileId).logicalDiscId(logicalDiscId).build());
+        addEvent(FileOnlineRestoredEvent.builder().fileId(fileId).build());
     }
 
     public boolean isArchived() {
@@ -129,5 +105,10 @@ public class File extends Aggregate {
 
     public boolean isOnline() {
         return online;
+    }
+
+    /** 是否跨盘文件；回迁等流程可据此选择业务分支。 */
+    public boolean isCrossDisc() {
+        return crossDisc;
     }
 }

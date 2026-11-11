@@ -15,9 +15,11 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.File;
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.entity.FileBlock;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.FileId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
@@ -142,7 +144,11 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         if (file == null) {
             throw new IllegalArgumentException("文件不存在: " + firstFileId.value());
         }
-        LogicalDisc logicalDisc = logicalDiscRepository.findById(file.getLogicalDiscId()).orElse(null);
+        List<FileBlock> blocks = fileRepository.findBlocksByFileId(firstFileId);
+        LogicalDiscId logicalDiscId = blocks.isEmpty() ? null : blocks.get(0).getLogicalDiscId();
+        LogicalDisc logicalDisc = logicalDiscId != null
+                ? logicalDiscRepository.findById(logicalDiscId).orElse(null)
+                : null;
         DiscId discId = logicalDisc != null ? logicalDisc.getDiscId() : null;
         if (discId == null) {
             throw new DomainException("逻辑盘尚未绑定物理盘，无法确定清理设备");

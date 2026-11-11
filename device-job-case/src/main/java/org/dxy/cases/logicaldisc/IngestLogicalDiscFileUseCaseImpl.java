@@ -21,8 +21,8 @@ import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.domain.port.repository.OperationStrategyRepository;
 import org.dxy.domain.service.LogicalDiscAllocation;
 import org.dxy.domain.service.LogicalDiscAllocationService;
-import org.dxy.type.dto.logicaldisc.LogicalDiscFileChunkMessage;
-import org.dxy.type.dto.logicaldisc.LogicalDiscFileMessage;
+import org.dxy.type.dto.logicaldisc.FileBlockDto;
+import org.dxy.type.dto.logicaldisc.FileDto;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -34,8 +34,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 文件入盘：先按 fileId 幂等，再由桶名解析策略，按容量追加到该策略当前 OPEN 逻辑盘；
- * 装不下时封盘并开新盘。
+ * 文件入盘：先按 fileId 幂等，再由桶名解析策略，把文件块按顺序分配到该策略的逻辑盘。
+ * 文件块允许跨逻辑盘：当前盘放不下的前缀块进入下一张逻辑盘，直到全部块分配完成。
  */
 @Slf4j
 @Component
@@ -52,7 +52,7 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
 
     @Override
     @Transactional
-    public void ingest(LogicalDiscFileMessage message) {
+    public void ingest(FileDto message) {
         ParsedFile parsed = parse(message);
         log.info("[逻辑盘] 收到文件 | fileId={}, size={}, blocks={}",
                 parsed.fileId(), parsed.fileSize(), parsed.blocks().size());
@@ -70,55 +70,66 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         }
 
         OperationStrategy strategy = resolveStrategy(message);
-        long capacityBytes = strategy.targetCapacityBytes();
-        if (parsed.fileSize() > capacityBytes) {
-            throw new LogicalDiscValidationException("文件超过逻辑盘容量: " + parsed.fileId());
-        }
-
+        List<FileBlock> pending = newBlocks(fileId, parsed.blocks());
+        List<FileBlock> allocated = new ArrayList<>();
         List<LogicalDisc> changed = new ArrayList<>();
+        boolean crossDisc = false;
         LogicalDisc open = logicalDiscRepository.findOpenForUpdate(strategy.getStrategyId()).orElse(null);
-        LogicalDiscAllocation allocation = null;
-        if (open != null) {
-            allocation = allocationService.allocate(open.getUsedBytes(),
-                    newBlocks(open.getLogicalDiscId(), fileId, parsed.blocks()));
-            if (!open.canAccept(allocation.occupiedBytes())) {
+
+        // 文件块允许跨逻辑盘：每轮只分配当前盘容纳得下的前缀块，剩余块继续进入后续逻辑盘
+        while (!pending.isEmpty()) {
+            if (open == null) {
+                open = LogicalDisc.open(nextLogicalDiscId(),
+                        LogicalDiscSpec.of(strategy.getStrategyId(), strategy.targetCapacityBytes()));
+            }
+            long availableBytes = open.getCapacityBytes() - open.getUsedBytes();
+            LogicalDiscAllocation allocation = allocationService.allocate(
+                    open.getLogicalDiscId(), open.getUsedBytes(), availableBytes, pending);
+
+            if (allocation.allocatedBlocks().isEmpty()) {
+                if (open.getUsedBytes() == 0) {
+                    throw new LogicalDiscValidationException(
+                            "文件块超过逻辑盘容量: " + pending.get(0).getBlockId().value());
+                }
                 open.seal();
                 logicalDiscRepository.save(open);
                 changed.add(open);
                 open = null;
-                allocation = null;
+                continue;
+            }
+
+            long segmentBytes = allocation.allocatedBlocks().stream()
+                    .mapToLong(FileBlock::getBlockSize)
+                    .sum();
+            open.addFile(segmentBytes, allocation.occupiedBytes());
+            allocated.addAll(allocation.allocatedBlocks());
+            pending = allocation.remainingBlocks();
+
+            if (pending.isEmpty()) {
+                logicalDiscRepository.save(open);
+                changed.add(open);
+            } else {
+                // 当前盘放不下剩余块，文件必须进入下一张逻辑盘，即跨盘文件
+                crossDisc = true;
+                open.seal();
+                logicalDiscRepository.save(open);
+                changed.add(open);
+                open = null;
             }
         }
-        if (open == null) {
-            open = LogicalDisc.open(nextLogicalDiscId(),
-                    LogicalDiscSpec.of(strategy.getStrategyId(), strategy.targetCapacityBytes()));
-            allocation = allocationService.allocate(0L,
-                    newBlocks(open.getLogicalDiscId(), fileId, parsed.blocks()));
-        }
-        if (allocation == null) {
-            throw new LogicalDiscValidationException("文件块分配失败: " + parsed.fileId());
-        }
-        if (allocation.occupiedBytes() > capacityBytes) {
-            throw new LogicalDiscValidationException("文件块对齐后超过逻辑盘容量: " + parsed.fileId());
-        }
 
-        open.addFile(parsed.fileSize(), allocation.occupiedBytes());
-        File file = File.create(fileId, open.getLogicalDiscId(), parsed.fileSize(), parsed.filePath(),
-                open.getFileCount());
-        logicalDiscRepository.save(open);
-        fileRepository.save(file, allocation.blocks());
-        changed.add(open);
+        File file = File.create(fileId, parsed.fileSize(), parsed.filePath(), crossDisc);
+        fileRepository.save(file, allocated);
         publishAfterCommit(changed);
-        log.info("[逻辑盘] 文件已入盘 | fileId={}, logicalDiscId={}, used={}, capacity={}, status={}",
-                file.getFileId().value(), open.getLogicalDiscId().value(), open.getUsedBytes(),
-                open.getCapacityBytes(), open.getStatus());
+        log.info("[逻辑盘] 文件已入盘 | fileId={}, logicalDiscs={}, blocks={}",
+                file.getFileId().value(), changed.size(), allocated.size());
     }
 
     /**
      * 文件按桶路由：bucketName -> Bucket -> 该桶绑定的策略。
      * 同时锁定策略行，与策略配置更新互斥，保证“产生逻辑盘后冻结配置”没有竞态。
      */
-    private OperationStrategy resolveStrategy(LogicalDiscFileMessage message) {
+    private OperationStrategy resolveStrategy(FileDto message) {
         String bucketName = message.bucketName();
         if (bucketName == null || bucketName.isBlank()) {
             throw new LogicalDiscValidationException("文件消息必须携带桶名");
@@ -143,14 +154,14 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         return LogicalDiscId.builder().value(idGenerator.generateId()).build();
     }
 
-    private List<FileBlock> newBlocks(LogicalDiscId logicalDiscId, FileId fileId, List<ParsedBlock> parsedBlocks) {
+    private List<FileBlock> newBlocks(FileId fileId, List<ParsedBlock> parsedBlocks) {
         return parsedBlocks.stream()
-                .map(block -> new FileBlock(block.blockId(), logicalDiscId, fileId,
+                .map(block -> new FileBlock(block.blockId(), null, fileId,
                         block.blockSize(), block.blockPath(), null, null))
                 .toList();
     }
 
-    private ParsedFile parse(LogicalDiscFileMessage message) {
+    private ParsedFile parse(FileDto message) {
         if (message == null) {
             throw new LogicalDiscValidationException("文件消息不能为空");
         }
@@ -191,7 +202,7 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         }
     }
 
-    private ParsedBlock toParsedBlock(LogicalDiscFileChunkMessage chunk) {
+    private ParsedBlock toParsedBlock(FileBlockDto chunk) {
         if (chunk == null) {
             throw new IllegalArgumentException("文件块不能为空");
         }

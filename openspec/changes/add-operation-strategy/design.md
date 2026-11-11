@@ -163,7 +163,7 @@ COMPLETED  刻录成功，生命周期结束，允许清理
 
 ### 6. 文件入盘按桶名路由
 
-`LogicalDiscFileMessage` 携带 `bucketName`：
+`FileDto` 携带 `bucketName`：
 
 ```text
 bucketName
@@ -181,10 +181,14 @@ bucketName
   → strategyRepository.findByBucketId(bucketId)
   → strategyRepository.findByIdForUpdate(strategyId)   // 锁定，串行化冻结校验
   → logicalDiscRepository.findOpenForUpdate(strategyId)
-  → 追加文件；装不下则封盘并开新盘
+  → LogicalDiscAllocationService 按当前盘剩余容量分配可容纳的前缀文件块
+  → 剩余块进入下一张逻辑盘，直到全部块分配完成
 ```
 
-`fileId` 全局唯一，幂等键仍直接使用 `fileId`。
+`fileId` 全局唯一，幂等键仍直接使用 `fileId`。`File` 不保存单一逻辑盘 ID，
+文件与逻辑盘通过 `FileBlock.logicalDiscId` 建立多对多映射；`FileBlock` 的 `logicalDiscId` 和地址在分配时写入。
+入盘完成时根据块分布写入 `File.crossDisc`（`true` = 跨盘文件，`false` = 单盘文件），
+回迁流程据此区分单盘与跨盘文件。
 
 失败场景：
 

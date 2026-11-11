@@ -19,8 +19,8 @@ public class FileBlock {
 
     /** 文件块ID（身份） */
     private final FileBlockId blockId;
-    /** 所属逻辑盘 */
-    private final LogicalDiscId logicalDiscId;
+    /** 所属逻辑盘；入盘分配前为空 */
+    private LogicalDiscId logicalDiscId;
     /** 所属文件 */
     private final FileId fileId;
     /** 原始有效数据大小（字节） */
@@ -37,9 +37,6 @@ public class FileBlock {
         if (blockId == null || blockId.value() == null) {
             throw new IllegalArgumentException("文件块ID不能为空");
         }
-        if (logicalDiscId == null) {
-            throw new IllegalArgumentException("逻辑盘ID不能为空: " + blockId.value());
-        }
         if (fileId == null) {
             throw new IllegalArgumentException("文件ID不能为空: " + blockId.value());
         }
@@ -52,6 +49,9 @@ public class FileBlock {
         if ((allocatedSize == null) != (logicalOffset == null)) {
             throw new IllegalArgumentException("分配空间和逻辑盘地址必须同时存在: " + blockId.value());
         }
+        if (logicalDiscId == null && allocatedSize != null) {
+            throw new IllegalArgumentException("未分配逻辑盘的文件块不能带地址: " + blockId.value());
+        }
         validateAllocation(blockId, blockSize, allocatedSize, logicalOffset);
         this.blockId = blockId;
         this.logicalDiscId = logicalDiscId;
@@ -62,9 +62,16 @@ public class FileBlock {
         this.logicalOffset = logicalOffset;
     }
 
-    /** 分配文件块在逻辑盘中的起始地址和实际占用空间。 */
-    public void assignAllocation(long logicalOffset, long allocatedSize) {
+    /** 把文件块分配到逻辑盘，并写入起始地址和实际占用空间。 */
+    public void assignAllocation(LogicalDiscId logicalDiscId, long logicalOffset, long allocatedSize) {
+        if (logicalDiscId == null) {
+            throw new IllegalArgumentException("逻辑盘ID不能为空: " + blockId.value());
+        }
+        if (this.logicalDiscId != null && !this.logicalDiscId.equals(logicalDiscId)) {
+            throw new DomainException("文件块已分配到其他逻辑盘: " + blockId.value());
+        }
         validateAllocation(blockId, blockSize, allocatedSize, logicalOffset);
+        this.logicalDiscId = logicalDiscId;
         this.logicalOffset = logicalOffset;
         this.allocatedSize = allocatedSize;
     }

@@ -23,6 +23,9 @@ public class LogicalDiscFileChunkPO {
 
     private Long logicalDiscFileId;
 
+    /** 文件块所属逻辑盘；一个文件的块可分布在多个逻辑盘 */
+    private Long logicalDiscId;
+
     private Long chunkId;
 
     private Long chunkSize;

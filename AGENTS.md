@@ -192,9 +192,10 @@ ProcessManager 的职责固定为以下五类。
 
 ### 逻辑盘 / 文件归档
 
-- 入盘入口只有 RabbitMQ：`LogicalDiscFileMessage`（携带 `bucketName`）→ `IngestLogicalDiscFileUseCaseImpl`；
-  按 `fileId` 全局幂等，`bucketName → Bucket → OperationStrategy` 解析策略，按容量装盘，装满后封盘并开新盘。
-  桶不存在或桶未绑定策略时拒绝消息。MQ 默认关闭（`device-job.logical-disc.mq.enabled=false`）。
+- 入盘入口只有 RabbitMQ：`FileDto`（携带 `bucketName`）→ `IngestLogicalDiscFileUseCaseImpl`；
+  按 `fileId` 全局幂等，`bucketName → Bucket → OperationStrategy` 解析策略。
+  文件块允许跨逻辑盘：`LogicalDiscAllocationService` 按当前盘剩余容量分配可容纳的前缀块，应用层只在盘间循环编排，
+  放不下的块进入下一张逻辑盘；桶不存在或桶未绑定策略时拒绝消息。MQ 默认关闭（`device-job.logical-disc.mq.enabled=false`）。
 - `LogicalDiscBurnCoordinator` 订阅 `LogicalDiscSealedEvent` 和 BURN 终态事件：通过 `LogicalDisc.strategyId` 读取策略，
   从策略绑定的盘匣中选空闲光盘+光驱，以 `requestId=strategy-burn:<logicalDiscId>:<discId>` 幂等创建 BURN 任务；另有 30s 巡检。
 - `LogicalDisc` 状态只有 `OPEN / SEALED / COMPLETED`：刻录期间保持 `SEALED`，任务成功时 `markCompleted()`，
@@ -203,12 +204,16 @@ ProcessManager 的职责固定为以下五类。
 - 逻辑盘的 `strategyId` 和 `capacityBytes` 合并为值对象 `LogicalDiscSpec`，在创建时一次性确定；
   容量由策略型号 `usableCapacity` 推导，之后不可变。聚合根对外只暴露 `getStrategyId()` / `getCapacityBytes()`。
 - 自动清理按 `COMPLETED` 逻辑盘处理；`LogicalDiscArchivedEvent` 仍是 `AFTER_BURN` 清理的触发点，确保文件归档状态已收敛。
-- `File` 是唯一文件聚合（元数据、入盘顺序、`online`/`archived`），映射 `logical_disc_file`；
-  文件块不进入聚合，按需读写 `logical_disc_file_chunk`。`FileBlock` 是实体（`blockId`、
-  `logicalDiscId`、`fileId`、`blockSize`、`allocatedSize`、`logicalOffset`），逻辑盘地址由
-  `LogicalDiscAllocationService` 计算：顺序追加决定起点，64KB 对齐决定 `allocatedSize`，
-  `nextOffset = logicalOffset + allocatedSize`。`LogicalDiscRepository` 只维护逻辑盘根状态，
-  不要再引入 `LogicalDiscFile`。`FileArchiveStatePolicy` 在 Burn/Migrate/Clean 成功后维护归档状态。
+- `File` 是唯一文件聚合（文件整体信息、`online`/`archived`），映射 `logical_disc_file`；
+  文件块不进入聚合，按需读写 `logical_disc_file_chunk`。文件与逻辑盘是多对多：`FileBlock` 是实体（`blockId`、
+  `logicalDiscId`、`fileId`、`blockSize`、`allocatedSize`、`logicalOffset`），通过块上的 `logicalDiscId`
+  表达物理存储映射，`File` 不再保存单一逻辑盘 ID。
+- `File.crossDisc` 是布尔状态：`true` = 跨盘文件，`false` = 单盘文件；入盘完成时根据文件块分布判定并固化，
+  回迁等流程按该字段选择业务分支。
+- `LogicalDiscAllocationService` 计算“当前盘能容纳哪些块、块地址和占用空间”：顺序追加决定起点，
+  64KB 对齐决定 `allocatedSize`，`nextOffset = logicalOffset + allocatedSize`；文件块可跨多个逻辑盘。
+  `LogicalDiscRepository` 只维护逻辑盘根状态，不要再引入 `LogicalDiscFile`。
+- `FileArchiveStatePolicy` 在 BURN 成功后归档文件，但文件跨盘时只有所有块所在逻辑盘都已完成才允许归档；
   CLEAN 只允许清理已归档文件，通过 `ObjectStorage` 删除在线副本。
 - 查询接口：`GET /api/buckets`、`GET /api/buckets/{id}`、`GET /api/strategies`、`GET /api/logical-discs`、
   `GET /api/logical-discs/{id}`、`GET /api/files/{id}`。
@@ -216,7 +221,7 @@ ProcessManager 的职责固定为以下五类。
 ### Persistence / Query
 
 - `task` / `process_instance` / 资源表通过 MyBatis-Plus 持久化；Flyway 在
-  `device-job-app/src/main/resources/db/migration`，当前 head `V60`，新增迁移从 `V61` 开始。
+  `device-job-app/src/main/resources/db/migration`，当前 head `V64`，新增迁移从 `V65` 开始。
   Flyway 配置为 `out-of-order: true`、`validateOnMigrate: false`，不要改历史迁移。
 - `V42` 已删除全部旧读模型视图；查询直接读写侧 PO 并在应用层组装 VO。不要新增 `*ViewPO`、
   `*ViewListener` 或投影表。`TaskConverter` 负责 `TaskSpec` ↔ `TaskPO`；`TaskPO` 另存
@@ -230,7 +235,10 @@ ProcessManager 的职责固定为以下五类。
   `logical_disc_file.cleanup_requested`；`V56` 增加 `disc.serial_number`；`V57` 增加 `file_bucket`、
   `operation_strategy.bucket_id` 唯一索引，并删除逻辑盘上的策略快照列（只保留 `strategy_id`）；
   `V58` 删除 `logical_disc.burn_task_id`；`V59` 把逻辑盘历史状态收敛为 `OPEN/SEALED/COMPLETED`；
-  `V60` 删除逻辑盘上的 `error_code/error_reason`（错误属于任务/读模型）。
+  `V60` 删除逻辑盘上的 `error_code/error_reason`（错误属于任务/读模型）；`V61` 把逻辑盘归属下沉到
+  `logical_disc_file_chunk.logical_disc_id`，并从 `logical_disc_file` 删除 `logical_disc_id/sequence_no`；
+  `V62` 删除 `logical_disc_file.cleanup_requested`（清理幂等由请求 ID 保证）；`V63` 增加文件跨盘范围，
+  `V64` 收敛为布尔列 `logical_disc_file.cross_disc`。
 - 首屏/降级用 `GET /api/devices`（摘要）和 `GET /api/devices/{id}`（完整 `DeviceVO`）；
   实时设备状态必须走 WebSocket。
 

@@ -68,7 +68,7 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
 
     private void clean(LogicalDisc disc) {
         List<FileId> cleanable = fileRepository.findByLogicalDiscId(disc.getLogicalDiscId()).stream()
-                .filter(file -> file.isArchived() && file.isOnline() && !file.isCleanupRequested())
+                .filter(file -> file.isArchived() && file.isOnline())
                 .sorted(Comparator.comparing(file -> file.getFileId().value()))
                 .map(File::getFileId)
                 .toList();
@@ -87,13 +87,6 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
                     disc.getLogicalDiscId().value(), requestId,
                     result != null ? result.getMessage() : "cleanup port returned null");
             return;
-        }
-        for (FileId fileId : cleanable) {
-            File file = fileRepository.findById(fileId).orElse(null);
-            if (file != null) {
-                file.markCleanupRequested();
-                fileRepository.save(file);
-            }
         }
         log.info("[文件清理] 请求已提交 | logicalDiscId={}, files={}, requestId={}",
                 disc.getLogicalDiscId().value(), cleanable.size(), requestId);

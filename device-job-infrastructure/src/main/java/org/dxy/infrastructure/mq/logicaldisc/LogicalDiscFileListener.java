@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.logicaldisc.IngestLogicalDiscFileUseCase;
 import org.dxy.cases.logicaldisc.LogicalDiscValidationException;
-import org.dxy.type.dto.logicaldisc.LogicalDiscFileMessage;
+import org.dxy.type.dto.logicaldisc.FileDto;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -22,7 +22,7 @@ public class LogicalDiscFileListener {
     private final IngestLogicalDiscFileUseCase ingestLogicalDiscFileUseCase;
 
     @RabbitListener(queues = "${device-job.logical-disc.mq.queue:device-job.logical-disc.file}")
-    public void onMessage(LogicalDiscFileMessage message) {
+    public void onMessage(FileDto message) {
         try {
             ingestLogicalDiscFileUseCase.ingest(message);
         } catch (LogicalDiscValidationException ex) {

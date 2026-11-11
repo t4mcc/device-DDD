@@ -36,7 +36,7 @@
 
 ## 5. 文件入盘
 
-- [x] 5.1 `LogicalDiscFileMessage` 由 `strategyId` 改为 `bucketName`
+- [x] 5.1 `FileDto` 由 `strategyId` 改为 `bucketName`
 - [x] 5.2 入盘按 `bucketName → Bucket → OperationStrategy` 解析策略，并锁定策略行
 - [x] 5.3 桶名缺失、桶不存在、桶未配置策略时拒绝消息
 - [x] 5.4 逻辑盘查找改为按 `strategyId` 获取 OPEN 逻辑盘；`fileId` 继续全局幂等

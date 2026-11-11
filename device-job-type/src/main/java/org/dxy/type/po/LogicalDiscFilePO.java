@@ -20,24 +20,20 @@ public class LogicalDiscFilePO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    private Long logicalDiscId;
-
     private Long fileId;
 
     private Long fileSize;
 
     private String filePath;
 
-    private Integer sequenceNo;
+    /** 是否跨盘文件 */
+    private Boolean crossDisc;
 
     /** 对象存储在线副本 */
     private Boolean online;
 
     /** 已归档到光盘 */
     private Boolean archived;
-
-    /** 是否已发起异步清理请求 */
-    private Boolean cleanupRequested;
 
     private LocalDateTime createTime;
 }
