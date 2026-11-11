@@ -20,7 +20,7 @@ public interface LogicalDiscAllocationService {
     /**
      * 尝试把文件块按顺序分配到指定逻辑盘。
      * <p>只分配当前逻辑盘剩余容量能够容纳的前缀块；放不下的块保留在 {@code remainingBlocks}，
-     * 且不会被修改。分配成功会写入块的 {@code logicalDiscId}、{@code logicalOffset} 和 {@code allocatedSize}。</p>
+     * 且不会被修改。分配成功会写入块的 {@code BlockLocation}（逻辑盘 + 起始地址）。</p>
      *
      * @param logicalDiscId    目标逻辑盘
      * @param startOffsetBytes 当前逻辑盘的下一个分配地址

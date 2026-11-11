@@ -9,6 +9,7 @@ import org.dxy.domain.model.aggregate.Bucket;
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.model.entity.FileBlock;
+import org.dxy.domain.model.vo.BlockSize;
 import org.dxy.domain.model.vo.BucketName;
 import org.dxy.domain.model.vo.LogicalDiscSpec;
 import org.dxy.domain.model.vo.id.FileBlockId;
@@ -99,7 +100,7 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
             }
 
             long segmentBytes = allocation.allocatedBlocks().stream()
-                    .mapToLong(FileBlock::getBlockSize)
+                    .mapToLong(block -> block.getBlockSize().value())
                     .sum();
             open.addFile(segmentBytes, allocation.occupiedBytes());
             allocated.addAll(allocation.allocatedBlocks());
@@ -157,7 +158,7 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
     private List<FileBlock> newBlocks(FileId fileId, List<ParsedBlock> parsedBlocks) {
         return parsedBlocks.stream()
                 .map(block -> new FileBlock(block.blockId(), null, fileId,
-                        block.blockSize(), block.blockPath(), null, null))
+                        BlockSize.of(block.blockSize()), block.blockPath()))
                 .toList();
     }
 

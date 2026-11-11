@@ -43,10 +43,10 @@ public class FileConverter {
                 .logicalDiscFileId(logicalDiscFileId)
                 .logicalDiscId(block.getLogicalDiscId().value())
                 .chunkId(block.getBlockId().value())
-                .chunkSize(block.getBlockSize())
+                .chunkSize(block.getBlockSize().value())
                 .chunkPath(block.getBlockPath())
                 .allocatedSize(block.getAllocatedSize())
-                .logicalOffset(block.getLogicalOffset())
+                .logicalOffset(block.getStartAddress())
                 .sequenceNo(sequenceNo)
                 .build();
     }

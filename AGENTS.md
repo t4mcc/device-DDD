@@ -208,10 +208,14 @@ ProcessManager 的职责固定为以下五类。
   文件块不进入聚合，按需读写 `logical_disc_file_chunk`。文件与逻辑盘是多对多：`FileBlock` 是实体（`blockId`、
   `logicalDiscId`、`fileId`、`blockSize`、`allocatedSize`、`logicalOffset`），通过块上的 `logicalDiscId`
   表达物理存储映射，`File` 不再保存单一逻辑盘 ID。
-- `File.crossDisc` 是布尔状态：`true` = 跨盘文件，`false` = 单盘文件；入盘完成时根据文件块分布判定并固化，
-  回迁等流程按该字段选择业务分支。
-- `LogicalDiscAllocationService` 计算“当前盘能容纳哪些块、块地址和占用空间”：顺序追加决定起点，
-  64KB 对齐决定 `allocatedSize`，`nextOffset = logicalOffset + allocatedSize`；文件块可跨多个逻辑盘。
+- `logical_disc_file.cross_disc` 是文件主状态：`true` = 跨盘文件，`false` = 单盘文件。
+  `file_cross_disc(file_id, logical_disc_id)` 是冗余索引表，只记录跨盘文件涉及的逻辑盘，用于快速定位，
+  避免查询文件块大表；普通文件没有记录。块映射仍表达文件块的实际存储位置。
+- `BlockSize` 是文件块原始数据大小的值对象，负责推导 64KB 对齐后的 `allocatedBytes`；
+  `BlockLocation` 把“所属逻辑盘 + 起始地址”组合为值对象。`FileBlock` 只保存
+  `BlockSize` 和 `BlockLocation`，不再直接处理大小计算或散落的盘/地址字段。
+- `LogicalDiscAllocationService` 只负责顺序追加和容量截断：按当前盘剩余容量分配可容纳的前缀块，
+  `nextOffset = logicalOffset + blockSize.allocatedBytes()`；文件块可跨多个逻辑盘。
   `LogicalDiscRepository` 只维护逻辑盘根状态，不要再引入 `LogicalDiscFile`。
 - `FileArchiveStatePolicy` 在 BURN 成功后归档文件，但文件跨盘时只有所有块所在逻辑盘都已完成才允许归档；
   CLEAN 只允许清理已归档文件，通过 `ObjectStorage` 删除在线副本。
@@ -221,7 +225,7 @@ ProcessManager 的职责固定为以下五类。
 ### Persistence / Query
 
 - `task` / `process_instance` / 资源表通过 MyBatis-Plus 持久化；Flyway 在
-  `device-job-app/src/main/resources/db/migration`，当前 head `V64`，新增迁移从 `V65` 开始。
+  `device-job-app/src/main/resources/db/migration`，当前 head `V66`，新增迁移从 `V67` 开始。
   Flyway 配置为 `out-of-order: true`、`validateOnMigrate: false`，不要改历史迁移。
 - `V42` 已删除全部旧读模型视图；查询直接读写侧 PO 并在应用层组装 VO。不要新增 `*ViewPO`、
   `*ViewListener` 或投影表。`TaskConverter` 负责 `TaskSpec` ↔ `TaskPO`；`TaskPO` 另存
@@ -237,8 +241,8 @@ ProcessManager 的职责固定为以下五类。
   `V58` 删除 `logical_disc.burn_task_id`；`V59` 把逻辑盘历史状态收敛为 `OPEN/SEALED/COMPLETED`；
   `V60` 删除逻辑盘上的 `error_code/error_reason`（错误属于任务/读模型）；`V61` 把逻辑盘归属下沉到
   `logical_disc_file_chunk.logical_disc_id`，并从 `logical_disc_file` 删除 `logical_disc_id/sequence_no`；
-  `V62` 删除 `logical_disc_file.cleanup_requested`（清理幂等由请求 ID 保证）；`V63` 增加文件跨盘范围，
-  `V64` 收敛为布尔列 `logical_disc_file.cross_disc`。
+  `V62` 删除 `logical_disc_file.cleanup_requested`（清理幂等由请求 ID 保证）；`V63`/`V64` 增加文件跨盘状态，
+  `V65` 新增 `file_cross_disc` 冗余索引表，`V66` 恢复并保留 `logical_disc_file.cross_disc` 主状态。
 - 首屏/降级用 `GET /api/devices`（摘要）和 `GET /api/devices/{id}`（完整 `DeviceVO`）；
   实时设备状态必须走 WebSocket。
 

@@ -1,7 +1,10 @@
 package org.dxy.domain.model.entity;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import org.dxy.domain.exception.DomainException;
+import org.dxy.domain.model.vo.BlockLocation;
+import org.dxy.domain.model.vo.BlockSize;
 import org.dxy.domain.model.vo.id.FileBlockId;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
@@ -11,82 +14,82 @@ import java.util.Objects;
 /**
  * 实体：文件块。
  * 刻录的最小业务对象不是 File，而是 FileBlock。真正提交给底层刻录引擎的是一个个文件块，每个文件块必须明确知道自己应该写入逻辑盘的哪个位置。
- * <p>{@code blockId} 是文件块身份；{@code allocatedSize} 和 {@code logicalOffset} 在入盘分配时由
- * {@code LogicalDiscAllocationService} 写入。</p>
+ * <p>{@code blockId} 是文件块身份；{@code BlockSize} 保存原始数据大小并推导 64KB 对齐占用空间；
+ * {@code BlockLocation} 在入盘分配时写入所属逻辑盘和起始地址。</p>
  */
 @Getter
 public class FileBlock {
 
     /** 文件块ID（身份） */
     private final FileBlockId blockId;
-    /** 所属逻辑盘；入盘分配前为空 */
-    private LogicalDiscId logicalDiscId;
+    /** 文件块在逻辑盘中的位置；入盘分配前为空 */
+    @Getter(AccessLevel.NONE)
+    private BlockLocation location;
     /** 所属文件 */
     private final FileId fileId;
-    /** 原始有效数据大小（字节） */
-    private final long blockSize;
+    /** 原始有效数据大小 */
+    private final BlockSize blockSize;
     /** 文件块路径 */
     private final String blockPath;
-    /** 逻辑盘实际占用空间（字节，64KB 对齐） */
-    private Long allocatedSize;
-    /** 逻辑盘起始地址 */
-    private Long logicalOffset;
 
-    public FileBlock(FileBlockId blockId, LogicalDiscId logicalDiscId, FileId fileId,
-                     long blockSize, String blockPath, Long allocatedSize, Long logicalOffset) {
+    public FileBlock(FileBlockId blockId, BlockLocation location, FileId fileId,
+                     BlockSize blockSize, String blockPath) {
         if (blockId == null || blockId.value() == null) {
             throw new IllegalArgumentException("文件块ID不能为空");
         }
         if (fileId == null) {
             throw new IllegalArgumentException("文件ID不能为空: " + blockId.value());
         }
-        if (blockSize <= 0) {
-            throw new IllegalArgumentException("文件块大小必须大于0: " + blockId.value());
+        if (blockSize == null) {
+            throw new IllegalArgumentException("文件块大小不能为空: " + blockId.value());
         }
         if (blockPath == null || blockPath.isBlank()) {
             throw new IllegalArgumentException("文件块路径不能为空: " + blockId.value());
         }
-        if ((allocatedSize == null) != (logicalOffset == null)) {
-            throw new IllegalArgumentException("分配空间和逻辑盘地址必须同时存在: " + blockId.value());
-        }
-        if (logicalDiscId == null && allocatedSize != null) {
-            throw new IllegalArgumentException("未分配逻辑盘的文件块不能带地址: " + blockId.value());
-        }
-        validateAllocation(blockId, blockSize, allocatedSize, logicalOffset);
         this.blockId = blockId;
-        this.logicalDiscId = logicalDiscId;
+        this.location = location;
         this.fileId = fileId;
         this.blockSize = blockSize;
         this.blockPath = blockPath;
-        this.allocatedSize = allocatedSize;
-        this.logicalOffset = logicalOffset;
     }
 
-    /** 把文件块分配到逻辑盘，并写入起始地址和实际占用空间。 */
-    public void assignAllocation(LogicalDiscId logicalDiscId, long logicalOffset, long allocatedSize) {
-        if (logicalDiscId == null) {
-            throw new IllegalArgumentException("逻辑盘ID不能为空: " + blockId.value());
+    /** 把文件块分配到逻辑盘位置。 */
+    public void assignTo(BlockLocation location) {
+        if (location == null) {
+            throw new IllegalArgumentException("文件块位置不能为空: " + blockId.value());
         }
-        if (this.logicalDiscId != null && !this.logicalDiscId.equals(logicalDiscId)) {
-            throw new DomainException("文件块已分配到其他逻辑盘: " + blockId.value());
+        if (this.location != null && !this.location.equals(location)) {
+            throw new DomainException("文件块已分配到其他逻辑盘位置: " + blockId.value());
         }
-        validateAllocation(blockId, blockSize, allocatedSize, logicalOffset);
-        this.logicalDiscId = logicalDiscId;
-        this.logicalOffset = logicalOffset;
-        this.allocatedSize = allocatedSize;
+        this.location = location;
+    }
+
+    /** 所属逻辑盘；未分配时为空。 */
+    public LogicalDiscId getLogicalDiscId() {
+        return location != null ? location.logicalDiscId() : null;
+    }
+
+    /** 文件块在逻辑盘中的起始地址；未分配时为空。 */
+    public Long getStartAddress() {
+        return location != null ? location.startAddress() : null;
+    }
+
+    /** 逻辑盘实际占用空间；未分配位置时为空。 */
+    public Long getAllocatedSize() {
+        return location == null ? null : blockSize.allocatedBytes();
     }
 
     /** 文件块结束地址，也是下一个文件块的起始地址。 */
     public long nextOffset() {
-        if (logicalOffset == null || allocatedSize == null) {
+        if (location == null) {
             throw new DomainException("文件块尚未分配逻辑盘地址: " + blockId.value());
         }
-        return Math.addExact(logicalOffset, allocatedSize);
+        return Math.addExact(location.startAddress(), blockSize.allocatedBytes());
     }
 
     /** 比较文件块内容，不比较身份、归属和分配结果。 */
     public boolean sameContent(long blockSize, String blockPath) {
-        return this.blockSize == blockSize && Objects.equals(this.blockPath, blockPath);
+        return this.blockSize.value() == blockSize && Objects.equals(this.blockPath, blockPath);
     }
 
     @Override
@@ -103,15 +106,5 @@ public class FileBlock {
     @Override
     public int hashCode() {
         return Objects.hash(blockId);
-    }
-
-    private static void validateAllocation(FileBlockId blockId, long blockSize,
-                                           Long allocatedSize, Long logicalOffset) {
-        if (allocatedSize != null && allocatedSize < blockSize) {
-            throw new IllegalArgumentException("分配空间不能小于文件块大小: " + blockId.value());
-        }
-        if (logicalOffset != null && logicalOffset < 0) {
-            throw new IllegalArgumentException("逻辑盘起始地址不能小于0: " + blockId.value());
-        }
     }
 }

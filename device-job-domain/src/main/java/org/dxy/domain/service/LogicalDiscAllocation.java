@@ -41,10 +41,10 @@ public record LogicalDiscAllocation(
                         || !logicalDiscId.equals(block.getLogicalDiscId())) {
                     throw new IllegalArgumentException("文件块未分配到目标逻辑盘: " + block.getBlockId().value());
                 }
-                if (block.getLogicalOffset() == null || block.getAllocatedSize() == null) {
+                if (block.getStartAddress() == null || block.getAllocatedSize() == null) {
                     throw new IllegalArgumentException("文件块未分配逻辑盘地址: " + block.getBlockId().value());
                 }
-                if (block.getLogicalOffset() != nextOffset) {
+                if (block.getStartAddress() != nextOffset) {
                     throw new IllegalArgumentException("文件块起始地址不连续: " + block.getBlockId().value());
                 }
                 nextOffset = block.nextOffset();

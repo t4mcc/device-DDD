@@ -26,7 +26,7 @@ public class LogicalDiscFilePO {
 
     private String filePath;
 
-    /** 是否跨盘文件 */
+    /** 是否跨盘文件；主状态 */
     private Boolean crossDisc;
 
     /** 对象存储在线副本 */

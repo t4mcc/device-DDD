@@ -2,6 +2,7 @@ package org.dxy.domain.service.impl;
 
 import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.entity.FileBlock;
+import org.dxy.domain.model.vo.BlockLocation;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.service.LogicalDiscAllocation;
 import org.dxy.domain.service.LogicalDiscAllocationService;
@@ -10,12 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 逻辑盘地址分配：顺序追加 + 64KB 对齐 + 按当前盘剩余容量截断。
+ * 逻辑盘地址分配：顺序追加 + 按当前盘剩余容量截断。
+ * <p>64KB 对齐由 {@code BlockSize} 值对象负责。</p>
  */
 public class LogicalDiscAllocationServiceImpl implements LogicalDiscAllocationService {
-
-    /** 文件块地址空间对齐粒度：64KB。 */
-    private static final long BLOCK_ALIGNMENT_BYTES = 64 * 1024;
 
     @Override
     public LogicalDiscAllocation allocate(LogicalDiscId logicalDiscId,
@@ -44,7 +43,7 @@ public class LogicalDiscAllocationServiceImpl implements LogicalDiscAllocationSe
                 throw new IllegalArgumentException("同一次分配的文件块必须属于同一文件: "
                         + block.getBlockId().value());
             }
-            long allocatedSize = allocatedBytes(block.getBlockSize());
+            long allocatedSize = block.getBlockSize().allocatedBytes();
             long nextOffset;
             try {
                 nextOffset = Math.addExact(cursor, allocatedSize);
@@ -54,7 +53,7 @@ public class LogicalDiscAllocationServiceImpl implements LogicalDiscAllocationSe
             if (nextOffset - startOffsetBytes > availableBytes) {
                 break;
             }
-            block.assignAllocation(logicalDiscId, cursor, allocatedSize);
+            block.assignTo(BlockLocation.of(logicalDiscId, cursor));
             allocated.add(block);
             cursor = nextOffset;
         }
@@ -64,14 +63,5 @@ public class LogicalDiscAllocationServiceImpl implements LogicalDiscAllocationSe
                 blocks.subList(index, blocks.size()),
                 startOffsetBytes,
                 cursor - startOffsetBytes);
-    }
-
-    /** 文件块按 64KB 向上对齐后的地址空间。 */
-    private long allocatedBytes(long blockSizeBytes) {
-        long remainder = blockSizeBytes % BLOCK_ALIGNMENT_BYTES;
-        if (remainder == 0) {
-            return blockSizeBytes;
-        }
-        return Math.addExact(blockSizeBytes, BLOCK_ALIGNMENT_BYTES - remainder);
     }
 }

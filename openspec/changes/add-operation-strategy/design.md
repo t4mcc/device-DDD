@@ -187,8 +187,10 @@ bucketName
 
 `fileId` 全局唯一，幂等键仍直接使用 `fileId`。`File` 不保存单一逻辑盘 ID，
 文件与逻辑盘通过 `FileBlock.logicalDiscId` 建立多对多映射；`FileBlock` 的 `logicalDiscId` 和地址在分配时写入。
-入盘完成时根据块分布写入 `File.crossDisc`（`true` = 跨盘文件，`false` = 单盘文件），
-回迁流程据此区分单盘与跨盘文件。
+`logical_disc_file.cross_disc` 是文件主状态；`file_cross_disc` 是只记录跨盘文件的冗余索引表，
+每涉及一张逻辑盘一行，用于快速定位涉及的盘。块映射仍表达实际存储位置，回迁流程据此区分单盘与跨盘文件。
+`FileBlock` 的原始大小使用 `BlockSize` 值对象，64KB 对齐占用由值对象推导；所属逻辑盘和起始地址组合为
+`BlockLocation` 值对象。分配服务只负责顺序追加和容量截断。
 
 失败场景：
 
