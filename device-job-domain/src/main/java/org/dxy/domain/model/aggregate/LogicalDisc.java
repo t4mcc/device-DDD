@@ -31,7 +31,7 @@ public class LogicalDisc extends Aggregate {
     /** 创建规格：所属策略与逻辑容量；创建时一次性确定，之后不可变。对外通过委托 Getter 访问 */
     @Getter(AccessLevel.NONE)
     private LogicalDiscSpec spec;
-    /** 已分配地址空间（字节，文件块按 64KB 对齐后累加） */
+    /** 已分配地址空间（字节）：每个文件块 allocatedSize 的累加值 */
     private long usedBytes;
     /** 已装入文件数 */
     private int fileCount;

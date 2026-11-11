@@ -69,9 +69,9 @@ public class FileBlock {
         return location != null ? location.logicalDiscId() : null;
     }
 
-    /** 文件块在逻辑盘中的起始地址；未分配时为空。 */
-    public Long getStartAddress() {
-        return location != null ? location.startAddress() : null;
+    /** 文件块在逻辑盘中的起始偏移；未分配时为空。 */
+    public Long getStartOffsetBytes() {
+        return location != null ? location.startOffsetBytes() : null;
     }
 
     /** 逻辑盘实际占用空间；未分配位置时为空。 */
@@ -84,7 +84,7 @@ public class FileBlock {
         if (location == null) {
             throw new DomainException("文件块尚未分配逻辑盘地址: " + blockId.value());
         }
-        return Math.addExact(location.startAddress(), blockSize.allocatedBytes());
+        return Math.addExact(location.startOffsetBytes(), blockSize.allocatedBytes());
     }
 
     /** 比较文件块内容，不比较身份、归属和分配结果。 */

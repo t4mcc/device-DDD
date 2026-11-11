@@ -128,7 +128,7 @@ public class FileRepositoryImpl implements FileRepository {
             if (block.getLogicalDiscId() == null) {
                 throw new IllegalArgumentException("文件块未分配逻辑盘: " + block.getBlockId().value());
             }
-            if (block.getAllocatedSize() == null || block.getStartAddress() == null) {
+            if (block.getAllocatedSize() == null || block.getStartOffsetBytes() == null) {
                 throw new IllegalArgumentException("文件块未分配逻辑盘地址: " + block.getBlockId().value());
             }
         }

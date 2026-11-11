@@ -206,8 +206,8 @@ ProcessManager 的职责固定为以下五类。
 - 自动清理按 `COMPLETED` 逻辑盘处理；`LogicalDiscArchivedEvent` 仍是 `AFTER_BURN` 清理的触发点，确保文件归档状态已收敛。
 - `File` 是唯一文件聚合（文件整体信息、`online`/`archived`），映射 `logical_disc_file`；
   文件块不进入聚合，按需读写 `logical_disc_file_chunk`。文件与逻辑盘是多对多：`FileBlock` 是实体（`blockId`、
-  `logicalDiscId`、`fileId`、`blockSize`、`allocatedSize`、`logicalOffset`），通过块上的 `logicalDiscId`
-  表达物理存储映射，`File` 不再保存单一逻辑盘 ID。
+  `fileId`、`BlockSize`、`BlockLocation`），通过 `BlockLocation.logicalDiscId` 表达物理存储映射，
+  `File` 不再保存单一逻辑盘 ID。
 - `logical_disc_file.cross_disc` 是文件主状态：`true` = 跨盘文件，`false` = 单盘文件。
   `file_cross_disc(file_id, logical_disc_id)` 是冗余索引表，只记录跨盘文件涉及的逻辑盘，用于快速定位，
   避免查询文件块大表；普通文件没有记录。块映射仍表达文件块的实际存储位置。
@@ -215,7 +215,7 @@ ProcessManager 的职责固定为以下五类。
   `BlockLocation` 把“所属逻辑盘 + 起始地址”组合为值对象。`FileBlock` 只保存
   `BlockSize` 和 `BlockLocation`，不再直接处理大小计算或散落的盘/地址字段。
 - `LogicalDiscAllocationService` 只负责顺序追加和容量截断：按当前盘剩余容量分配可容纳的前缀块，
-  `nextOffset = logicalOffset + blockSize.allocatedBytes()`；文件块可跨多个逻辑盘。
+  `nextOffset = startOffsetBytes + blockSize.allocatedBytes()`；文件块可跨多个逻辑盘。
   `LogicalDiscRepository` 只维护逻辑盘根状态，不要再引入 `LogicalDiscFile`。
 - `FileArchiveStatePolicy` 在 BURN 成功后归档文件，但文件跨盘时只有所有块所在逻辑盘都已完成才允许归档；
   CLEAN 只允许清理已归档文件，通过 `ObjectStorage` 删除在线副本。

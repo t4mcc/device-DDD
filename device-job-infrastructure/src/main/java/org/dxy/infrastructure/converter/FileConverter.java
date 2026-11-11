@@ -46,7 +46,7 @@ public class FileConverter {
                 .chunkSize(block.getBlockSize().value())
                 .chunkPath(block.getBlockPath())
                 .allocatedSize(block.getAllocatedSize())
-                .logicalOffset(block.getStartAddress())
+                .logicalOffset(block.getStartOffsetBytes())
                 .sequenceNo(sequenceNo)
                 .build();
     }
