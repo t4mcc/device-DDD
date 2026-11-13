@@ -180,10 +180,12 @@ bucketName
   → Bucket.findByName
   → strategyRepository.findByBucketId(bucketId)
   → strategyRepository.findByIdForUpdate(strategyId)   // 锁定，串行化冻结校验
-  → logicalDiscRepository.findOpenForUpdate(strategyId)
-  → LogicalDiscAllocationService 按当前盘剩余容量分配可容纳的前缀文件块
-  → 剩余块进入下一张逻辑盘，直到全部块分配完成
+  → LogicalDiscAllocationContext.current()/createNext()
+  → LogicalDiscAllocationService 决定使用/封盘/创建下一张逻辑盘
+  → 完整文件放不进单盘时按 Best-Fit Decreasing 跨盘分配，逻辑盘数量不设固定上限，单个块不拆分
 ```
+
+应用层实现分配上下文并负责创建聚合、保存和事务；领域服务只决定分配规则，不访问 Repository。
 
 `fileId` 全局唯一，幂等键仍直接使用 `fileId`。`File` 不保存单一逻辑盘 ID，
 文件与逻辑盘通过 `FileBlock.logicalDiscId` 建立多对多映射；`FileBlock` 的 `logicalDiscId` 和地址在分配时写入。

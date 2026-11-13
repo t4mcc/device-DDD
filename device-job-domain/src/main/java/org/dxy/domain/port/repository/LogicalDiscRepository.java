@@ -16,8 +16,8 @@ public interface LogicalDiscRepository {
     /** 读取并锁定逻辑盘行，供刻录编排事务使用。 */
     Optional<LogicalDisc> findByIdForUpdate(LogicalDiscId logicalDiscId);
 
-    /** 读取并锁定指定策略当前 OPEN 逻辑盘。 */
-    Optional<LogicalDisc> findOpenForUpdate(StrategyId strategyId);
+    /** 读取并锁定指定策略下全部 OPEN 逻辑盘，结果按剩余容量优先。 */
+    List<LogicalDisc> findOpenForUpdate(StrategyId strategyId);
 
     List<LogicalDisc> findByStatus(LogicalDiscStatus status);
 

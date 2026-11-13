@@ -82,6 +82,11 @@ public class LogicalDisc extends Aggregate {
         return spec != null ? spec.capacityBytes() : 0L;
     }
 
+    /** 当前可接收的剩余容量（字节）。 */
+    public long getRemainingBytes() {
+        return Math.max(0L, getCapacityBytes() - usedBytes);
+    }
+
     public boolean hasStrategy() {
         return spec != null && spec.hasStrategy();
     }

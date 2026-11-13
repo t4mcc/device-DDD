@@ -4,6 +4,7 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.aggregate.File;
 import org.dxy.domain.model.aggregate.Bucket;
 import org.dxy.domain.model.aggregate.LogicalDisc;
@@ -21,6 +22,7 @@ import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.domain.port.repository.OperationStrategyRepository;
 import org.dxy.domain.service.LogicalDiscAllocation;
+import org.dxy.domain.service.LogicalDiscAllocationContext;
 import org.dxy.domain.service.LogicalDiscAllocationService;
 import org.dxy.type.dto.logicaldisc.FileBlockDto;
 import org.dxy.type.dto.logicaldisc.FileDto;
@@ -35,8 +37,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 文件入盘：先按 fileId 幂等，再由桶名解析策略，把文件块按顺序分配到该策略的逻辑盘。
- * 文件块允许跨逻辑盘：当前盘放不下的前缀块进入下一张逻辑盘，直到全部块分配完成。
+ * 文件入盘：先按 fileId 幂等，再由桶名解析策略，把文件块优先分配到剩余容量最大的 OPEN 逻辑盘。
+ * 整文件放不下时按完整块跨盘分配。
  */
 @Slf4j
 @Component
@@ -53,8 +55,8 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
 
     @Override
     @Transactional
-    public void ingest(FileDto message) {
-        ParsedFile parsed = parse(message);
+    public void ingest(FileDto fileDto) {
+        ParsedFile parsed = parse(fileDto);
         log.info("[逻辑盘] 收到文件 | fileId={}, size={}, blocks={}",
                 parsed.fileId(), parsed.fileSize(), parsed.blocks().size());
 
@@ -70,60 +72,24 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
             throw new LogicalDiscValidationException("同一文件ID收到不同内容: " + parsed.fileId());
         }
 
-        OperationStrategy strategy = resolveStrategy(message);
-        List<FileBlock> pending = newBlocks(fileId, parsed.blocks());
-        List<FileBlock> allocated = new ArrayList<>();
-        List<LogicalDisc> changed = new ArrayList<>();
-        boolean crossDisc = false;
-        LogicalDisc open = logicalDiscRepository.findOpenForUpdate(strategy.getStrategyId()).orElse(null);
-
-        // 文件块允许跨逻辑盘：每轮只分配当前盘容纳得下的前缀块，剩余块继续进入后续逻辑盘
-        while (!pending.isEmpty()) {
-            if (open == null) {
-                open = LogicalDisc.open(nextLogicalDiscId(),
-                        LogicalDiscSpec.of(strategy.getStrategyId(), strategy.targetCapacityBytes()));
-            }
-            long availableBytes = open.getCapacityBytes() - open.getUsedBytes();
-            LogicalDiscAllocation allocation = allocationService.allocate(
-                    open.getLogicalDiscId(), open.getUsedBytes(), availableBytes, pending);
-
-            if (allocation.allocatedBlocks().isEmpty()) {
-                if (open.getUsedBytes() == 0) {
-                    throw new LogicalDiscValidationException(
-                            "文件块超过逻辑盘容量: " + pending.get(0).getBlockId().value());
-                }
-                open.seal();
-                logicalDiscRepository.save(open);
-                changed.add(open);
-                open = null;
-                continue;
-            }
-
-            long segmentBytes = allocation.allocatedBlocks().stream()
-                    .mapToLong(block -> block.getBlockSize().value())
-                    .sum();
-            open.addFile(segmentBytes, allocation.occupiedBytes());
-            allocated.addAll(allocation.allocatedBlocks());
-            pending = allocation.remainingBlocks();
-
-            if (pending.isEmpty()) {
-                logicalDiscRepository.save(open);
-                changed.add(open);
-            } else {
-                // 当前盘放不下剩余块，文件必须进入下一张逻辑盘，即跨盘文件
-                crossDisc = true;
-                open.seal();
-                logicalDiscRepository.save(open);
-                changed.add(open);
-                open = null;
-            }
+        OperationStrategy strategy = resolveStrategy(fileDto);
+        List<FileBlock> blocks = newBlocks(fileId, parsed.blocks());
+        LogicalDiscAllocation allocation;
+        try {
+            // 领域服务决定何时使用/创建/封盘；应用层只提供上下文并负责持久化
+            allocation = allocationService.allocate(new IngestAllocationContext(strategy), blocks);
+        } catch (DomainException ex) {
+            throw new LogicalDiscValidationException(ex.getMessage(), ex);
         }
 
-        File file = File.create(fileId, parsed.fileSize(), parsed.filePath(), crossDisc);
-        fileRepository.save(file, allocated);
-        publishAfterCommit(changed);
+        for (LogicalDisc disc : allocation.changedDiscs()) {
+            logicalDiscRepository.save(disc);
+        }
+        File file = File.create(fileId, parsed.fileSize(), parsed.filePath(), allocation.crossDisc());
+        fileRepository.save(file, allocation.blocks());
+        publishAfterCommit(allocation.changedDiscs());
         log.info("[逻辑盘] 文件已入盘 | fileId={}, logicalDiscs={}, blocks={}",
-                file.getFileId().value(), changed.size(), allocated.size());
+                file.getFileId().value(), allocation.usedDiscs().size(), allocation.blocks().size());
     }
 
     /**
@@ -153,6 +119,36 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
 
     private LogicalDiscId nextLogicalDiscId() {
         return LogicalDiscId.builder().value(idGenerator.generateId()).build();
+    }
+
+    /**
+     * 应用层提供的分配上下文：负责加载候选盘、创建新盘对象，不负责保存。
+     */
+    private class IngestAllocationContext implements LogicalDiscAllocationContext {
+
+        private final OperationStrategy strategy;
+        private final LogicalDiscSpec spec;
+        private boolean loaded;
+        private List<LogicalDisc> candidates;
+
+        private IngestAllocationContext(OperationStrategy strategy) {
+            this.strategy = strategy;
+            this.spec = LogicalDiscSpec.of(strategy.getStrategyId(), strategy.targetCapacityBytes());
+        }
+
+        @Override
+        public List<LogicalDisc> candidates() {
+            if (!loaded) {
+                loaded = true;
+                candidates = logicalDiscRepository.findOpenForUpdate(strategy.getStrategyId());
+            }
+            return candidates;
+        }
+
+        @Override
+        public LogicalDisc createNext() {
+            return LogicalDisc.open(nextLogicalDiscId(), spec);
+        }
     }
 
     private List<FileBlock> newBlocks(FileId fileId, List<ParsedBlock> parsedBlocks) {

@@ -1,35 +1,30 @@
 package org.dxy.domain.service;
 
 import org.dxy.domain.model.entity.FileBlock;
-import org.dxy.domain.model.vo.id.LogicalDiscId;
 
 import java.util.List;
 
 /**
- * 逻辑盘地址分配领域服务。
- * <p>负责决定“当前逻辑盘能容纳哪些文件块”，并把能容纳的前缀块分配到该盘；
- * 剩余块由应用层继续分配到后续逻辑盘。文件本身允许跨多个逻辑盘。</p>
- * <p>两条规则相互独立：</p>
+ * 逻辑盘分配领域服务。
+ * <p>负责文件块的单盘/跨盘分配规则：</p>
  * <ul>
- *   <li>顺序追加：从逻辑盘当前分配位置开始放置文件块；</li>
- *   <li>64KB 对齐：每个文件块占用按其大小向上对齐后的地址空间。</li>
+ *   <li>优先使用剩余容量最大的已锁定 OPEN 逻辑盘；</li>
+ *   <li>整文件放得下时只使用一张逻辑盘；</li>
+ *   <li>跨盘时按块大小降序搜索，严格优先使用数量最少的逻辑盘组合；</li>
+ *   <li>盘数相同时优先复用已有 OPEN 逻辑盘，再比较所选盘的剩余容量；</li>
+ *   <li>单个文件块不拆分。</li>
  * </ul>
+ * <p>领域服务只决定何时使用/创建/封盘，不负责持久化；创建逻辑盘通过
+ * {@link LogicalDiscAllocationContext} 委托给应用层。</p>
  */
 public interface LogicalDiscAllocationService {
 
     /**
-     * 尝试把文件块按顺序分配到指定逻辑盘。
-     * <p>只分配当前逻辑盘剩余容量能够容纳的前缀块；放不下的块保留在 {@code remainingBlocks}，
-     * 且不会被修改。分配成功会写入块的 {@code BlockLocation}（逻辑盘 + 起始地址）。</p>
+     * 将一个文件的全部文件块分配到逻辑盘。
      *
-     * @param logicalDiscId    目标逻辑盘
-     * @param startOffsetBytes 当前逻辑盘的下一个分配地址
-     * @param availableBytes   当前逻辑盘剩余可用地址空间
-     * @param blocks           待分配文件块，必须属于同一个文件
-     * @return 本次分配结果和剩余文件块
+     * @param context 应用层提供的已锁定候选盘和创建上下文
+     * @param blocks  文件块，必须属于同一个文件
+     * @return 使用的逻辑盘和已分配地址的文件块
      */
-    LogicalDiscAllocation allocate(LogicalDiscId logicalDiscId,
-                                   long startOffsetBytes,
-                                   long availableBytes,
-                                   List<FileBlock> blocks);
+    LogicalDiscAllocation allocate(LogicalDiscAllocationContext context, List<FileBlock> blocks);
 }
