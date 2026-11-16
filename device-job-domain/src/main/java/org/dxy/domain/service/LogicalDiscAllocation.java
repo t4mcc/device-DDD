@@ -2,7 +2,9 @@ package org.dxy.domain.service;
 
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.entity.FileBlock;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -11,10 +13,11 @@ import java.util.stream.Collectors;
 /**
  * 值对象：一个文件的完整分配结果。
  * <p>一个文件可以使用任意数量逻辑盘，文件块不允许拆分。</p>
- * <p>结果以实际块位置为事实源；{@code usedDiscs} 同时是本次发生容量变更的盘集合。</p>
+ * <p>usedDiscs 只包含实际承载盘；changedDiscs 还包含未承载本文件但因尾部不足而封盘的盘。</p>
  */
 public record LogicalDiscAllocation(
         List<LogicalDisc> usedDiscs,
+        List<LogicalDisc> changedDiscs,
         List<FileBlock> blocks
 ) {
 
@@ -25,16 +28,23 @@ public record LogicalDiscAllocation(
         if (blocks == null || blocks.isEmpty()) {
             throw new IllegalArgumentException("分配结果必须包含文件块");
         }
-        usedDiscs = List.copyOf(usedDiscs);
+        if (changedDiscs == null || changedDiscs.isEmpty()) {
+            throw new IllegalArgumentException("分配结果必须包含变更逻辑盘");
+        }
+        usedDiscs = uniqueDiscs(usedDiscs);
+        changedDiscs = uniqueDiscs(changedDiscs);
         blocks = List.copyOf(blocks);
         if (blocks.stream().anyMatch(block -> block.getLogicalDiscId() == null)) {
             throw new IllegalArgumentException("分配结果中的文件块必须具有逻辑盘位置");
         }
     }
 
-    /** 应用层持久化视图，避免领域结果另存一份相同盘集合。 */
-    public List<LogicalDisc> changedDiscs() {
-        return usedDiscs;
+    private static List<LogicalDisc> uniqueDiscs(List<LogicalDisc> discs) {
+        var byId = new LinkedHashMap<LogicalDiscId, LogicalDisc>();
+        for (LogicalDisc disc : discs) {
+            byId.putIfAbsent(disc.getLogicalDiscId(), disc);
+        }
+        return List.copyOf(byId.values());
     }
 
     /** 文件是否跨盘。 */

@@ -93,7 +93,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
     }
 
     /**
-     * 兜底巡检：处理所有 SEALED 逻辑盘。
+     * 兜底巡检：处理所有 SEALED 逻辑盘，包含因下一完整块放不下而留有尾部空间的盘。
      * <p>已创建任务或正在刻录的逻辑盘仍保持 SEALED，通过稳定 requestId 找回任务并收敛状态。</p>
      */
     @Scheduled(fixedDelayString = "${device-job.logical-disc.sweep-interval-ms:30000}")

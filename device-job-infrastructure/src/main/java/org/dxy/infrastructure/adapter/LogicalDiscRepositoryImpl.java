@@ -55,9 +55,6 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
                 .last("for update");
         return logicalDiscMapper.selectList(wrapper).stream()
                 .map(logicalDiscConverter::toDomain)
-                .sorted(java.util.Comparator
-                        .comparingLong(LogicalDisc::getRemainingBytes).reversed()
-                        .thenComparing(disc -> disc.getLogicalDiscId().value()))
                 .toList();
     }
 

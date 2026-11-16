@@ -119,7 +119,7 @@ public class LogicalDisc extends Aggregate {
     }
 
     /**
-     * 封盘：容量写满或人工结束接收，数据冻结，等待刻录。
+     * 封盘：容量写满、放不下下一完整块或人工结束接收，数据冻结，等待刻录。
      * <p>重复调用不会重复发布事件。</p>
      */
     public void seal() {
