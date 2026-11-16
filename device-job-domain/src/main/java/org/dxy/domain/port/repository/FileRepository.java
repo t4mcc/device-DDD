@@ -12,6 +12,9 @@ public interface FileRepository {
 
     Optional<File> findById(FileId fileId);
 
+    /** 按文件标识锁定文件行，供归档幂等检查与首次写入竞争保护使用。 */
+    Optional<File> findByIdForUpdate(FileId fileId);
+
     List<File> findByLogicalDiscId(LogicalDiscId logicalDiscId);
 
     List<File> findByFileIds(List<FileId> fileIds);

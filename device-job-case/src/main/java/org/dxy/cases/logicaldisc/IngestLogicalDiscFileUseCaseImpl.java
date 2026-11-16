@@ -4,7 +4,7 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.event.DomainEvent;
-import org.dxy.domain.exception.DomainException;
+import org.dxy.domain.exception.FileArchiveConflictException;
 import org.dxy.domain.model.aggregate.File;
 import org.dxy.domain.model.aggregate.Bucket;
 import org.dxy.domain.model.aggregate.LogicalDisc;
@@ -61,7 +61,9 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
                 parsed.fileId(), parsed.fileSize(), parsed.blocks().size());
 
         FileId fileId = FileId.builder().value(parsed.fileId()).build();
-        File existingFile = fileRepository.findById(fileId).orElse(null);
+        // 先锁定策略，覆盖文件记录尚不存在时同一 fileId 的并发首次归档。
+        OperationStrategy strategy = resolveStrategy(fileDto);
+        File existingFile = fileRepository.findByIdForUpdate(fileId).orElse(null);
         if (existingFile != null) {
             List<FileBlock> existingBlocks = fileRepository.findBlocksByFileId(fileId);
             if (existingFile.sameContent(parsed.fileSize(), parsed.filePath())
@@ -69,18 +71,12 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
                 log.info("[逻辑盘] 幂等命中 | fileId={}", parsed.fileId());
                 return;
             }
-            throw new LogicalDiscValidationException("同一文件ID收到不同内容: " + parsed.fileId());
+            throw new FileArchiveConflictException("同一文件ID收到不同内容: " + parsed.fileId());
         }
 
-        OperationStrategy strategy = resolveStrategy(fileDto);
         List<FileBlock> blocks = newBlocks(fileId, parsed.blocks());
-        LogicalDiscAllocation allocation;
-        try {
-            // 领域服务决定何时使用/创建/封盘；应用层只提供上下文并负责持久化
-            allocation = allocationService.allocate(new IngestAllocationContext(strategy), blocks);
-        } catch (DomainException ex) {
-            throw new LogicalDiscValidationException(ex.getMessage(), ex);
-        }
+        // 领域服务决定分配规则；应用层只提供锁定上下文并负责持久化。
+        LogicalDiscAllocation allocation = allocationService.allocate(new IngestAllocationContext(strategy), blocks);
 
         for (LogicalDisc disc : allocation.changedDiscs()) {
             logicalDiscRepository.save(disc);
@@ -143,6 +139,11 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
                 candidates = logicalDiscRepository.findOpenForUpdate(strategy.getStrategyId());
             }
             return candidates;
+        }
+
+        @Override
+        public long newDiscCapacityBytes() {
+            return spec.capacityBytes();
         }
 
         @Override
@@ -211,15 +212,22 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         if (existingBlocks.size() != parsedBlocks.size()) {
             return false;
         }
-        for (int i = 0; i < existingBlocks.size(); i++) {
-            FileBlock existing = existingBlocks.get(i);
-            ParsedBlock parsed = parsedBlocks.get(i);
-            if (!existing.getBlockId().equals(parsed.blockId())
-                    || !existing.sameContent(parsed.blockSize(), parsed.blockPath())) {
-                return false;
-            }
+        return sameBlockContent(existingBlocks.stream()
+                        .collect(java.util.stream.Collectors.toMap(FileBlock::getBlockId, block -> block)),
+                parsedBlocks.stream()
+                        .collect(java.util.stream.Collectors.toMap(ParsedBlock::blockId, block -> block)));
+    }
+
+    static boolean sameBlockContent(java.util.Map<FileBlockId, FileBlock> existingById,
+                                    java.util.Map<FileBlockId, ParsedBlock> parsedById) {
+        if (!existingById.keySet().equals(parsedById.keySet())) {
+            return false;
         }
-        return true;
+        return parsedById.entrySet().stream().allMatch(entry -> {
+            FileBlock existing = existingById.get(entry.getKey());
+            ParsedBlock parsed = entry.getValue();
+            return existing.sameContent(parsed.blockSize(), parsed.blockPath());
+        });
     }
 
     private void publishAfterCommit(List<LogicalDisc> logicalDiscs) {
@@ -245,9 +253,9 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
     private record ParsedFile(Long fileId, long fileSize, String filePath, List<ParsedBlock> blocks) {
     }
 
-    private record ParsedBlock(FileBlockId blockId, long blockSize, String blockPath) {
+    public record ParsedBlock(FileBlockId blockId, long blockSize, String blockPath) {
 
-        private ParsedBlock {
+        public ParsedBlock {
             if (blockId == null || blockId.value() == null) {
                 throw new IllegalArgumentException("文件块ID不能为空");
             }

@@ -6,16 +6,14 @@ import java.util.List;
 
 /**
  * 逻辑盘分配领域服务。
- * <p>负责文件块的单盘/跨盘分配规则：</p>
+ * <p>负责按已有盘优先填充的原则分配文件块：</p>
  * <ul>
- *   <li>优先使用剩余容量最大的已锁定 OPEN 逻辑盘；</li>
- *   <li>整文件放得下时只使用一张逻辑盘；</li>
- *   <li>跨盘时按块大小降序搜索，严格优先使用数量最少的逻辑盘组合；</li>
- *   <li>盘数相同时优先复用已有 OPEN 逻辑盘，再比较所选盘的剩余容量；</li>
- *   <li>单个文件块不拆分。</li>
+ *   <li>优先最小化分配后已有 OPEN 逻辑盘的剩余容量，避免只有满盘才刻录时留下不可利用空间；</li>
+ *   <li>已有盘利用率相同时优先减少新建盘数量，再比较实际使用盘数量；</li>
+ *   <li>单个 FileBlock 不拆分，但同一文件的不同 FileBlock 可以分布到多张盘。</li>
  * </ul>
- * <p>领域服务只决定何时使用/创建/封盘，不负责持久化；创建逻辑盘通过
- * {@link LogicalDiscAllocationContext} 委托给应用层。</p>
+ * <p>领域服务只决定何时使用/创建/封盘，不负责持久化；候选盘由应用层锁定，新盘仅在最终计划选中后通过
+ * {@link LogicalDiscAllocationContext} 委托创建。</p>
  */
 public interface LogicalDiscAllocationService {
 

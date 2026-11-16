@@ -92,8 +92,8 @@ public class LogicalDisc extends Aggregate {
     }
 
     /**
-     * 追加一个文件；{@code allocatedBytes} 是文件块按对齐规则占用后的地址空间。
-     * 文件元数据由独立仓储保存，聚合只维护容量和文件数；容量刚好用完时自动封盘。
+     * 记录一次文件空间分配；{@code allocatedBytes} 是文件块按对齐规则占用后的地址空间。
+     * 文件元数据由独立仓储保存，本聚合只维护自身容量和文件数；跨盘原子性由应用事务保证。
      */
     public void addFile(long fileSize, long allocatedBytes) {
         if (fileSize <= 0) {

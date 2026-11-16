@@ -53,6 +53,7 @@ public class File extends Aggregate {
     }
 
     /** 文件入盘后只有在线副本，尚未归档。 */
+    /** crossDisc 必须由归档后 FileBlock 的实际位置推导。 */
     public static File create(FileId fileId, long fileSize, String filePath, boolean crossDisc) {
         return new File(fileId, fileSize, filePath, crossDisc, true, false);
     }

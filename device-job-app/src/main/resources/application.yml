@@ -55,6 +55,7 @@ device-job:
     sweep-interval-ms: 30000
   logical-disc:
     sweep-interval-ms: 30000
+    small-file-threshold-bytes: ${LOGICAL_DISC_SMALL_FILE_THRESHOLD_BYTES:1073741824}
     mq:
       enabled: false
       exchange: device-job.logical-disc

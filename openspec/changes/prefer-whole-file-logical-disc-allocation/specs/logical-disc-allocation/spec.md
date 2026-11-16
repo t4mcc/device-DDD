@@ -2,35 +2,35 @@
 
 ## Purpose
 
-定义文件归档时按对齐后的 FileBlock 容量选择逻辑盘的字典序规则，保证整文件优先、跨盘数量最少、同盘数优先复用已有 OPEN 盘，并使容量约束和失败行为可验证。
+定义文件归档时按对齐后的 FileBlock 容量选择逻辑盘的字典序规则，优先填充已有 OPEN 盘，再减少新盘数量，并使容量约束和失败行为可验证。
 
 ## ADDED Requirements
 
-### Requirement: Whole-file single-disc priority
-系统 SHALL 在跨盘分配前优先判断整文件是否能放入一张已有 OPEN 逻辑盘；若不能但一张新逻辑盘可以容纳，系统 MUST 创建一张新盘并将文件完整放入该盘。
+### Requirement: Existing-disc utilization priority
+系统 MUST 优先将 FileBlock 分配到已有 OPEN 逻辑盘以减少其剩余空间；不得仅因一张新逻辑盘可以容纳整个文件而跳过已有盘。FileBlock MUST 不可拆分，但同一文件的不同 FileBlock MAY 分配到不同逻辑盘。
 
-#### Scenario: Existing disc fits whole file
-- **WHEN** 一张已有 OPEN 逻辑盘的剩余容量大于或等于全部 FileBlock 对齐后占用之和
-- **THEN** 所有 FileBlock MUST 分配到该盘，文件 MUST 为单盘文件
+#### Scenario: Existing disc space is filled before creating a new disc
+- **WHEN** 已有 OPEN 逻辑盘剩余 4GB，文件由两个各 4GB 的 FileBlock 组成，且新逻辑盘容量为 20GB
+- **THEN** 一个 FileBlock MUST 分配到已有盘，另一个 FileBlock MUST 分配到新盘
 
-#### Scenario: New disc avoids fragmentation
-- **WHEN** 文件对齐后需要 10GB，所有已有 OPEN 盘最多剩余 2GB，且新逻辑盘容量为 20GB
-- **THEN** 系统 MUST 创建一张新逻辑盘完整分配文件，不得拆分到已有 OPEN 盘
+#### Scenario: New disc receives blocks that do not fit existing discs
+- **WHEN** 文件包含的剩余 FileBlock 均无法放入已有 OPEN 盘
+- **THEN** 系统 MUST 创建新逻辑盘承载这些块，不得拆分单个 FileBlock
 
-### Requirement: Minimum-disc lexicographic allocation
-超大文件跨盘时，系统 MUST 在满足所有 FileBlock 分配和容量约束的方案中优先选择实际使用逻辑盘数量最少的方案；仅在盘数相同时才比较已有 OPEN 盘复用数量和空间利用率。
+### Requirement: Existing-disc-first lexicographic allocation
+系统 MUST 先最小化已有 OPEN 逻辑盘分配后的剩余容量；在此目标相同的方案中 MUST 优先减少新建逻辑盘数量，再比较实际使用逻辑盘数量和总剩余容量。
 
-#### Scenario: New discs beat a three-disc reuse plan
-- **WHEN** 文件对齐后需要 35GB，新盘容量为 20GB，已有 OPEN 盘剩余 5GB 和 8GB
-- **THEN** 系统 MUST 使用两张新盘分配 20GB 和 15GB，不得选择需要三张盘的 5GB、8GB 加新盘方案
+#### Scenario: Existing disc utilization beats whole-file placement on a new disc
+- **WHEN** 文件包含可填满已有 OPEN 盘的 FileBlock，且新盘可容纳整个文件
+- **THEN** 系统 MUST 先分配可放入已有盘的块，再使用新盘承载其余块
 
-#### Scenario: Existing discs win when disc count ties
-- **WHEN** 文件对齐后需要 35GB，新盘容量为 20GB，已有 OPEN 盘剩余 18GB 和 17GB
-- **THEN** 系统 MUST 使用两张已有 OPEN 盘，不得创建新盘
+#### Scenario: Fewer new discs break utilization ties
+- **WHEN** 两个方案对已有 OPEN 盘产生相同剩余容量，但其中一个方案使用更少新盘
+- **THEN** 系统 MUST 选择新盘数量更少的方案
 
-#### Scenario: Fragmented old discs do not increase disc count
-- **WHEN** 文件对齐后需要 35GB，新盘容量为 20GB，已有 OPEN 盘各剩余 2GB 且共有四张
-- **THEN** 系统 MUST 使用两张新盘，不得为了复用旧盘而使用五张或更多逻辑盘
+#### Scenario: File blocks remain indivisible
+- **WHEN** 单个 FileBlock 大于已有盘剩余容量
+- **THEN** 该 FileBlock MUST NOT 被拆分以填充剩余空间
 
 ### Requirement: FileBlock capacity and placement constraints
 系统 MUST 使用每个 FileBlock 分别按 64KB 对齐后的占用参与容量和方案比较；FileBlock MUST 不可拆分，任何逻辑盘分配后的实际占用 MUST 不超过其可用容量。

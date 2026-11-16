@@ -45,6 +45,17 @@ public class FileRepositoryImpl implements FileRepository {
     }
 
     @Override
+    public Optional<File> findByIdForUpdate(FileId fileId) {
+        if (fileId == null) {
+            return Optional.empty();
+        }
+        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(LogicalDiscFilePO::getFileId, fileId.value()).last("limit 1 for update");
+        return Optional.ofNullable(logicalDiscFileMapper.selectOne(wrapper))
+                .map(fileConverter::toDomain);
+    }
+
+    @Override
     public List<File> findByLogicalDiscId(LogicalDiscId logicalDiscId) {
         if (logicalDiscId == null) {
             return List.of();

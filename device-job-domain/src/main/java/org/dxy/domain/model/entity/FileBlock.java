@@ -20,6 +20,9 @@ import java.util.Objects;
 @Getter
 public class FileBlock {
 
+    /** 单个文件块的业务上限：8MB。 */
+    private static final long MAX_BLOCK_BYTES = 8L * 1024 * 1024;
+
     /** 文件块ID（身份） */
     private final FileBlockId blockId;
     /** 文件块在逻辑盘中的位置；入盘分配前为空 */
@@ -42,6 +45,9 @@ public class FileBlock {
         }
         if (blockSize == null) {
             throw new IllegalArgumentException("文件块大小不能为空: " + blockId.value());
+        }
+        if (blockSize.value() > MAX_BLOCK_BYTES) {
+            throw new IllegalArgumentException("文件块大小不能超过8MB: " + blockId.value());
         }
         if (blockPath == null || blockPath.isBlank()) {
             throw new IllegalArgumentException("文件块路径不能为空: " + blockId.value());
