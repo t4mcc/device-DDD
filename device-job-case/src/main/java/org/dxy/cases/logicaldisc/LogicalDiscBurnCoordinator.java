@@ -42,7 +42,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -92,10 +91,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
         reconcileTask(event.taskId());
     }
 
-    /**
-     * 兜底巡检：处理所有 SEALED 逻辑盘，包含因下一完整块放不下而留有尾部空间的盘。
-     * <p>已创建任务或正在刻录的逻辑盘仍保持 SEALED，通过稳定 requestId 找回任务并收敛状态。</p>
-     */
+    /** 兜底巡检：处理所有 SEALED 逻辑盘，包含因下一完整块放不下而留有尾部空间的盘。 */
     @Scheduled(fixedDelayString = "${device-job.logical-disc.sweep-interval-ms:30000}")
     public void sweep() {
         for (LogicalDisc disc : logicalDiscRepository.findByStatus(LogicalDiscStatus.SEALED)) {
@@ -121,26 +117,9 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
                 return;
             }
 
-            // 当前已绑定光盘的任务：成功/进行中直接收敛；失败则换盘重试
-            if (disc.getDiscId() != null) {
-                Optional<Task> currentTask = taskRepository.findByRequestId(
-                        requestId(disc, disc.getDiscId()));
-                if (currentTask.isPresent() && !isFailure(currentTask.get())) {
-                    syncFromTask(disc, currentTask.get());
-                    return;
-                }
-            }
-
             ResourcePair pair = selectPair(disc);
             if (pair == null) {
                 log.info("[逻辑盘] 暂无可用光盘/光驱 | logicalDiscId={}", logicalDiscId.value());
-                return;
-            }
-
-            String requestId = requestId(disc, pair.discId());
-            Optional<Task> existingTask = taskRepository.findByRequestId(requestId);
-            if (existingTask.isPresent()) {
-                syncFromTask(disc, existingTask.get());
                 return;
             }
 
@@ -149,7 +128,6 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
                     .discId(pair.discId())
                     .driveId(pair.driveId())
                     .logicalDiscId(logicalDiscId)
-                    .requestId(requestId)
                     .build());
             Task task = taskRepository.getById(TaskId.builder().value(result.taskId()).build()).orElse(null);
             if (task == null) {
@@ -200,10 +178,6 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
         }
         disc.bindDisc(discId);
         return true;
-    }
-
-    private boolean isFailure(Task task) {
-        return task.getStatus() == TaskStatus.FAILED || task.getStatus() == TaskStatus.CANCELLED;
     }
 
     private void saveAndPublish(LogicalDisc disc) {
@@ -284,12 +258,6 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
         }
         physical.addUsedCapacity(logicalDisc.getUsedBytes());
         discRepository.save(physical);
-    }
-
-    /** 每个逻辑盘 + 物理盘组合一个稳定幂等键，允许失败后换盘重试。 */
-    private String requestId(LogicalDisc disc, DiscId discId) {
-        String prefix = disc.hasStrategy() ? "strategy-burn:" : "logical-disc-burn:";
-        return prefix + disc.getLogicalDiscId().value() + ":" + discId.value();
     }
 
     private TransactionTemplate transactionTemplate() {

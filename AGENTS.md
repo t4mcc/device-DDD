@@ -12,6 +12,7 @@
 
 - Invalid arguments use `IllegalArgumentException`; violated business rules use `org.dxy.domain.exception.DomainException`. Let domain exceptions propagate; do not wrap them again in the application layer.
 - `CreateTaskUseCase` is the only task creation entrypoint. The application layer generates `TaskId`; controllers and `CreateTaskCommand` must not create or accept it. `TaskSpec` stores resource IDs only, never other aggregate objects.
+- `Task` stores only task identity, specification, executor device, and lifecycle status. Task creation has no request-key idempotency. Failure details are read-model fields on `task`, accessed through `TaskFailureStore` and persisted from `TaskFailedEvent`, not stored in the aggregate.
 - `TaskScheduler` is the only task scheduling entrypoint. A new task type must be wired through `TaskType`, `TaskSpec`, `TaskFactory`, creation strategy, executor, typed DTO/controller endpoint, and scheduler event subscription. Do not restore `TaskDispatcher`.
 - `TaskScheduler` is bean `deviceTaskScheduler` with `@Order(100)`; `TaskTerminationPolicy` is `@Order(0)` so resources are released before the next task starts. Scheduling is per-device and serial; startup recovery and the default 30-second sweep handle pending tasks.
 - Burn/Scan/Migrate use persisted `ProcessInstance`; an interrupted instance with non-empty `inFlightAction` requires manual handling and must not replay hardware actions. MOVE does not use `ProcessInstance`; termination releases resources and does not add LIFO compensation.

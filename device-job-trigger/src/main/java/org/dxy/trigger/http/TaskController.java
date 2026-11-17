@@ -42,8 +42,6 @@ import org.dxy.type.dto.task.RotateDrumTaskRequest;
 import org.dxy.type.dto.task.ScanTaskRequest;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.List;
 
@@ -70,7 +68,6 @@ public class TaskController {
                 .taskType(TaskType.BURN)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-                .requestId(requestId())
                 .build()));
     }
 
@@ -82,8 +79,6 @@ public class TaskController {
                 .taskType(TaskType.SCAN)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -95,8 +90,6 @@ public class TaskController {
                 .taskType(TaskType.MIGRATE)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -108,7 +101,6 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLEAN)
                 .fileIds(toFileIds(request.fileIds()))
-                .requestId(requestId())
                 .build()));
     }
 
@@ -119,8 +111,6 @@ public class TaskController {
                 .taskType(TaskType.MOVE)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -132,7 +122,6 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.MOVE)
                 .driveId(toDriveId(request.driveId()))
-                .requestId(requestId())
                 .build()));
     }
 
@@ -143,8 +132,6 @@ public class TaskController {
                 .taskType(TaskType.OPEN_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
                 .magazineId(toMagazineId(request.magazineId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -156,8 +143,6 @@ public class TaskController {
                 .taskType(TaskType.CLOSE_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
                 .magazineId(toMagazineId(request.magazineId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -169,8 +154,6 @@ public class TaskController {
                 .taskType(TaskType.PICK_DISC)
                 .deviceId(toDeviceId(request.deviceId()))
                 .discId(toDiscId(request.discId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -184,8 +167,6 @@ public class TaskController {
                 .deviceId(toDeviceId(request.deviceId()))
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.driveId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -197,8 +178,6 @@ public class TaskController {
                 .taskType(TaskType.EJECT_TRAY)
                 .deviceId(toDeviceId(request.deviceId()))
                 .driveId(toDriveId(request.driveId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -210,8 +189,6 @@ public class TaskController {
                 .taskType(TaskType.RETRACT_TRAY)
                 .deviceId(toDeviceId(request.deviceId()))
                 .driveId(toDriveId(request.driveId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -223,8 +200,6 @@ public class TaskController {
                 .taskType(TaskType.ROTATE_DRUM)
                 .deviceId(toDeviceId(request.deviceId()))
                 .targetColumn(request.column())
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -235,8 +210,6 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.HOME_DRUM)
                 .deviceId(toDeviceId(request.deviceId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -249,8 +222,6 @@ public class TaskController {
                 .deviceId(toDeviceId(request.deviceId()))
                 .targetLayer(request.layer())
                 .targetSlot(request.slot())
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -261,8 +232,6 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.HOME_ROBOT_ARM)
                 .deviceId(toDeviceId(request.deviceId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -273,8 +242,6 @@ public class TaskController {
         return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
                 .taskType(TaskType.CLEAR_ROBOT_FAULT)
                 .deviceId(toDeviceId(request.deviceId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -286,8 +253,6 @@ public class TaskController {
                 .taskType(TaskType.CLEAR_DRIVE_FAULT)
                 .deviceId(toDeviceId(request.deviceId()))
                 .driveId(toDriveId(request.driveId()))
-
-                .requestId(requestId())
                 .build()));
     }
 
@@ -342,11 +307,6 @@ public class TaskController {
         return R.fail(e.getMessage());
     }
 
-    private String requestId() {
-        ServletRequestAttributes attributes =
-                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        return attributes != null ? attributes.getRequest().getHeader("Idempotency-Key") : null;
-    }
     private TaskId toTaskId(Long taskId) {
         return taskId == null ? null : TaskId.builder().value(taskId).build();
     }

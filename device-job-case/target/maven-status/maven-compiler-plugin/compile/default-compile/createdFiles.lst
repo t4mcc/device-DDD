@@ -12,6 +12,7 @@ org\dxy\cases\port\in\command\ClearRobotFaultUseCase.class
 org\dxy\cases\execution\RotateDrumTaskExecutor.class
 org\dxy\cases\process\ProcessStartContext$ProcessStartContextBuilder.class
 org\dxy\cases\process\ProcessState.class
+org\dxy\cases\port\out\TaskFailureStore$TaskFailure.class
 org\dxy\cases\port\in\command\PlaceDiscManualUseCase.class
 org\dxy\cases\process\ProcessStartContext.class
 org\dxy\cases\port\in\command\RetractTrayUseCase.class
@@ -50,6 +51,7 @@ org\dxy\cases\port\in\command\MoveRobotArmUseCase.class
 org\dxy\cases\logicaldisc\IngestLogicalDiscFileUseCaseImpl$IngestAllocationContext.class
 org\dxy\cases\usecase\ClearDriveFaultUseCaseImpl.class
 org\dxy\cases\usecase\OperationStrategyUseCaseImpl.class
+org\dxy\cases\port\out\TaskFailureStore.class
 org\dxy\cases\process\ProcessAction.class
 org\dxy\cases\process\ProcessDefinition.class
 org\dxy\cases\port\in\command\OpenMagazineUseCase.class

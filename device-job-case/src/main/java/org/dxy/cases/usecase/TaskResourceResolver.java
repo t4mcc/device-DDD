@@ -189,7 +189,6 @@ public class TaskResourceResolver {
                 .targetColumn(command.targetColumn())
                 .targetLayer(command.targetLayer())
                 .targetSlot(command.targetSlot())
-                .requestId(command.requestId())
                 .logicalDiscId(command.logicalDiscId())
                 .fileIds(command.fileIds())
                 .migrateReturnMode(command.migrateReturnMode());

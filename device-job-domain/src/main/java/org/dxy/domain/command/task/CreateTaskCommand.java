@@ -29,7 +29,6 @@ public record CreateTaskCommand(
         Integer targetColumn,
         Integer targetLayer,
         Integer targetSlot,
-        String requestId,
         LogicalDiscId logicalDiscId,
         List<FileId> fileIds,
         MigrateReturnMode migrateReturnMode

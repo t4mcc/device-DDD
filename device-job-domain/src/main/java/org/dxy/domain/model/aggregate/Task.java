@@ -38,12 +38,6 @@ public class Task extends Aggregate {
     private DeviceId deviceId;
     /** 任务状态：待调度/执行中/成功/失败/已取消 */
     private TaskStatus status;
-    /** 失败错误码 */
-    private String errorCode;
-    /** 失败原因 */
-    private String errorReason;
-    /** 创建请求幂等键，可为空 */
-    private String requestId;
 
     /** 返回任务类型；类型由 spec 提供。 */
     public TaskType getTaskType() {
@@ -65,11 +59,6 @@ public class Task extends Aggregate {
     /** 指定任务执行的设备。 */
     public void assignExecutor(DeviceId deviceId) {
         this.deviceId = deviceId;
-    }
-
-    /** 绑定创建请求的幂等键。 */
-    public void assignRequestId(String requestId) {
-        this.requestId = requestId;
     }
 
     /** 资源分配：为需要光盘/光驱的任务替换 spec。 */
@@ -119,8 +108,6 @@ public class Task extends Aggregate {
             start();
         }
         this.status = TaskStatus.FAILED;
-        this.errorCode = errorCode;
-        this.errorReason = errorReason;
         addEvent(TaskFailedEvent.builder()
                 .taskId(taskId).taskType(getTaskType())
                 .errorCode(errorCode).errorReason(errorReason).build());

@@ -55,9 +55,6 @@ public class TaskConverter {
                 .targetSlot(targetSlot(spec))
                 .targetDiscIndex(targetDiscIndex(spec))
                 .status(task.getStatus() != null ? task.getStatus().name() : null)
-                .errorCode(task.getErrorCode())
-                .errorReason(task.getErrorReason())
-                .requestId(task.getRequestId())
                 .logicalDiscId(logicalDiscId(spec))
                 .fileIds(fileIds(spec))
                 .migrateReturnMode(migrateReturnMode(spec))
@@ -73,9 +70,6 @@ public class TaskConverter {
                 .spec(toSpec(po))
                 .deviceId(po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null)
                 .status(po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : null)
-                .errorCode(po.getErrorCode())
-                .errorReason(po.getErrorReason())
-                .requestId(po.getRequestId())
                 .build();
     }
 

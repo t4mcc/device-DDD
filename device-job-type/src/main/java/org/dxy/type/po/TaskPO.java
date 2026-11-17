@@ -38,12 +38,11 @@ public class TaskPO {
 
     private String status;
 
+    /** 失败错误码，仅用于查询展示，不属于 Task 聚合。 */
     private String errorCode;
 
+    /** 失败原因，仅用于查询展示，不属于 Task 聚合。 */
     private String errorReason;
-
-    /** 创建请求幂等键 */
-    private String requestId;
 
     /** 逻辑盘ID（仅自动逻辑盘刻录） */
     private Long logicalDiscId;

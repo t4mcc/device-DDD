@@ -31,29 +31,30 @@ public class TaskRepositoryImpl implements TaskRepository {
     }
 
     @Override
-    public Optional<Task> findByRequestId(String requestId) {
-        if (requestId == null || requestId.isBlank()) {
-            return Optional.empty();
-        }
-        QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
-        wrapper.eq("request_id", requestId).last("limit 1");
-        TaskPO po = taskMapper.selectOne(wrapper);
-        return po == null ? Optional.empty() : Optional.of(taskConverter.toDomain(po));
-    }
-
-    @Override
     public void save(Task task) {
         TaskPO po = taskConverter.toPO(task);
-        if (taskMapper.selectById(po.getId()) == null) {
+        TaskPO existing = taskMapper.selectById(po.getId());
+        if (existing == null) {
             taskMapper.insert(po);
         } else {
+            preserveReadModelFields(po, existing);
             taskMapper.updateById(po);
         }
     }
 
     @Override
     public void update(Task task) {
-        taskMapper.updateById(taskConverter.toPO(task));
+        TaskPO po = taskConverter.toPO(task);
+        TaskPO existing = taskMapper.selectById(po.getId());
+        if (existing != null) {
+            preserveReadModelFields(po, existing);
+        }
+        taskMapper.updateById(po);
+    }
+
+    private void preserveReadModelFields(TaskPO target, TaskPO existing) {
+        target.setErrorCode(existing.getErrorCode());
+        target.setErrorReason(existing.getErrorReason());
     }
 
     @Override

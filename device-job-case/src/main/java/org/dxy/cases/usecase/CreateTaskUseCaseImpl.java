@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.creation.TaskCreationStrategy;
 import org.dxy.cases.creation.TaskCreationStrategyRegistry;
 import org.dxy.cases.port.in.command.CreateTaskUseCase;
+import org.dxy.cases.port.out.TaskFailureStore;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.exception.DomainException;
@@ -56,6 +57,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final TaskCreationStrategyRegistry strategyRegistry;
     private final TaskResourceResolver taskResourceResolver;
     private final EventBus eventBus;
+    private final TaskFailureStore taskFailureStore;
 
     @Override
     @Transactional
@@ -63,16 +65,8 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         if (command.taskType() == null) {
             throw new IllegalArgumentException("任务类型不能为空");
         }
-        log.info("[创建任务] 请求 | 任务类型={}, 设备ID={}, 光盘ID={}, 光驱ID={}, requestId={}",
-                command.taskType(), command.deviceId(), command.discId(), command.driveId(), command.requestId());
-        if (command.requestId() != null && !command.requestId().isBlank()) {
-            Task existing = taskRepository.findByRequestId(command.requestId()).orElse(null);
-            if (existing != null) {
-                log.info("[创建任务] 幂等命中 | requestId={}, taskId={}",
-                        command.requestId(), existing.getTaskId().value());
-                return toResult(existing);
-            }
-        }
+        log.info("[创建任务] 请求 | 任务类型={}, 设备ID={}, 光盘ID={}, 光驱ID={}",
+                command.taskType(), command.deviceId(), command.discId(), command.driveId());
         DeviceId hostDeviceId = resolveHostDeviceId(command);
         Device device = deviceRepository.load(hostDeviceId);
         if (device == null || !device.canDispatch()) {
@@ -83,7 +77,6 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         TaskCreationStrategy strategy = strategyRegistry.get(resolved.taskType());
         Task task = strategy.create(taskId, resolved);
         task.assignExecutor(hostDeviceId);
-        task.assignRequestId(resolved.requestId());
         taskRepository.save(task);
         publishAfterCommit(task);
         Task finished = taskRepository.getById(task.getTaskId()).orElse(task);
@@ -109,12 +102,13 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         }
     }
     private TaskResult toResult(Task task) {
+        TaskFailureStore.TaskFailure failure = taskFailureStore.findByTaskId(task.getTaskId()).orElse(null);
         return TaskResult.builder()
                 .taskId(task.getTaskId().value())
                 .taskType(task.getTaskType().name())
                 .status(task.getStatus().name())
-                .errorCode(task.getErrorCode())
-                .errorReason(task.getErrorReason())
+                .errorCode(failure != null ? failure.errorCode() : null)
+                .errorReason(failure != null ? failure.errorReason() : null)
                 .build();
     }
 

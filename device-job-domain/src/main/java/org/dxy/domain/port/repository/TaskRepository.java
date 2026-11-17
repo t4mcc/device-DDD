@@ -9,7 +9,6 @@ import java.util.Optional;
 
 public interface TaskRepository {
     Optional<Task> getById(TaskId taskId);
-    Optional<Task> findByRequestId(String requestId);
     void save(Task task);
     void update(Task task);
 
