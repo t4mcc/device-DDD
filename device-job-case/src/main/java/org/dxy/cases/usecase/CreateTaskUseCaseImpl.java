@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.creation.TaskCreationStrategy;
 import org.dxy.cases.creation.TaskCreationStrategyRegistry;
 import org.dxy.cases.port.in.command.CreateTaskUseCase;
-import org.dxy.cases.port.out.TaskFailureStore;
+import org.dxy.cases.port.out.TaskFailureRepository;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.exception.DomainException;
@@ -57,7 +57,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final TaskCreationStrategyRegistry strategyRegistry;
     private final TaskResourceResolver taskResourceResolver;
     private final EventBus eventBus;
-    private final TaskFailureStore taskFailureStore;
+    private final TaskFailureRepository taskFailureRepository;
 
     @Override
     @Transactional
@@ -68,7 +68,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         log.info("[创建任务] 请求 | 任务类型={}, 设备ID={}, 光盘ID={}, 光驱ID={}",
                 command.taskType(), command.deviceId(), command.discId(), command.driveId());
         DeviceId hostDeviceId = resolveHostDeviceId(command);
-        Device device = deviceRepository.load(hostDeviceId);
+        Device device = deviceRepository.getById(hostDeviceId);
         if (device == null || !device.canDispatch()) {
             throw new DomainException("设备未激活，不能下发任务");
         }
@@ -79,7 +79,10 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         task.assignExecutor(hostDeviceId);
         taskRepository.save(task);
         publishAfterCommit(task);
-        Task finished = taskRepository.getById(task.getTaskId()).orElse(task);
+        Task finished = taskRepository.getById(task.getTaskId());
+        if (finished == null) {
+            finished = task;
+        }
         log.info("[创建任务] 完成 | 任务ID={}, 任务类型={}, 状态={}",
                 task.getTaskId().value(), task.getTaskType(), finished.getStatus());
         return toResult(finished);
@@ -102,7 +105,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         }
     }
     private TaskResult toResult(Task task) {
-        TaskFailureStore.TaskFailure failure = taskFailureStore.findByTaskId(task.getTaskId()).orElse(null);
+        TaskFailureRepository.TaskFailure failure = taskFailureRepository.getOneByTaskId(task.getTaskId()).orElse(null);
         return TaskResult.builder()
                 .taskId(task.getTaskId().value())
                 .taskType(task.getTaskType().name())
@@ -134,14 +137,14 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
             throw new IllegalArgumentException("清理任务必须指定文件");
         }
         FileId firstFileId = command.fileIds().get(0);
-        File file = fileRepository.findById(firstFileId).orElse(null);
+        File file = fileRepository.getById(firstFileId);
         if (file == null) {
             throw new IllegalArgumentException("文件不存在: " + firstFileId.value());
         }
-        List<FileBlock> blocks = fileRepository.findBlocksByFileId(firstFileId);
+        List<FileBlock> blocks = fileRepository.listBlocksByFileId(firstFileId);
         LogicalDiscId logicalDiscId = blocks.isEmpty() ? null : blocks.get(0).getLogicalDiscId();
         LogicalDisc logicalDisc = logicalDiscId != null
-                ? logicalDiscRepository.findById(logicalDiscId).orElse(null)
+                ? logicalDiscRepository.getById(logicalDiscId)
                 : null;
         DiscId discId = logicalDisc != null ? logicalDisc.getDiscId() : null;
         if (discId == null) {

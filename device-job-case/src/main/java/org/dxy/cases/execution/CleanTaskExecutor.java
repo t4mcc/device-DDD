@@ -32,7 +32,7 @@ public class CleanTaskExecutor implements TaskExecutor {
     public void execute(Task task) {
         CleanSpec spec = (CleanSpec) task.getSpec();
         for (FileId fileId : spec.fileIds()) {
-            File file = fileRepository.findById(fileId).orElse(null);
+            File file = fileRepository.getById(fileId);
             if (file == null) {
                 task.fail("FILE_NOT_FOUND", "文件不存在: " + fileId.value());
                 return;

@@ -29,7 +29,7 @@ public class SetDeviceActivatedUseCaseImpl implements SetDeviceActivatedUseCase 
         if (deviceId == null) {
             throw new IllegalArgumentException("缺少设备ID");
         }
-        Device device = deviceRepository.load(deviceId);
+        Device device = deviceRepository.getById(deviceId);
         if (device == null) {
             throw new IllegalStateException("设备不存在: " + deviceId.value());
         }

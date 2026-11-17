@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.DeleteDeviceUseCase;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.port.repository.DeviceLifecyclePort;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
@@ -20,18 +19,17 @@ public class DeleteDeviceUseCaseImpl implements DeleteDeviceUseCase {
 
     private final DeviceRepository deviceRepository;
     private final TaskRepository taskRepository;
-    private final DeviceLifecyclePort deviceLifecyclePort;
 
     @Override
     public void execute(DeviceId deviceId) {
-        Device device = deviceRepository.load(deviceId);
+        Device device = deviceRepository.getById(deviceId);
         if (device == null) {
             throw new IllegalStateException("设备不存在: " + deviceId.value());
         }
         if (taskRepository.existsActiveByDevice(deviceId)) {
             throw new IllegalStateException("设备存在运行中或待执行任务，无法删除: " + deviceId.value());
         }
-        deviceLifecyclePort.delete(deviceId);
+        deviceRepository.removeById(deviceId);
         log.info("[删除设备] 完成 | deviceId={}", deviceId.value());
     }
 }

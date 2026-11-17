@@ -48,7 +48,7 @@ public class MoveTaskHandler {
     private final TransactionRunner transactionRunner;
 
     public void handle(TaskId taskId) {
-        Task task = taskRepository.getById(taskId).orElse(null);
+        Task task = taskRepository.getById(taskId);
         if (task == null) {
             return;
         }
@@ -64,7 +64,7 @@ public class MoveTaskHandler {
                     "光盘不存在: " + spec.discId().value());
             return;
         }
-        Device device = deviceRepository.load(task.getDeviceId());
+        Device device = deviceRepository.getById(task.getDeviceId());
         if (device == null) {
             terminationPolicy.onFailure(taskId, spec.driveId(), "DEVICE_NOT_FOUND",
                     "设备不存在: " + task.getDeviceId().value());

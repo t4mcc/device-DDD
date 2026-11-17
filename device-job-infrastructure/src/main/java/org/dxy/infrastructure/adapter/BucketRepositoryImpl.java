@@ -13,7 +13,6 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * 仓储实现：文件桶。
@@ -26,21 +25,21 @@ public class BucketRepositoryImpl implements BucketRepository {
     private final BucketConverter converter;
 
     @Override
-    public Optional<Bucket> findById(BucketId bucketId) {
+    public Bucket getById(BucketId bucketId) {
         if (bucketId == null) {
-            return Optional.empty();
+            return null;
         }
-        return Optional.ofNullable(converter.toDomain(mapper.selectById(bucketId.value())));
+        return converter.toDomain(mapper.selectById(bucketId.value()));
     }
 
     @Override
-    public Optional<Bucket> findByName(BucketName bucketName) {
+    public Bucket getOneByName(BucketName bucketName) {
         if (bucketName == null) {
-            return Optional.empty();
+            return null;
         }
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(BucketPO::getBucketName, bucketName.value()).last("limit 1");
-        return Optional.ofNullable(converter.toDomain(mapper.selectOne(wrapper)));
+        return converter.toDomain(mapper.selectOne(wrapper));
     }
 
     @Override
@@ -54,7 +53,7 @@ public class BucketRepositoryImpl implements BucketRepository {
     }
 
     @Override
-    public List<Bucket> findAll() {
+    public List<Bucket> list() {
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.orderByAsc(BucketPO::getId);
         return mapper.selectList(wrapper).stream().map(converter::toDomain).toList();

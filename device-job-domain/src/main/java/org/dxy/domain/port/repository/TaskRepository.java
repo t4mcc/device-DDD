@@ -5,21 +5,17 @@ import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.TaskId;
 
 import java.util.List;
-import java.util.Optional;
 
-public interface TaskRepository {
-    Optional<Task> getById(TaskId taskId);
-    void save(Task task);
-    void update(Task task);
+public interface TaskRepository extends BaseRepository<Task, TaskId> {
 
     boolean hasRunning(DeviceId deviceId);
 
     /** 设备是否存在 RUNNING/PENDING 任务（删除设备前校验）。 */
     boolean existsActiveByDevice(DeviceId deviceId);
 
-    List<Task> findRunning();
+    List<Task> listRunning();
 
-    Optional<Task> findNextPending(DeviceId deviceId);
+    Task getOneNextPending(DeviceId deviceId);
 
-    List<Task> findPending();
+    List<Task> listPending();
 }

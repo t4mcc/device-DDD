@@ -23,8 +23,8 @@ public class ResourceDiscoveryPolicy {
     private final DriveRepository driveRepository;
 
     public void discover(Task task) {
-        List<Disc> availableDiscs = discRepository.findAvailable();
-        List<Drive> idleDrives = driveRepository.findIdle();
+        List<Disc> availableDiscs = discRepository.listAvailable();
+        List<Drive> idleDrives = driveRepository.listIdle();
         if (availableDiscs.isEmpty() || idleDrives.isEmpty()) {
             throw new IllegalStateException("没有可用的空白光盘或空闲光驱");
         }

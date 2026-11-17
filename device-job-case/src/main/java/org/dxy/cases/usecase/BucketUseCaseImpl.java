@@ -41,12 +41,15 @@ public class BucketUseCaseImpl implements BucketUseCase {
         if (bucketId == null) {
             throw new IllegalArgumentException("缺少桶ID");
         }
-        return bucketRepository.findById(bucketId)
-                .orElseThrow(() -> new IllegalArgumentException("文件桶不存在: " + bucketId.value()));
+        Bucket bucket = bucketRepository.getById(bucketId);
+        if (bucket == null) {
+            throw new IllegalArgumentException("文件桶不存在: " + bucketId.value());
+        }
+        return bucket;
     }
 
     @Override
     public List<Bucket> list() {
-        return bucketRepository.findAll();
+        return bucketRepository.list();
     }
 }

@@ -3,7 +3,7 @@ package org.dxy.infrastructure.listener;
 import com.google.common.eventbus.Subscribe;
 import lombok.RequiredArgsConstructor;
 import org.dxy.cases.listener.EventListener;
-import org.dxy.cases.port.out.TaskFailureStore;
+import org.dxy.cases.port.out.TaskFailureRepository;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.springframework.stereotype.Component;
 
@@ -12,11 +12,11 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TaskFailurePersistenceListener implements EventListener<TaskFailedEvent> {
 
-    private final TaskFailureStore taskFailureStore;
+    private final TaskFailureRepository taskFailureRepository;
 
     @Override
     @Subscribe
     public void on(TaskFailedEvent event) {
-        taskFailureStore.save(event.taskId(), event.errorCode(), event.errorReason());
+        taskFailureRepository.save(event.taskId(), event.errorCode(), event.errorReason());
     }
 }

@@ -5,11 +5,7 @@ import org.dxy.domain.model.vo.id.DriveId;
 
 import java.util.List;
 
-public interface DriveRepository {
+public interface DriveRepository extends BaseRepository<Drive, DriveId> {
 
-    Drive getById(DriveId driveId);
-
-    void save(Drive drive);
-
-    List<Drive> findIdle();
+    List<Drive> listIdle();
 }

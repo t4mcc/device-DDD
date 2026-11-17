@@ -33,7 +33,7 @@ public class ProcessRepositoryImpl implements ProcessRepository {
     }
 
     @Override
-    public ProcessInstance load(Long processId) {
+    public ProcessInstance getById(Long processId) {
         if (processId == null) {
             return null;
         }
@@ -41,14 +41,14 @@ public class ProcessRepositoryImpl implements ProcessRepository {
     }
 
     @Override
-    public void delete(Long processId) {
+    public void removeById(Long processId) {
         if (processId != null) {
             service.removeById(processId);
         }
     }
 
     @Override
-    public List<ProcessInstance> findRunning() {
+    public List<ProcessInstance> listRunning() {
         LambdaQueryWrapper<ProcessInstancePO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProcessInstancePO::getStatus, ProcessStatus.RUNNING.name());
         return service.list(wrapper).stream().map(converter::toDomain).toList();

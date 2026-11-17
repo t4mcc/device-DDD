@@ -39,7 +39,7 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
     @Override
     @Subscribe
     public void on(LogicalDiscArchivedEvent event) {
-        LogicalDisc disc = logicalDiscRepository.findById(event.logicalDiscId()).orElse(null);
+        LogicalDisc disc = logicalDiscRepository.getById(event.logicalDiscId());
         OperationStrategy strategy = strategyOf(disc);
         if (strategy == null || strategy.getCleanPolicy().mode() != CleanMode.AFTER_BURN) {
             return;
@@ -52,7 +52,7 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
         if (!strategy.getCleanPolicy().isScheduled()) {
             return;
         }
-        for (LogicalDisc disc : logicalDiscRepository.findByStrategyIdAndStatus(
+        for (LogicalDisc disc : logicalDiscRepository.listByStrategyIdAndStatus(
                 strategy.getStrategyId(), LogicalDiscStatus.COMPLETED)) {
             clean(disc);
         }
@@ -63,11 +63,11 @@ public class StrategyCleanupCoordinator implements EventListener<LogicalDiscArch
         if (disc == null || !disc.hasStrategy()) {
             return null;
         }
-        return strategyRepository.findById(disc.getStrategyId()).orElse(null);
+        return strategyRepository.getById(disc.getStrategyId());
     }
 
     private void clean(LogicalDisc disc) {
-        List<FileId> cleanable = fileRepository.findByLogicalDiscId(disc.getLogicalDiscId()).stream()
+        List<FileId> cleanable = fileRepository.listByLogicalDiscId(disc.getLogicalDiscId()).stream()
                 .filter(file -> file.isArchived() && file.isOnline())
                 .sorted(Comparator.comparing(file -> file.getFileId().value()))
                 .map(File::getFileId)

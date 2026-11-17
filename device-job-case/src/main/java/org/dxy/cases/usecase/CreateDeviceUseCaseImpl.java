@@ -10,7 +10,6 @@ import org.dxy.domain.model.DeviceComposition;
 import org.dxy.domain.model.vo.DeviceModel;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.port.DeviceExecution;
-import org.dxy.domain.port.repository.DeviceProvisionStore;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.model.DeviceCompositionFactory;
@@ -28,7 +27,6 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
 
     private final DeviceExecution deviceExecution;
     private final DeviceCompositionFactory deviceCompositionFactory;
-    private final DeviceProvisionStore provisionStore;
     private final DeviceRepository deviceRepository;
     private final IdGenerator idGenerator;
     private final EventBus eventBus;
@@ -52,7 +50,7 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
                 id, command.ip(), command.port(), model);
 
         // 6. 一次性保存；名称是应用层元数据，单独传给存储端口
-        transactionRunner.run(() -> provisionStore.save(deviceComposition, command.deviceName()));
+        transactionRunner.run(() -> deviceRepository.save(deviceComposition, command.deviceName()));
 
         // 7. 事务提交后发布事件
         publishAfterCommit(deviceComposition);

@@ -5,17 +5,13 @@ import org.dxy.domain.model.vo.BucketName;
 import org.dxy.domain.model.vo.id.BucketId;
 
 import java.util.List;
-import java.util.Optional;
 
-public interface BucketRepository {
+public interface BucketRepository extends BaseRepository<Bucket, BucketId> {
 
-    Optional<Bucket> findById(BucketId bucketId);
-
-    Optional<Bucket> findByName(BucketName bucketName);
+    Bucket getOneByName(BucketName bucketName);
 
     boolean existsByName(BucketName bucketName);
 
-    List<Bucket> findAll();
+    List<Bucket> list();
 
-    void save(Bucket bucket);
 }

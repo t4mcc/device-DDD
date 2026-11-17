@@ -12,7 +12,6 @@ import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * 仓储实现：任务聚合。
@@ -25,9 +24,12 @@ public class TaskRepositoryImpl implements TaskRepository {
     private final TaskConverter taskConverter;
 
     @Override
-    public Optional<Task> getById(TaskId taskId) {
+    public Task getById(TaskId taskId) {
+        if (taskId == null) {
+            return null;
+        }
         TaskPO po = taskMapper.selectById(taskId.value());
-        return po == null ? Optional.empty() : Optional.of(taskConverter.toDomain(po));
+        return po == null ? null : taskConverter.toDomain(po);
     }
 
     @Override
@@ -73,23 +75,23 @@ public class TaskRepositoryImpl implements TaskRepository {
     }
 
     @Override
-    public List<Task> findRunning() {
+    public List<Task> listRunning() {
         QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
         wrapper.eq("status", "RUNNING").orderByAsc("id");
         return taskMapper.selectList(wrapper).stream().map(taskConverter::toDomain).toList();
     }
 
     @Override
-    public Optional<Task> findNextPending(DeviceId deviceId) {
+    public Task getOneNextPending(DeviceId deviceId) {
         QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
         wrapper.eq("device_id", deviceId.value()).eq("status", "PENDING")
                 .orderByAsc("id").last("limit 1");
         TaskPO po = taskMapper.selectOne(wrapper);
-        return po == null ? Optional.empty() : Optional.of(taskConverter.toDomain(po));
+        return po == null ? null : taskConverter.toDomain(po);
     }
 
     @Override
-    public List<Task> findPending() {
+    public List<Task> listPending() {
         QueryWrapper<TaskPO> wrapper = new QueryWrapper<>();
         wrapper.eq("status", "PENDING").orderByAsc("id");
         return taskMapper.selectList(wrapper).stream().map(taskConverter::toDomain).toList();

@@ -44,13 +44,13 @@ public class FileArchiveStatePolicy implements EventListener<TaskCompletedEvent>
     @Override
     @Subscribe
     public void on(TaskCompletedEvent event) {
-        Task task = taskRepository.getById(event.taskId()).orElse(null);
+        Task task = taskRepository.getById(event.taskId());
         if (task == null) {
             return;
         }
         if (task.getSpec() instanceof BurnSpec burnSpec && burnSpec.logicalDiscId() != null) {
             boolean archivedAny = false;
-            for (File file : fileRepository.findByLogicalDiscId(burnSpec.logicalDiscId())) {
+            for (File file : fileRepository.listByLogicalDiscId(burnSpec.logicalDiscId())) {
                 if (allBlocksBurned(file, burnSpec.logicalDiscId())) {
                     file.markArchived();
                     fileRepository.save(file);
@@ -63,7 +63,7 @@ public class FileArchiveStatePolicy implements EventListener<TaskCompletedEvent>
             return;
         }
         if (task.getSpec() instanceof MigrateSpec migrateSpec && migrateSpec.logicalDiscId() != null) {
-            for (File file : fileRepository.findByLogicalDiscId(migrateSpec.logicalDiscId())) {
+            for (File file : fileRepository.listByLogicalDiscId(migrateSpec.logicalDiscId())) {
                 file.markOnlineRestored();
                 fileRepository.save(file);
             }
@@ -71,7 +71,7 @@ public class FileArchiveStatePolicy implements EventListener<TaskCompletedEvent>
         }
         if (task.getSpec() instanceof CleanSpec cleanSpec) {
             for (FileId fileId : cleanSpec.fileIds()) {
-                File file = fileRepository.findById(fileId).orElse(null);
+                File file = fileRepository.getById(fileId);
                 if (file != null) {
                     file.markOnlineRemoved();
                     fileRepository.save(file);
@@ -85,7 +85,7 @@ public class FileArchiveStatePolicy implements EventListener<TaskCompletedEvent>
      * <p>当前 BURN 成功的盘视为已完成，避免事件监听顺序导致状态尚未回写。</p>
      */
     private boolean allBlocksBurned(File file, LogicalDiscId burnedDiscId) {
-        List<LogicalDiscId> discIds = fileRepository.findBlocksByFileId(file.getFileId()).stream()
+        List<LogicalDiscId> discIds = fileRepository.listBlocksByFileId(file.getFileId()).stream()
                 .map(FileBlock::getLogicalDiscId)
                 .filter(java.util.Objects::nonNull)
                 .distinct()
@@ -97,7 +97,7 @@ public class FileArchiveStatePolicy implements EventListener<TaskCompletedEvent>
             if (discId.equals(burnedDiscId)) {
                 continue;
             }
-            LogicalDisc disc = logicalDiscRepository.findById(discId).orElse(null);
+            LogicalDisc disc = logicalDiscRepository.getById(discId);
             if (disc == null || disc.getStatus() != LogicalDiscStatus.COMPLETED) {
                 return false;
             }

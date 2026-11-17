@@ -48,7 +48,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
         if (command.deviceId() == null) {
             return HardwareResults.notFound("缺少设备ID");
         }
-        Device device = deviceRepository.load(command.deviceId());
+        Device device = deviceRepository.getById(command.deviceId());
         if (device == null) {
             return HardwareResults.notFound("设备不存在: " + command.deviceId().value());
         }
@@ -61,7 +61,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
             return DeviceResult.fail("INVALID_POSITION",
                     "非法列/层/盘匣位/光盘槽位: " + column + "/" + layer + "/" + magazineSlot + "/" + discSlot);
         }
-        Disc disc = discRepository.findByPosition(
+        Disc disc = discRepository.getOneByPosition(
                 command.deviceId(), column, layer, magazineSlot, discSlot);
         if (disc == null) {
             return DeviceResult.fail("NO_DISC",
@@ -89,7 +89,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
             return result;
         }
 
-        Magazine magazine = magazineRepository.findByCoordinate(
+        Magazine magazine = magazineRepository.getOneByCoordinate(
                 command.deviceId(), source.column(), source.layer(), source.magazineSlot());
         transactionRunner.run(() -> {
             device.pickDisc(command.taskId(), discId, source);

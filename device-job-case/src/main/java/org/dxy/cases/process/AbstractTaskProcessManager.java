@@ -94,7 +94,7 @@ public abstract class AbstractTaskProcessManager extends ProcessManager
 
     @Override
     protected void onProcessCompleted(ProcessInstance instance) {
-        Task task = taskRepository.getById(TaskId.builder().value(instance.getProcessId()).build()).orElse(null);
+        Task task = taskRepository.getById(TaskId.builder().value(instance.getProcessId()).build());
         if (task == null) {
             throw new IllegalStateException("任务不存在: " + instance.getProcessId());
         }

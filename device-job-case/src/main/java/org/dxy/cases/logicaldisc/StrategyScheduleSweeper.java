@@ -29,7 +29,7 @@ public class StrategyScheduleSweeper {
     @Scheduled(fixedDelayString = "${device-job.strategy.sweep-interval-ms:30000}")
     public void sweep() {
         LocalDateTime now = LocalDateTime.now();
-        for (OperationStrategy strategy : strategyRepository.findDueBurn(now)) {
+        for (OperationStrategy strategy : strategyRepository.listDueBurn(now)) {
             try {
                 runBurn(strategy, now);
             } catch (RuntimeException ex) {
@@ -37,7 +37,7 @@ public class StrategyScheduleSweeper {
                         strategy.getStrategyId().value(), ex);
             }
         }
-        for (OperationStrategy strategy : strategyRepository.findDueClean(now)) {
+        for (OperationStrategy strategy : strategyRepository.listDueClean(now)) {
             try {
                 runClean(strategy, now);
             } catch (RuntimeException ex) {
@@ -50,7 +50,7 @@ public class StrategyScheduleSweeper {
     private void runBurn(OperationStrategy strategy, LocalDateTime now) {
         strategyRepository.markBurnRun(strategy.getStrategyId(),
                 next(strategy.getBurnPolicy().cron(), now));
-        for (LogicalDisc disc : logicalDiscRepository.findByStrategyIdAndStatus(
+        for (LogicalDisc disc : logicalDiscRepository.listByStrategyIdAndStatus(
                 strategy.getStrategyId(), LogicalDiscStatus.SEALED)) {
             burnCoordinator.processSealed(disc.getLogicalDiscId());
         }

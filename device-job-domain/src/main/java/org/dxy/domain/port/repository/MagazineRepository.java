@@ -6,14 +6,10 @@ import org.dxy.domain.model.vo.id.MagazineId;
 
 import java.util.List;
 
-public interface MagazineRepository {
-
-    Magazine getById(MagazineId magazineId);
+public interface MagazineRepository extends BaseRepository<Magazine, MagazineId> {
 
     /** 在指定设备内按物理坐标（列、层、盘匣号）定位盘匣。 */
-    Magazine findByCoordinate(DeviceId deviceId, int column, int layer, int magazineSlot);
+    Magazine getOneByCoordinate(DeviceId deviceId, int column, int layer, int magazineSlot);
 
-    void save(Magazine magazine);
-
-    List<Magazine> findAll();
+    List<Magazine> list();
 }

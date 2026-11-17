@@ -24,13 +24,12 @@ public class FileStatusQueryService {
         if (fileId == null) {
             return null;
         }
-        return fileRepository.findById(FileId.builder().value(fileId).build())
-                .map(this::toVO)
-                .orElse(null);
+        File file = fileRepository.getById(FileId.builder().value(fileId).build());
+        return file == null ? null : toVO(file);
     }
 
     private FileStatusVO toVO(File file) {
-        List<Long> logicalDiscIds = fileRepository.findBlocksByFileId(file.getFileId()).stream()
+        List<Long> logicalDiscIds = fileRepository.listBlocksByFileId(file.getFileId()).stream()
                 .map(FileBlock::getLogicalDiscId)
                 .filter(java.util.Objects::nonNull)
                 .map(LogicalDiscId::value)

@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.CancelTaskUseCase;
 import org.dxy.domain.command.task.CancelTaskCommand;
 import org.dxy.domain.event.DomainEvent;
+import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
@@ -22,13 +23,14 @@ public class CancelTaskUseCaseImpl implements CancelTaskUseCase {
 
     @Override
     public void execute(CancelTaskCommand command) {
-        taskRepository.getById(command.taskId()).ifPresent(task -> {
+        Task task = taskRepository.getById(command.taskId());
+        if (task != null) {
             task.cancel(command.reason());
             taskRepository.update(task);
             for (DomainEvent event : task.pullEvents()) {
                 eventBus.post(event);
             }
-        });
+        }
         log.info("[CancelTask] task cancelled | taskId={}", command.taskId().value());
     }
 }

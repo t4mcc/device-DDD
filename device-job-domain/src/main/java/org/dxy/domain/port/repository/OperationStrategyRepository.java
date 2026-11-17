@@ -8,25 +8,21 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-public interface OperationStrategyRepository {
-
-    Optional<OperationStrategy> findById(StrategyId strategyId);
+public interface OperationStrategyRepository extends BaseRepository<OperationStrategy, StrategyId> {
 
     /** 读取并锁定策略行，供策略冻结校验与逻辑盘创建使用。 */
-    Optional<OperationStrategy> findByIdForUpdate(StrategyId strategyId);
+    Optional<OperationStrategy> getByIdForUpdate(StrategyId strategyId);
 
     /** 按文件桶读取策略；桶与策略 1:1。 */
-    Optional<OperationStrategy> findByBucketId(BucketId bucketId);
+    Optional<OperationStrategy> getOneByBucketId(BucketId bucketId);
 
     boolean existsByBucketId(BucketId bucketId);
 
-    List<OperationStrategy> findAll();
+    List<OperationStrategy> list();
 
-    List<OperationStrategy> findDueBurn(LocalDateTime now);
+    List<OperationStrategy> listDueBurn(LocalDateTime now);
 
-    List<OperationStrategy> findDueClean(LocalDateTime now);
-
-    void save(OperationStrategy strategy);
+    List<OperationStrategy> listDueClean(LocalDateTime now);
 
     /** 更新下一次刻录/清理触发时间（调度状态，不属于聚合业务字段）。 */
     void updateNextRuns(StrategyId strategyId, LocalDateTime burnNextRunAt, LocalDateTime cleanNextRunAt);

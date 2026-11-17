@@ -44,7 +44,7 @@ public class DeviceStateCommandHandler {
     }
 
     public void handle(UpdateRobotArmPositionCommand command) {
-        Device device = deviceRepository.load(command.deviceId());
+        Device device = deviceRepository.getById(command.deviceId());
         if (device == null) {
             return;
         }
@@ -54,7 +54,7 @@ public class DeviceStateCommandHandler {
     }
 
     public void handle(MarkRobotFaultCommand command) {
-        Device device = deviceRepository.load(command.deviceId());
+        Device device = deviceRepository.getById(command.deviceId());
         if (device == null) {
             return;
         }

@@ -63,9 +63,9 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         FileId fileId = FileId.builder().value(parsed.fileId()).build();
         // 先锁定策略，覆盖文件记录尚不存在时同一 fileId 的并发首次归档。
         OperationStrategy strategy = resolveStrategy(fileDto);
-        File existingFile = fileRepository.findByIdForUpdate(fileId).orElse(null);
+        File existingFile = fileRepository.getByIdForUpdate(fileId).orElse(null);
         if (existingFile != null) {
-            List<FileBlock> existingBlocks = fileRepository.findBlocksByFileId(fileId);
+            List<FileBlock> existingBlocks = fileRepository.listBlocksByFileId(fileId);
             if (existingFile.sameContent(parsed.fileSize(), parsed.filePath())
                     && sameBlocks(existingBlocks, parsed.blocks())) {
                 log.info("[逻辑盘] 幂等命中 | fileId={}", parsed.fileId());
@@ -103,12 +103,14 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         } catch (IllegalArgumentException ex) {
             throw new LogicalDiscValidationException(ex.getMessage(), ex);
         }
-        Bucket bucket = bucketRepository.findByName(name)
-                .orElseThrow(() -> new LogicalDiscValidationException("文件桶不存在: " + bucketName));
-        OperationStrategy strategy = strategyRepository.findByBucketId(bucket.getBucketId())
+        Bucket bucket = bucketRepository.getOneByName(name);
+        if (bucket == null) {
+            throw new LogicalDiscValidationException("文件桶不存在: " + bucketName);
+        }
+        OperationStrategy strategy = strategyRepository.getOneByBucketId(bucket.getBucketId())
                 .orElseThrow(() -> new LogicalDiscValidationException(
                         "文件桶尚未配置策略: " + bucketName));
-        return strategyRepository.findByIdForUpdate(strategy.getStrategyId())
+        return strategyRepository.getByIdForUpdate(strategy.getStrategyId())
                 .orElseThrow(() -> new LogicalDiscValidationException(
                         "策略不存在: " + strategy.getStrategyId().value()));
     }
@@ -136,7 +138,7 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         public List<LogicalDisc> candidates() {
             if (!loaded) {
                 loaded = true;
-                candidates = logicalDiscRepository.findOpenForUpdate(strategy.getStrategyId());
+                candidates = logicalDiscRepository.listOpenForUpdate(strategy.getStrategyId());
             }
             return candidates;
         }

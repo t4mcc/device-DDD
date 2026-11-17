@@ -39,7 +39,7 @@ public class DriveRepositoryImpl implements DriveRepository {
     }
 
     @Override
-    public List<Drive> findIdle() {
+    public List<Drive> listIdle() {
         QueryWrapper<DrivePO> wrapper = new QueryWrapper<>();
         wrapper.eq("status", "IDLE");
         return driveMapper.selectList(wrapper).stream().map(driveConverter::toDomain).toList();

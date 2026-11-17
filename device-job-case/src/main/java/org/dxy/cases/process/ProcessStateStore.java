@@ -37,7 +37,7 @@ public class ProcessStateStore {
         }
         ProcessInstance instance = cache.get(processId);
         if (instance == null) {
-            instance = repository.load(processId);
+            instance = repository.getById(processId);
             if (instance != null) {
                 cache.put(processId, instance);
             }
@@ -50,10 +50,10 @@ public class ProcessStateStore {
             return;
         }
         cache.remove(processId);
-        repository.delete(processId);
+        repository.removeById(processId);
     }
 
     public List<ProcessInstance> findRunning() {
-        return repository.findRunning();
+        return repository.listRunning();
     }
 }

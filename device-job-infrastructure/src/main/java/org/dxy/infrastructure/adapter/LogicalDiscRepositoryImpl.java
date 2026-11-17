@@ -30,13 +30,15 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     private final LogicalDiscConverter logicalDiscConverter;
 
     @Override
-    public Optional<LogicalDisc> findById(LogicalDiscId logicalDiscId) {
-        return Optional.ofNullable(logicalDiscConverter.toDomain(
-                logicalDiscMapper.selectById(logicalDiscId.value())));
+    public LogicalDisc getById(LogicalDiscId logicalDiscId) {
+        if (logicalDiscId == null) {
+            return null;
+        }
+        return logicalDiscConverter.toDomain(logicalDiscMapper.selectById(logicalDiscId.value()));
     }
 
     @Override
-    public Optional<LogicalDisc> findByIdForUpdate(LogicalDiscId logicalDiscId) {
+    public Optional<LogicalDisc> getByIdForUpdate(LogicalDiscId logicalDiscId) {
         QueryWrapper<LogicalDiscPO> wrapper = new QueryWrapper<>();
         wrapper.eq("id", logicalDiscId.value()).last("limit 1 for update");
         return Optional.ofNullable(logicalDiscConverter.toDomain(
@@ -44,7 +46,7 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     }
 
     @Override
-    public List<LogicalDisc> findOpenForUpdate(StrategyId strategyId) {
+    public List<LogicalDisc> listOpenForUpdate(StrategyId strategyId) {
         if (strategyId == null) {
             return List.of();
         }
@@ -59,7 +61,7 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     }
 
     @Override
-    public List<LogicalDisc> findByStatus(LogicalDiscStatus status) {
+    public List<LogicalDisc> listByStatus(LogicalDiscStatus status) {
         LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(LogicalDiscPO::getStatus, status.name()).orderByAsc(LogicalDiscPO::getId);
         return logicalDiscMapper.selectList(wrapper).stream()
@@ -68,7 +70,7 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     }
 
     @Override
-    public List<LogicalDisc> findByStrategyIdAndStatus(StrategyId strategyId, LogicalDiscStatus status) {
+    public List<LogicalDisc> listByStrategyIdAndStatus(StrategyId strategyId, LogicalDiscStatus status) {
         if (strategyId == null) {
             return List.of();
         }
@@ -92,7 +94,7 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     }
 
     @Override
-    public List<LogicalDisc> findAll() {
+    public List<LogicalDisc> list() {
         LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.orderByDesc(LogicalDiscPO::getId);
         return logicalDiscMapper.selectList(wrapper).stream()
@@ -101,7 +103,7 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
     }
 
     @Override
-    public Set<Long> findBoundDiscIds() {
+    public Set<Long> listBoundDiscIds() {
         QueryWrapper<LogicalDiscPO> wrapper = new QueryWrapper<>();
         wrapper.select("disc_id").isNotNull("disc_id");
         return logicalDiscMapper.selectObjs(wrapper).stream()

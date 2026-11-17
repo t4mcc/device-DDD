@@ -33,7 +33,7 @@ public class HomeRobotArmUseCaseImpl implements HomeRobotArmUseCase {
         if (command.deviceId() == null) {
             return HardwareResults.notFound("缺少设备ID");
         }
-        Device device = deviceRepository.load(command.deviceId());
+        Device device = deviceRepository.getById(command.deviceId());
         if (device == null) {
             return HardwareResults.notFound("设备不存在: " + command.deviceId().value());
         }

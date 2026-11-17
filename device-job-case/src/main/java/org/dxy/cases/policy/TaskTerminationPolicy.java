@@ -35,7 +35,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
 
 /**
  * 任务终态收敛：失败/取消/完成/人工时标记任务并释放资源。
@@ -108,7 +107,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
 
     @Subscribe
     public void on(TaskCancelledEvent event) {
-        Task task = taskRepository.getById(event.taskId()).orElse(null);
+        Task task = taskRepository.getById(event.taskId());
         if (task != null && driveIdOf(task) != null) {
             safeReleaseDrive(driveIdOf(task), event.taskId());
         }
@@ -123,8 +122,8 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
     }
 
     public void onCancelled(TaskId taskId, DriveId driveId, String reason) {
-        Optional<Task> taskOpt = taskRepository.getById(taskId);
-        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(this::driveIdOf).orElse(null);
+        Task task = taskRepository.getById(taskId);
+        DriveId targetDrive = driveId != null ? driveId : task != null ? driveIdOf(task) : null;
         if (targetDrive != null) {
             safeReleaseDrive(targetDrive, taskId);
         }
@@ -135,25 +134,22 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
     }
 
     private void terminate(TaskId taskId, DriveId driveId, String errorCode, String reason, boolean alarm) {
-        Optional<Task> taskOpt = taskRepository.getById(taskId);
-        boolean newlyFailed = taskOpt
-                .map(task -> !task.isTerminal())
-                .orElse(false);
+        Task task = taskRepository.getById(taskId);
+        boolean newlyFailed = task != null && !task.isTerminal();
 
-        DriveId targetDrive = driveId != null ? driveId : taskOpt.map(this::driveIdOf).orElse(null);
+        DriveId targetDrive = driveId != null ? driveId : task != null ? driveIdOf(task) : null;
         if (targetDrive != null) {
             safeReleaseDrive(targetDrive, taskId);
         }
 
         if (newlyFailed) {
-            Task task = taskOpt.orElseThrow();
             task.fail(errorCode, reason);
             taskRepository.update(task);
             flush(task);
         }
 
         if (alarm && newlyFailed) {
-            alarmService.raiseAlarm("TASK_FAILED", taskId, taskOpt.map(Task::getDeviceId).orElse(null), errorCode + ": " + reason);
+            alarmService.raiseAlarm("TASK_FAILED", taskId, task.getDeviceId(), errorCode + ": " + reason);
         }
     }
 

@@ -85,7 +85,7 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public List<Disc> findAvailable() {
+    public List<Disc> listAvailable() {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DiscPO::getStatus, IN_LIBRARY)
                 .eq(DiscPO::getAvailability, DiscAvailability.AVAILABLE.name())
@@ -94,7 +94,7 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public List<Disc> findAvailableForStrategy(DeviceId deviceId, List<MagazineId> magazineIds, DiscModel model) {
+    public List<Disc> listAvailableForStrategy(DeviceId deviceId, List<MagazineId> magazineIds, DiscModel model) {
         if (deviceId == null || magazineIds == null || magazineIds.isEmpty() || model == null) {
             return List.of();
         }
@@ -112,8 +112,8 @@ public class DiscRepositoryImpl implements DiscRepository {
     }
 
     @Override
-    public Disc findByPosition(DeviceId deviceId, int column, int layer, int magazineSlot, int discSlot) {
-        Magazine magazine = magazineRepository.findByCoordinate(deviceId, column, layer, magazineSlot);
+    public Disc getOneByPosition(DeviceId deviceId, int column, int layer, int magazineSlot, int discSlot) {
+        Magazine magazine = magazineRepository.getOneByCoordinate(deviceId, column, layer, magazineSlot);
         if (magazine == null) {
             return null;
         }

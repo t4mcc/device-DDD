@@ -23,17 +23,17 @@ public class LogicalDiscQueryService {
         if (logicalDiscId == null) {
             return null;
         }
-        return logicalDiscRepository.findById(LogicalDiscId.builder().value(logicalDiscId).build())
-                .map(this::toVO)
-                .orElse(null);
+        LogicalDisc disc = logicalDiscRepository.getById(
+                LogicalDiscId.builder().value(logicalDiscId).build());
+        return disc == null ? null : toVO(disc);
     }
 
     public List<LogicalDiscVO> list(String status) {
         List<LogicalDisc> discs;
         if (status == null || status.isBlank()) {
-            discs = logicalDiscRepository.findAll();
+            discs = logicalDiscRepository.list();
         } else {
-            discs = logicalDiscRepository.findByStatus(LogicalDiscStatus.valueOf(status));
+            discs = logicalDiscRepository.listByStatus(LogicalDiscStatus.valueOf(status));
         }
         return discs.stream().map(this::toVO).toList();
     }

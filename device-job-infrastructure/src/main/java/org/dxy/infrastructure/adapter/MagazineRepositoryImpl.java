@@ -25,17 +25,15 @@ public class MagazineRepositoryImpl implements MagazineRepository {
 
     @Override
     public Magazine getById(MagazineId magazineId) {
-        MagazinePO po = magazineMapper.selectById(magazineId.value());
-        if (po == null) {
-            Magazine created = Magazine.create(null, magazineId, null, null, magazineId.value().intValue());
-            magazineMapper.insert(magazineConverter.toPO(created));
-            return created;
+        if (magazineId == null) {
+            return null;
         }
-        return magazineConverter.toDomain(po);
+        MagazinePO po = magazineMapper.selectById(magazineId.value());
+        return po == null ? null : magazineConverter.toDomain(po);
     }
 
     @Override
-    public Magazine findByCoordinate(DeviceId deviceId, int column, int layer, int magazineSlot) {
+    public Magazine getOneByCoordinate(DeviceId deviceId, int column, int layer, int magazineSlot) {
         if (deviceId == null) {
             return null;
         }
@@ -59,7 +57,7 @@ public class MagazineRepositoryImpl implements MagazineRepository {
     }
 
     @Override
-    public List<Magazine> findAll() {
+    public List<Magazine> list() {
         return magazineMapper.selectList(null).stream().map(magazineConverter::toDomain).toList();
     }
 }

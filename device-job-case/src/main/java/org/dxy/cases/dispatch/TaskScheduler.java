@@ -192,7 +192,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
      */
     private void schedulePendingDevices() {
         Set<DeviceId> devices = new LinkedHashSet<>();
-        for (Task task : taskRepository.findPending()) {
+        for (Task task : taskRepository.listPending()) {
             if (task.getDeviceId() != null) {
                 devices.add(task.getDeviceId());
             }
@@ -210,7 +210,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
      * 清理没有任何执行载体（无活跃流程实例、也不在调度线程中）的 RUNNING 任务。
      */
     private void discardInterruptedTasks() {
-        for (Task running : taskRepository.findRunning()) {
+        for (Task running : taskRepository.listRunning()) {
             DeviceId deviceId = running.getDeviceId();
             if (deviceId == null) {
                 failInterruptedIfOrphan(running);
@@ -236,7 +236,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
         if (isInFlight(running)) {
             return;
         }
-        Task latest = taskRepository.getById(running.getTaskId()).orElse(null);
+        Task latest = taskRepository.getById(running.getTaskId());
         if (latest == null || latest.getStatus() != TaskStatus.RUNNING || isInFlight(latest)) {
             return;
         }
@@ -258,7 +258,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
 
     private void schedule(TaskId taskId) {
         log.info("[任务调度] 收到任务事件 | 任务ID={}", taskId.value());
-        Task task = taskRepository.getById(taskId).orElse(null);
+        Task task = taskRepository.getById(taskId);
         if (task == null || task.getDeviceId() == null) {
             log.warn("[任务调度] 任务或宿主设备不存在 | 任务ID={}", taskId.value());
             return;
@@ -269,7 +269,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
     }
 
     private void scheduleNext(TaskId taskId) {
-        Task task = taskRepository.getById(taskId).orElse(null);
+        Task task = taskRepository.getById(taskId);
         if (task != null && task.getDeviceId() != null) {
             scheduleDevice(task.getDeviceId());
         }
@@ -295,7 +295,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
                             deviceKey, running.getTaskId().value());
                     return;
                 }
-                Task task = taskRepository.findNextPending(deviceId).orElse(null);
+                Task task = taskRepository.getOneNextPending(deviceId);
                 if (task == null) {
                     log.debug("[任务调度] 没有待执行任务 | 设备ID={}", deviceKey);
                     return;
@@ -322,7 +322,10 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
                 } catch (RuntimeException e) {
                     log.error("[任务调度] 执行异常 | 任务ID={}, 任务类型={}",
                             task.getTaskId().value(), task.getTaskType(), e);
-                    Task latest = taskRepository.getById(task.getTaskId()).orElse(task);
+                    Task latest = taskRepository.getById(task.getTaskId());
+                    if (latest == null) {
+                        latest = task;
+                    }
                     if (latest.getStatus() == TaskStatus.RUNNING) {
                         latest.fail("TASK_EXECUTION_FAILED", e.getMessage());
                         taskRepository.update(latest);
@@ -330,7 +333,10 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
                     }
                 }
 
-                Task latest = taskRepository.getById(task.getTaskId()).orElse(task);
+                Task latest = taskRepository.getById(task.getTaskId());
+                if (latest == null) {
+                    latest = task;
+                }
                 log.info("[任务调度] 执行结束 | 任务ID={}, 状态={}",
                         latest.getTaskId().value(), latest.getStatus());
                 // 长流程任务仍在执行：退出本轮，等落终态后的完成/失败事件再继续
@@ -347,7 +353,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
      * 返回设备上真正执行中的任务；顺手清理没有执行载体的孤立 RUNNING 任务。
      */
     private Task findRunningTask(DeviceId deviceId) {
-        for (Task running : taskRepository.findRunning()) {
+        for (Task running : taskRepository.listRunning()) {
             if (running.getDeviceId() == null
                     || !deviceId.value().equals(running.getDeviceId().value())) {
                 continue;

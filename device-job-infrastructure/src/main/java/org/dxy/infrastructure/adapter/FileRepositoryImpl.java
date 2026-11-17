@@ -36,16 +36,17 @@ public class FileRepositoryImpl implements FileRepository {
     private final FileConverter fileConverter;
 
     @Override
-    public Optional<File> findById(FileId fileId) {
+    public File getById(FileId fileId) {
         if (fileId == null) {
-            return Optional.empty();
+            return null;
         }
         return findByFileId(fileId.value())
-                .map(fileConverter::toDomain);
+                .map(fileConverter::toDomain)
+                .orElse(null);
     }
 
     @Override
-    public Optional<File> findByIdForUpdate(FileId fileId) {
+    public Optional<File> getByIdForUpdate(FileId fileId) {
         if (fileId == null) {
             return Optional.empty();
         }
@@ -56,7 +57,7 @@ public class FileRepositoryImpl implements FileRepository {
     }
 
     @Override
-    public List<File> findByLogicalDiscId(LogicalDiscId logicalDiscId) {
+    public List<File> listByLogicalDiscId(LogicalDiscId logicalDiscId) {
         if (logicalDiscId == null) {
             return List.of();
         }
@@ -78,7 +79,7 @@ public class FileRepositoryImpl implements FileRepository {
     }
 
     @Override
-    public List<File> findByFileIds(List<FileId> fileIds) {
+    public List<File> listByFileIds(List<FileId> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
             return List.of();
         }
@@ -91,7 +92,7 @@ public class FileRepositoryImpl implements FileRepository {
     }
 
     @Override
-    public List<FileBlock> findBlocksByFileId(FileId fileId) {
+    public List<FileBlock> listBlocksByFileId(FileId fileId) {
         if (fileId == null) {
             return List.of();
         }
@@ -110,7 +111,7 @@ public class FileRepositoryImpl implements FileRepository {
     }
 
     @Override
-    public List<LogicalDiscId> findCrossDiscLogicalDiscIds(FileId fileId) {
+    public List<LogicalDiscId> listCrossDiscLogicalDiscIds(FileId fileId) {
         if (fileId == null) {
             return List.of();
         }

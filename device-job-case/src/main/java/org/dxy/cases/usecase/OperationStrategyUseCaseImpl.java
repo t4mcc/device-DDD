@@ -57,13 +57,13 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
         if (command.magazineIds() == null || command.magazineIds().isEmpty()) {
             throw new IllegalArgumentException("创建策略时必须至少绑定一个盘匣");
         }
-        if (bucketRepository.findById(command.bucketId()).isEmpty()) {
+        if (bucketRepository.getById(command.bucketId()) == null) {
             throw new IllegalArgumentException("文件桶不存在: " + command.bucketId().value());
         }
         if (strategyRepository.existsByBucketId(command.bucketId())) {
             throw new DomainException("文件桶已绑定策略: " + command.bucketId().value());
         }
-        if (deviceRepository.load(command.deviceId()) == null) {
+        if (deviceRepository.getById(command.deviceId()) == null) {
             throw new IllegalArgumentException("设备不存在: " + command.deviceId().value());
         }
         List<Magazine> magazines = command.magazineIds().stream()
@@ -103,7 +103,7 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
             throw new IllegalArgumentException("缺少策略ID");
         }
         // 锁定策略行：与入盘创建逻辑盘互斥，避免“检查后又被创建逻辑盘”的竞态
-        OperationStrategy strategy = strategyRepository.findByIdForUpdate(command.strategyId())
+        OperationStrategy strategy = strategyRepository.getByIdForUpdate(command.strategyId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "策略不存在: " + command.strategyId().value()));
         if (logicalDiscRepository.existsByStrategyId(command.strategyId())) {
@@ -123,7 +123,7 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
                 .toList();
         DeviceId deviceId = command.deviceId() != null ? command.deviceId() : strategy.getDeviceId();
         DiscModel discModel = command.discModel() != null ? command.discModel() : strategy.getDiscModel();
-        if (command.deviceId() != null && deviceRepository.load(deviceId) == null) {
+        if (command.deviceId() != null && deviceRepository.getById(deviceId) == null) {
             throw new IllegalArgumentException("设备不存在: " + deviceId.value());
         }
         validateBurnCron(command.burnPolicy());
@@ -145,20 +145,23 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
 
     @Override
     public Optional<OperationStrategy> findByBucket(BucketId bucketId) {
-        return strategyRepository.findByBucketId(bucketId);
+        return strategyRepository.getOneByBucketId(bucketId);
     }
 
     @Override
     public List<OperationStrategy> list() {
-        return strategyRepository.findAll();
+        return strategyRepository.list();
     }
 
     private OperationStrategy requireStrategy(StrategyId strategyId) {
         if (strategyId == null) {
             throw new IllegalArgumentException("缺少策略ID");
         }
-        return strategyRepository.findById(strategyId)
-                .orElseThrow(() -> new IllegalArgumentException("策略不存在: " + strategyId.value()));
+        OperationStrategy strategy = strategyRepository.getById(strategyId);
+        if (strategy == null) {
+            throw new IllegalArgumentException("策略不存在: " + strategyId.value());
+        }
+        return strategy;
     }
 
     private void updateSchedule(OperationStrategy strategy) {

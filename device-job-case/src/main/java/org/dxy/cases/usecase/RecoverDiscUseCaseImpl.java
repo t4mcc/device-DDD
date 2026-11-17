@@ -42,7 +42,7 @@ public class RecoverDiscUseCaseImpl implements RecoverDiscUseCase {
         if (position == null || deviceId == null) {
             return new DiscLocation.Unknown();
         }
-        Magazine magazine = magazineRepository.findByCoordinate(
+        Magazine magazine = magazineRepository.getOneByCoordinate(
                 deviceId, position.column(), position.layer(), position.magazineSlot());
         if (magazine == null) {
             return new DiscLocation.Unknown();

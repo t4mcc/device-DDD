@@ -218,7 +218,7 @@ public class MigrateProcessActions {
     }
 
     private Device device(ProcessContext context) {
-        Device device = deviceRepository.load(context.deviceId());
+        Device device = deviceRepository.getById(context.deviceId());
         if (device == null) {
             throw new IllegalStateException("设备不存在: " + context.deviceId());
         }
@@ -235,7 +235,7 @@ public class MigrateProcessActions {
 
     private Magazine magazine(ProcessContext context, DiscPosition position) {
         DiscPosition pos = requirePosition(position, "盘匣槽位");
-        Magazine magazine = magazineRepository.findByCoordinate(context.deviceId(), pos.column(), pos.layer(), pos.magazineSlot());
+        Magazine magazine = magazineRepository.getOneByCoordinate(context.deviceId(), pos.column(), pos.layer(), pos.magazineSlot());
         if (magazine == null) {
             throw new IllegalStateException("盘匣不存在: " + pos.column() + "/" + pos.layer() + "/" + pos.magazineSlot());
         }

@@ -35,13 +35,16 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
     private final OperationStrategyConverter converter;
 
     @Override
-    public Optional<OperationStrategy> findById(StrategyId strategyId) {
+    public OperationStrategy getById(StrategyId strategyId) {
+        if (strategyId == null) {
+            return null;
+        }
         OperationStrategyPO po = mapper.selectById(strategyId.value());
-        return po == null ? Optional.empty() : Optional.of(toDomain(po));
+        return po == null ? null : toDomain(po);
     }
 
     @Override
-    public Optional<OperationStrategy> findByIdForUpdate(StrategyId strategyId) {
+    public Optional<OperationStrategy> getByIdForUpdate(StrategyId strategyId) {
         if (strategyId == null) {
             return Optional.empty();
         }
@@ -52,7 +55,7 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
     }
 
     @Override
-    public Optional<OperationStrategy> findByBucketId(BucketId bucketId) {
+    public Optional<OperationStrategy> getOneByBucketId(BucketId bucketId) {
         if (bucketId == null) {
             return Optional.empty();
         }
@@ -73,14 +76,14 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
     }
 
     @Override
-    public List<OperationStrategy> findAll() {
+    public List<OperationStrategy> list() {
         LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.orderByAsc(OperationStrategyPO::getDeviceId);
         return mapper.selectList(wrapper).stream().map(this::toDomain).toList();
     }
 
     @Override
-    public List<OperationStrategy> findDueBurn(LocalDateTime now) {
+    public List<OperationStrategy> listDueBurn(LocalDateTime now) {
         LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(OperationStrategyPO::getBurnMode, BurnMode.SCHEDULED.name())
                 .isNotNull(OperationStrategyPO::getBurnNextRunAt)
@@ -90,7 +93,7 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
     }
 
     @Override
-    public List<OperationStrategy> findDueClean(LocalDateTime now) {
+    public List<OperationStrategy> listDueClean(LocalDateTime now) {
         LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(OperationStrategyPO::getCleanMode, CleanMode.SCHEDULED.name())
                 .isNotNull(OperationStrategyPO::getCleanNextRunAt)

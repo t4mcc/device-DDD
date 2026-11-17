@@ -36,7 +36,7 @@ public class HomeDrumUseCaseImpl implements HomeDrumUseCase {
         if (deviceId == null) {
             return HardwareResults.notFound("缺少设备ID");
         }
-        Device device = deviceRepository.load(deviceId);
+        Device device = deviceRepository.getById(deviceId);
         if (device == null) {
             return HardwareResults.notFound("设备不存在: " + deviceId.value());
         }

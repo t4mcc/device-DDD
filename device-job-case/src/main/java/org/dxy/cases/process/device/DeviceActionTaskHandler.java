@@ -53,7 +53,7 @@ public class DeviceActionTaskHandler {
     private final EventBus eventBus;
 
     public void handle(TaskId taskId) {
-        Task task = taskRepository.getById(taskId).orElse(null);
+        Task task = taskRepository.getById(taskId);
         if (task == null) {
             return;
         }

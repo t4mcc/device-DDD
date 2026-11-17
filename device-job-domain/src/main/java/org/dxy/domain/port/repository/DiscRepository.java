@@ -9,19 +9,15 @@ import org.dxy.domain.model.vo.id.MagazineId;
 
 import java.util.List;
 
-public interface DiscRepository {
-
-    Disc getById(DiscId discId);
-
-    void save(Disc disc);
+public interface DiscRepository extends BaseRepository<Disc, DiscId> {
 
     /** 序列号是否已被某张光盘绑定。 */
     boolean existsBySerialNumber(DiscSerialNumber serialNumber);
 
-    List<Disc> findAvailable();
+    List<Disc> listAvailable();
 
     /** 按策略范围查找可用光盘：设备 + 多个绑定盘匣 + 固定型号。 */
-    List<Disc> findAvailableForStrategy(DeviceId deviceId, List<MagazineId> magazineIds, DiscModel model);
+    List<Disc> listAvailableForStrategy(DeviceId deviceId, List<MagazineId> magazineIds, DiscModel model);
 
     /**
      * 按 列/层/盘匣/盘位 取光盘（不限定状态，由调用方判断是否在库）。
@@ -30,5 +26,5 @@ public interface DiscRepository {
      * @param discIndex 盘位（1 基，匣内自上而下）
      * @return 不存在时返回 null
      */
-    Disc findByPosition(DeviceId deviceId, int column, int layer, int magazineSlot, int discSlot);
+    Disc getOneByPosition(DeviceId deviceId, int column, int layer, int magazineSlot, int discSlot);
 }

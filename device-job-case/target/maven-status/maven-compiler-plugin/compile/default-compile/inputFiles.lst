@@ -48,6 +48,7 @@ D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RetractTra
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\execution\BurnTaskExecutor.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.java
+D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\port\out\TaskFailureRepository.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\creation\RotateDrumTaskCreationStrategy.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\creation\RetractTrayTaskCreationStrategy.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\EjectTrayUseCase.java
@@ -122,7 +123,6 @@ D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\creation\TaskCreat
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\execution\TaskExecutorRegistry.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RecoverDiscUseCaseImpl.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessDefinition.java
-D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\port\out\TaskFailureStore.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessState.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\creation\MoveRobotArmTaskCreationStrategy.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\TaskResourceResolver.java

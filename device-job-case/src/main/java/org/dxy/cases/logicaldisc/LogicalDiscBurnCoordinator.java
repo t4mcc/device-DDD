@@ -65,7 +65,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
     @Override
     @Subscribe
     public void on(LogicalDiscSealedEvent event) {
-        LogicalDisc disc = logicalDiscRepository.findById(event.logicalDiscId()).orElse(null);
+        LogicalDisc disc = logicalDiscRepository.getById(event.logicalDiscId());
         if (disc == null) {
             return;
         }
@@ -94,7 +94,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
     /** 兜底巡检：处理所有 SEALED 逻辑盘，包含因下一完整块放不下而留有尾部空间的盘。 */
     @Scheduled(fixedDelayString = "${device-job.logical-disc.sweep-interval-ms:30000}")
     public void sweep() {
-        for (LogicalDisc disc : logicalDiscRepository.findByStatus(LogicalDiscStatus.SEALED)) {
+        for (LogicalDisc disc : logicalDiscRepository.listByStatus(LogicalDiscStatus.SEALED)) {
             BurnMode mode = burnModeOf(disc);
             if (mode == BurnMode.MANUAL || mode == BurnMode.SCHEDULED) {
                 continue;
@@ -109,7 +109,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
 
     public void processSealed(LogicalDiscId logicalDiscId) {
         transactionTemplate().executeWithoutResult(status -> {
-            LogicalDisc disc = logicalDiscRepository.findByIdForUpdate(logicalDiscId).orElse(null);
+            LogicalDisc disc = logicalDiscRepository.getByIdForUpdate(logicalDiscId).orElse(null);
             if (disc == null || disc.getStatus() != LogicalDiscStatus.SEALED) {
                 return;
             }
@@ -129,7 +129,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
                     .driveId(pair.driveId())
                     .logicalDiscId(logicalDiscId)
                     .build());
-            Task task = taskRepository.getById(TaskId.builder().value(result.taskId()).build()).orElse(null);
+            Task task = taskRepository.getById(TaskId.builder().value(result.taskId()).build());
             if (task == null) {
                 throw new IllegalStateException("BURN 任务创建后读取失败: " + result.taskId());
             }
@@ -139,14 +139,14 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
 
     private void reconcileTask(TaskId taskId) {
         transactionTemplate().executeWithoutResult(status -> {
-            Task task = taskRepository.getById(taskId).orElse(null);
+            Task task = taskRepository.getById(taskId);
             if (task == null || task.getTaskType() != TaskType.BURN) {
                 return;
             }
             if (!(task.getSpec() instanceof BurnSpec burnSpec) || burnSpec.logicalDiscId() == null) {
                 return;
             }
-            LogicalDisc disc = logicalDiscRepository.findByIdForUpdate(burnSpec.logicalDiscId()).orElse(null);
+            LogicalDisc disc = logicalDiscRepository.getByIdForUpdate(burnSpec.logicalDiscId()).orElse(null);
             if (disc == null || disc.getStatus() == LogicalDiscStatus.COMPLETED) {
                 return;
             }
@@ -203,7 +203,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
         if (logicalDisc == null || !logicalDisc.hasStrategy()) {
             return null;
         }
-        return strategyRepository.findById(logicalDisc.getStrategyId()).orElse(null);
+        return strategyRepository.getById(logicalDisc.getStrategyId());
     }
 
     /**
@@ -219,12 +219,12 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
     }
 
     private ResourcePair selectPair(LogicalDisc logicalDisc) {
-        Set<Long> boundDiscIds = logicalDiscRepository.findBoundDiscIds();
+        Set<Long> boundDiscIds = logicalDiscRepository.listBoundDiscIds();
         OperationStrategy strategy = strategyOf(logicalDisc);
         List<Disc> available = strategy != null
-                ? discRepository.findAvailableForStrategy(strategy.getDeviceId(),
+                ? discRepository.listAvailableForStrategy(strategy.getDeviceId(),
                         List.copyOf(strategy.getMagazineIds()), strategy.getDiscModel())
-                : discRepository.findAvailable();
+                : discRepository.listAvailable();
         List<Disc> discs = available.stream()
                 .filter(Disc::isAvailableForBurn)
                 .filter(disc -> disc.getUsableCapacity() != null
@@ -233,7 +233,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
                 .filter(disc -> !boundDiscIds.contains(disc.getDiscId().value()))
                 .sorted(Comparator.comparing(disc -> disc.getDiscId().value()))
                 .toList();
-        List<Drive> drives = driveRepository.findIdle().stream()
+        List<Drive> drives = driveRepository.listIdle().stream()
                 .filter(drive -> drive.getDeviceId() != null)
                 .sorted(Comparator.comparing(drive -> drive.getDriveId().value()))
                 .toList();
