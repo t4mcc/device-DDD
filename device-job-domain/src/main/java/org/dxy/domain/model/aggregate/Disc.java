@@ -29,24 +29,24 @@ import java.time.LocalDateTime;
  * {@code discCode} 是系统登记的业务编码，{@code serialNumber} 是底层刻录后返回的介质序列号。</p>
  */
 @Getter
-@Builder
+@Builder(access = AccessLevel.PRIVATE)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Disc extends Aggregate {
 
     /** 光盘ID */
-    private DiscId discId;
+    private final DiscId discId;
     /** 光盘编码（系统登记的业务标识） */
-    private String discCode;
+    private final String discCode;
+    /** 所属设备 */
+    private final DeviceId deviceId;
+    /** 归属位置（入库登记时固化，永不变化；归还目标） */
+    private final DiscLocation homeLocation;
     /** 底层设备分配的光盘序列号（刻录后回写） */
     private DiscSerialNumber serialNumber;
     /** 光盘型号（人工登记） */
     private DiscModel model;
     /** 已分配/已写入空间（字节） */
     private long usedCapacity;
-    /** 所属设备 */
-    private DeviceId deviceId;
-    /** 归属位置（入库登记时固化，永不变化；归还目标） */
-    private DiscLocation homeLocation;
     /** 介质生命周期：待确认/空白/已写入未封口/已封口/损坏 */
     private DiscStatus status;
     /** 是否被禁用 */
@@ -54,10 +54,24 @@ public class Disc extends Aggregate {
     /** 当前实时位置（在库/在光驱/携带/未知） */
     private DiscLocation currentLocation;
 
-    public static Disc create(DiscId discId, String discCode, DiscLocation homeLocation) {
+    public static Disc create(DiscId discId, String discCode, DeviceId deviceId,
+                              DiscLocation homeLocation) {
+        if (discId == null || discId.value() == null) {
+            throw new IllegalArgumentException("光盘ID不能为空");
+        }
+        if (discCode == null || discCode.isBlank()) {
+            throw new IllegalArgumentException("光盘编码不能为空");
+        }
+        if (deviceId == null || deviceId.value() == null) {
+            throw new IllegalArgumentException("所属设备不能为空");
+        }
+        if (!(homeLocation instanceof DiscLocation.InMagazineSlot)) {
+            throw new IllegalArgumentException("光盘归属位置必须是盘匣槽位");
+        }
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)
+                .deviceId(deviceId)
                 .usedCapacity(0L)
                 .homeLocation(homeLocation)
                 .status(DiscStatus.UNKNOWN)
