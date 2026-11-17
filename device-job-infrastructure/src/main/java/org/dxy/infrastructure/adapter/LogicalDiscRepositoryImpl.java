@@ -12,7 +12,6 @@ import org.dxy.infrastructure.dao.service.LogicalDiscService;
 import org.dxy.type.po.LogicalDiscPO;
 import org.springframework.stereotype.Repository;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -40,14 +39,6 @@ public class LogicalDiscRepositoryImpl
 
     @Override
     protected Long toDatabaseId(LogicalDiscId logicalDiscId) { return logicalDiscId.value(); }
-
-    @Override
-    public LogicalDisc getById(LogicalDiscId logicalDiscId) {
-        if (logicalDiscId == null) {
-            return null;
-        }
-        return logicalDiscConverter.toDomain(logicalDiscService.getById(logicalDiscId.value()));
-    }
 
     @Override
     public List<LogicalDisc> listByStatus(LogicalDiscStatus status) {
@@ -83,15 +74,6 @@ public class LogicalDiscRepositoryImpl
     }
 
     @Override
-    public List<LogicalDisc> list() {
-        LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.orderByDesc(LogicalDiscPO::getId);
-        return logicalDiscService.list(wrapper).stream()
-                .map(logicalDiscConverter::toDomain)
-                .toList();
-    }
-
-    @Override
     public Set<Long> listBoundDiscIds() {
         LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.select(LogicalDiscPO::getDiscId).isNotNull(LogicalDiscPO::getDiscId);
@@ -99,26 +81,6 @@ public class LogicalDiscRepositoryImpl
                 .filter(value -> value != null)
                 .map(value -> ((Number) value).longValue())
                 .collect(Collectors.toSet());
-    }
-
-    @Override
-    public List<LogicalDisc> listByIds(Collection<LogicalDiscId> logicalDiscIds) {
-        if (logicalDiscIds.isEmpty()) {
-            return List.of();
-        }
-        return logicalDiscService.listByIds(logicalDiscIds.stream().map(LogicalDiscId::value).toList()).stream()
-                .map(logicalDiscConverter::toDomain)
-                .toList();
-    }
-
-    @Override
-    public boolean existsById(LogicalDiscId logicalDiscId) {
-        return logicalDiscId != null && logicalDiscService.getById(logicalDiscId.value()) != null;
-    }
-
-    @Override
-    public long count() {
-        return logicalDiscService.count();
     }
 
 }

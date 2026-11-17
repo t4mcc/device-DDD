@@ -3,6 +3,7 @@ package org.dxy.infrastructure.adapter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.Drive;
+import org.dxy.domain.model.vo.DriveStatus;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.infrastructure.converter.DriveConverter;
@@ -39,7 +40,7 @@ public class DriveRepositoryImpl
     @Override
     public List<Drive> listIdle() {
         LambdaQueryWrapper<DrivePO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DrivePO::getStatus, "IDLE");
+        wrapper.eq(DrivePO::getStatus, DriveStatus.IDLE.name());
         return driveService.list(wrapper).stream().map(driveConverter::toDomain).toList();
     }
 

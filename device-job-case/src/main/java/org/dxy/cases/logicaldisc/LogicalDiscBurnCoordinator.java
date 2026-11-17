@@ -256,7 +256,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
             log.warn("[逻辑盘] 物理光盘不存在，跳过容量回写 | discId={}", spec.discId().value());
             return;
         }
-        physical.addUsedCapacity(logicalDisc.getUsedBytes());
+        physical.finalizeBurn(logicalDisc.getUsedBytes());
         discRepository.save(physical);
     }
 

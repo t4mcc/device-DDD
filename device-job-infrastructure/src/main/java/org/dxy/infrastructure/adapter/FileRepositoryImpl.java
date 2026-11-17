@@ -51,14 +51,6 @@ public class FileRepositoryImpl
     protected Long toDatabaseId(FileId fileId) { return fileId.value(); }
 
     @Override
-    public File getById(FileId fileId) {
-        if (fileId == null) {
-            return null;
-        }
-        return fileConverter.toDomain(logicalDiscFileService.getById(fileId.value()));
-    }
-
-    @Override
     public List<File> listByLogicalDiscId(LogicalDiscId logicalDiscId) {
         if (logicalDiscId == null) {
             return List.of();
@@ -123,38 +115,6 @@ public class FileRepositoryImpl
         return fileCrossDiscService.list(wrapper).stream()
                 .map(row -> LogicalDiscId.builder().value(row.getLogicalDiscId()).build())
                 .toList();
-    }
-
-    @Override
-    public List<File> list() {
-        return logicalDiscFileService.list().stream()
-                .map(fileConverter::toDomain)
-                .toList();
-    }
-
-    @Override
-    public long count() {
-        return logicalDiscFileService.count();
-    }
-
-    @Override
-    public List<File> listByIds(Collection<FileId> fileIds) {
-        if (fileIds.isEmpty()) {
-            return List.of();
-        }
-        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(LogicalDiscFilePO::getFileId, fileIds.stream().map(FileId::value).toList());
-        return logicalDiscFileService.list(wrapper).stream().map(fileConverter::toDomain).toList();
-    }
-
-    @Override
-    public boolean existsById(FileId fileId) {
-        if (fileId == null) {
-            return false;
-        }
-        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(LogicalDiscFilePO::getFileId, fileId.value());
-        return logicalDiscFileService.count(wrapper) > 0;
     }
 
     @Override

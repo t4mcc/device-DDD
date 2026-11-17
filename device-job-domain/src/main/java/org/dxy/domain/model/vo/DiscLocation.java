@@ -1,5 +1,6 @@
 package org.dxy.domain.model.vo;
 
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 
 /**
@@ -13,7 +14,7 @@ public sealed interface DiscLocation {
     }
 
     /** 在光驱。 */
-    record InDrive(org.dxy.domain.model.vo.id.DriveId driveId) implements DiscLocation {
+    record InDrive(DriveId driveId) implements DiscLocation {
     }
 
     /** 机械手携带中。 */

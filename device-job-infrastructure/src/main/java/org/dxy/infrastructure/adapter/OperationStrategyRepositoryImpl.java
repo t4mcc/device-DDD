@@ -52,15 +52,6 @@ public class OperationStrategyRepositoryImpl
     protected Long toDatabaseId(StrategyId strategyId) { return strategyId.value(); }
 
     @Override
-    public OperationStrategy getById(StrategyId strategyId) {
-        if (strategyId == null) {
-            return null;
-        }
-        OperationStrategyPO po = service.getById(strategyId.value());
-        return po == null ? null : toDomain(po);
-    }
-
-    @Override
     public Optional<OperationStrategy> getOneByBucketId(BucketId bucketId) {
         if (bucketId == null) {
             return Optional.empty();
@@ -79,18 +70,6 @@ public class OperationStrategyRepositoryImpl
         LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(OperationStrategyPO::getBucketId, bucketId.value());
         return service.count(wrapper) > 0;
-    }
-
-    @Override
-    public List<OperationStrategy> list() {
-        LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.orderByAsc(OperationStrategyPO::getDeviceId);
-        return service.list(wrapper).stream().map(this::toDomain).toList();
-    }
-
-    @Override
-    public long count() {
-        return service.count();
     }
 
     @Override
@@ -142,21 +121,6 @@ public class OperationStrategyRepositoryImpl
         }
         replaceMagazineBindings(strategy);
         return true;
-    }
-
-    @Override
-    public List<OperationStrategy> listByIds(Collection<StrategyId> strategyIds) {
-        if (strategyIds.isEmpty()) {
-            return List.of();
-        }
-        return service.listByIds(strategyIds.stream().map(StrategyId::value).toList()).stream()
-                .map(this::toDomain)
-                .toList();
-    }
-
-    @Override
-    public boolean existsById(StrategyId strategyId) {
-        return strategyId != null && service.getById(strategyId.value()) != null;
     }
 
     private Set<MagazineId> loadMagazineIds(Long strategyId) {

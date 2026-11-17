@@ -1,8 +1,8 @@
 package org.dxy.infrastructure.converter;
 
 import org.dxy.domain.model.aggregate.Disc;
-import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.DiscLocation;
+import org.dxy.domain.model.vo.DiscLocationType;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.DiscSerialNumber;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -19,11 +19,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class DiscConverter {
 
-    private static final String TYPE_MAGAZINE = "IN_MAGAZINE_SLOT";
-    private static final String TYPE_DRIVE = "IN_DRIVE";
-    private static final String TYPE_CARRIED = "CARRIED";
-    private static final String TYPE_UNKNOWN = "UNKNOWN";
-
     public DiscPO toPO(Disc disc) {
         DiscLocation home = disc.getHomeLocation();
         DiscLocation cur = disc.getCurrentLocation();
@@ -33,7 +28,7 @@ public class DiscConverter {
                 .serialNumber(disc.getSerialNumber() != null ? disc.getSerialNumber().value() : null)
                 .model(disc.getModel() != null ? disc.getModel().getModel() : null)
                 .usedCapacity(disc.getUsedCapacity())
-                .availability(disc.getAvailability() != null ? disc.getAvailability().name() : null)
+                .manuallyDisabled(disc.isManuallyDisabled())
                 .homeMagazineId(magazineIdOf(home))
                 .homeSlotIndex(slotIndexOf(home))
                 .currentType(typeOf(cur))
@@ -49,7 +44,8 @@ public class DiscConverter {
         if (po == null) {
             return null;
         }
-        DiscLocation home = toLocation(TYPE_MAGAZINE, po.getHomeMagazineId(), po.getHomeSlotIndex(), null);
+        DiscLocation home = toLocation(DiscLocationType.IN_MAGAZINE_SLOT.name(),
+                po.getHomeMagazineId(), po.getHomeSlotIndex(), null);
         DiscLocation current = toLocation(po.getCurrentType(), po.getCurrentMagazineId(), po.getCurrentSlotIndex(), po.getCurrentDriveId());
         return Disc.load(
                 DiscId.builder().value(po.getId()).build(),
@@ -57,10 +53,9 @@ public class DiscConverter {
                 po.getSerialNumber() != null ? new DiscSerialNumber(po.getSerialNumber()) : null,
                 DiscModel.fromModelOrNull(po.getModel()),
                 po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L,
-                po.getAvailability() != null ? DiscAvailability.valueOf(po.getAvailability())
-                        : DiscAvailability.PENDING,
+                Boolean.TRUE.equals(po.getManuallyDisabled()),
                 home,
-                po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.IN_LIBRARY,
+                po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.BLANK,
                 current,
                 po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null
         );
@@ -80,25 +75,26 @@ public class DiscConverter {
 
     private String typeOf(DiscLocation location) {
         if (location instanceof DiscLocation.InMagazineSlot) {
-            return TYPE_MAGAZINE;
+            return DiscLocationType.IN_MAGAZINE_SLOT.name();
         }
         if (location instanceof DiscLocation.InDrive) {
-            return TYPE_DRIVE;
+            return DiscLocationType.IN_DRIVE.name();
         }
         if (location instanceof DiscLocation.Carried) {
-            return TYPE_CARRIED;
+            return DiscLocationType.CARRIED.name();
         }
-        return TYPE_UNKNOWN;
+        return DiscLocationType.UNKNOWN.name();
     }
 
     private DiscLocation toLocation(String type, Long magazineId, Integer slotIndex, Long driveId) {
-        if (TYPE_DRIVE.equals(type)) {
+        if (DiscLocationType.IN_DRIVE.name().equals(type)) {
             return new DiscLocation.InDrive(DriveId.builder().value(driveId).build());
         }
-        if (TYPE_CARRIED.equals(type)) {
+        if (DiscLocationType.CARRIED.name().equals(type)) {
             return new DiscLocation.Carried();
         }
-        if (TYPE_MAGAZINE.equals(type) && magazineId != null && slotIndex != null) {
+        if (DiscLocationType.IN_MAGAZINE_SLOT.name().equals(type)
+                && magazineId != null && slotIndex != null) {
             return new DiscLocation.InMagazineSlot(MagazineId.builder().value(magazineId).build(), slotIndex);
         }
         return new DiscLocation.Unknown();

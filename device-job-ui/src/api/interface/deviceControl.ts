@@ -46,7 +46,7 @@ export interface DiscVO {
   usableCapacityBytes?: number | null;
   usedCapacity?: number;
   status: string;
-  availability?: string;
+  manuallyDisabled?: boolean;
   currentLocation: string;
   currentDriveId: number | null;
 }

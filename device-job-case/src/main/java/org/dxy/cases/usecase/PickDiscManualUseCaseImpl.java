@@ -19,7 +19,6 @@ import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
-import org.dxy.domain.model.vo.DiscStatus;
 import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;
 
@@ -97,7 +96,7 @@ public class PickDiscManualUseCaseImpl implements PickDiscManualUseCase {
             if (magazine != null) {
                 stateSyncPolicy.onDiscPicked(command.taskId(), discId, magazine, source.discSlot());
             } else {
-                disc.updateLocation(command.taskId(), DiscStatus.CARRIED, new DiscLocation.Carried());
+                disc.updateLocation(command.taskId(), new DiscLocation.Carried());
                 discRepository.save(disc);
             }
         });

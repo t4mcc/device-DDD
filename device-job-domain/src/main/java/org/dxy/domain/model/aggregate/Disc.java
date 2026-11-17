@@ -11,7 +11,6 @@ import org.dxy.domain.event.disc.DiscBindingFailedEvent;
 import org.dxy.domain.event.disc.DiscLocationUpdatedEvent;
 import org.dxy.domain.event.disc.DiscRecoveredEvent;
 import org.dxy.domain.exception.DomainException;
-import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.DiscSerialNumber;
@@ -22,10 +21,10 @@ import org.dxy.domain.model.vo.DiscStatus;
 import java.time.LocalDateTime;
 
 /**
- * 聚合根：光盘（归属位置/当前位置分离、物理状态与业务可用性分离）。
+ * 聚合根：光盘（归属位置/当前位置分离、介质生命周期与人工控制分离）。
  * <p>位置用类型化 {@link DiscLocation} 表达（容器 + 槽内位置），不再散落多个可空字段。
- * 型号由人工登记，标称容量和实际可写容量都由型号推导；未登记型号的光盘保持
- * {@link DiscAvailability#PENDING}，不能参与刻录分配。
+ * 型号由人工登记，标称容量和实际可写容量都由型号推导；型号未登记、位置未知、
+ * 介质损坏或人工禁用时，不能参与任务分配。
  * {@code discCode} 是系统登记的业务编码，{@code serialNumber} 是底层刻录后返回的介质序列号。</p>
  */
 @Getter
@@ -47,10 +46,10 @@ public class Disc extends Aggregate {
     private DeviceId deviceId;
     /** 归属位置（入库登记时固化，永不变化；归还目标） */
     private DiscLocation homeLocation;
-    /** 物理状态：在库/机械手携带/在光驱/异常暂态/出库离线/故障损坏 */
+    /** 介质生命周期：空白/已封口/损坏 */
     private DiscStatus status;
-    /** 业务可用性：待确认规格/可用/人工禁用 */
-    private DiscAvailability availability;
+    /** 是否被人工禁用 */
+    private boolean manuallyDisabled;
     /** 当前实时位置（在库/在光驱/携带/未知） */
     private DiscLocation currentLocation;
 
@@ -60,20 +59,16 @@ public class Disc extends Aggregate {
                 .discCode(discCode)
                 .usedCapacity(0L)
                 .homeLocation(homeLocation)
-                .status(DiscStatus.IN_LIBRARY)
-                .availability(DiscAvailability.PENDING)
+                .status(DiscStatus.BLANK)
+                .manuallyDisabled(false)
                 .currentLocation(homeLocation)
                 .build();
     }
 
     public static Disc load(DiscId discId, String discCode, DiscSerialNumber serialNumber, DiscModel model,
-                            long usedCapacity, DiscAvailability availability,
+                            long usedCapacity, boolean manuallyDisabled,
                             DiscLocation homeLocation, DiscStatus status,
                             DiscLocation currentLocation, DeviceId deviceId) {
-        DiscAvailability resolvedAvailability = availability != null ? availability : DiscAvailability.PENDING;
-        if (resolvedAvailability == DiscAvailability.AVAILABLE && model == null) {
-            resolvedAvailability = DiscAvailability.PENDING;
-        }
         return Disc.builder()
                 .discId(discId)
                 .discCode(discCode)
@@ -82,7 +77,7 @@ public class Disc extends Aggregate {
                 .usedCapacity(usedCapacity)
                 .homeLocation(homeLocation)
                 .status(status)
-                .availability(resolvedAvailability)
+                .manuallyDisabled(manuallyDisabled)
                 .currentLocation(currentLocation)
                 .deviceId(deviceId)
                 .build();
@@ -99,7 +94,7 @@ public class Disc extends Aggregate {
         this.serialNumber = serialNumber;
     }
 
-    /** 人工确认型号；标称容量和实际可写容量都由型号推导，已禁用的光盘不会自动恢复可用。 */
+    /** 人工确认型号；标称容量和实际可写容量都由型号推导。 */
     public void confirmSpec(DiscModel model) {
         if (model == null) {
             throw new IllegalArgumentException("光盘型号不能为空");
@@ -108,9 +103,6 @@ public class Disc extends Aggregate {
             throw new DomainException("实际可写容量不能小于已写入空间");
         }
         this.model = model;
-        if (availability != DiscAvailability.DISABLED) {
-            this.availability = DiscAvailability.AVAILABLE;
-        }
     }
 
     /** 标称容量（字节）；未登记型号时返回 null。 */
@@ -125,12 +117,15 @@ public class Disc extends Aggregate {
 
     /** 人工禁用，禁止参与新的刻录分配。 */
     public void disable() {
-        this.availability = DiscAvailability.DISABLED;
+        this.manuallyDisabled = true;
     }
 
-    /** 人工恢复；规格未登记时保持待确认。 */
+    /** 解除人工禁用；其他业务资格仍由介质状态、规格和位置决定。 */
     public void enable() {
-        this.availability = hasRegisteredSpec() ? DiscAvailability.AVAILABLE : DiscAvailability.PENDING;
+        if (status == DiscStatus.DAMAGED) {
+            throw new DomainException("损坏光盘不能启用: " + discId.value());
+        }
+        this.manuallyDisabled = false;
     }
 
     public boolean hasRegisteredSpec() {
@@ -139,9 +134,17 @@ public class Disc extends Aggregate {
 
     /** 是否具备参与刻录分配的业务条件（仍需物理在库）。 */
     public boolean isAvailableForBurn() {
-        return status == DiscStatus.IN_LIBRARY
-                && availability == DiscAvailability.AVAILABLE
+        return status == DiscStatus.BLANK
+                && isAvailableForOperation()
                 && hasRegisteredSpec();
+    }
+
+    /** 是否可从盘匣绑定到扫描、迁移等介质操作。 */
+    public boolean isAvailableForOperation() {
+        return status != DiscStatus.DAMAGED
+                && !manuallyDisabled
+                && hasRegisteredSpec()
+                && currentLocation instanceof DiscLocation.InMagazineSlot;
     }
 
     /** 刻录前校验业务可用性，给出具体失败原因。 */
@@ -149,11 +152,14 @@ public class Disc extends Aggregate {
         if (model == null) {
             throw new DomainException("光盘未登记型号: " + discId.value());
         }
-        if (availability != DiscAvailability.AVAILABLE) {
-            throw new DomainException("光盘不可用: " + discId.value() + "（" + availability + "）");
+        if (manuallyDisabled) {
+            throw new DomainException("光盘已被人工禁用: " + discId.value());
         }
-        if (status != DiscStatus.IN_LIBRARY) {
-            throw new DomainException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
+        if (status != DiscStatus.BLANK) {
+            throw new DomainException("光盘不是空白盘: " + discId.value() + "（状态 " + status + "）");
+        }
+        if (!(currentLocation instanceof DiscLocation.InMagazineSlot)) {
+            throw new DomainException("光盘不在盘匣槽位: " + discId.value());
         }
     }
 
@@ -174,12 +180,13 @@ public class Disc extends Aggregate {
     }
 
     public boolean bind(TaskId taskId) {
-        if (status != DiscStatus.IN_LIBRARY) {
+        if (!isAvailableForOperation()) {
             addEvent(DiscBindingFailedEvent.builder()
                     .taskId(taskId)
                     .discId(discId)
-                    .errorCode("DISC_NOT_IN_LIBRARY")
-                    .reason("光盘不在库: " + status)
+                    .errorCode("DISC_NOT_AVAILABLE")
+                    .reason("光盘不可用于当前操作: status=" + status
+                            + ", manuallyDisabled=" + manuallyDisabled)
                     .build());
             return false;
         }
@@ -201,37 +208,35 @@ public class Disc extends Aggregate {
                 .build());
     }
 
-    /** 更新状态与位置。 */
-    public void updateLocation(TaskId taskId, DiscStatus newStatus, DiscLocation newLocation) {
-        this.status = newStatus;
-        if (newLocation != null) {
-            this.currentLocation = newLocation;
+    /** 更新当前位置；移动光盘不得改变介质生命周期。 */
+    public void updateLocation(TaskId taskId, DiscLocation newLocation) {
+        if (newLocation == null) {
+            throw new IllegalArgumentException("光盘位置不能为空");
         }
+        this.currentLocation = newLocation;
         addEvent(DiscLocationUpdatedEvent.builder()
                 .taskId(taskId)
                 .discId(discId)
-                .status(newStatus)
                 .location(this.currentLocation)
                 .build());
     }
 
     /** 标记异常暂态（位置未知）。 */
     public void markAbnormal(TaskId taskId) {
-        this.status = DiscStatus.ABNORMAL;
+        this.currentLocation = new DiscLocation.Unknown();
         addEvent(DiscLocationUpdatedEvent.builder()
                 .taskId(taskId)
                 .discId(discId)
-                .status(DiscStatus.ABNORMAL)
                 .location(this.currentLocation)
                 .build());
     }
 
     /** 人工恢复到指定位置。 */
     public void recover(DiscLocation newLocation, String handler) {
-        this.status = DiscStatus.IN_LIBRARY;
-        if (newLocation != null) {
-            this.currentLocation = newLocation;
+        if (newLocation == null || newLocation instanceof DiscLocation.Unknown) {
+            throw new IllegalArgumentException("恢复位置必须明确");
         }
+        this.currentLocation = newLocation;
         addEvent(DiscRecoveredEvent.builder()
                 .discId(discId)
                 .location(this.currentLocation)
@@ -240,14 +245,31 @@ public class Disc extends Aggregate {
     }
 
     public boolean isInLibrary() {
-        return status == DiscStatus.IN_LIBRARY;
+        return currentLocation instanceof DiscLocation.InMagazineSlot;
     }
 
     /** 校验光盘可用于抓取。 */
     public void ensureInLibrary() {
         if (!isInLibrary()) {
-            throw new DomainException("光盘不在库: " + discId.value() + "（状态 " + status + "）");
+            throw new DomainException("光盘不在盘匣槽位: " + discId.value());
         }
+    }
+
+    /** 刻录成功并封口。 */
+    public void finalizeBurn(long writtenBytes) {
+        if (status == DiscStatus.FINALIZED && usedCapacity == writtenBytes) {
+            return;
+        }
+        if (status != DiscStatus.BLANK) {
+            throw new DomainException("只有空白盘可以完成刻录: " + discId.value());
+        }
+        addUsedCapacity(writtenBytes);
+        this.status = DiscStatus.FINALIZED;
+    }
+
+    /** 标记介质损坏。 */
+    public void markDamaged() {
+        this.status = DiscStatus.DAMAGED;
     }
 
     /** 取光盘当前所在的盘匣槽位；不在盘匣时拒绝。 */

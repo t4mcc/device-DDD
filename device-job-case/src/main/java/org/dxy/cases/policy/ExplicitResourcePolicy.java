@@ -9,7 +9,6 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.model.vo.DiscStatus;
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,7 +25,7 @@ public class ExplicitResourcePolicy {
     public boolean validate(DiscId discId, DriveId driveId) {
         if (discId != null) {
             Disc disc = discRepository.getById(discId);
-            if (disc == null || disc.getStatus() != DiscStatus.IN_LIBRARY) {
+            if (disc == null || !disc.isAvailableForBurn()) {
                 return false;
             }
         }

@@ -27,8 +27,8 @@ public class DiscPO extends BasePO {
     private String model;
     /** 已分配/已写入空间（字节） */
     private Long usedCapacity;
-    /** 业务可用性：PENDING/AVAILABLE/DISABLED */
-    private String availability;
+    /** 是否被人工禁用 */
+    private Boolean manuallyDisabled;
 
     /** 归属盘匣（入库固化，归还目标） */
     private Long homeMagazineId;
@@ -41,6 +41,7 @@ public class DiscPO extends BasePO {
     private Integer currentSlotIndex;
     private Long currentDriveId;
 
+    /** 介质生命周期：BLANK/FINALIZED/DAMAGED */
     private String status;
 
     private Long deviceId;

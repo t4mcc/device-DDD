@@ -14,7 +14,6 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
-import org.dxy.domain.model.vo.DiscStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -38,7 +37,7 @@ public class StateSyncPolicy {
     public void onDiscPicked(TaskId taskId, DiscId discId, Magazine magazine, Integer slotIndex) {
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
+            disc.updateLocation(taskId, new DiscLocation.Carried());
             discRepository.save(disc);
             flush(disc);
         }
@@ -54,7 +53,7 @@ public class StateSyncPolicy {
         }
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
+            disc.updateLocation(taskId, new DiscLocation.Carried());
             discRepository.save(disc);
             flush(disc);
         }
@@ -70,7 +69,7 @@ public class StateSyncPolicy {
         }
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.IN_DRIVE, new DiscLocation.InDrive(driveId));
+            disc.updateLocation(taskId, new DiscLocation.InDrive(driveId));
             discRepository.save(disc);
             flush(disc);
         }
@@ -80,7 +79,7 @@ public class StateSyncPolicy {
     public void onDiscPlacedToSlot(TaskId taskId, DiscId discId, Magazine magazine, DiscPosition slot) {
         Disc disc = discRepository.getById(discId);
         if (disc != null) {
-            disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,
+            disc.updateLocation(taskId,
                     new DiscLocation.InMagazineSlot(magazine.getMagazineId(), slot.discSlot()));
             discRepository.save(disc);
             flush(disc);

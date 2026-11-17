@@ -20,7 +20,6 @@ import org.dxy.domain.service.DiscMoveDomainService;
 import org.dxy.domain.service.MoveStep;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.RobotStatus;
-import org.dxy.domain.model.vo.DiscStatus;
 import org.dxy.domain.model.vo.DeviceResult;
 
 import java.util.ArrayList;
@@ -175,7 +174,7 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
                           MoveStep step, List<MoveStep> completed, List<DomainEvent> events) {
         ensureSuccess(deviceExecution.pickDisc(device.getDeviceId(), disc.getDiscId(), source), step);
         device.pickDisc(taskId, disc.getDiscId(), source);
-        disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
+        disc.updateLocation(taskId, new DiscLocation.Carried());
         complete(step, completed, events, device, disc, sourceMagazine);
     }
 
@@ -184,7 +183,7 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
         ensureSuccess(deviceExecution.pickDisc(device.getDeviceId(), disc.getDiscId(), null), step);
         device.pickDisc(taskId, disc.getDiscId(), null);
         sourceDrive.release(taskId);
-        disc.updateLocation(taskId, DiscStatus.CARRIED, new DiscLocation.Carried());
+        disc.updateLocation(taskId, new DiscLocation.Carried());
         complete(step, completed, events, device, disc, sourceDrive);
     }
 
@@ -224,7 +223,7 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
                 LocationType.DRIVE, drive.getDriveId().value()), step);
         device.placeDisc(taskId, disc.getDiscId(), LocationType.DRIVE, drive.getDriveId().value());
         drive.loadDisc(taskId, disc.getDiscId());
-        disc.updateLocation(taskId, DiscStatus.IN_DRIVE, new DiscLocation.InDrive(drive.getDriveId()));
+        disc.updateLocation(taskId, new DiscLocation.InDrive(drive.getDriveId()));
         complete(step, completed, events, device, disc, drive);
     }
 
@@ -234,7 +233,7 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
         ensureSuccess(deviceExecution.placeDisc(device.getDeviceId(), disc.getDiscId(),
                 LocationType.SLOT, (long) target.discSlot()), step);
         device.placeDisc(taskId, disc.getDiscId(), LocationType.SLOT, (long) target.discSlot());
-        disc.updateLocation(taskId, DiscStatus.IN_LIBRARY,
+        disc.updateLocation(taskId,
                 new DiscLocation.InMagazineSlot(targetMagazine.getMagazineId(), slotIndex));
         complete(step, completed, events, device, disc, targetMagazine);
     }

@@ -4,8 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscModel;
+import org.dxy.domain.model.vo.DiscLocationType;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.MagazineOpenState;
 import org.dxy.domain.model.vo.MagazinePosition;
+import org.dxy.domain.model.vo.TrayState;
 import org.dxy.infrastructure.dao.service.DeviceService;
 import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.infrastructure.dao.service.DriveService;
@@ -91,7 +94,7 @@ public class DeviceStatusQueryService {
     private Map<Long, Map<Integer, Long>> loadSlotOccupancy(Long deviceId) {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DiscPO::getDeviceId, deviceId)
-                .eq(DiscPO::getCurrentType, "IN_MAGAZINE_SLOT");
+                .eq(DiscPO::getCurrentType, DiscLocationType.IN_MAGAZINE_SLOT.name());
         Map<Long, Map<Integer, Long>> occupancy = new HashMap<>();
         for (DiscPO disc : discService.list(wrapper)) {
             if (disc.getCurrentMagazineId() == null || disc.getCurrentSlotIndex() == null) {
@@ -160,7 +163,7 @@ public class DeviceStatusQueryService {
                 .status(po.getStatus())
                 .currentDiscId(po.getCurrentDiscId())
                 .trayState(po.getTrayState())
-                .trayOpen("EJECTED".equalsIgnoreCase(po.getTrayState()))
+                .trayOpen(TrayState.EJECTED.name().equalsIgnoreCase(po.getTrayState()))
                 .build();
     }
 
@@ -171,7 +174,7 @@ public class DeviceStatusQueryService {
                 .layerNo(po.getLayerNo())
                 .openState(po.getOpenState())
                 .slots(serializeSlots(slots))
-                .open("OPEN".equalsIgnoreCase(po.getOpenState()))
+                .open(MagazineOpenState.OPEN.name().equalsIgnoreCase(po.getOpenState()))
                 .build();
     }
 
@@ -199,7 +202,7 @@ public class DeviceStatusQueryService {
                 .usableCapacityBytes(usableCapacityBytesOf(po.getModel()))
                 .usedCapacity(po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L)
                 .status(po.getStatus())
-                .availability(po.getAvailability())
+                .manuallyDisabled(Boolean.TRUE.equals(po.getManuallyDisabled()))
                 .currentLocation(locationOf(po))
                 .currentDriveId(po.getCurrentDriveId())
                 .build();
@@ -219,7 +222,8 @@ public class DeviceStatusQueryService {
 
     /** 由写侧位置字段推导台账字符串；盘匣坐标从 magazine PO 取。 */
     private String locationOf(DiscPO po) {
-        if ("IN_MAGAZINE_SLOT".equalsIgnoreCase(po.getCurrentType()) && po.getCurrentMagazineId() != null) {
+        if (DiscLocationType.IN_MAGAZINE_SLOT.name().equalsIgnoreCase(po.getCurrentType())
+                && po.getCurrentMagazineId() != null) {
             MagazinePO magazine = magazineService.getById(po.getCurrentMagazineId());
             if (magazine == null) {
                 return null;
@@ -230,7 +234,8 @@ public class DeviceStatusQueryService {
                     magazine.getMagazineNo(),
                     po.getCurrentSlotIndex() != null ? po.getCurrentSlotIndex() : 1));
         }
-        if ("IN_DRIVE".equalsIgnoreCase(po.getCurrentType()) && po.getCurrentDriveId() != null) {
+        if (DiscLocationType.IN_DRIVE.name().equalsIgnoreCase(po.getCurrentType())
+                && po.getCurrentDriveId() != null) {
             return "DRIVE:" + po.getCurrentDriveId();
         }
         return null;

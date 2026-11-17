@@ -11,9 +11,6 @@ import org.dxy.infrastructure.dao.service.BucketService;
 import org.dxy.type.po.BucketPO;
 import org.springframework.stereotype.Repository;
 
-import java.util.Collection;
-import java.util.List;
-
 /**
  * 仓储实现：文件桶。
  */
@@ -39,14 +36,6 @@ public class BucketRepositoryImpl
     protected Long toDatabaseId(BucketId bucketId) { return bucketId.value(); }
 
     @Override
-    public Bucket getById(BucketId bucketId) {
-        if (bucketId == null) {
-            return null;
-        }
-        return converter.toDomain(service.getById(bucketId.value()));
-    }
-
-    @Override
     public Bucket getOneByName(BucketName bucketName) {
         if (bucketName == null) {
             return null;
@@ -64,33 +53,6 @@ public class BucketRepositoryImpl
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(BucketPO::getBucketName, bucketName.value());
         return service.count(wrapper) > 0;
-    }
-
-    @Override
-    public List<Bucket> list() {
-        LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.orderByAsc(BucketPO::getId);
-        return service.list(wrapper).stream().map(converter::toDomain).toList();
-    }
-
-    @Override
-    public List<Bucket> listByIds(Collection<BucketId> bucketIds) {
-        if (bucketIds.isEmpty()) {
-            return List.of();
-        }
-        return service.listByIds(bucketIds.stream().map(BucketId::value).toList()).stream()
-                .map(converter::toDomain)
-                .toList();
-    }
-
-    @Override
-    public boolean existsById(BucketId bucketId) {
-        return bucketId != null && service.getById(bucketId.value()) != null;
-    }
-
-    @Override
-    public long count() {
-        return service.count();
     }
 
 }

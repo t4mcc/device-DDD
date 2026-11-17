@@ -135,7 +135,6 @@ public class DeviceEventMapper {
             Long driveId = e.location() instanceof DiscLocation.InDrive drive ? drive.driveId().value() : null;
             return new MappedDeviceEvent(DISC_LOCATION_UPDATED, null, e.discId().value(), null, payload(
                     "discId", e.discId().value(),
-                    "status", name(e.status()),
                     "location", locationKey(e.location()),
                     "currentDriveId", driveId));
         }

@@ -13,7 +13,7 @@ public record DiscVO(
         Long usableCapacityBytes,
         Long usedCapacity,
         String status,
-        String availability,
+        Boolean manuallyDisabled,
         String currentLocation,
         Long currentDriveId
 ) {

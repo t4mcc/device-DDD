@@ -7,7 +7,6 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.entity.Drum;
 import org.dxy.domain.model.vo.DeviceModel;
-import org.dxy.domain.model.vo.DiscAvailability;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
@@ -58,8 +57,8 @@ public class DeviceCompositionFactory {
                                 .value(idGenerator.generateId()).build();
                         DiscLocation home = new DiscLocation.InMagazineSlot(magazineId, d);
                         discs.add(Disc.load(discId, "DISC-" + discId.value(),
-                                null, null, 0L, DiscAvailability.PENDING,
-                                home, DiscStatus.IN_LIBRARY, home, deviceId));
+                                null, null, 0L, false,
+                                home, DiscStatus.BLANK, home, deviceId));
                     }
                     magazines.add(Magazine.load(id, magazineId, c, l, m,
                             MagazineOpenState.CLOSED));
