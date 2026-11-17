@@ -28,7 +28,7 @@ public class DiscConverter {
                 .serialNumber(disc.getSerialNumber() != null ? disc.getSerialNumber().value() : null)
                 .model(disc.getModel() != null ? disc.getModel().getModel() : null)
                 .usedCapacity(disc.getUsedCapacity())
-                .manuallyDisabled(disc.isManuallyDisabled())
+                .disabled(disc.isDisabled())
                 .homeMagazineId(magazineIdOf(home))
                 .homeSlotIndex(slotIndexOf(home))
                 .currentType(typeOf(cur))
@@ -53,9 +53,9 @@ public class DiscConverter {
                 po.getSerialNumber() != null ? new DiscSerialNumber(po.getSerialNumber()) : null,
                 DiscModel.fromModelOrNull(po.getModel()),
                 po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L,
-                Boolean.TRUE.equals(po.getManuallyDisabled()),
+                Boolean.TRUE.equals(po.getDisabled()),
                 home,
-                po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.BLANK,
+                po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.UNKNOWN,
                 current,
                 po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null
         );

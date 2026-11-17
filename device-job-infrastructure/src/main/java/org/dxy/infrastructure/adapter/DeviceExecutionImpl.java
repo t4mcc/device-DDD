@@ -17,6 +17,7 @@ import org.dxy.infrastructure.dao.service.DriveService;
 import org.dxy.type.po.DrivePO;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.DeviceResult;
+import org.dxy.domain.model.vo.DiscScanResult;
 import org.springframework.stereotype.Component;
 
 /**
@@ -111,7 +112,7 @@ public class DeviceExecutionImpl implements DeviceExecution {
     }
 
     @Override
-    public DeviceResult startScan(DriveId driveId) {
+    public DiscScanResult startScan(DriveId driveId) {
         return deviceOperator.startScan(driveId);
     }
 

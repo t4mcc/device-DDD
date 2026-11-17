@@ -14,6 +14,7 @@ import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.DiscSerialNumber;
+import org.dxy.domain.model.vo.DiscScanResult;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.model.vo.DiscStatus;
@@ -21,10 +22,10 @@ import org.dxy.domain.model.vo.DiscStatus;
 import java.time.LocalDateTime;
 
 /**
- * 聚合根：光盘（归属位置/当前位置分离、介质生命周期与人工控制分离）。
+ * 聚合根：光盘（归属位置/当前位置分离、介质生命周期与启停控制分离）。
  * <p>位置用类型化 {@link DiscLocation} 表达（容器 + 槽内位置），不再散落多个可空字段。
  * 型号由人工登记，标称容量和实际可写容量都由型号推导；型号未登记、位置未知、
- * 介质损坏或人工禁用时，不能参与任务分配。
+ * 介质损坏或被禁用时，不能参与任务分配。
  * {@code discCode} 是系统登记的业务编码，{@code serialNumber} 是底层刻录后返回的介质序列号。</p>
  */
 @Getter
@@ -46,10 +47,10 @@ public class Disc extends Aggregate {
     private DeviceId deviceId;
     /** 归属位置（入库登记时固化，永不变化；归还目标） */
     private DiscLocation homeLocation;
-    /** 介质生命周期：空白/已封口/损坏 */
+    /** 介质生命周期：待确认/空白/已写入未封口/已封口/损坏 */
     private DiscStatus status;
-    /** 是否被人工禁用 */
-    private boolean manuallyDisabled;
+    /** 是否被禁用 */
+    private boolean disabled;
     /** 当前实时位置（在库/在光驱/携带/未知） */
     private DiscLocation currentLocation;
 
@@ -59,14 +60,14 @@ public class Disc extends Aggregate {
                 .discCode(discCode)
                 .usedCapacity(0L)
                 .homeLocation(homeLocation)
-                .status(DiscStatus.BLANK)
-                .manuallyDisabled(false)
+                .status(DiscStatus.UNKNOWN)
+                .disabled(false)
                 .currentLocation(homeLocation)
                 .build();
     }
 
     public static Disc load(DiscId discId, String discCode, DiscSerialNumber serialNumber, DiscModel model,
-                            long usedCapacity, boolean manuallyDisabled,
+                            long usedCapacity, boolean disabled,
                             DiscLocation homeLocation, DiscStatus status,
                             DiscLocation currentLocation, DeviceId deviceId) {
         return Disc.builder()
@@ -77,7 +78,7 @@ public class Disc extends Aggregate {
                 .usedCapacity(usedCapacity)
                 .homeLocation(homeLocation)
                 .status(status)
-                .manuallyDisabled(manuallyDisabled)
+                .disabled(disabled)
                 .currentLocation(currentLocation)
                 .deviceId(deviceId)
                 .build();
@@ -105,6 +106,18 @@ public class Disc extends Aggregate {
         this.model = model;
     }
 
+    /** 人工确认介质型号和生命周期，用于批量登记无需逐盘扫描的介质。 */
+    public void confirmMedia(DiscModel model, DiscStatus status) {
+        if (status == null || status == DiscStatus.UNKNOWN) {
+            throw new IllegalArgumentException("人工确认必须指定明确的介质状态");
+        }
+        confirmSpec(model);
+        if (status == DiscStatus.BLANK && usedCapacity > 0) {
+            throw new DomainException("已有写入记录的光盘不能确认为空白盘: " + discId.value());
+        }
+        this.status = status;
+    }
+
     /** 标称容量（字节）；未登记型号时返回 null。 */
     public Long getCapacity() {
         return model != null ? model.getCapacity() : null;
@@ -115,17 +128,17 @@ public class Disc extends Aggregate {
         return model != null ? model.getUsableCapacity() : null;
     }
 
-    /** 人工禁用，禁止参与新的刻录分配。 */
+    /** 禁用，禁止参与新的任务分配。 */
     public void disable() {
-        this.manuallyDisabled = true;
+        this.disabled = true;
     }
 
-    /** 解除人工禁用；其他业务资格仍由介质状态、规格和位置决定。 */
+    /** 解除禁用；其他业务资格仍由介质状态、规格和位置决定。 */
     public void enable() {
         if (status == DiscStatus.DAMAGED) {
             throw new DomainException("损坏光盘不能启用: " + discId.value());
         }
-        this.manuallyDisabled = false;
+        this.disabled = false;
     }
 
     public boolean hasRegisteredSpec() {
@@ -139,10 +152,12 @@ public class Disc extends Aggregate {
                 && hasRegisteredSpec();
     }
 
-    /** 是否可从盘匣绑定到扫描、迁移等介质操作。 */
+    /** 是否可从盘匣绑定到迁移等常规介质操作。 */
     public boolean isAvailableForOperation() {
-        return status != DiscStatus.DAMAGED
-                && !manuallyDisabled
+        return (status == DiscStatus.BLANK
+                || status == DiscStatus.UNFINALIZED
+                || status == DiscStatus.FINALIZED)
+                && !disabled
                 && hasRegisteredSpec()
                 && currentLocation instanceof DiscLocation.InMagazineSlot;
     }
@@ -152,8 +167,8 @@ public class Disc extends Aggregate {
         if (model == null) {
             throw new DomainException("光盘未登记型号: " + discId.value());
         }
-        if (manuallyDisabled) {
-            throw new DomainException("光盘已被人工禁用: " + discId.value());
+        if (disabled) {
+            throw new DomainException("光盘已被禁用: " + discId.value());
         }
         if (status != DiscStatus.BLANK) {
             throw new DomainException("光盘不是空白盘: " + discId.value() + "（状态 " + status + "）");
@@ -186,7 +201,7 @@ public class Disc extends Aggregate {
                     .discId(discId)
                     .errorCode("DISC_NOT_AVAILABLE")
                     .reason("光盘不可用于当前操作: status=" + status
-                            + ", manuallyDisabled=" + manuallyDisabled)
+                            + ", disabled=" + disabled)
                     .build());
             return false;
         }
@@ -197,6 +212,42 @@ public class Disc extends Aggregate {
                 .boundTime(LocalDateTime.now())
                 .build());
         return true;
+    }
+
+    /** 扫描用于识别介质事实，不受生命周期、型号和禁用状态限制。 */
+    public boolean bindForScan(TaskId taskId) {
+        if (!(currentLocation instanceof DiscLocation.InMagazineSlot)) {
+            addEvent(DiscBindingFailedEvent.builder()
+                    .taskId(taskId)
+                    .discId(discId)
+                    .errorCode("DISC_NOT_IN_MAGAZINE")
+                    .reason("光盘不在盘匣槽位")
+                    .build());
+            return false;
+        }
+        addEvent(DiscBoundEvent.builder()
+                .taskId(taskId)
+                .discId(discId)
+                .sourceLocation(currentLocation)
+                .boundTime(LocalDateTime.now())
+                .build());
+        return true;
+    }
+
+    /** 应用光驱识别出的介质型号和生命周期；未识别出的字段保持原值。 */
+    public void applyScanResult(DiscScanResult result) {
+        if (result == null || !result.success()) {
+            throw new IllegalArgumentException("扫描结果必须成功");
+        }
+        if (result.model() != null) {
+            if (usedCapacity > result.model().getUsableCapacity()) {
+                throw new DomainException("扫描型号容量小于已写入空间: " + discId.value());
+            }
+            this.model = result.model();
+        }
+        if (result.status() != null) {
+            this.status = result.status();
+        }
     }
 
     public void bindFailed(TaskId taskId, String errorCode, String reason) {

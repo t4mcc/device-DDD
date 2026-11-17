@@ -202,7 +202,7 @@ public class DeviceStatusQueryService {
                 .usableCapacityBytes(usableCapacityBytesOf(po.getModel()))
                 .usedCapacity(po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L)
                 .status(po.getStatus())
-                .manuallyDisabled(Boolean.TRUE.equals(po.getManuallyDisabled()))
+                .disabled(Boolean.TRUE.equals(po.getDisabled()))
                 .currentLocation(locationOf(po))
                 .currentDriveId(po.getCurrentDriveId())
                 .build();

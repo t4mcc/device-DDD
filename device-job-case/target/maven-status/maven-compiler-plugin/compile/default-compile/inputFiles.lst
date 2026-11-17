@@ -2,6 +2,7 @@ D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\execution\MoveTask
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\logicaldisc\IngestLogicalDiscFileUseCaseImpl.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessDefinition.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CreateTaskUseCase.java
+D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\ConfirmDiscMediaUseCaseImpl.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CreateTaskUseCaseImpl.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\process\migrate\MigrateProcessDefinition.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcessActions.java
@@ -21,6 +22,7 @@ D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\PlaceDiscM
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\creation\PlaceDiscTaskCreationStrategy.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\process\migrate\MigrateProcessManager.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\process\ProcessAction.java
+D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\ConfirmDiscMediaUseCase.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\DeleteDeviceUseCaseImpl.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\dispatch\TaskScheduler.java
 D:\dxy\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\OpenMagazineUseCaseImpl.java

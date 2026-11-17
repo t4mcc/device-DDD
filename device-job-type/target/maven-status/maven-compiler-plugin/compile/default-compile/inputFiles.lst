@@ -29,6 +29,7 @@ D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\ClearDrive
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\ClearRobotFaultRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RetractTrayRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\vo\FileStatusVO.java
+D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\ConfirmDiscMediaRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\CreateDeviceRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\vo\SystemStatusVo.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\DriveConfig.java

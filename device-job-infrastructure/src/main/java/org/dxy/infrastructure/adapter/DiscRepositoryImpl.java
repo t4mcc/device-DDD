@@ -59,7 +59,7 @@ public class DiscRepositoryImpl
     public List<Disc> listAvailable() {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DiscPO::getStatus, DiscStatus.BLANK.name())
-                .eq(DiscPO::getManuallyDisabled, false)
+                .eq(DiscPO::getDisabled, false)
                 .eq(DiscPO::getCurrentType, DiscLocationType.IN_MAGAZINE_SLOT.name())
                 .isNotNull(DiscPO::getModel);
         return discService.list(wrapper).stream().map(discConverter::toDomain).toList();
@@ -78,7 +78,7 @@ public class DiscRepositoryImpl
                 .in(DiscPO::getCurrentMagazineId, ids)
                 .eq(DiscPO::getModel, model.getModel())
                 .eq(DiscPO::getStatus, DiscStatus.BLANK.name())
-                .eq(DiscPO::getManuallyDisabled, false)
+                .eq(DiscPO::getDisabled, false)
                 .orderByAsc(DiscPO::getId);
         return discService.list(wrapper).stream().map(discConverter::toDomain).toList();
     }

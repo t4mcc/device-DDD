@@ -36,6 +36,7 @@ org\dxy\cases\port\in\command\ClearDriveFaultUseCase.class
 org\dxy\cases\port\in\command\HomeRobotArmUseCase.class
 org\dxy\cases\dispatch\TaskScheduler.class
 org\dxy\cases\logicaldisc\LogicalDiscBurnCoordinator.class
+org\dxy\cases\usecase\ConfirmDiscMediaUseCaseImpl.class
 org\dxy\cases\process\scan\ScanProcessDefinition$1.class
 org\dxy\cases\execution\MigrateTaskExecutor.class
 org\dxy\cases\port\package-info.class
@@ -76,6 +77,7 @@ org\dxy\cases\process\burn\BurnProcessManager.class
 org\dxy\cases\usecase\PlaceDiscManualUseCaseImpl.class
 org\dxy\cases\usecase\PickDiscManualUseCaseImpl.class
 org\dxy\cases\process\scan\ScanProcessAction.class
+org\dxy\cases\port\in\command\ConfirmDiscMediaUseCase.class
 org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.class
 org\dxy\cases\process\ProcessQueryService.class
 org\dxy\cases\port\in\command\CancelTaskUseCase.class

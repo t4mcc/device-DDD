@@ -17,6 +17,7 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscScanResult;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
@@ -47,7 +48,7 @@ public class ScanProcessActions {
         if (disc == null) {
             throw new IllegalStateException("光盘不存在: " + context.discIdRaw());
         }
-        if (!disc.bind(context.taskId())) {
+        if (!disc.bindForScan(context.taskId())) {
             save(disc);
             return;
         }
@@ -173,20 +174,27 @@ public class ScanProcessActions {
 
     /** 执行阶段只调用扫描，事件类型保持与拆分前一致。 */
     public void execute(ProcessContext context) {
-        DeviceResult result = deviceExecution.startScan(context.driveId());
+        DiscScanResult result = deviceExecution.startScan(context.driveId());
         eventBus.post(ScanStartedEvent.builder()
                 .deviceId(context.deviceId()).taskId(context.taskId())
                 .discId(context.discId()).driveId(context.driveId()).build());
-        if (result.isSuccess()) {
+        if (result.success()) {
+            Disc disc = discRepository.getById(context.discId());
+            if (disc == null) {
+                throw new IllegalStateException("光盘不存在: " + context.discIdRaw());
+            }
+            disc.applyScanResult(result);
+            save(disc);
             eventBus.post(ScanCompletedEvent.builder()
                     .deviceId(context.deviceId()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId()).result("SUCCESS").build());
+                    .discId(context.discId()).driveId(context.driveId())
+                    .model(result.model()).status(result.status()).build());
         } else {
             eventBus.post(ScanFailedEvent.builder()
                     .deviceId(context.deviceId()).taskId(context.taskId())
                     .discId(context.discId()).driveId(context.driveId())
-                    .errorCode(result.getErrorCode() != null ? result.getErrorCode() : "EXECUTE_FAILED")
-                    .reason(result.getMessage() != null ? result.getMessage() : "执行失败")
+                    .errorCode(result.errorCode() != null ? result.errorCode() : "EXECUTE_FAILED")
+                    .reason(result.message() != null ? result.message() : "执行失败")
                     .build());
         }
     }

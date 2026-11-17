@@ -58,7 +58,7 @@ public class DeviceCompositionFactory {
                         DiscLocation home = new DiscLocation.InMagazineSlot(magazineId, d);
                         discs.add(Disc.load(discId, "DISC-" + discId.value(),
                                 null, null, 0L, false,
-                                home, DiscStatus.BLANK, home, deviceId));
+                                home, DiscStatus.UNKNOWN, home, deviceId));
                     }
                     magazines.add(Magazine.load(id, magazineId, c, l, m,
                             MagazineOpenState.CLOSED));

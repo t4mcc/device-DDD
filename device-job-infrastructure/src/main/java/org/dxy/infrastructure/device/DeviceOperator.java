@@ -1,6 +1,7 @@
 package org.dxy.infrastructure.device;
 
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscScanResult;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -44,7 +45,7 @@ public interface DeviceOperator {
 
     DeviceResult startBurn(DriveId driveId);
 
-    DeviceResult startScan(DriveId driveId);
+    DiscScanResult startScan(DriveId driveId);
 
     DeviceResult startMigrate(DriveId driveId);
 }

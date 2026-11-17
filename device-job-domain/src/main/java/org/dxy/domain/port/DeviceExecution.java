@@ -2,6 +2,7 @@ package org.dxy.domain.port;
 
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.vo.DiscScanResult;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
@@ -56,7 +57,7 @@ public interface DeviceExecution {
         return startBurn(driveId);
     }
 
-    DeviceResult startScan(DriveId driveId);
+    DiscScanResult startScan(DriveId driveId);
 
     DeviceResult startMigrate(DriveId driveId);
 }

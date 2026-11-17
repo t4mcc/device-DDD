@@ -8,6 +8,7 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.DeviceResult;
+import org.dxy.domain.model.vo.DiscScanResult;
 import org.springframework.stereotype.Component;
 
 /**
@@ -100,9 +101,9 @@ public class DefaultDeviceOperator implements DeviceOperator {
     }
 
     @Override
-    public DeviceResult startScan(DriveId driveId) {
+    public DiscScanResult startScan(DriveId driveId) {
         log.info("[device] start scan: driveId={}", driveId.value());
-        return DeviceResult.ok();
+        return DiscScanResult.ok();
     }
 
     @Override

@@ -99,6 +99,7 @@ org\dxy\type\dto\bucket\CreateBucketRequest.class
 org\dxy\type\dto\task\OpenMagazineTaskRequest.class
 org\dxy\type\vo\R.class
 org\dxy\type\po\LogicalDiscPO$LogicalDiscPOBuilder.class
+org\dxy\type\dto\device\ConfirmDiscMediaRequest.class
 org\dxy\type\po\DrivePO$DrivePOBuilder.class
 org\dxy\type\dto\device\SlotConfig$SlotConfigBuilder.class
 org\dxy\type\dto\device\SlotConfig.class

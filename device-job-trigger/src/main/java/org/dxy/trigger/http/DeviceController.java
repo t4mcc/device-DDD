@@ -3,14 +3,20 @@ package org.dxy.trigger.http;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.port.in.command.CreateDeviceUseCase;
+import org.dxy.cases.port.in.command.ConfirmDiscMediaUseCase;
 import org.dxy.cases.port.in.command.DeleteDeviceUseCase;
 import org.dxy.cases.port.in.command.SetDeviceActivatedUseCase;
 import org.dxy.domain.command.device.CreateDeviceCommand;
 import org.dxy.domain.command.device.SetDeviceActivatedCommand;
+import org.dxy.domain.command.disc.ConfirmDiscMediaCommand;
+import org.dxy.domain.model.vo.DiscModel;
+import org.dxy.domain.model.vo.DiscStatus;
+import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.dto.device.ActivateDeviceRequest;
 import org.dxy.type.dto.device.CreateDeviceRequest;
+import org.dxy.type.dto.device.ConfirmDiscMediaRequest;
 import org.dxy.type.vo.DeviceVO;
 import org.dxy.type.vo.DeviceSummaryVO;
 import org.dxy.type.vo.R;
@@ -30,6 +36,7 @@ public class DeviceController {
     private final CreateDeviceUseCase createDeviceUseCase;
     private final DeleteDeviceUseCase deleteDeviceUseCase;
     private final SetDeviceActivatedUseCase setDeviceActivatedUseCase;
+    private final ConfirmDiscMediaUseCase confirmDiscMediaUseCase;
     private final DeviceStatusQueryService queryService;
 
     /** 设备列表/Tab：只返回设备摘要。 */
@@ -88,6 +95,35 @@ public class DeviceController {
         } catch (Exception e) {
             log.error("[设备激活] 失败 | 请求={}", request, e);
             return R.fail(e.getMessage());
+        }
+    }
+
+    /** 批量人工确认光盘型号和介质生命周期。 */
+    @PostMapping("/discs/confirm-media")
+    public R<Void> confirmDiscMedia(@RequestBody ConfirmDiscMediaRequest request) {
+        log.info("[批量确认光盘介质] 请求={}", request);
+        try {
+            confirmDiscMediaUseCase.execute(ConfirmDiscMediaCommand.builder()
+                    .discIds(request.discIds() == null ? null : request.discIds().stream()
+                            .map(value -> DiscId.builder().value(value).build()).toList())
+                    .model(DiscModel.fromModel(request.model()))
+                    .status(parseDiscStatus(request.status()))
+                    .build());
+            return R.ok();
+        } catch (Exception e) {
+            log.error("[批量确认光盘介质] 失败 | 请求={}", request, e);
+            return R.fail(e.getMessage());
+        }
+    }
+
+    private DiscStatus parseDiscStatus(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("介质状态不能为空");
+        }
+        try {
+            return DiscStatus.valueOf(value.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("不支持的介质状态: " + value);
         }
     }
 }
