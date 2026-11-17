@@ -23,8 +23,10 @@ public class LogicalDiscPO {
     /** 所属策略ID；不保存策略配置快照 */
     private Long strategyId;
 
+    /** 逻辑盘真实容量（字节）。 */
     private Long capacityBytes;
 
+    /** 已分配地址空间（字节，64 KiB 对齐）。 */
     private Long usedBytes;
 
     private Integer fileCount;

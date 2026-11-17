@@ -62,6 +62,9 @@ public class LogicalDisc extends Aggregate {
         if (spec == null) {
             throw new IllegalArgumentException("逻辑盘创建规格不能为空");
         }
+        if (usedBytes < 0 || usedBytes > spec.capacityBytes()) {
+            throw new IllegalArgumentException("逻辑盘已用容量不合法: " + usedBytes);
+        }
         return LogicalDisc.builder()
                 .logicalDiscId(logicalDiscId)
                 .spec(spec)

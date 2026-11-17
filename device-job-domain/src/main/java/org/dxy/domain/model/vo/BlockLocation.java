@@ -13,7 +13,7 @@ public record BlockLocation(
         /** 所属逻辑盘 */
         LogicalDiscId logicalDiscId,
         /**
-         * 文件块在逻辑盘中的起始偏移（字节）。
+         * 文件块在逻辑盘中的起始偏移（字节），分配产生的地址按 64 KiB 对齐。
          * <p>等于分配前 {@code LogicalDisc.usedBytes}；分配完成后逻辑盘 usedBytes
          * 再累加该文件块的 {@code allocatedSize}。</p>
          */

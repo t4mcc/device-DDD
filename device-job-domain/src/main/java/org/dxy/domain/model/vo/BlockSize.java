@@ -9,8 +9,8 @@ import lombok.Builder;
 @Builder
 public record BlockSize(long value) {
 
-    /** 文件块地址空间对齐粒度：64KB。 */
-    private static final long ALLOCATION_ALIGNMENT_BYTES = 64 * 1024;
+    /** 文件块地址空间对齐粒度：64 KiB。 */
+    private static final long ALLOCATION_ALIGNMENT_BYTES = 64L * 1024;
 
     public BlockSize {
         if (value <= 0) {

@@ -10,6 +10,7 @@ import org.dxy.domain.model.vo.id.StrategyId;
 @Builder
 public record LogicalDiscSpec(
         StrategyId strategyId,
+        /** 逻辑盘真实容量（字节）。 */
         long capacityBytes
 ) {
 
