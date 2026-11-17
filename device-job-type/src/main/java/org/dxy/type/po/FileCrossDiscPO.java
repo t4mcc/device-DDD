@@ -14,9 +14,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("file_cross_disc")
-public class FileCrossDiscPO {
+public class FileCrossDiscPO extends BasePO {
 
     private Long fileId;
 
     private Long logicalDiscId;
+
 }

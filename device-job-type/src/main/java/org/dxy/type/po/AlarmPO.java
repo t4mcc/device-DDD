@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("alarm")
-public class AlarmPO {
+public class AlarmPO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -36,4 +36,5 @@ public class AlarmPO {
     private LocalDateTime raisedTime;
 
     private Integer acknowledged;
+
 }

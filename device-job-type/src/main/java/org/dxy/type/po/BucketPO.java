@@ -8,21 +8,16 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("file_bucket")
-public class BucketPO {
+public class BucketPO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     private String bucketName;
 
-    private LocalDateTime createTime;
-
-    private LocalDateTime updateTime;
 }

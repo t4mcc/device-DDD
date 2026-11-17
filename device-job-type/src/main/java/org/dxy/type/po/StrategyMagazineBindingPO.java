@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("strategy_magazine_binding")
-public class StrategyMagazineBindingPO {
+public class StrategyMagazineBindingPO extends BasePO {
 
     private Long strategyId;
     private Long magazineId;

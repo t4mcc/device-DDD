@@ -48,6 +48,7 @@ D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\vo\RobotVO.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\constant\FailType.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\AcknowledgeAlarmRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\AddDeviceResult.java
+D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\po\package-info.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\RotateDrumRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\po\OperationStrategyPO.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\process\ProcessQueryRequest.java
@@ -69,6 +70,7 @@ D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\constant\FlowType.j
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\OpenMagazineRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CleanTaskRequest.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\PickDiscTaskRequest.java
+D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\po\BasePO.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\po\DevicePO.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\vo\ProcessInstanceView.java
 D:\dxy\device-job\device-job-type\src\main\java\org\dxy\type\vo\DeviceSummaryVO.java

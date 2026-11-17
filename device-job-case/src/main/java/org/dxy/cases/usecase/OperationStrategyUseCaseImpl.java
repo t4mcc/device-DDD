@@ -91,7 +91,7 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
         for (Magazine magazine : magazines) {
             strategyMagazineService.validateBinding(strategy, magazine);
         }
-        strategyRepository.save(strategy);
+        strategyRepository.saveWithBindings(strategy);
         updateSchedule(strategy);
         return strategyId;
     }
@@ -102,10 +102,10 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
         if (command.strategyId() == null) {
             throw new IllegalArgumentException("缺少策略ID");
         }
-        // 锁定策略行：与入盘创建逻辑盘互斥，避免“检查后又被创建逻辑盘”的竞态
-        OperationStrategy strategy = strategyRepository.getByIdForUpdate(command.strategyId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "策略不存在: " + command.strategyId().value()));
+        OperationStrategy strategy = strategyRepository.getById(command.strategyId());
+        if (strategy == null) {
+            throw new IllegalArgumentException("策略不存在: " + command.strategyId().value());
+        }
         if (logicalDiscRepository.existsByStrategyId(command.strategyId())) {
             throw new DomainException("策略已产生逻辑盘，配置已冻结，不能修改");
         }
@@ -134,7 +134,7 @@ public class OperationStrategyUseCaseImpl implements OperationStrategyUseCase {
         for (Magazine magazine : magazines) {
             strategyMagazineService.validateBinding(strategy, magazine);
         }
-        strategyRepository.save(strategy);
+        strategyRepository.saveWithBindings(strategy);
         updateSchedule(strategy);
     }
 

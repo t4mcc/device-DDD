@@ -1,7 +1,6 @@
 package org.dxy.infrastructure.adapter;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.OperationStrategy;
 import org.dxy.domain.model.vo.BurnMode;
@@ -11,13 +10,15 @@ import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.model.vo.id.StrategyId;
 import org.dxy.domain.port.repository.OperationStrategyRepository;
 import org.dxy.infrastructure.converter.OperationStrategyConverter;
-import org.dxy.infrastructure.dao.mapper.OperationStrategyMapper;
-import org.dxy.infrastructure.dao.mapper.StrategyMagazineBindingMapper;
+import org.dxy.infrastructure.dao.service.OperationStrategyService;
+import org.dxy.infrastructure.dao.service.StrategyMagazineBindingService;
 import org.dxy.type.po.OperationStrategyPO;
 import org.dxy.type.po.StrategyMagazineBindingPO;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -28,30 +29,35 @@ import java.util.Set;
  */
 @Repository
 @RequiredArgsConstructor
-public class OperationStrategyRepositoryImpl implements OperationStrategyRepository {
+public class OperationStrategyRepositoryImpl
+        extends AbstractRepository<OperationStrategy, StrategyId, OperationStrategyPO, OperationStrategyService>
+        implements OperationStrategyRepository {
 
-    private final OperationStrategyMapper mapper;
-    private final StrategyMagazineBindingMapper bindingMapper;
+    private final OperationStrategyService service;
+    private final StrategyMagazineBindingService bindingService;
     private final OperationStrategyConverter converter;
+
+    @Override
+    protected OperationStrategyService service() { return service; }
+
+    @Override
+    protected OperationStrategyPO toPO(OperationStrategy strategy) { return converter.toPO(strategy); }
+
+    @Override
+    protected OperationStrategy toDomain(OperationStrategyPO po) {
+        return converter.toDomain(po, loadMagazineIds(po.getId()));
+    }
+
+    @Override
+    protected Long toDatabaseId(StrategyId strategyId) { return strategyId.value(); }
 
     @Override
     public OperationStrategy getById(StrategyId strategyId) {
         if (strategyId == null) {
             return null;
         }
-        OperationStrategyPO po = mapper.selectById(strategyId.value());
+        OperationStrategyPO po = service.getById(strategyId.value());
         return po == null ? null : toDomain(po);
-    }
-
-    @Override
-    public Optional<OperationStrategy> getByIdForUpdate(StrategyId strategyId) {
-        if (strategyId == null) {
-            return Optional.empty();
-        }
-        QueryWrapper<OperationStrategyPO> wrapper = new QueryWrapper<>();
-        wrapper.eq("id", strategyId.value()).last("limit 1 for update");
-        OperationStrategyPO po = mapper.selectOne(wrapper);
-        return po == null ? Optional.empty() : Optional.of(toDomain(po));
     }
 
     @Override
@@ -60,8 +66,8 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
             return Optional.empty();
         }
         LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(OperationStrategyPO::getBucketId, bucketId.value()).last("limit 1");
-        OperationStrategyPO po = mapper.selectOne(wrapper);
+        wrapper.eq(OperationStrategyPO::getBucketId, bucketId.value());
+        OperationStrategyPO po = service.getOne(wrapper);
         return po == null ? Optional.empty() : Optional.of(toDomain(po));
     }
 
@@ -72,14 +78,40 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
         }
         LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(OperationStrategyPO::getBucketId, bucketId.value());
-        return mapper.selectCount(wrapper) > 0;
+        return service.count(wrapper) > 0;
     }
 
     @Override
     public List<OperationStrategy> list() {
         LambdaQueryWrapper<OperationStrategyPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.orderByAsc(OperationStrategyPO::getDeviceId);
-        return mapper.selectList(wrapper).stream().map(this::toDomain).toList();
+        return service.list(wrapper).stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public long count() {
+        return service.count();
+    }
+
+    @Override
+    @Transactional
+    public boolean removeWithBindings(StrategyId strategyId) {
+        if (strategyId == null) {
+            return false;
+        }
+        bindingService.removePhysicallyByStrategyIds(List.of(strategyId.value()));
+        return service.removeById(strategyId.value());
+    }
+
+    @Override
+    @Transactional
+    public boolean removeBatchWithBindings(Collection<StrategyId> strategyIds) {
+        if (strategyIds.isEmpty()) {
+            return true;
+        }
+        List<Long> ids = strategyIds.stream().map(StrategyId::value).toList();
+        bindingService.removePhysicallyByStrategyIds(ids);
+        return service.removeByIds(ids);
     }
 
     @Override
@@ -89,7 +121,7 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
                 .isNotNull(OperationStrategyPO::getBurnNextRunAt)
                 .le(OperationStrategyPO::getBurnNextRunAt, now)
                 .orderByAsc(OperationStrategyPO::getBurnNextRunAt);
-        return mapper.selectList(wrapper).stream().map(this::toDomain).toList();
+        return service.list(wrapper).stream().map(this::toDomain).toList();
     }
 
     @Override
@@ -99,48 +131,48 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
                 .isNotNull(OperationStrategyPO::getCleanNextRunAt)
                 .le(OperationStrategyPO::getCleanNextRunAt, now)
                 .orderByAsc(OperationStrategyPO::getCleanNextRunAt);
-        return mapper.selectList(wrapper).stream().map(this::toDomain).toList();
+        return service.list(wrapper).stream().map(this::toDomain).toList();
     }
 
     @Override
-    public void save(OperationStrategy strategy) {
-        OperationStrategyPO po = converter.toPO(strategy);
-        LocalDateTime now = LocalDateTime.now();
-        po.setUpdateTime(now);
-        OperationStrategyPO existing = mapper.selectById(po.getId());
-        if (existing == null) {
-            po.setCreateTime(po.getCreateTime() != null ? po.getCreateTime() : now);
-            mapper.insert(po);
-        } else {
-            po.setCreateTime(existing.getCreateTime());
-            // 调度状态由专用方法维护，普通保存不得覆盖
-            po.setBurnNextRunAt(existing.getBurnNextRunAt());
-            po.setCleanNextRunAt(existing.getCleanNextRunAt());
-            mapper.updateById(po);
+    @Transactional
+    public boolean saveWithBindings(OperationStrategy strategy) {
+        if (!service.saveOrUpdate(converter.toPO(strategy))) {
+            return false;
         }
         replaceMagazineBindings(strategy);
+        return true;
     }
 
-    private OperationStrategy toDomain(OperationStrategyPO po) {
-        return converter.toDomain(po, loadMagazineIds(po.getId()));
+    @Override
+    public List<OperationStrategy> listByIds(Collection<StrategyId> strategyIds) {
+        if (strategyIds.isEmpty()) {
+            return List.of();
+        }
+        return service.listByIds(strategyIds.stream().map(StrategyId::value).toList()).stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
+    public boolean existsById(StrategyId strategyId) {
+        return strategyId != null && service.getById(strategyId.value()) != null;
     }
 
     private Set<MagazineId> loadMagazineIds(Long strategyId) {
         LambdaQueryWrapper<StrategyMagazineBindingPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(StrategyMagazineBindingPO::getStrategyId, strategyId);
         Set<MagazineId> ids = new LinkedHashSet<>();
-        for (StrategyMagazineBindingPO binding : bindingMapper.selectList(wrapper)) {
+        for (StrategyMagazineBindingPO binding : bindingService.list(wrapper)) {
             ids.add(MagazineId.builder().value(binding.getMagazineId()).build());
         }
         return ids;
     }
 
     private void replaceMagazineBindings(OperationStrategy strategy) {
-        LambdaQueryWrapper<StrategyMagazineBindingPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(StrategyMagazineBindingPO::getStrategyId, strategy.getStrategyId().value());
-        bindingMapper.delete(wrapper);
+        bindingService.removePhysicallyByStrategyIds(List.of(strategy.getStrategyId().value()));
         for (MagazineId magazineId : strategy.getMagazineIds()) {
-            bindingMapper.insert(StrategyMagazineBindingPO.builder()
+            bindingService.save(StrategyMagazineBindingPO.builder()
                     .strategyId(strategy.getStrategyId().value())
                     .magazineId(magazineId.value())
                     .build());
@@ -149,35 +181,26 @@ public class OperationStrategyRepositoryImpl implements OperationStrategyReposit
 
     @Override
     public void updateNextRuns(StrategyId strategyId, LocalDateTime burnNextRunAt, LocalDateTime cleanNextRunAt) {
-        OperationStrategyPO po = mapper.selectById(strategyId.value());
-        if (po == null) {
-            return;
-        }
-        po.setBurnNextRunAt(burnNextRunAt);
-        po.setCleanNextRunAt(cleanNextRunAt);
-        po.setUpdateTime(LocalDateTime.now());
-        mapper.updateById(po);
+        service.updateById(OperationStrategyPO.builder()
+                .id(strategyId.value())
+                .burnNextRunAt(burnNextRunAt)
+                .cleanNextRunAt(cleanNextRunAt)
+                .build());
     }
 
     @Override
     public void markBurnRun(StrategyId strategyId, LocalDateTime nextRunAt) {
-        OperationStrategyPO po = mapper.selectById(strategyId.value());
-        if (po == null) {
-            return;
-        }
-        po.setBurnNextRunAt(nextRunAt);
-        po.setUpdateTime(LocalDateTime.now());
-        mapper.updateById(po);
+        service.updateById(OperationStrategyPO.builder()
+                .id(strategyId.value())
+                .burnNextRunAt(nextRunAt)
+                .build());
     }
 
     @Override
     public void markCleanRun(StrategyId strategyId, LocalDateTime nextRunAt) {
-        OperationStrategyPO po = mapper.selectById(strategyId.value());
-        if (po == null) {
-            return;
-        }
-        po.setCleanNextRunAt(nextRunAt);
-        po.setUpdateTime(LocalDateTime.now());
-        mapper.updateById(po);
+        service.updateById(OperationStrategyPO.builder()
+                .id(strategyId.value())
+                .cleanNextRunAt(nextRunAt)
+                .build());
     }
 }

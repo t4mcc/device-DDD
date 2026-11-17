@@ -109,7 +109,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
 
     public void processSealed(LogicalDiscId logicalDiscId) {
         transactionTemplate().executeWithoutResult(status -> {
-            LogicalDisc disc = logicalDiscRepository.getByIdForUpdate(logicalDiscId).orElse(null);
+            LogicalDisc disc = logicalDiscRepository.getById(logicalDiscId);
             if (disc == null || disc.getStatus() != LogicalDiscStatus.SEALED) {
                 return;
             }
@@ -146,7 +146,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
             if (!(task.getSpec() instanceof BurnSpec burnSpec) || burnSpec.logicalDiscId() == null) {
                 return;
             }
-            LogicalDisc disc = logicalDiscRepository.getByIdForUpdate(burnSpec.logicalDiscId()).orElse(null);
+            LogicalDisc disc = logicalDiscRepository.getById(burnSpec.logicalDiscId());
             if (disc == null || disc.getStatus() == LogicalDiscStatus.COMPLETED) {
                 return;
             }

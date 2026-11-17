@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("logical_disc_file_chunk")
-public class LogicalDiscFileChunkPO {
+public class LogicalDiscFileChunkPO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -39,4 +39,5 @@ public class LogicalDiscFileChunkPO {
     private Long logicalOffset;
 
     private Integer sequenceNo;
+
 }

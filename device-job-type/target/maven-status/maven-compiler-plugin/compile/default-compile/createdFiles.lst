@@ -9,6 +9,7 @@ org\dxy\type\dto\device\RetractTrayRequest.class
 org\dxy\type\po\BucketPO.class
 org\dxy\type\vo\SystemStatusVo$SystemStatusVoBuilder.class
 org\dxy\type\vo\BucketVO.class
+org\dxy\type\po\BasePO.class
 org\dxy\type\vo\DriveVO$DriveVOBuilder.class
 org\dxy\type\dto\task\ScanTaskRequest.class
 org\dxy\type\vo\LogicalDiscVO$LogicalDiscVOBuilder.class
@@ -118,6 +119,7 @@ org\dxy\type\po\AlarmPO$AlarmPOBuilder.class
 org\dxy\type\po\LogicalDiscFilePO.class
 org\dxy\type\vo\LogicalDiscVO.class
 org\dxy\type\dto\task\HomeDrumTaskRequest.class
+org\dxy\type\po\package-info.class
 org\dxy\type\po\MagazinePO$MagazinePOBuilder.class
 org\dxy\type\dto\device\RobotConfig.class
 org\dxy\type\dto\process\ProcessQueryRequest.class

@@ -7,11 +7,11 @@ import org.dxy.domain.model.vo.BucketName;
 import org.dxy.domain.model.vo.id.BucketId;
 import org.dxy.domain.port.repository.BucketRepository;
 import org.dxy.infrastructure.converter.BucketConverter;
-import org.dxy.infrastructure.dao.mapper.BucketMapper;
+import org.dxy.infrastructure.dao.service.BucketService;
 import org.dxy.type.po.BucketPO;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -19,17 +19,31 @@ import java.util.List;
  */
 @Repository
 @RequiredArgsConstructor
-public class BucketRepositoryImpl implements BucketRepository {
+public class BucketRepositoryImpl
+        extends AbstractRepository<Bucket, BucketId, BucketPO, BucketService>
+        implements BucketRepository {
 
-    private final BucketMapper mapper;
+    private final BucketService service;
     private final BucketConverter converter;
+
+    @Override
+    protected BucketService service() { return service; }
+
+    @Override
+    protected BucketPO toPO(Bucket bucket) { return converter.toPO(bucket); }
+
+    @Override
+    protected Bucket toDomain(BucketPO po) { return converter.toDomain(po); }
+
+    @Override
+    protected Long toDatabaseId(BucketId bucketId) { return bucketId.value(); }
 
     @Override
     public Bucket getById(BucketId bucketId) {
         if (bucketId == null) {
             return null;
         }
-        return converter.toDomain(mapper.selectById(bucketId.value()));
+        return converter.toDomain(service.getById(bucketId.value()));
     }
 
     @Override
@@ -38,8 +52,8 @@ public class BucketRepositoryImpl implements BucketRepository {
             return null;
         }
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(BucketPO::getBucketName, bucketName.value()).last("limit 1");
-        return converter.toDomain(mapper.selectOne(wrapper));
+        wrapper.eq(BucketPO::getBucketName, bucketName.value());
+        return converter.toDomain(service.getOne(wrapper));
     }
 
     @Override
@@ -49,28 +63,34 @@ public class BucketRepositoryImpl implements BucketRepository {
         }
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(BucketPO::getBucketName, bucketName.value());
-        return mapper.selectCount(wrapper) > 0;
+        return service.count(wrapper) > 0;
     }
 
     @Override
     public List<Bucket> list() {
         LambdaQueryWrapper<BucketPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.orderByAsc(BucketPO::getId);
-        return mapper.selectList(wrapper).stream().map(converter::toDomain).toList();
+        return service.list(wrapper).stream().map(converter::toDomain).toList();
     }
 
     @Override
-    public void save(Bucket bucket) {
-        BucketPO po = converter.toPO(bucket);
-        LocalDateTime now = LocalDateTime.now();
-        po.setUpdateTime(now);
-        BucketPO existing = mapper.selectById(po.getId());
-        if (existing == null) {
-            po.setCreateTime(now);
-            mapper.insert(po);
-        } else {
-            po.setCreateTime(existing.getCreateTime());
-            mapper.updateById(po);
+    public List<Bucket> listByIds(Collection<BucketId> bucketIds) {
+        if (bucketIds.isEmpty()) {
+            return List.of();
         }
+        return service.listByIds(bucketIds.stream().map(BucketId::value).toList()).stream()
+                .map(converter::toDomain)
+                .toList();
     }
+
+    @Override
+    public boolean existsById(BucketId bucketId) {
+        return bucketId != null && service.getById(bucketId.value()) != null;
+    }
+
+    @Override
+    public long count() {
+        return service.count();
+    }
+
 }

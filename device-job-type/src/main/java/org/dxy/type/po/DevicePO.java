@@ -8,8 +8,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 /**
  * 设备表 PO（写侧聚合表）：设备基础信息、转筒子实体、机械手子实体与执行权状态。
  * <p>字段按聚合/实体划分，读侧直接查本 PO 后在应用层组装 DTO。</p>
@@ -19,7 +17,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("device")
-public class DevicePO {
+public class DevicePO extends BasePO {
 
     // ════════════════════════════════════════════════════════════
     // 设备基础信息
@@ -104,13 +102,4 @@ public class DevicePO {
     /** 光驱数量（来自型号配置） */
     private Integer drives;
 
-    // ════════════════════════════════════════════════════════════
-    // 审计字段
-    // ════════════════════════════════════════════════════════════
-
-    /** 创建时间 */
-    private LocalDateTime createTime;
-
-    /** 更新时间 */
-    private LocalDateTime updateTime;
 }

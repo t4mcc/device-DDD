@@ -8,14 +8,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("disc")
-public class DiscPO {
+public class DiscPO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -47,5 +45,4 @@ public class DiscPO {
 
     private Long deviceId;
 
-    private LocalDateTime updateTime;
 }

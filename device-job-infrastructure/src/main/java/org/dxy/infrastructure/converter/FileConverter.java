@@ -15,6 +15,7 @@ public class FileConverter {
 
     public LogicalDiscFilePO toPO(File file) {
         return LogicalDiscFilePO.builder()
+                .id(file.getFileId().value())
                 .fileId(file.getFileId().value())
                 .fileSize(file.getFileSize())
                 .filePath(file.getFilePath())
@@ -40,6 +41,7 @@ public class FileConverter {
 
     public LogicalDiscFileChunkPO toBlockPO(FileBlock block, Long logicalDiscFileId, int sequenceNo) {
         return LogicalDiscFileChunkPO.builder()
+                .id(block.getBlockId().value())
                 .logicalDiscFileId(logicalDiscFileId)
                 .logicalDiscId(block.getLogicalDiscId().value())
                 .chunkId(block.getBlockId().value())

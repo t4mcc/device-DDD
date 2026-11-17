@@ -11,15 +11,16 @@ import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.infrastructure.converter.FileConverter;
-import org.dxy.infrastructure.dao.mapper.FileCrossDiscMapper;
-import org.dxy.infrastructure.dao.mapper.LogicalDiscFileChunkMapper;
-import org.dxy.infrastructure.dao.mapper.LogicalDiscFileMapper;
+import org.dxy.infrastructure.dao.service.FileCrossDiscService;
+import org.dxy.infrastructure.dao.service.LogicalDiscFileChunkService;
+import org.dxy.infrastructure.dao.service.LogicalDiscFileService;
 import org.dxy.type.po.FileCrossDiscPO;
 import org.dxy.type.po.LogicalDiscFileChunkPO;
 import org.dxy.type.po.LogicalDiscFilePO;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,32 +29,33 @@ import java.util.Optional;
  */
 @Repository
 @RequiredArgsConstructor
-public class FileRepositoryImpl implements FileRepository {
+public class FileRepositoryImpl
+        extends AbstractRepository<File, FileId, LogicalDiscFilePO, LogicalDiscFileService>
+        implements FileRepository {
 
-    private final LogicalDiscFileMapper logicalDiscFileMapper;
-    private final LogicalDiscFileChunkMapper logicalDiscFileChunkMapper;
-    private final FileCrossDiscMapper fileCrossDiscMapper;
+    private final LogicalDiscFileService logicalDiscFileService;
+    private final LogicalDiscFileChunkService logicalDiscFileChunkService;
+    private final FileCrossDiscService fileCrossDiscService;
     private final FileConverter fileConverter;
+
+    @Override
+    protected LogicalDiscFileService service() { return logicalDiscFileService; }
+
+    @Override
+    protected LogicalDiscFilePO toPO(File file) { return fileConverter.toPO(file); }
+
+    @Override
+    protected File toDomain(LogicalDiscFilePO po) { return fileConverter.toDomain(po); }
+
+    @Override
+    protected Long toDatabaseId(FileId fileId) { return fileId.value(); }
 
     @Override
     public File getById(FileId fileId) {
         if (fileId == null) {
             return null;
         }
-        return findByFileId(fileId.value())
-                .map(fileConverter::toDomain)
-                .orElse(null);
-    }
-
-    @Override
-    public Optional<File> getByIdForUpdate(FileId fileId) {
-        if (fileId == null) {
-            return Optional.empty();
-        }
-        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(LogicalDiscFilePO::getFileId, fileId.value()).last("limit 1 for update");
-        return Optional.ofNullable(logicalDiscFileMapper.selectOne(wrapper))
-                .map(fileConverter::toDomain);
+        return fileConverter.toDomain(logicalDiscFileService.getById(fileId.value()));
     }
 
     @Override
@@ -64,7 +66,7 @@ public class FileRepositoryImpl implements FileRepository {
         LambdaQueryWrapper<LogicalDiscFileChunkPO> chunkWrapper = new LambdaQueryWrapper<>();
         chunkWrapper.select(LogicalDiscFileChunkPO::getLogicalDiscFileId)
                 .eq(LogicalDiscFileChunkPO::getLogicalDiscId, logicalDiscId.value());
-        List<Long> fileRowIds = logicalDiscFileChunkMapper.selectList(chunkWrapper).stream()
+        List<Long> fileRowIds = logicalDiscFileChunkService.list(chunkWrapper).stream()
                 .map(LogicalDiscFileChunkPO::getLogicalDiscFileId)
                 .distinct()
                 .toList();
@@ -73,7 +75,7 @@ public class FileRepositoryImpl implements FileRepository {
         }
         LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(LogicalDiscFilePO::getId, fileRowIds).orderByAsc(LogicalDiscFilePO::getId);
-        return logicalDiscFileMapper.selectList(wrapper).stream()
+        return logicalDiscFileService.list(wrapper).stream()
                 .map(fileConverter::toDomain)
                 .toList();
     }
@@ -86,7 +88,7 @@ public class FileRepositoryImpl implements FileRepository {
         List<Long> ids = fileIds.stream().map(FileId::value).toList();
         LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(LogicalDiscFilePO::getFileId, ids);
-        return logicalDiscFileMapper.selectList(wrapper).stream()
+        return logicalDiscFileService.list(wrapper).stream()
                 .map(fileConverter::toDomain)
                 .toList();
     }
@@ -96,7 +98,7 @@ public class FileRepositoryImpl implements FileRepository {
         if (fileId == null) {
             return List.of();
         }
-        return findByFileId(fileId.value())
+        return Optional.ofNullable(logicalDiscFileService.getById(fileId.value()))
                 .map(this::findBlocksByFile)
                 .orElse(List.of());
     }
@@ -106,7 +108,7 @@ public class FileRepositoryImpl implements FileRepository {
         if (fileId == null) {
             return false;
         }
-        LogicalDiscFilePO po = findByFileId(fileId.value()).orElse(null);
+        LogicalDiscFilePO po = logicalDiscFileService.getById(fileId.value());
         return po != null && Boolean.TRUE.equals(po.getCrossDisc());
     }
 
@@ -118,80 +120,109 @@ public class FileRepositoryImpl implements FileRepository {
         LambdaQueryWrapper<FileCrossDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FileCrossDiscPO::getFileId, fileId.value())
                 .orderByAsc(FileCrossDiscPO::getLogicalDiscId);
-        return fileCrossDiscMapper.selectList(wrapper).stream()
+        return fileCrossDiscService.list(wrapper).stream()
                 .map(row -> LogicalDiscId.builder().value(row.getLogicalDiscId()).build())
                 .toList();
     }
 
     @Override
-    public void save(File file) {
-        upsert(file);
+    public List<File> list() {
+        return logicalDiscFileService.list().stream()
+                .map(fileConverter::toDomain)
+                .toList();
     }
 
     @Override
-    public void save(File file, List<FileBlock> blocks) {
-        if (blocks == null || blocks.isEmpty()) {
-            throw new IllegalArgumentException("文件块列表不能为空: " + file.getFileId().value());
-        }
-        for (FileBlock block : blocks) {
-            if (!file.getFileId().equals(block.getFileId())) {
-                throw new IllegalArgumentException("文件块不属于当前文件: " + block.getBlockId().value());
-            }
-            if (block.getLogicalDiscId() == null) {
-                throw new IllegalArgumentException("文件块未分配逻辑盘: " + block.getBlockId().value());
-            }
-            if (block.getAllocatedSize() == null || block.getStartOffsetBytes() == null) {
-                throw new IllegalArgumentException("文件块未分配逻辑盘地址: " + block.getBlockId().value());
-            }
-        }
-        LogicalDiscFilePO inserted = upsert(file);
-        if (inserted != null) {
-            saveBlocks(inserted, blocks);
-            saveCrossDiscRelations(file, blocks);
-        }
+    public long count() {
+        return logicalDiscFileService.count();
     }
 
-    /**
-     * 保存文件行；返回新插入的行，更新时返回 null。
-     */
+    @Override
+    public List<File> listByIds(Collection<FileId> fileIds) {
+        if (fileIds.isEmpty()) {
+            return List.of();
+        }
+        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(LogicalDiscFilePO::getFileId, fileIds.stream().map(FileId::value).toList());
+        return logicalDiscFileService.list(wrapper).stream().map(fileConverter::toDomain).toList();
+    }
+
+    @Override
+    public boolean existsById(FileId fileId) {
+        if (fileId == null) {
+            return false;
+        }
+        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(LogicalDiscFilePO::getFileId, fileId.value());
+        return logicalDiscFileService.count(wrapper) > 0;
+    }
+
+    @Override
+    @Transactional
+    public boolean purge(FileId fileId) {
+        if (fileId == null) {
+            return false;
+        }
+        LambdaQueryWrapper<LogicalDiscFileChunkPO> chunkWrapper = new LambdaQueryWrapper<>();
+        chunkWrapper.eq(LogicalDiscFileChunkPO::getLogicalDiscFileId, fileId.value());
+        logicalDiscFileChunkService.remove(chunkWrapper);
+
+        fileCrossDiscService.removePhysicallyByFileIds(List.of(fileId.value()));
+        return logicalDiscFileService.removeById(fileId.value());
+    }
+
+    @Override
+    @Transactional
+    public boolean purgeBatch(Collection<FileId> fileIds) {
+        if (fileIds.isEmpty()) {
+            return true;
+        }
+        List<Long> domainIds = fileIds.stream().map(FileId::value).toList();
+        logicalDiscFileChunkService.remove(new LambdaQueryWrapper<LogicalDiscFileChunkPO>()
+                .in(LogicalDiscFileChunkPO::getLogicalDiscFileId, domainIds));
+        fileCrossDiscService.removePhysicallyByFileIds(domainIds);
+        return logicalDiscFileService.removeByIds(domainIds);
+    }
+
+    @Override
+    public boolean saveAllocation(File file, List<FileBlock> blocks) {
+        LogicalDiscFilePO saved = upsert(file);
+        if (saved != null && saved.getId() != null) {
+            saveBlocks(saved, blocks);
+            saveCrossDiscRelations(file, blocks);
+        }
+        return saved != null;
+    }
+
+    /** 保存文件行并返回持久化对象，供文件块关联领域文件 ID。 */
     private LogicalDiscFilePO upsert(File file) {
         LogicalDiscFilePO po = fileConverter.toPO(file);
-        LogicalDiscFilePO existing = findByFileId(file.getFileId().value()).orElse(null);
-        if (existing == null) {
-            po.setCreateTime(LocalDateTime.now());
-            logicalDiscFileMapper.insert(po);
-            return po;
-        }
-        // 文件块和入盘顺序不可变，更新时只回写归档状态
-        po.setId(existing.getId());
-        po.setCreateTime(existing.getCreateTime());
-        logicalDiscFileMapper.updateById(po);
-        return null;
+        return logicalDiscFileService.saveOrUpdate(po) ? po : null;
     }
 
     private void saveBlocks(LogicalDiscFilePO filePO, List<FileBlock> blocks) {
-        for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
-            LogicalDiscFileChunkPO blockPO = fileConverter.toBlockPO(blocks.get(blockIndex), filePO.getId(), blockIndex + 1);
-            logicalDiscFileChunkMapper.insert(blockPO);
-        }
+        List<LogicalDiscFileChunkPO> rows = java.util.stream.IntStream.range(0, blocks.size())
+                .mapToObj(index -> fileConverter.toBlockPO(blocks.get(index), filePO.getId(), index + 1))
+                .toList();
+        logicalDiscFileChunkService.saveBatch(rows);
     }
 
     /** 普通文件不写关系；跨盘文件每涉及一张逻辑盘写一行。 */
     private void saveCrossDiscRelations(File file, List<FileBlock> blocks) {
         Long fileId = file.getFileId().value();
-        LambdaQueryWrapper<FileCrossDiscPO> deleteWrapper = new LambdaQueryWrapper<>();
-        deleteWrapper.eq(FileCrossDiscPO::getFileId, fileId);
-        fileCrossDiscMapper.delete(deleteWrapper);
+        fileCrossDiscService.removePhysicallyByFileIds(List.of(fileId));
         if (!file.isCrossDisc()) {
             return;
         }
-        blocks.stream()
+        List<FileCrossDiscPO> rows = blocks.stream()
                 .map(FileBlock::getLogicalDiscId)
                 .distinct()
-                .forEach(logicalDiscId -> fileCrossDiscMapper.insert(FileCrossDiscPO.builder()
+                .map(logicalDiscId -> FileCrossDiscPO.builder()
                         .fileId(fileId)
                         .logicalDiscId(logicalDiscId.value())
-                        .build()));
+                        .build())
+                .toList();
+        fileCrossDiscService.saveBatch(rows);
     }
 
     private List<FileBlock> findBlocksByFile(LogicalDiscFilePO filePO) {
@@ -200,7 +231,7 @@ public class FileRepositoryImpl implements FileRepository {
                 .orderByAsc(LogicalDiscFileChunkPO::getSequenceNo)
                 .orderByAsc(LogicalDiscFileChunkPO::getId);
         FileId fileId = FileId.builder().value(filePO.getFileId()).build();
-        return logicalDiscFileChunkMapper.selectList(wrapper).stream()
+        return logicalDiscFileChunkService.list(wrapper).stream()
                 .map(block -> toBlock(fileId, block))
                 .toList();
     }
@@ -219,12 +250,4 @@ public class FileRepositoryImpl implements FileRepository {
                 block.getChunkPath());
     }
 
-    private Optional<LogicalDiscFilePO> findByFileId(Long fileId) {
-        if (fileId == null) {
-            return Optional.empty();
-        }
-        LambdaQueryWrapper<LogicalDiscFilePO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(LogicalDiscFilePO::getFileId, fileId).last("limit 1");
-        return Optional.ofNullable(logicalDiscFileMapper.selectOne(wrapper));
-    }
 }

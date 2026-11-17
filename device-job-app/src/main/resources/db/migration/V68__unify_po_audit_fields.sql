@@ -1,0 +1,85 @@
+-- 统一当前持久化表的审计字段和逻辑删除字段。
+-- create_time/update_time 已存在的表只补齐其余字段。
+
+ALTER TABLE `alarm`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `update_time` DATETIME DEFAULT NULL COMMENT '修改时间',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `device`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `drive`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `magazine`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `disc`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `task`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `process_instance`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `logical_disc`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `logical_disc_file`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `update_time` DATETIME DEFAULT NULL COMMENT '修改时间',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `logical_disc_file_chunk`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `update_time` DATETIME DEFAULT NULL COMMENT '修改时间',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `operation_strategy`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `strategy_magazine_binding`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `update_time` DATETIME DEFAULT NULL COMMENT '修改时间',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `file_bucket`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';
+
+ALTER TABLE `file_cross_disc`
+    ADD COLUMN `create_by` VARCHAR(64) DEFAULT NULL COMMENT '创建人',
+    ADD COLUMN `create_time` DATETIME DEFAULT NULL COMMENT '创建时间',
+    ADD COLUMN `update_by` VARCHAR(64) DEFAULT NULL COMMENT '修改人',
+    ADD COLUMN `update_time` DATETIME DEFAULT NULL COMMENT '修改时间',
+    ADD COLUMN `del_flag` VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标记';

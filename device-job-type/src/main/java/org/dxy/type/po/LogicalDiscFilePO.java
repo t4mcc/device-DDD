@@ -8,14 +8,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("logical_disc_file")
-public class LogicalDiscFilePO {
+public class LogicalDiscFilePO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -35,5 +33,4 @@ public class LogicalDiscFilePO {
     /** 已归档到光盘 */
     private Boolean archived;
 
-    private LocalDateTime createTime;
 }

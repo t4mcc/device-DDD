@@ -50,7 +50,7 @@ public class CreateDeviceUseCaseImpl implements CreateDeviceUseCase {
                 id, command.ip(), command.port(), model);
 
         // 6. 一次性保存；名称是应用层元数据，单独传给存储端口
-        transactionRunner.run(() -> deviceRepository.save(deviceComposition, command.deviceName()));
+        transactionRunner.run(() -> deviceRepository.provision(deviceComposition, command.deviceName()));
 
         // 7. 事务提交后发布事件
         publishAfterCommit(deviceComposition);

@@ -17,35 +17,24 @@ import java.util.List;
  */
 @Repository
 @RequiredArgsConstructor
-public class ProcessRepositoryImpl implements ProcessRepository {
+public class ProcessRepositoryImpl
+        extends AbstractRepository<ProcessInstance, Long, ProcessInstancePO, ProcessInstanceService>
+        implements ProcessRepository {
 
     private final ProcessInstanceService service;
     private final ProcessInstanceConverter converter;
 
     @Override
-    public void save(ProcessInstance instance) {
-        ProcessInstancePO po = converter.toPO(instance);
-        if (service.getById(po.getProcessId()) == null) {
-            service.save(po);
-        } else {
-            service.updateById(po);
-        }
-    }
+    protected ProcessInstanceService service() { return service; }
 
     @Override
-    public ProcessInstance getById(Long processId) {
-        if (processId == null) {
-            return null;
-        }
-        return converter.toDomain(service.getById(processId));
-    }
+    protected ProcessInstancePO toPO(ProcessInstance instance) { return converter.toPO(instance); }
 
     @Override
-    public void removeById(Long processId) {
-        if (processId != null) {
-            service.removeById(processId);
-        }
-    }
+    protected ProcessInstance toDomain(ProcessInstancePO po) { return converter.toDomain(po); }
+
+    @Override
+    protected Long toDatabaseId(Long processId) { return processId; }
 
     @Override
     public List<ProcessInstance> listRunning() {
@@ -53,4 +42,5 @@ public class ProcessRepositoryImpl implements ProcessRepository {
         wrapper.eq(ProcessInstancePO::getStatus, ProcessStatus.RUNNING.name());
         return service.list(wrapper).stream().map(converter::toDomain).toList();
     }
+
 }

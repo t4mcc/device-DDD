@@ -1,10 +1,10 @@
 package org.dxy.infrastructure.adapter;
 
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.cases.port.out.TaskFailureRepository;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.infrastructure.dao.mapper.TaskMapper;
+import org.dxy.infrastructure.dao.service.TaskService;
 import org.dxy.type.po.TaskPO;
 import org.springframework.stereotype.Repository;
 
@@ -15,11 +15,11 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class TaskFailureRepositoryImpl implements TaskFailureRepository {
 
-    private final TaskMapper taskMapper;
+    private final TaskService taskService;
 
     @Override
     public Optional<TaskFailure> getOneByTaskId(TaskId taskId) {
-        TaskPO task = taskMapper.selectById(taskId.value());
+        TaskPO task = taskService.getById(taskId.value());
         if (task == null || (task.getErrorCode() == null && task.getErrorReason() == null)) {
             return Optional.empty();
         }
@@ -28,12 +28,11 @@ public class TaskFailureRepositoryImpl implements TaskFailureRepository {
 
     @Override
     public void save(TaskId taskId, String errorCode, String errorReason) {
-        UpdateWrapper<TaskPO> update = new UpdateWrapper<>();
-        update.eq("id", taskId.value())
-                .set("error_code", errorCode)
-                .set("error_reason", errorReason)
-                .setSql("update_time = NOW()");
-        if (taskMapper.update(null, update) == 0) {
+        LambdaUpdateWrapper<TaskPO> update = new LambdaUpdateWrapper<>();
+        update.eq(TaskPO::getId, taskId.value())
+                .set(TaskPO::getErrorCode, errorCode)
+                .set(TaskPO::getErrorReason, errorReason);
+        if (!taskService.update(TaskPO.builder().build(), update)) {
             throw new IllegalStateException("任务不存在: " + taskId.value());
         }
     }

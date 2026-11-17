@@ -29,7 +29,7 @@ public class DeleteDeviceUseCaseImpl implements DeleteDeviceUseCase {
         if (taskRepository.existsActiveByDevice(deviceId)) {
             throw new IllegalStateException("设备存在运行中或待执行任务，无法删除: " + deviceId.value());
         }
-        deviceRepository.removeById(deviceId);
+        deviceRepository.decommission(deviceId);
         log.info("[删除设备] 完成 | deviceId={}", deviceId.value());
     }
 }

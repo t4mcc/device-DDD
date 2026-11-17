@@ -8,14 +8,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("drive")
-public class DrivePO {
+public class DrivePO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -28,5 +26,4 @@ public class DrivePO {
 
     private String trayState;
 
-    private LocalDateTime updateTime;
 }

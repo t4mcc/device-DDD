@@ -13,6 +13,7 @@ import org.dxy.domain.model.entity.FileBlock;
 import org.dxy.domain.model.vo.BlockSize;
 import org.dxy.domain.model.vo.BucketName;
 import org.dxy.domain.model.vo.LogicalDiscSpec;
+import org.dxy.domain.model.vo.LogicalDiscStatus;
 import org.dxy.domain.model.vo.id.FileBlockId;
 import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
@@ -61,9 +62,8 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
                 parsed.fileId(), parsed.fileSize(), parsed.blocks().size());
 
         FileId fileId = FileId.builder().value(parsed.fileId()).build();
-        // 先锁定策略，覆盖文件记录尚不存在时同一 fileId 的并发首次归档。
         OperationStrategy strategy = resolveStrategy(fileDto);
-        File existingFile = fileRepository.getByIdForUpdate(fileId).orElse(null);
+        File existingFile = fileRepository.getById(fileId);
         if (existingFile != null) {
             List<FileBlock> existingBlocks = fileRepository.listBlocksByFileId(fileId);
             if (existingFile.sameContent(parsed.fileSize(), parsed.filePath())
@@ -75,14 +75,14 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         }
 
         List<FileBlock> blocks = newBlocks(fileId, parsed.blocks());
-        // 领域服务决定分配规则；应用层只提供锁定上下文并负责持久化。
+        // 领域服务决定分配规则；应用层提供分配上下文并负责持久化。
         LogicalDiscAllocation allocation = allocationService.allocate(new IngestAllocationContext(strategy), blocks);
 
         for (LogicalDisc disc : allocation.changedDiscs()) {
             logicalDiscRepository.save(disc);
         }
         File file = File.create(fileId, parsed.fileSize(), parsed.filePath(), allocation.crossDisc());
-        fileRepository.save(file, allocation.blocks());
+        fileRepository.saveAllocation(file, allocation.blocks());
         publishAfterCommit(allocation.changedDiscs());
         log.info("[逻辑盘] 文件已入盘 | fileId={}, logicalDiscs={}, blocks={}",
                 file.getFileId().value(), allocation.usedDiscs().size(), allocation.blocks().size());
@@ -90,7 +90,6 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
 
     /**
      * 文件按桶路由：bucketName -> Bucket -> 该桶绑定的策略。
-     * 同时锁定策略行，与策略配置更新互斥，保证“产生逻辑盘后冻结配置”没有竞态。
      */
     private OperationStrategy resolveStrategy(FileDto message) {
         String bucketName = message.bucketName();
@@ -107,12 +106,9 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         if (bucket == null) {
             throw new LogicalDiscValidationException("文件桶不存在: " + bucketName);
         }
-        OperationStrategy strategy = strategyRepository.getOneByBucketId(bucket.getBucketId())
+        return strategyRepository.getOneByBucketId(bucket.getBucketId())
                 .orElseThrow(() -> new LogicalDiscValidationException(
                         "文件桶尚未配置策略: " + bucketName));
-        return strategyRepository.getByIdForUpdate(strategy.getStrategyId())
-                .orElseThrow(() -> new LogicalDiscValidationException(
-                        "策略不存在: " + strategy.getStrategyId().value()));
     }
 
     private LogicalDiscId nextLogicalDiscId() {
@@ -138,7 +134,8 @@ public class IngestLogicalDiscFileUseCaseImpl implements IngestLogicalDiscFileUs
         public List<LogicalDisc> candidates() {
             if (!loaded) {
                 loaded = true;
-                candidates = logicalDiscRepository.listOpenForUpdate(strategy.getStrategyId());
+                candidates = logicalDiscRepository.listByStrategyIdAndStatus(
+                        strategy.getStrategyId(), LogicalDiscStatus.OPEN);
             }
             return candidates;
         }

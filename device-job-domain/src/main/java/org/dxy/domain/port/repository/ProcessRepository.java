@@ -9,8 +9,6 @@ import java.util.List;
  */
 public interface ProcessRepository extends BaseRepository<ProcessInstance, Long> {
 
-    void removeById(Long processId);
-
     /** 进程重启后待恢复的 RUNNING 实例。 */
     List<ProcessInstance> listRunning();
 }

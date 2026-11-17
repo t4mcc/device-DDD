@@ -8,14 +8,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("magazine")
-public class MagazinePO {
+public class MagazinePO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -30,5 +28,4 @@ public class MagazinePO {
 
     private String openState;
 
-    private LocalDateTime updateTime;
 }

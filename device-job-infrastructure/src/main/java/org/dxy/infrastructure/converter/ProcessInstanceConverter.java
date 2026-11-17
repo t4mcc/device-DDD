@@ -39,7 +39,6 @@ public class ProcessInstanceConverter {
                 .lastError(instance.getLastError())
                 .lastProgressAt(instance.getLastProgressAt())
                 .deadline(instance.getDeadline())
-                .updateTime(instance.getUpdateTime())
                 .build();
     }
 

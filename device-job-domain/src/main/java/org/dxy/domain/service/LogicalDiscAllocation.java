@@ -2,6 +2,7 @@ package org.dxy.domain.service;
 
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.entity.FileBlock;
+import org.dxy.domain.model.vo.id.FileId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 
 import java.util.LinkedHashMap;
@@ -36,6 +37,10 @@ public record LogicalDiscAllocation(
         blocks = List.copyOf(blocks);
         if (blocks.stream().anyMatch(block -> block.getLogicalDiscId() == null)) {
             throw new IllegalArgumentException("分配结果中的文件块必须具有逻辑盘位置");
+        }
+        FileId fileId = blocks.get(0).getFileId();
+        if (blocks.stream().anyMatch(block -> !fileId.equals(block.getFileId()))) {
+            throw new IllegalArgumentException("分配结果中的文件块必须属于同一文件");
         }
     }
 

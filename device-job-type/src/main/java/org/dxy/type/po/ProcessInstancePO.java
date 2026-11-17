@@ -16,9 +16,9 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("process_instance")
-public class ProcessInstancePO {
+public class ProcessInstancePO extends BasePO {
 
-    @TableId(type = IdType.INPUT)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long processId;
 
     private String definitionKey;
@@ -32,5 +32,4 @@ public class ProcessInstancePO {
     private String lastError;
     private LocalDateTime lastProgressAt;
     private LocalDateTime deadline;
-    private LocalDateTime updateTime;
 }

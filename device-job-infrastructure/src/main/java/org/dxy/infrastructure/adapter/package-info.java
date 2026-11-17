@@ -11,7 +11,17 @@
  *       {@code Repository/RepositoryImpl} 规范。</li>
  *   <li>数据库查询条件、框架查询对象、事务锁和持久化对象转换收敛在本层，
  *       不得泄漏到 domain 或 case。</li>
+ *   <li>MyBatis-Plus 查询与更新必须使用 Lambda Wrapper 和 PO getter 引用，
+ *       不得硬编码数据库列名。</li>
+ *   <li>仓储适配器只能依赖 {@code dao.service}，不得直接注入或调用 Mapper；
+ *       Mapper 仅由 Service 实现承接。</li>
+ *   <li>通用 CRUD 通过 {@code AbstractRepository} 委托给 MyBatis-Plus Service，
+ *       批量方法必须调用框架批处理能力，不得循环调用单条仓储方法。</li>
  *   <li>适配器只负责技术访问和类型转换，不决定领域状态、业务策略或跨聚合流程。</li>
+ *   <li>聚合和实体 ID 必须由上层生成并通过 Converter 显式映射；适配器、DAO Service
+ *       和 MyBatis-Plus 不负责补装或生成业务 ID。</li>
+ *   <li>审计字段统一由 MyBatis-Plus 自动填充，适配器不得手工设置或复制
+ *       {@code createTime}/{@code updateTime} 等字段。</li>
  * </ul>
  */
 package org.dxy.infrastructure.adapter;

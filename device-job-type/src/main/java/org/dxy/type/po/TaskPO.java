@@ -8,14 +8,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("task")
-public class TaskPO {
+public class TaskPO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -53,7 +51,4 @@ public class TaskPO {
     /** 回迁还盘模式（仅 MIGRATE） */
     private String migrateReturnMode;
 
-    private LocalDateTime createTime;
-
-    private LocalDateTime updateTime;
 }

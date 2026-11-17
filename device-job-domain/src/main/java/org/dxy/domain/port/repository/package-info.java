@@ -21,13 +21,22 @@
  * <ul>
  *   <li>聚合仓储统一继承 {@link org.dxy.domain.port.repository.BaseRepository}，复用
  *       {@code save}、{@code saveBatch}、{@code update}、{@code updateBatch}、
- *       {@code getById}、{@code listByIds}、{@code existsById} 等实体级能力。</li>
+ *       {@code getById}、{@code listByIds}、{@code list}、{@code count}、
+ *       {@code existsById}、{@code removeById}、{@code removeByIds} 等实体级能力。</li>
  *   <li>{@code save(entity)}：新增或保存聚合状态；批量保存使用
- *       {@code saveBatch(entities)}。批量默认实现逐条调用，基础设施可覆盖为批处理。</li>
+ *       {@code saveBatch(entities)}。写操作成功返回 {@code true}，未完成时返回
+ *       {@code false}。</li>
+ *   <li>包含关联资源初始化、分配结果落库等专项语义的方法不得重载 {@code save}；
+ *       必须使用明确的领域动词，例如 {@code provision}、{@code saveAllocation}、
+ *       {@code saveWithBindings}。</li>
+ *   <li>包含级联清理或生命周期动作的方法不得重载 {@code removeById/removeByIds}；
+ *       必须使用明确的领域动词，例如 {@code decommission/decommissionBatch}、
+ *       {@code purge/purgeBatch} 或 {@code removeWithBindings}。</li>
  *   <li>{@code update(entity)}：更新既有聚合；批量更新使用
- *       {@code updateBatch(entities)}。默认复用保存语义，确需区分时由具体仓储覆盖。</li>
+ *       {@code updateBatch(entities)}。批量写操作仅在全部元素处理成功时返回
+ *       {@code true}。</li>
  *   <li>{@code removeById(id)}：按标识删除；批量删除统一使用
- *       {@code removeByIds(ids)}。</li>
+ *       {@code removeByIds(ids)}；目标不存在或未实际删除时返回 {@code false}。</li>
  *   <li>{@code getById(id)}：按标识查询单个对象，不存在时返回 {@code null}；
  *       {@code listByIds(ids)} 的结果不包含不存在的对象。</li>
  *   <li>{@code list()}：查询全部；条件列表查询使用 {@code listByXxx(...)}。</li>
@@ -35,13 +44,14 @@
  *       仓储契约决定。</li>
  *   <li>{@code countByXxx(...)}、{@code existsByXxx(...)}：统计和存在性判断；
  *       存在性方法统一使用 {@code exists}，不得使用 {@code exist}。</li>
- *   <li>{@code getByIdForUpdate(...)}、{@code listByXxxForUpdate(...)}：需要数据库
- *       悲观锁的查询，统一保留 {@code ForUpdate} 语义后缀。</li>
  * </ul>
  *
- * <p>全量 {@code list} 和 {@code removeById} 仅由确实支持对应能力的具体仓储声明，
- * 不为追求通用 CRUD 强迫所有聚合暴露不需要的查询或删除操作。仓储查询不使用
- * {@code findById}、{@code findAll}、{@code load}、{@code delete} 等历史名称。</p>
+ * <p>基础仓储提供完整实体级 CRUD 契约；具体聚合不允许某项操作时，实现必须抛出明确的
+ * 业务异常，不能静默跳过。仓储查询不使用 {@code findById}、{@code findAll}、
+ * {@code load}、{@code delete} 等历史名称。</p>
+ *
+ * <p>基础仓储只定义方法签名，不提供默认实现、参数校验或遍历逻辑；所有执行逻辑由
+ * 基础设施仓储实现承担。</p>
  *
  * <h2>端口纯净性</h2>
  * <ul>

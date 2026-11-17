@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("operation_strategy")
-public class OperationStrategyPO {
+public class OperationStrategyPO extends BasePO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
@@ -31,6 +31,4 @@ public class OperationStrategyPO {
     private String cleanCron;
     private LocalDateTime cleanNextRunAt;
     private String migrateReturnMode;
-    private LocalDateTime createTime;
-    private LocalDateTime updateTime;
 }

@@ -1,7 +1,6 @@
 package org.dxy.infrastructure.adapter;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.vo.LogicalDiscStatus;
@@ -9,13 +8,12 @@ import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.StrategyId;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.infrastructure.converter.LogicalDiscConverter;
-import org.dxy.infrastructure.dao.mapper.LogicalDiscMapper;
+import org.dxy.infrastructure.dao.service.LogicalDiscService;
 import org.dxy.type.po.LogicalDiscPO;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -24,47 +22,38 @@ import java.util.stream.Collectors;
  */
 @Repository
 @RequiredArgsConstructor
-public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
+public class LogicalDiscRepositoryImpl
+        extends AbstractRepository<LogicalDisc, LogicalDiscId, LogicalDiscPO, LogicalDiscService>
+        implements LogicalDiscRepository {
 
-    private final LogicalDiscMapper logicalDiscMapper;
+    private final LogicalDiscService logicalDiscService;
     private final LogicalDiscConverter logicalDiscConverter;
+
+    @Override
+    protected LogicalDiscService service() { return logicalDiscService; }
+
+    @Override
+    protected LogicalDiscPO toPO(LogicalDisc logicalDisc) { return logicalDiscConverter.toPO(logicalDisc); }
+
+    @Override
+    protected LogicalDisc toDomain(LogicalDiscPO po) { return logicalDiscConverter.toDomain(po); }
+
+    @Override
+    protected Long toDatabaseId(LogicalDiscId logicalDiscId) { return logicalDiscId.value(); }
 
     @Override
     public LogicalDisc getById(LogicalDiscId logicalDiscId) {
         if (logicalDiscId == null) {
             return null;
         }
-        return logicalDiscConverter.toDomain(logicalDiscMapper.selectById(logicalDiscId.value()));
-    }
-
-    @Override
-    public Optional<LogicalDisc> getByIdForUpdate(LogicalDiscId logicalDiscId) {
-        QueryWrapper<LogicalDiscPO> wrapper = new QueryWrapper<>();
-        wrapper.eq("id", logicalDiscId.value()).last("limit 1 for update");
-        return Optional.ofNullable(logicalDiscConverter.toDomain(
-                logicalDiscMapper.selectOne(wrapper)));
-    }
-
-    @Override
-    public List<LogicalDisc> listOpenForUpdate(StrategyId strategyId) {
-        if (strategyId == null) {
-            return List.of();
-        }
-        QueryWrapper<LogicalDiscPO> wrapper = new QueryWrapper<>();
-        wrapper.eq("strategy_id", strategyId.value())
-                .eq("status", LogicalDiscStatus.OPEN.name())
-                .orderByAsc("id")
-                .last("for update");
-        return logicalDiscMapper.selectList(wrapper).stream()
-                .map(logicalDiscConverter::toDomain)
-                .toList();
+        return logicalDiscConverter.toDomain(logicalDiscService.getById(logicalDiscId.value()));
     }
 
     @Override
     public List<LogicalDisc> listByStatus(LogicalDiscStatus status) {
         LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(LogicalDiscPO::getStatus, status.name()).orderByAsc(LogicalDiscPO::getId);
-        return logicalDiscMapper.selectList(wrapper).stream()
+        return logicalDiscService.list(wrapper).stream()
                 .map(logicalDiscConverter::toDomain)
                 .toList();
     }
@@ -78,7 +67,7 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
         wrapper.eq(LogicalDiscPO::getStrategyId, strategyId.value())
                 .eq(LogicalDiscPO::getStatus, status.name())
                 .orderByAsc(LogicalDiscPO::getId);
-        return logicalDiscMapper.selectList(wrapper).stream()
+        return logicalDiscService.list(wrapper).stream()
                 .map(logicalDiscConverter::toDomain)
                 .toList();
     }
@@ -90,39 +79,46 @@ public class LogicalDiscRepositoryImpl implements LogicalDiscRepository {
         }
         LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(LogicalDiscPO::getStrategyId, strategyId.value());
-        return logicalDiscMapper.selectCount(wrapper) > 0;
+        return logicalDiscService.count(wrapper) > 0;
     }
 
     @Override
     public List<LogicalDisc> list() {
         LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.orderByDesc(LogicalDiscPO::getId);
-        return logicalDiscMapper.selectList(wrapper).stream()
+        return logicalDiscService.list(wrapper).stream()
                 .map(logicalDiscConverter::toDomain)
                 .toList();
     }
 
     @Override
     public Set<Long> listBoundDiscIds() {
-        QueryWrapper<LogicalDiscPO> wrapper = new QueryWrapper<>();
-        wrapper.select("disc_id").isNotNull("disc_id");
-        return logicalDiscMapper.selectObjs(wrapper).stream()
+        LambdaQueryWrapper<LogicalDiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.select(LogicalDiscPO::getDiscId).isNotNull(LogicalDiscPO::getDiscId);
+        return logicalDiscService.listObjs(wrapper).stream()
                 .filter(value -> value != null)
                 .map(value -> ((Number) value).longValue())
                 .collect(Collectors.toSet());
     }
 
     @Override
-    public void save(LogicalDisc logicalDisc) {
-        LogicalDiscPO po = logicalDiscConverter.toPO(logicalDisc);
-        LocalDateTime now = LocalDateTime.now();
-        po.setUpdateTime(now);
-        LogicalDiscPO existing = logicalDiscMapper.selectById(po.getId());
-        if (existing == null) {
-            po.setCreateTime(now);
-            logicalDiscMapper.insert(po);
-        } else {
-            logicalDiscMapper.updateById(po);
+    public List<LogicalDisc> listByIds(Collection<LogicalDiscId> logicalDiscIds) {
+        if (logicalDiscIds.isEmpty()) {
+            return List.of();
         }
+        return logicalDiscService.listByIds(logicalDiscIds.stream().map(LogicalDiscId::value).toList()).stream()
+                .map(logicalDiscConverter::toDomain)
+                .toList();
     }
+
+    @Override
+    public boolean existsById(LogicalDiscId logicalDiscId) {
+        return logicalDiscId != null && logicalDiscService.getById(logicalDiscId.value()) != null;
+    }
+
+    @Override
+    public long count() {
+        return logicalDiscService.count();
+    }
+
 }
