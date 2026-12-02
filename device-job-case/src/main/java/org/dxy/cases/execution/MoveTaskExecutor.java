@@ -1,7 +1,8 @@
 package org.dxy.cases.execution;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.cases.process.move.MoveTaskHandler;
+import org.dxy.cases.process.context.TaskExecutionContextFactory;
+import org.dxy.cases.process.manager.MoveProcessManager;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.TaskType;
 import org.springframework.stereotype.Component;
@@ -10,7 +11,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MoveTaskExecutor implements TaskExecutor {
 
-    private final MoveTaskHandler moveTaskHandler;
+    private final MoveProcessManager processManager;
+    private final TaskExecutionContextFactory contextFactory;
 
     @Override
     public boolean supports(TaskType taskType) {
@@ -19,6 +21,6 @@ public class MoveTaskExecutor implements TaskExecutor {
 
     @Override
     public void execute(Task task) {
-        moveTaskHandler.handle(task.getTaskId());
+        processManager.start(contextFactory.build(task));
     }
 }

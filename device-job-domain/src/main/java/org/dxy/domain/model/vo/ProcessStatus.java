@@ -11,5 +11,6 @@ public enum ProcessStatus {
     FAILED,
     CANCELLED,
     MANUAL_REQUIRED,
-    COMPLETED
+    COMPLETED,
+    UNKNOWN
 }

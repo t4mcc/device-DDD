@@ -1,8 +1,8 @@
 package org.dxy.cases.execution;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.cases.process.burn.BurnProcessManager;
 import org.dxy.cases.process.context.TaskExecutionContextFactory;
+import org.dxy.cases.process.manager.BurnProcessManager;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.TaskType;
 import org.springframework.stereotype.Component;

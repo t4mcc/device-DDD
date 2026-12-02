@@ -1,7 +1,5 @@
 package org.dxy.cases.process;
 
-import org.dxy.domain.model.aggregate.ProcessInstance;
-
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -10,136 +8,89 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 
-import java.util.Map;
-
 /**
- * 流程动作的上下文视图：把 ProcessInstance.context 的弱类型 Map
- * 收敛为类型化读取，避免动作里到处做类型转换。
+ * 流程动作上下文：由启动上下文构造，供阶段类读取业务资源。
  */
-public class ProcessContext {
+public final class ProcessContext {
 
-    private final ProcessInstance instance;
+    private final TaskId taskId;
+    private final DeviceId deviceId;
+    private final DiscId discId;
+    private final DriveId driveId;
+    private final LogicalDiscId logicalDiscId;
+    private final DiscPosition sourceLocation;
+    private final DiscPosition homeLocation;
+    private final MigrateReturnMode migrateReturnMode;
+    private final boolean discAlreadyInDrive;
 
-    public ProcessContext(ProcessInstance instance) {
-        this.instance = instance;
+    private ProcessContext(ProcessStartContext start) {
+        this.taskId = start.getTaskId();
+        this.deviceId = start.getDeviceId();
+        this.discId = start.getDiscId();
+        this.driveId = start.getDriveId();
+        this.logicalDiscId = start.getLogicalDiscId();
+        this.sourceLocation = start.getSourceLocation();
+        this.homeLocation = start.getHomeLocation();
+        this.migrateReturnMode = start.getMigrateReturnMode();
+        this.discAlreadyInDrive = start.isDiscAlreadyInDrive();
     }
 
-    public ProcessInstance instance() {
-        return instance;
-    }
-
-    public Long processId() {
-        return instance.getProcessId();
+    public static ProcessContext of(ProcessStartContext start) {
+        if (start == null) {
+            throw new IllegalArgumentException("流程启动上下文不能为空");
+        }
+        return new ProcessContext(start);
     }
 
     public TaskId taskId() {
-        return instance.getProcessId() == null ? null : TaskId.builder().value(instance.getProcessId()).build();
-    }
-
-    public Long deviceIdRaw() {
-        return longValue("deviceId");
+        return taskId;
     }
 
     public DeviceId deviceId() {
-        Long id = deviceIdRaw();
-        return id == null ? null : DeviceId.builder().value(id).build();
+        return deviceId;
     }
 
-    public Long discIdRaw() {
-        return longValue("discId");
+    public Long deviceIdRaw() {
+        return deviceId != null ? deviceId.value() : null;
     }
 
     public DiscId discId() {
-        Long id = discIdRaw();
-        return id == null ? null : DiscId.builder().value(id).build();
+        return discId;
     }
 
-    public Long driveIdRaw() {
-        return longValue("driveId");
+    public Long discIdRaw() {
+        return discId != null ? discId.value() : null;
     }
 
     public DriveId driveId() {
-        Long id = driveIdRaw();
-        return id == null ? null : DriveId.builder().value(id).build();
+        return driveId;
     }
 
-    public Long logicalDiscIdRaw() {
-        return longValue("logicalDiscId");
+    public Long driveIdRaw() {
+        return driveId != null ? driveId.value() : null;
     }
 
     public LogicalDiscId logicalDiscId() {
-        Long id = logicalDiscIdRaw();
-        return id == null ? null : LogicalDiscId.builder().value(id).build();
+        return logicalDiscId;
+    }
+
+    public Long logicalDiscIdRaw() {
+        return logicalDiscId != null ? logicalDiscId.value() : null;
     }
 
     public DiscPosition sourceLocation() {
-        return position("sourceLocation");
+        return sourceLocation;
     }
 
     public DiscPosition homeLocation() {
-        return position("homeLocation");
+        return homeLocation;
     }
 
     public MigrateReturnMode migrateReturnMode() {
-        String value = stringValue("migrateReturnMode");
-        return value == null ? MigrateReturnMode.RETURN_DISC : MigrateReturnMode.valueOf(value);
+        return migrateReturnMode != null ? migrateReturnMode : MigrateReturnMode.RETURN_DISC;
     }
 
     public boolean discAlreadyInDrive() {
-        Object value = instance.getContext().get("discAlreadyInDrive");
-        return value instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(value));
-    }
-
-    public String stringValue(String key) {
-        Object value = instance.getContext().get(key);
-        return value == null ? null : value.toString();
-    }
-
-    public Long longValue(String key) {
-        Object value = instance.getContext().get(key);
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.parseLong(value.toString());
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
-    /** 位置以 "column,layer,slot,discIndex" 持久化。 */
-    public DiscPosition position(String key) {
-        String text = stringValue(key);
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        String[] parts = text.split(",");
-        if (parts.length != 4) {
-            return null;
-        }
-        try {
-            return new DiscPosition(
-                    Integer.parseInt(parts[0].trim()),
-                    Integer.parseInt(parts[1].trim()),
-                    Integer.parseInt(parts[2].trim()),
-                    Integer.parseInt(parts[3].trim()));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
-    public static String formatPosition(DiscPosition position) {
-        if (position == null) {
-            return null;
-        }
-        return position.column() + "," + position.layer() + ","
-                + position.magazineSlot() + "," + position.discSlot();
-    }
-
-    public Map<String, Object> snapshot() {
-        return new java.util.HashMap<>(instance.getContext());
+        return discAlreadyInDrive;
     }
 }

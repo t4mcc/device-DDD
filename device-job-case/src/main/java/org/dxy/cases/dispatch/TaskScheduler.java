@@ -7,9 +7,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.execution.TaskExecutor;
 import org.dxy.cases.execution.TaskExecutorRegistry;
+import org.dxy.cases.scheduling.strategy.TaskExecutionStrategyFactory;
 import org.dxy.cases.listener.EventListener;
-import org.dxy.domain.model.aggregate.ProcessInstance;
-import org.dxy.cases.process.ProcessStateStore;
+import org.dxy.domain.model.aggregate.process.ProcessRecord;
+import org.dxy.domain.port.repository.ProcessRecordRepository;
 import org.dxy.domain.model.vo.ProcessStatus;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.task.BurnTaskCreatedEvent;
@@ -58,7 +59,8 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
 
     private final TaskRepository taskRepository;
     private final TaskExecutorRegistry executorRegistry;
-    private final ProcessStateStore processStateStore;
+    private final TaskExecutionStrategyFactory executionStrategyFactory;
+    private final ProcessRecordRepository processRecordRepository;
     private final EventBus eventBus;
 
     /** 正在调度中的设备，保证同一设备串行调度并避免事件重入递归。 */
@@ -252,8 +254,8 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
      * 任务是否仍在执行：长流程以 ProcessStateStore 中 RUNNING 的流程实例为准。
      */
     private boolean isInFlight(Task task) {
-        ProcessInstance instance = processStateStore.get(task.getTaskId().value());
-        return instance != null && instance.getStatus() == ProcessStatus.RUNNING;
+        return processRecordRepository.findByTaskId(task.getTaskId()).stream()
+                .anyMatch(record -> record.getStatus() == ProcessStatus.RUNNING);
     }
 
     private void schedule(TaskId taskId) {
@@ -314,7 +316,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
                 taskRepository.update(task);
                 flush(task);
                 try {
-                    executor.execute(task);
+                    executionStrategyFactory.execute(task);
                     if (isTerminal(task.getStatus())) {
                         taskRepository.update(task);
                         flush(task);

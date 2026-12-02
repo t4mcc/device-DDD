@@ -1,49 +1,74 @@
 package org.dxy.cases.process;
 
-import org.dxy.domain.model.aggregate.ProcessInstance;
-
 import lombok.RequiredArgsConstructor;
-import org.dxy.type.vo.ProcessInstanceView;
-import org.springframework.stereotype.Service;
+import org.dxy.domain.model.aggregate.process.Burn;
+import org.dxy.domain.model.aggregate.process.Fetch;
+import org.dxy.domain.model.aggregate.process.Flip;
+import org.dxy.domain.model.aggregate.process.Move;
+import org.dxy.domain.model.aggregate.process.ProcessRecord;
+import org.dxy.domain.model.aggregate.process.Scan;
+import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.port.repository.ProcessRecordRepository;
+import org.dxy.type.vo.ProcessRecordVO;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 /**
- * 流程实例只读查询：运行中返回实时状态；成功实例已完成并删除。
+ * 统一流程只读查询。
  */
-@Service
+@Component
 @RequiredArgsConstructor
 public class ProcessQueryService {
 
-    private final ProcessStateStore stateStore;
+    private final ProcessRecordRepository processRecordRepository;
 
-    public ProcessInstanceView byTaskId(Long taskId) {
-        return toView(stateStore.get(taskId));
-    }
-
-    public List<ProcessInstanceView> runningByDevice(Long deviceId) {
-        return stateStore.findRunning().stream()
-                .filter(instance -> deviceId == null
-                        || deviceId.equals(new ProcessContext(instance).deviceIdRaw()))
-                .map(this::toView)
+    public List<ProcessRecordVO> findByTaskId(Long taskId) {
+        if (taskId == null) {
+            return List.of();
+        }
+        return processRecordRepository.findByTaskId(TaskId.builder().value(taskId).build()).stream()
+                .map(this::toVO)
                 .toList();
     }
 
-    private ProcessInstanceView toView(ProcessInstance instance) {
-        if (instance == null) {
-            return null;
+    private ProcessRecordVO toVO(ProcessRecord record) {
+        ProcessRecordVO.ProcessRecordVOBuilder builder = ProcessRecordVO.builder()
+                .processId(record.getProcessId())
+                .taskId(record.getTaskId().value())
+                .processType(record.getProcessType().name())
+                .status(record.getStatus() != null ? record.getStatus().name() : null);
+        if (record instanceof Burn burn) {
+            builder.discId(value(burn.getDiscId()))
+                    .driveId(value(burn.getDriveId()))
+                    .logicalDiscId(value(burn.getLogicalDiscId()));
+        } else if (record instanceof Scan scan) {
+            builder.discId(value(scan.getDiscId())).driveId(value(scan.getDriveId()));
+        } else if (record instanceof Move move) {
+            builder.discId(value(move.getDiscId())).deviceId(value(move.getDeviceId()));
+        } else if (record instanceof Fetch fetch) {
+            builder.discId(value(fetch.getDiscId()))
+                    .driveId(value(fetch.getDriveId()))
+                    .logicalDiscId(value(fetch.getLogicalDiscId()));
+        } else if (record instanceof Flip flip) {
+            builder.discId(value(flip.getDiscId()));
         }
-        return ProcessInstanceView.builder()
-                .processId(instance.getProcessId())
-                .definitionKey(instance.getDefinitionKey())
-                .currentState(instance.getCurrentState())
-                .status(instance.getStatus() != null ? instance.getStatus().name() : null)
-                .inFlightAction(instance.getInFlightAction())
-                .cancelRequested(instance.isCancelRequested())
-                .lastError(instance.getLastError())
-                .lastProgressAt(instance.getLastProgressAt())
-                .deadline(instance.getDeadline())
-                .updateTime(instance.getUpdateTime())
-                .build();
+        return builder.build();
+    }
+
+    private Long value(Object id) {
+        if (id instanceof org.dxy.domain.model.vo.id.DiscId discId) {
+            return discId.value();
+        }
+        if (id instanceof org.dxy.domain.model.vo.id.DriveId driveId) {
+            return driveId.value();
+        }
+        if (id instanceof org.dxy.domain.model.vo.id.LogicalDiscId logicalDiscId) {
+            return logicalDiscId.value();
+        }
+        if (id instanceof org.dxy.domain.model.vo.id.DeviceId deviceId) {
+            return deviceId.value();
+        }
+        return null;
     }
 }
