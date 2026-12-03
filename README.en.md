@@ -1,408 +1,271 @@
-# ⚙️ Device-Job — Industrial Device Task Scheduling Engine
+# Device-Job
 
-> An **event-driven** industrial device task scheduling engine built on **DDD + Hexagonal Architecture + CQRS**.
+**English** | [简体中文](README.md)
+
+> A project that aims to be a **DDD best-practice** reference for industrial device task scheduling.
+>
+> It uses a real optical-disc production line to answer one question: what should a domain model look like when business rules, hardware state, and long-running workflows are tightly intertwined?
 
 ---
 
-## 📦 Overview
+## Project Positioning
 
-Device-Job is designed for optical disc burning production lines. It uses **Domain-Driven Design** to abstract device tasks into aggregates, commands, and events, while **CQRS** separates the command side (strict business logic) from the query side (flexible display).
+The optical-disc production line served by Device-Job consists of a rotating drum, magazines, drives, a robotic arm, and optical discs. The platform translates business intents such as burning, scanning, migrating, picking, returning, and flipping into safe, recoverable sequences of device actions.
 
-| Dimension | Choice |
-|-----------|--------|
+This is not a demo written merely to showcase DDD. It is an engineering project shaped by production constraints:
+
+- **Rule-intensive**: device exclusivity, per-device serialization, single-disc robotic arm limits, and tray-state interlocks.
+- **State-sensitive**: disc location, drive load state, robotic arm state, and process progress must remain consistent at all times.
+- **Long-running**: a single burn spans multiple hardware actions, including disc movement, burning, and return.
+- **Real external dependencies**: PLCs, object storage, and message channels can fail or time out.
+
+The goal is therefore to provide a reviewable, discussable, and continuously evolving DDD reference: **not a list of patterns used, but evidence that every business rule has exactly one home.**
+
+---
+
+## Principles
+
+1. **Ubiquitous language first**: names in code come from the domain, not from database tables or UI fields.
+2. **Write each rule once**: aggregates own their invariants, domain services own cross-aggregate rules, and the application layer owns process progression.
+3. **Clear model boundaries**: aggregates reference each other only by identity, never by holding complete objects.
+4. **Replaceable outside world**: hardware, storage, and messaging are accessed through ports, so the domain layer is unaware of concrete implementations.
+5. **Failure is part of the workflow**: long-running processes must be interruptible, recoverable, and open to manual intervention instead of assuming everything succeeds.
+
+---
+
+## DDD Terminology in This Project
+
+| Term | Plain meaning | How this project applies it |
+|------|---------------|-----------------------------|
+| **Bounded context** | A word has one meaning within a boundary | Device, task, file, and process are modeled independently |
+| **Aggregate / aggregate root** | A consistency boundary; outsiders reference only the root | Device, disc, drive, magazine, task, process, file, and more |
+| **Entity** | Has identity, a lifecycle, and mutable state | The drum and robotic arm inside a device |
+| **Value object** | No identity; defined by its attributes and immutable | Disc location, slot position, capacity, block size, task code |
+| **Domain service** | A business rule that belongs to no single aggregate | Disc movement coordination, logical-disc allocation, strategy-to-magazine binding |
+| **Domain event** | A business fact that has already happened | Task creation, resource allocation, device action completion, process completion |
+| **Repository** | A persistence abstraction organized around aggregates | Reads and writes by aggregate root without leaking database details |
+| **Ports and adapters** | The domain declares *what* it needs; infrastructure provides *how* | Device execution, object storage, file cleanup, code generation |
+| **Application service / use case** | Orchestration and transaction boundary for one business operation | Creating a task, manual device control, cancelling a task |
+| **Process orchestration** | Advances business across steps and aggregates | Burn, scan, move, fetch, and flip processes |
+| **Strategy** | A replaceable business decision point | Task creation, task execution, resource selection |
+| **Read model** | Data shaped for queries and the UI | The query side organizes display data independently instead of putting read logic into aggregates |
+| **Invariant** | A rule that must hold at all times | A disc has exactly one location, the robotic arm carries one disc, a device runs one task at a time |
+
+---
+
+## Layering and Dependencies
+
+```text
+┌──────────────────────────────────────────────┐
+│  Interface layer: HTTP / WebSocket / messaging │
+├──────────────────────────────────────────────┤
+│  Application layer: use cases, scheduling,     │
+│  process orchestration, transactions, events   │
+├──────────────────────────────────────────────┤
+│  Domain layer: aggregates, entities, value     │
+│  objects, domain services, domain events       │
+│  Port definitions (repositories / hardware)     │
+├──────────────────────────────────────────────┤
+│  Infrastructure layer: persistence, device     │
+│  adapters, object storage, push notifications   │
+└──────────────────────────────────────────────┘
+```
+
+Dependencies always point toward the domain:
+
+- The **domain layer** expresses business rules only and does not depend on a specific database, message broker, or hardware SDK.
+- The **application layer** organizes use cases and processes, owns transaction boundaries and event publication, and carries no business rules.
+- The **infrastructure layer** implements domain ports and keeps MyBatis, WebSocket, PLC, and other details outside the core.
+- The **interface layer** performs protocol translation only and never manipulates aggregates directly.
+- **Bootstrap and configuration** wire domain services, the event bus, and database migrations.
+- The frontend and admin console are separate applications and do not couple to the backend domain model.
+
+---
+
+## Domain Model at a Glance
+
+### Device context
+
+- **Device**: the physical unit of the production line, containing the drum and the robotic arm as child entities.
+- **Drive**: an exclusive resource that maintains its own busy, fault, and tray states.
+- **Magazine**: a disc container that maintains its open/closed state and slot geometry.
+- **Robotic arm**: a single-disc transport mechanism that maintains only its own idle, carrying, and fault states.
+- **Disc**: the single source of truth for location. It moves between magazines, drives, and the robotic arm; no other component keeps a second copy of its location.
+
+### Task context
+
+- **Task**: stores only task identity, type-specific specification, and lifecycle status. It does not bind to an execution device up front.
+- **Task specification**: expresses the resources required by each task type, such as a disc, drive, magazine, file, or logical disc.
+- **Task factory**: ensures every task type is created consistently and emits the corresponding creation event.
+
+### File context
+
+- **Bucket**, **write strategy**, **logical disc**, **file**, and **block** form the file lifecycle model.
+- A logical disc records only its strategy and capacity at creation time; file allocation works in blocks, and a block is indivisible.
+- A file may span multiple discs. Cross-disc state is derived from the actual block locations rather than maintained as a second source of truth.
+
+### Process context
+
+- **Burn, scan, move, fetch, and flip** each have their own process aggregate.
+- Each process cares only about its own stages, resources, and lifecycle. There is no shared "one process model to rule them all."
+- Process state is a business fact, not a temporary variable inside a scheduler.
+
+### Three key modeling rules
+
+1. **One authority for disc location**: location belongs to the disc. Drives, the robotic arm, and magazines describe only their own state.
+2. **Tasks do not specify devices**: a task declares what resources it needs; the device is derived from those resources at execution time and tasks are scheduled serially per device.
+3. **Aggregates reference identities only**: collaboration happens through domain services or application orchestration, never by embedding another aggregate.
+
+---
+
+## Domain Services: Home of Cross-Aggregate Rules
+
+When a rule spans multiple aggregates and putting it inside any one aggregate would skew responsibilities, this project uses a domain service:
+
+- **Disc movement coordination**: the disc, source container, target container, and robotic arm must jointly satisfy preconditions, and all their states are settled together after execution.
+- **Logical-disc allocation**: available logical discs are consumed in order, blocks are written in their original order, and capacity and sealing rules are expressed in one place.
+- **Strategy-to-magazine binding**: constraints between a strategy's usable range and magazine ownership belong to no single aggregate.
+
+Domain services stay pure: they obtain capabilities through parameters and ports, depend on no repository implementation, and do not depend on Spring.
+
+---
+
+## Repositories and Ports
+
+- Repositories are organized around **aggregates**, not tables.
+- Reading an aggregate returns a complete business object; callers see no PO, SQL, or cache.
+- External capabilities are expressed as ports: device execution, object storage, file cleanup, and task-code generation.
+- Adapters translate ports into concrete technologies, so replacing hardware or storage does not require domain changes.
+- **The transaction boundary lives in the application layer**: domain objects own state and rules, while use cases control commit and rollback.
+
+---
+
+## Application Layer: Use Cases, Scheduling, and Orchestration
+
+The application layer does three things, and only three:
+
+1. **Organize use cases**: each business operation has a clear entry point that loads aggregates, invokes domain capabilities, and persists results.
+2. **Schedule tasks**: tasks run serially per device, pending tasks are recovered at startup, and a periodic sweep catches anything missed.
+3. **Orchestrate processes**: domain events are translated into the next business action to move long-running processes forward.
+
+Several deliberate decisions:
+
+- **One entry point for task creation**: task identity and task code are generated by the application layer; the interface layer cannot assemble aggregates on its own.
+- **Device resolution at runtime**: tasks do not store a device field. The scheduler derives the owning device from task resources.
+- **Processes split by type**: burn, scan, move, fetch, and flip each have their own process model and stage orchestration, avoiding an ever-growing generic process class.
+- **No replay after interruption**: processes involving hardware actions enter manual handling after interruption instead of blindly retrying actions that may already have executed.
+- **Publish events after commit**: aggregates complete state changes first, and the application layer publishes domain events after the transaction commits.
+
+---
+
+## Event-Driven Consistency
+
+- Domain events express facts that have already happened. They are produced by aggregates and published by the application layer.
+- Subscribers may advance a process, synchronize state across aggregates, or push real-time changes to the UI.
+- Cross-aggregate consistency is **eventual**; strong consistency is kept inside a single aggregate.
+- Device state is pushed over native WebSocket, so the frontend does not have to guess device state by polling.
+- Failure events are first-class citizens: they drive fault marking, process termination, and manual intervention.
+
+---
+
+## Key Design Decisions
+
+| Decision | Rationale |
+|----------|-----------|
+| Tasks do not store an execution device | A device is an execution-time resource; binding it early couples the task model to scheduling details |
+| The disc owns its location | Prevents drives, the robotic arm, and magazines from keeping conflicting copies |
+| Drives and the robotic arm track only their own state | Physical components should not keep books for other components; single responsibility is what makes consistency possible |
+| Processes are split into aggregates by business action | Each process type has different rules and recovery strategies; a generic process model erodes business semantics |
+| File allocation works in blocks | Blocks are indivisible, which makes cross-disc placement and capacity calculation deterministic |
+| Events are published after commit | Prevents the false fact of an event being published while the transaction rolls back |
+| Hardware actions and state settlement are separate | Confirm the hardware fact first, then update domain state, so failures can enter compensation or manual handling |
+
+---
+
+## How to Read This Project
+
+Read in the order of **business → model → orchestration → infrastructure**:
+
+1. **Start with the business story**: what devices and states a burn task passes through from creation to completion.
+2. **Then examine aggregate boundaries**: which rules were placed inside aggregates and which were deliberately left outside.
+3. **Then look at domain services**: why cross-aggregate rules were not forced into a single aggregate.
+4. **Then read use cases and processes**: how one business operation organizes transactions and how processes advance from events.
+5. **Finally inspect adapters**: which external dependencies are isolated by ports and what would change if they were replaced.
+
+Use these questions to check whether the project truly practices DDD:
+
+- Does each business rule exist in exactly one place?
+- Can aggregates be understood and verified without starting a database or hardware?
+- Does adding a task type or process require extension rather than scattering conditionals through the main flow?
+- Can an external system be replaced without changing the domain layer?
+- After a process failure, does the system know which actions may already have happened?
+
+---
+
+## Technology Stack
+
+| Aspect | Choice |
+|--------|--------|
 | Language | Java 17 |
 | Framework | Spring Boot 3.5 |
-| Architecture | DDD + Hexagonal |
-| Pattern | CQRS (Command/Query Separation) |
-| Events | Guava EventBus (infrastructure) + Spring `@EventListener` (domain orchestration) |
+| Architecture | DDD + hexagonal architecture |
 | Persistence | MyBatis-Plus + Flyway |
-| Frontend | Vue 3 + Element Plus + TypeScript |
+| Events | In-process domain event bus |
+| Real-time communication | Native WebSocket |
+| Frontend | Vue 3 + TypeScript + Vite |
+| Admin console | Separate admin application |
 
 ---
 
-## 🧱 DDD Layered Architecture
+## Quick Start
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                   device-job-trigger                      │
-│   HTTP Controllers · Guava EventBus Listeners · Callbacks │
-├─────────────────────────────────────────────────────────┤
-│                  device-job-application                    │
-│   Process Manager · Command Dispatch · Application Ports   │
-├─────────────────────────────────────────────────────────┤
-│                     device-job-domain                      │
-│   Aggregates(Task/Disc/Drive/Robot) · Commands · Events   │
-├─────────────────────────────────────────────────────────┤
-│                device-job-infrastructure                   │
-│   Adapters(Repository/Device) · MyBatis · Device Drivers  │
-├─────────────────────────────────────────────────────────┤
-│              device-job-type (Shared Constants/DTO/PO)    │
-└─────────────────────────────────────────────────────────┘
-```
+Prerequisites: JDK 17, MySQL, pnpm.
 
-### Module Responsibilities
-
-| Module | Role |
-|--------|------|
-| `device-job-type` | Shared constants (`TaskType`/`ProcessStep`/`ProcessStatus`), DTOs, POs, device events |
-| `device-job-domain` | Domain core: aggregates (`Task`), commands (`*Command`), domain events (`*Event`), port definitions |
-| `device-job-application` | Application orchestration: Process Manager (`TaskProcessManager`), command handlers (`CommandDispatcher`), compensation registry (`CompensationRegistry`) |
-| `device-job-infrastructure` | Adapter implementations: Repositories, `DeviceExecutionAdapter`, `TaskReadSyncListener`, `DeviceOperator` |
-| `device-job-trigger` | Entry points: HTTP Controllers (`TaskGroupController`/`TaskController`), Guava listeners |
-| `device-job-app` | Spring Boot main class + Guava EventBus configuration |
-
-### Dependency Direction
-
-```
-Trigger → Application → Domain ← Infrastructure
-                          ↓
-                     Port Interfaces
-                          ↓
-                    Adapter Implementations
-```
-
----
-
-## 🎯 CQRS Pattern
-
-The system fully separates the **command side (write)** from the **query side (read)**:
-
-### Command Side — `task` table
-
-- **Aggregate Root** `Task` encapsulates the full business state machine, validating every step transition
-- Receives `*Command` → validates state → changes aggregate state → publishes `*Event`
-- Events drive the Process Manager for next-step orchestration
-- Uses **Guava EventBus** to pass events between domain and application layers
-
-**Typical command flow:**
-```
-TaskCreatedCommand → Task.handle() → TaskCreatedEvent
-                                                ↓
-                        TaskProcessManager listens to event
-                                                ↓
-                          ResourcesAllocatedCommand → Task.handle() → ...
-```
-
-### Query Side — `task_read` table
-
-- Independent **read model**, synchronized via `TaskReadSyncListener` subscribing to domain events in real time
-- Tree structure with `level` field: `level=1` task group, `level=2` sub-task
-- Parent-child relationship via `parentId`; frontend loads children lazily on expand
-
-**Sync flow:**
-```
-TaskCreatedEvent → TaskReadSyncListener → INSERT task_read (level=1 group + level=2 sub-tasks)
-ResourcesAllocatedEvent → TaskReadSyncListener → UPDATE disc_id / drive_id
-BurnSucceededEvent → TaskReadSyncListener → UPDATE sub-task status
-```
-
----
-
-## 🔄 Task Types & State Machine
-
-### Three Task Types
-
-| Type | Description | Step Chain |
-|------|-------------|------------|
-| `BURN` | Standard burn | `INIT → RES_ALLOC → MOVE_IN → BURN → MOVE_OUT` |
-| `MIGRATE` | Migrate burn | `INIT → RES_ALLOC → MOVE_IN → BURN → MIGRATE → MOVE_OUT` |
-| `CLEANUP` | Cleanup | `INIT → RES_ALLOC → CLEAN` |
-
-### Core Steps
-
-| Step | Meaning | Business Action |
-|------|---------|-----------------|
-| `INIT` | Initial | Task created, waiting for resource allocation |
-| `RES_ALLOC` | Resource Allocation | Assign disc and drive |
-| `MOVE_IN` | **Disc Move In** | Robot arm moves disc from magazine to drive |
-| `BURN` | **Burn** | Drive executes burning operation |
-| `MIGRATE` | **Migrate** | (MIGRATE only) Data migration |
-| `MOVE_OUT` | **Disc Return** | Robot arm returns disc from drive to magazine |
-| `CLEAN` | Clean | Clean drive/device |
-
-### Task Status
-
-| Status | Meaning |
-|--------|---------|
-| `INIT` | Task created |
-| `READY` | Resources allocated, ready to execute |
-| `RUNNING` | Currently executing |
-| `COMPLETED` | All steps completed |
-| `FAILED` | Step failed, task terminated |
-
----
-
-## 🧭 Process Manager Orchestration Layer
-
-`TaskProcessManager` is the **process orchestration hub** for the entire task workflow, located in the application layer (`device-job-application`). It subscribes to all domain events via Guava EventBus `@Subscribe` and drives the task forward step by step.
-
-> **Why Process Manager instead of Saga?**
-> Device operations like Burn/Scan/Migration are essentially **process orchestration**, not a long-running
-> transaction consistency protocol. A Process Manager explicitly maintains a `ProcessInstance` per task
-> (current step, allocated resources, status) and routes the next command from (event + current step);
-> compensation is an **optional capability** registered on specific steps, rather than a default
-> compensating chain defined for the whole flow like in Saga.
-
-### Process Manager Responsibilities
-
-| Capability | Description |
-|------------|-------------|
-| **Process Instance** | `ProcessInstance` tracks taskId/taskType/current step/resources/status |
-| **Event Listening** | Subscribes to domain events covering the full task lifecycle |
-| **Command Dispatch** | Sends the next command back to the domain layer via `CommandDispatcher` |
-| **Step Routing** | Advances `ProcessStep` (WAITING_MOVE → MOVING → BURNING → RETURNING → FINISHED) from event + current step |
-| **Device Invocation** | Device calls happen in command handlers via `DeviceExecution` port |
-| **Optional Compensation** | `CompensationRegistry` maps `ProcessStep` → `Compensation`; only registered steps get compensated on failure |
-
-### Orchestration Example — BURN Type
-
-```
-TaskProcessManager listens → Dispatches command        → Next event
-─────────────────────────────────────────────────────────────────
-TaskCreatedEvent        → ResourcesAllocatedCommand   → ResourcesAllocatedEvent
-ResourcesAllocatedEvent → TaskStartedCommand + MoveDiscCommand
-  (ProcessInstance.assignResources, step → MOVING)
-DriveLoadedEvent        → BurnDiscCommand             → DriveCompletedEvent
-  (step → BURNING)
-DriveCompletedEvent     → ReturnDiscCommand           → DiscReturnedToSlotEvent
-  (step → RETURNING)
-DiscReturnedToSlotEvent → TaskCompletedCommand        → Task completed
-  (step → FINISHED, ProcessInstance.complete())
-```
-
-### Compensation (Optional Capability)
-
-```java
-// Only the MOVING step registers a compensation: release the allocated disc on move failure
-registry.register(ProcessStep.MOVING, instance -> {
-    Disc disc = discRepository.getById(instance.getDiscId());
-    disc.release();
-    discRepository.update(disc);
-});
-```
-
-Steps without a registered compensation only mark the flow as failed on error — this is exactly what
-"compensation is an optional capability" means, not a default Saga semantic.
-
----
-
-## 🗄️ Flyway Database Migration
-
-The project uses **Flyway** for automatic database version management. On startup, Flyway detects and executes all pending migration scripts — no manual SQL needed.
-
-### Configuration
-
-```yaml
-# application-dev.yml
-spring:
-  flyway:
-    enabled: true               # Enable Flyway
-    baseline-on-migrate: true   # Allow baseline on non-empty databases
-    clean-disabled: true        # Prevent accidental data deletion
-    locations: classpath:db/migration
-    table: flyway_schema_history
-```
-
-### Migration Scripts
-
-`device-job-app/src/main/resources/db/migration/`
-
-| Version | File | Content |
-|---------|------|---------|
-| V1 | `V1__device.sql` | Create device table |
-| V2 | `V2__disc.sql` | Create disc table |
-| V3 | `V3__drive.sql` | Create drive table |
-| V4 | `V4__magazine.sql` | Create magazine table |
-| V5 | `V5__task.sql` | Create task table (command model) |
-| V6 | `V6__domain_event.sql` | Create domain event table |
-| V7 | `V7__task_read.sql` | Create read model table (CQRS query side) |
-
-Flyway executes scripts in version order on startup. The `flyway_schema_history` table records execution history. Seed data can be added directly as INSERT statements in any version script.
-
----
-
-## ⚡ Core Flow Details
-
-### Burn Flow (BURN)
-
-```
-User creates task
-     │
-     ▼
-TaskCreatedEvent ──→ TaskReadSyncListener ──→ INSERT task_read (group + sub-tasks)
-     │
-     ▼
-TaskProcessManager ──→ ResourcesAllocatedCommand
-     │
-     ▼
-ResourcesAllocatedEvent ──→ TaskReadSyncListener ──→ UPDATE disc_id/drive_id
-     │
-     ▼
-TaskProcessManager ──→ TaskStartedCommand + MoveDiscCommand (ProcessInstance.assignResources)
-     │
-     ▼
-MoveDiscCommandHandler ──→ DeviceExecution.moveDisc()
-     │                                      │
-     │                                      ▼
-     │                              DeviceOperator.placeDisc() → DeviceResult
-     │                                      │
-     │                                      ▼
-     │                              Drive.confirmLoaded() → DriveLoadedEvent
-     │                                      │
-     ▼                                      ▼
-TaskProcessManager ◄── DriveLoadedEvent (step → BURNING)
-     │
-     └──→ BurnDiscCommand
-                                         │
-                                         ▼
-                                       ... (burn → disc return → complete)
-```
-
-### Full Event Chain Reference
-
-```
-User trigger → TaskCreatedEvent
-  → ProcessManager: create ProcessInstance → allocate resources → ResourcesAllocatedEvent
-    → SyncListener: write discId/driveId
-    → ProcessManager: next = TaskStarted + MoveDisc
-  → Handler: notify device to move disc → DeviceExecution.moveDisc()
-    → Adapter: deviceOperator.placeDisc()
-    → Aggregate event: DriveLoadedEvent (step → BURNING)
-  → ProcessManager: move done → next = BurnDiscCommand
-  → Handler: notify device to burn → DeviceExecution.burn()
-    → Adapter: deviceOperator.startBurn()
-    → Aggregate event: DriveCompletedEvent (step → RETURNING)
-  → ProcessManager: burn done → next = ReturnDiscCommand
-  → Handler: notify device to return disc → DeviceExecution.returnDisc()
-    → Adapter: deviceOperator.returnDisc()
-    → Aggregate event: DiscReturnedToSlotEvent (step → FINISHED, flow complete)
-  → ProcessManager: return done → TaskCompletedCommand
-    → SyncListener: update MOVE_OUT status + group status = COMPLETED
-```
-
-### Event Bus Model
-
-Two event buses work together:
-
-```
-┌────────────────────────────────────────────────────┐
-│                  Domain Event Bus                    │
-│              (Guava EventBus)                       │
-│                                                      │
-│  TaskCreatedEvent → [TaskProcessManager,             │
-│                      TaskReadSyncListener]           │
-│  ResourcesAllocatedEvent → [same]                    │
-│  DriveLoadedEvent → [same]                           │
-│  DriveCompletedEvent → [same]                        │
-│  ...                                                 │
-└────────────────────────────────────────────────────┘
-                   ↕ event-driven
-┌────────────────────────────────────────────────────┐
-│                  Device Event Bus                    │
-│              (Guava EventBus)                       │
-│                                                      │
-│  DiscMoveCompleted → DiscMoveCommandListener        │
-│  BurnCompleted → [corresponding listener]            │
-│  DiscReturnCompleted → [corresponding listener]      │
-└────────────────────────────────────────────────────┘
-```
-
----
-
-## 🗄️ CQRS Read Model — Tree Display
-
-### Table Structure `task_read`
+1) Create the database (`utf8mb4`; the name contains a hyphen, so use backticks):
 
 ```sql
-task_read (
-  id            BIGINT        -- Node ID
-  task_group_id BIGINT        -- Task group ID, shared within group
-  parent_id     BIGINT        -- Parent node ID, NULL for root
-  task_name     VARCHAR(256)  -- Node name
-  task_type     VARCHAR(50)   -- Task type
-  step_code     VARCHAR(50)   -- Step code
-  status        VARCHAR(20)   -- Status
-  error_message VARCHAR(500)  -- Error message
-  device_id     BIGINT        -- Device ID
-  disc_id       BIGINT        -- Disc ID
-  drive_id      BIGINT        -- Drive ID
-  level         TINYINT       -- Level: 1=task group, 2=sub-task
-  sort_order    INT           -- Sort order
-)
+CREATE DATABASE IF NOT EXISTS `device-job` DEFAULT CHARSET utf8mb4;
 ```
 
-### Frontend Display
-
-```
-┌─ Task Group (level=1) ──────────────────────────────┐
-│ Group ID │ Type │ Status │ Device │ Created │ Expand ▶│
-├────────────────────────────────────────────────────┤
-│ Expanded sub-tasks (level=2):                        │
-│ ┌─ Sub-table ────────────────────────────────────┐ │
-│ │ Sub-task(MOVE_IN) │ Status │ DiscID │ DriveID │ │ │
-│ │ Sub-task(BURN)    │ Status │ DiscID │ DriveID │ │ │
-│ │ Sub-task(RETURN)  │ Status │ DiscID │ DriveID │ │ │
-│ └─────────────────────────────────────────────────┘ │
-└────────────────────────────────────────────────────┘
-```
-
-- Root node list queries only `level=1` data
-- Expanding a row loads children dynamically by `parentId`
-- Supports filtering by status (INIT/READY/RUNNING/COMPLETED/FAILED) and type (BURN/MIGRATE/CLEANUP)
-
----
-
-## 🧩 Key Source Files
-
-| Area | File |
-|------|------|
-| Task Aggregate State Machine | `device-job-domain/.../aggregate/Task.java` |
-| Domain Event Definitions | `device-job-domain/.../event/task/*.java`, `event/drive/*.java`, `event/disc/*.java` |
-| Command Definitions | `device-job-domain/.../command/burn/*.java`, `command/task/*.java` |
-| Process Manager Orchestration | `device-job-application/.../process/TaskProcessManager.java` |
-| Process Instance State | `device-job-application/.../process/ProcessInstance.java` |
-| Compensation Capability | `device-job-application/.../process/CompensationRegistry.java` + `ProcessCompensationConfig.java` |
-| CQRS Read Model Sync | `device-job-infrastructure/.../listener/TaskReadSyncListener.java` |
-| Device Execution Adapter | `device-job-infrastructure/.../adapter/DeviceExecutionAdapter.java` |
-| Device Driver Abstraction | `device-job-infrastructure/.../device/DeviceOperator.java` |
-| Read Model REST API | `device-job-trigger/.../http/TaskGroupController.java` |
-| EventBus Configuration | `device-job-app/.../config/GuavaConfig.java` |
-| Frontend Task Page | `device-job-ui/src/views/task/index.vue` |
-| Frontend API Definitions | `device-job-ui/src/api/modules/system.ts` |
-
----
-
-## 🔧 Quick Start
+2) Build and start the backend (use `mvnw.cmd` on Windows and `./mvnw` on macOS/Linux):
 
 ```bash
-# 1. Create database
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS device_job DEFAULT CHARSET utf8mb4;"
-
-# 2. Start backend — Flyway creates tables automatically
-cd device-job-app
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-
-# 3. Start frontend
-cd device-job-ui
-npm install
-npm run dev
-
-# 4. Open http://localhost:8848
+./mvnw.cmd -pl device-job-app -am -DskipTests install
+./mvnw.cmd -pl device-job-app spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
-### Environment
+3) Start the frontend:
+
+```bash
+cd device-job-ui
+pnpm install
+pnpm dev
+```
 
 - Backend port: `8081`
 - Frontend port: `8848`
-- Frontend proxy: `/api/device` → `localhost:8081`, `/api/admin` → `localhost:80`
-- Database: `device_job`, user `root`, password `123456`
+- Database: `device-job` (development defaults to `root` / `123456`)
+- The frontend reaches the backend and the separate admin service through Vite proxies
 
 ---
 
-## 📐 Architecture Principles
+## Engineering Conventions
 
-1. **Domain layer has zero dependencies** — no framework or infrastructure dependencies
-2. **Ports & Adapters** — all external dependencies are inverted via port interfaces
-3. **Event-driven** — aggregate state changes notify downstream via events, never direct calls
-4. **CQRS read/write separation** — commands go through `Task` aggregate + `task` table, queries go through `task_read` read model
-5. **Process Manager orchestration** — cross-step flows are orchestrated by `TaskProcessManager` with explicit process instance state; compensation is an optional capability registered per step, not a default Saga compensating chain
+- Domain comments are written in Chinese; types, methods, and variables use English.
+- Argument errors and business-rule violations use different exception types so callers can distinguish them.
+- Domain exceptions propagate upward and are not wrapped again in the application layer.
+- Database migrations are append-only; historical scripts are never modified.
+- When adding a task type or process, prefer extending the model and strategies over adding conditionals to the main flow.
+
+---
+
+## Continuous Evolution
+
+The goal of this project is not to "finish a system", but to keep answering:
+
+- Can the domain boundaries become more precise?
+- Which rules still leak into the application or infrastructure layers?
+- Are process recovery and manual takeover safe enough?
+- Can a newcomer understand the business by reading the domain code alone?
+
+Treat it as a discussable DDD reference, not merely a service that runs.
