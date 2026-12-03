@@ -9,7 +9,6 @@ import org.dxy.cases.execution.TaskExecutor;
 import org.dxy.cases.execution.TaskExecutorRegistry;
 import org.dxy.cases.scheduling.strategy.TaskExecutionStrategyFactory;
 import org.dxy.cases.listener.EventListener;
-import org.dxy.domain.model.aggregate.process.ProcessRecord;
 import org.dxy.domain.port.repository.ProcessRecordRepository;
 import org.dxy.domain.model.vo.ProcessStatus;
 import org.dxy.domain.event.DomainEvent;
@@ -254,8 +253,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
      * 任务是否仍在执行：长流程以 ProcessStateStore 中 RUNNING 的流程实例为准。
      */
     private boolean isInFlight(Task task) {
-        return processRecordRepository.findByTaskId(task.getTaskId()).stream()
-                .anyMatch(record -> record.getStatus() == ProcessStatus.RUNNING);
+        return processRecordRepository.hasRunning(task.getTaskId());
     }
 
     private void schedule(TaskId taskId) {

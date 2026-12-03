@@ -34,7 +34,7 @@ public class ScanTaskFinalizer {
     }
 
     public void fail(Task task, Scan process, ProcessStartContext start, RuntimeException ex) {
-        log.error("[SCAN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getProcessId(), ex);
+        log.error("[SCAN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getScanId().value(), ex);
         process.fail();
         processRecordRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());

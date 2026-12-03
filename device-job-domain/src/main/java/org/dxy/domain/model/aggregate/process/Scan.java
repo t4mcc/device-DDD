@@ -1,53 +1,85 @@
 package org.dxy.domain.model.aggregate.process;
 
 import lombok.Getter;
+import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.vo.ProcessStatus;
 import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.ScanId;
 import org.dxy.domain.model.vo.id.TaskId;
 
 /**
  * 扫描流程聚合。
  */
 @Getter
-public class Scan extends ProcessRecord {
+public class Scan extends Aggregate {
 
+    private final ScanId scanId;
+    private final TaskId taskId;
     private final DiscId discId;
     private final DriveId driveId;
+    private ProcessStatus status;
 
-    private Scan(Long processId, TaskId taskId, DiscId discId, DriveId driveId) {
-        super(processId, taskId);
+    private Scan(ScanId scanId, TaskId taskId, DiscId discId, DriveId driveId) {
+        if (scanId == null || scanId.value() == null) {
+            throw new IllegalArgumentException("鎵弿娴佺▼ID涓嶈兘涓虹┖");
+        }
+        if (taskId == null) {
+            throw new IllegalArgumentException("浠诲姟ID涓嶈兘涓虹┖");
+        }
+        this.scanId = scanId;
+        this.taskId = taskId;
         this.discId = discId;
         this.driveId = driveId;
+        this.status = ProcessStatus.RUNNING;
     }
 
-    public static Scan create(Long processId, TaskId taskId, DiscId discId, DriveId driveId) {
-        return new Scan(processId, taskId, discId, driveId);
+    public static Scan create(ScanId scanId, TaskId taskId, DiscId discId, DriveId driveId) {
+        return new Scan(scanId, taskId, discId, driveId);
     }
 
-    public static Scan load(Long processId, TaskId taskId, DiscId discId, DriveId driveId, ProcessStatus status) {
-        Scan scan = new Scan(processId, taskId, discId, driveId);
-        applyStatus(scan, status);
+    public static Scan load(ScanId scanId, TaskId taskId, DiscId discId, DriveId driveId, ProcessStatus status) {
+        Scan scan = new Scan(scanId, taskId, discId, driveId);
+        scan.applyStatus(status);
         return scan;
     }
 
-    private static void applyStatus(ProcessRecord process, ProcessStatus status) {
-        if (status == null) {
+    public void complete() {
+        status = ProcessStatus.COMPLETED;
+    }
+
+    public void fail() {
+        status = ProcessStatus.FAILED;
+    }
+
+    public void cancel() {
+        status = ProcessStatus.CANCELLED;
+    }
+
+    public void markUnknown() {
+        status = ProcessStatus.UNKNOWN;
+    }
+
+    public void requireManual() {
+        status = ProcessStatus.MANUAL_REQUIRED;
+    }
+
+    private void applyStatus(ProcessStatus value) {
+        if (value == null) {
             return;
         }
-        switch (status) {
-            case COMPLETED -> process.complete();
-            case FAILED -> process.fail();
-            case CANCELLED -> process.cancel();
-            case UNKNOWN -> process.markUnknown();
-            case MANUAL_REQUIRED -> process.requireManual();
+        switch (value) {
+            case COMPLETED -> complete();
+            case FAILED -> fail();
+            case CANCELLED -> cancel();
+            case UNKNOWN -> markUnknown();
+            case MANUAL_REQUIRED -> requireManual();
             default -> {
             }
         }
     }
 
-    @Override
     public ProcessType getProcessType() {
         return ProcessType.SCAN;
     }

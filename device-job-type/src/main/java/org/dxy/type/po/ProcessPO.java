@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("process_record")
-public class ProcessRecordPO {
+public class ProcessPO {
 
     @TableId(type = IdType.INPUT)
     private Long id;

@@ -11,6 +11,7 @@ import org.dxy.cases.process.burn.BurnStartProcess;
 import org.dxy.cases.process.burn.BurnTaskFinalizer;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Burn;
+import org.dxy.domain.model.vo.id.BurnId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.ProcessRecordRepository;
 import org.dxy.domain.port.repository.TaskRepository;
@@ -44,7 +45,7 @@ public class BurnProcessManager implements DeviceResultHandler {
         if (task == null) {
             return;
         }
-        Burn process = Burn.create(idGenerator.generateId(), task.getTaskId(),
+        Burn process = Burn.create(BurnId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDriveId(), start.getLogicalDiscId());
         processRecordRepository.save(process);
         ProcessContext context = ProcessContext.of(start);

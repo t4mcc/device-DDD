@@ -11,6 +11,7 @@ import org.dxy.cases.process.scan.ScanStartProcess;
 import org.dxy.cases.process.scan.ScanTaskFinalizer;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Scan;
+import org.dxy.domain.model.vo.id.ScanId;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.ProcessRecordRepository;
@@ -45,7 +46,7 @@ public class ScanProcessManager implements DeviceResultHandler {
         if (task == null) {
             return;
         }
-        Scan process = Scan.create(idGenerator.generateId(), task.getTaskId(),
+        Scan process = Scan.create(ScanId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDriveId());
         processRecordRepository.save(process);
         ProcessContext context = ProcessContext.of(start);

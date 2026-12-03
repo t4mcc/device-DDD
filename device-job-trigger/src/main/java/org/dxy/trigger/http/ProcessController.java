@@ -1,7 +1,7 @@
 package org.dxy.trigger.http;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.cases.process.ProcessQueryService;
+import org.dxy.infrastructure.service.ProcessQueryService;
 import org.dxy.type.vo.ProcessRecordVO;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -9,6 +9,7 @@ import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.migrate.MigrateProcessActions;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Fetch;
+import org.dxy.domain.model.vo.id.FetchId;
 import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.port.repository.IdGenerator;
@@ -43,7 +44,7 @@ public class FetchProcessManager implements DeviceResultHandler {
         if (task == null) {
             return;
         }
-        Fetch process = Fetch.create(idGenerator.generateId(), task.getTaskId(),
+        Fetch process = Fetch.create(FetchId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDriveId(), start.getLogicalDiscId());
         processRecordRepository.save(process);
         ProcessContext context = ProcessContext.of(start);
@@ -108,7 +109,7 @@ public class FetchProcessManager implements DeviceResultHandler {
     }
 
     private void failProcess(Task task, Fetch process, ProcessStartContext start, RuntimeException ex) {
-        log.error("[FETCH] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getProcessId(), ex);
+        log.error("[FETCH] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getFetchId().value(), ex);
         process.fail();
         processRecordRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());

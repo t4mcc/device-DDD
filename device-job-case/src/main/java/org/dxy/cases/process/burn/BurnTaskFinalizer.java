@@ -34,7 +34,7 @@ public class BurnTaskFinalizer {
     }
 
     public void fail(Task task, Burn process, ProcessStartContext start, RuntimeException ex) {
-        log.error("[BURN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getProcessId(), ex);
+        log.error("[BURN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getBurnId().value(), ex);
         process.fail();
         processRecordRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());

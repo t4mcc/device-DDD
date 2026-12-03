@@ -6,6 +6,7 @@ import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.executor.MoveProcessExecutor;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Move;
+import org.dxy.domain.model.vo.id.MoveId;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.port.repository.IdGenerator;
@@ -38,11 +39,10 @@ public class MoveProcessManager implements DeviceResultHandler {
         if (task == null) {
             return;
         }
-        if (processRecordRepository.findByTaskId(task.getTaskId()).stream()
-                .anyMatch(record -> record.getProcessType() == org.dxy.domain.model.vo.ProcessType.MOVE)) {
+        if (processRecordRepository.existsByTaskId(task.getTaskId(), org.dxy.domain.model.vo.ProcessType.MOVE)) {
             return;
         }
-        Move process = Move.create(idGenerator.generateId(), task.getTaskId(),
+        Move process = Move.create(MoveId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDeviceId(),
                 position(start.getSourceLocation()), position(start.getHomeLocation()));
         processRecordRepository.save(process);
