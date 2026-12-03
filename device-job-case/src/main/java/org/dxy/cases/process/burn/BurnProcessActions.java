@@ -4,7 +4,6 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.StateSyncPolicy;
-import org.dxy.cases.process.ProcessContext;
 import org.dxy.cases.support.HardwareResults;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.exec.BurnCompletedEvent;
@@ -13,10 +12,13 @@ import org.dxy.domain.event.exec.BurnStartedEvent;
 import org.dxy.domain.exception.DiscSerialNumberConflictException;
 import org.dxy.domain.model.aggregate.Aggregate;
 import org.dxy.domain.model.aggregate.Device;
+import org.dxy.domain.model.aggregate.Task;
+import org.dxy.domain.model.aggregate.spec.BurnSpec;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.CarryTarget;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
@@ -24,8 +26,12 @@ import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.model.vo.LocationType;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.DeviceResult;
 import org.dxy.domain.model.vo.DiscSerialNumber;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,6 +41,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class BurnProcessActions {
+    private final TaskDeviceResolver deviceResolver;
 
     private final DeviceRepository deviceRepository;
     private final MagazineRepository magazineRepository;
@@ -44,175 +51,175 @@ public class BurnProcessActions {
     private final StateSyncPolicy stateSyncPolicy;
     private final EventBus eventBus;
 
-    public void bindDisc(ProcessContext context) {
-        Disc disc = discRepository.getById(context.discId());
+    public void bindDisc(Task task) {
+        Disc disc = discRepository.getById(discId(task));
         if (disc == null) {
-            throw new IllegalStateException("光盘不存在: " + context.discIdRaw());
+            throw new IllegalStateException("光盘不存在: " + value(discId(task)));
         }
         if (!disc.isAvailableForBurn()) {
-            disc.bindFailed(context.taskId(), "DISC_NOT_AVAILABLE",
+            disc.bindFailed(task.getTaskId(), "DISC_NOT_AVAILABLE",
                     "光盘未登记型号/容量、已禁用或不在库");
             save(disc);
             return;
         }
-        if (!disc.bind(context.taskId())) {
+        if (!disc.bind(task.getTaskId())) {
             save(disc);
             return;
         }
         save(disc);
     }
 
-    public void reserveDrive(ProcessContext context) {
-        Drive drive = drive(context);
-        if (!drive.reserve(context.taskId())) {
+    public void reserveDrive(Task task) {
+        Drive drive = drive(task);
+        if (!drive.reserve(task.getTaskId())) {
             save(drive);
             return;
         }
         save(drive);
     }
 
-    public void rotateSource(ProcessContext context) {
-        DiscPosition source = requirePosition(context.sourceLocation(), "源槽位");
-        Device device = device(context);
-        device.rotateDrum(context.taskId(), source.column());
+    public void rotateSource(Task task) {
+        DiscPosition source = requirePosition(sourceLocation(task), "源槽位");
+        Device device = device(task);
+        device.rotateDrum(task.getTaskId(), source.column());
         save(device);
     }
 
-    public void openSource(ProcessContext context) {
-        Magazine magazine = magazine(context, context.sourceLocation());
-        magazine.open(context.taskId());
+    public void openSource(Task task) {
+        Magazine magazine = magazine(task, sourceLocation(task));
+        magazine.open(task.getTaskId());
         save(magazine);
     }
 
-    public void pickDisc(ProcessContext context) {
-        Device device = device(context);
-        device.pickDisc(context.taskId(), context.discId(), context.sourceLocation());
+    public void pickDisc(Task task) {
+        Device device = device(task);
+        device.pickDisc(task.getTaskId(), discId(task), sourceLocation(task));
         save(device);
     }
 
-    public void closeSource(ProcessContext context) {
-        Magazine magazine = magazine(context, context.sourceLocation());
-        stateSyncPolicy.onDiscPicked(context.taskId(), context.discId(), magazine,
-                context.sourceLocation().discSlot());
-        magazine.close(context.taskId());
+    public void closeSource(Task task) {
+        Magazine magazine = magazine(task, sourceLocation(task));
+        stateSyncPolicy.onDiscPicked(task.getTaskId(), discId(task), magazine,
+                sourceLocation(task).discSlot());
+        magazine.close(task.getTaskId());
         save(magazine);
     }
 
-    public void carryToDrive(ProcessContext context) {
-        CarryTarget target = CarryTarget.toDrive(context.driveId());
-        HardwareResults.requireSuccess(deviceExecution.carryMove(context.deviceId(), target), "机械手搬运");
-        Device device = device(context);
-        device.carryMove(context.taskId(), context.discId(), target);
+    public void carryToDrive(Task task) {
+        CarryTarget target = CarryTarget.toDrive(driveId(task));
+        HardwareResults.requireSuccess(deviceExecution.carryMove(deviceResolver.resolve(task), target), "机械手搬运");
+        Device device = device(task);
+        device.carryMove(task.getTaskId(), discId(task), target);
         save(device);
     }
 
-    public void ejectTrayLoad(ProcessContext context) {
-        Drive drive = drive(context);
-        drive.ejectTray(context.taskId());
+    public void ejectTrayLoad(Task task) {
+        Drive drive = drive(task);
+        drive.ejectTray(task.getTaskId());
         save(drive);
     }
 
-    public void placeToDrive(ProcessContext context) {
-        Device device = device(context);
-        device.placeDisc(context.taskId(), context.discId(), LocationType.DRIVE, context.driveIdRaw());
+    public void placeToDrive(Task task) {
+        Device device = device(task);
+        device.placeDisc(task.getTaskId(), discId(task), LocationType.DRIVE, value(driveId(task)));
         save(device);
     }
 
-    public void retractTrayLoad(ProcessContext context) {
-        stateSyncPolicy.onDiscPlacedToDrive(context.taskId(), context.discId(), context.driveId());
-        Drive drive = drive(context);
-        drive.retractTray(context.taskId());
+    public void retractTrayLoad(Task task) {
+        stateSyncPolicy.onDiscPlacedToDrive(task.getTaskId(), discId(task), driveId(task));
+        Drive drive = drive(task);
+        drive.retractTray(task.getTaskId());
         save(drive);
     }
 
-    public void ejectTrayReturn(ProcessContext context) {
-        Drive drive = drive(context);
-        drive.ejectTray(context.taskId());
+    public void ejectTrayReturn(Task task) {
+        Drive drive = drive(task);
+        drive.ejectTray(task.getTaskId());
         save(drive);
     }
 
-    public void pickFromDrive(ProcessContext context) {
-        Device device = device(context);
-        device.pickDisc(context.taskId(), context.discId(), null);
+    public void pickFromDrive(Task task) {
+        Device device = device(task);
+        device.pickDisc(task.getTaskId(), discId(task), null);
         save(device);
     }
 
-    public void retractTrayReturn(ProcessContext context) {
-        stateSyncPolicy.onDiscPickedFromDrive(context.taskId(), context.discId(), context.driveId());
-        Drive drive = drive(context);
-        drive.retractTray(context.taskId());
+    public void retractTrayReturn(Task task) {
+        stateSyncPolicy.onDiscPickedFromDrive(task.getTaskId(), discId(task), driveId(task));
+        Drive drive = drive(task);
+        drive.retractTray(task.getTaskId());
         save(drive);
     }
 
-    public void rotateHome(ProcessContext context) {
-        DiscPosition home = requirePosition(context.homeLocation(), "归还槽位");
-        Device device = device(context);
-        device.rotateDrum(context.taskId(), home.column());
+    public void rotateHome(Task task) {
+        DiscPosition home = requirePosition(homeLocation(task), "归还槽位");
+        Device device = device(task);
+        device.rotateDrum(task.getTaskId(), home.column());
         save(device);
     }
 
-    public void openHome(ProcessContext context) {
-        Magazine magazine = magazine(context, context.homeLocation());
-        magazine.open(context.taskId());
+    public void openHome(Task task) {
+        Magazine magazine = magazine(task, homeLocation(task));
+        magazine.open(task.getTaskId());
         save(magazine);
     }
 
-    public void carryHome(ProcessContext context) {
-        CarryTarget target = CarryTarget.toSlot(context.homeLocation());
-        HardwareResults.requireSuccess(deviceExecution.carryMove(context.deviceId(), target), "机械手搬运");
-        Device device = device(context);
-        device.carryMove(context.taskId(), context.discId(), target);
+    public void carryHome(Task task) {
+        CarryTarget target = CarryTarget.toSlot(homeLocation(task));
+        HardwareResults.requireSuccess(deviceExecution.carryMove(deviceResolver.resolve(task), target), "机械手搬运");
+        Device device = device(task);
+        device.carryMove(task.getTaskId(), discId(task), target);
         save(device);
     }
 
-    public void placeHome(ProcessContext context) {
-        DiscPosition home = requirePosition(context.homeLocation(), "归还槽位");
-        Device device = device(context);
-        device.placeDisc(context.taskId(), context.discId(), LocationType.SLOT, (long) home.discSlot());
+    public void placeHome(Task task) {
+        DiscPosition home = requirePosition(homeLocation(task), "归还槽位");
+        Device device = device(task);
+        device.placeDisc(task.getTaskId(), discId(task), LocationType.SLOT, (long) home.discSlot());
         save(device);
     }
 
-    public void closeHome(ProcessContext context) {
-        Magazine magazine = magazine(context, context.homeLocation());
-        stateSyncPolicy.onDiscPlacedToSlot(context.taskId(), context.discId(), magazine, context.homeLocation());
-        magazine.close(context.taskId());
+    public void closeHome(Task task) {
+        Magazine magazine = magazine(task, homeLocation(task));
+        stateSyncPolicy.onDiscPlacedToSlot(task.getTaskId(), discId(task), magazine, homeLocation(task));
+        magazine.close(task.getTaskId());
         save(magazine);
     }
 
     /** 执行阶段只调用刻录，事件类型保持与拆分前一致。 */
-    public void execute(ProcessContext context) {
-        DeviceResult result = context.logicalDiscId() != null
-                ? deviceExecution.startBurn(context.driveId(), context.logicalDiscId())
-                : deviceExecution.startBurn(context.driveId());
+    public void execute(Task task) {
+        DeviceResult result = logicalDiscId(task) != null
+                ? deviceExecution.startBurn(driveId(task), logicalDiscId(task))
+                : deviceExecution.startBurn(driveId(task));
         eventBus.post(BurnStartedEvent.builder()
-                .deviceId(context.deviceId()).taskId(context.taskId())
-                .discId(context.discId()).driveId(context.driveId()).build());
+                .deviceId(deviceResolver.resolve(task)).taskId(task.getTaskId())
+                .discId(discId(task)).driveId(driveId(task)).build());
         if (result.isSuccess()) {
-            assignSerialNumber(context, result);
+            assignSerialNumber(task, result);
             eventBus.post(BurnCompletedEvent.builder()
-                    .deviceId(context.deviceId()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId()).result("SUCCESS").build());
+                    .deviceId(deviceResolver.resolve(task)).taskId(task.getTaskId())
+                    .discId(discId(task)).driveId(driveId(task)).result("SUCCESS").build());
         } else {
             eventBus.post(BurnFailedEvent.builder()
-                    .deviceId(context.deviceId()).taskId(context.taskId())
-                    .discId(context.discId()).driveId(context.driveId())
+                    .deviceId(deviceResolver.resolve(task)).taskId(task.getTaskId())
+                    .discId(discId(task)).driveId(driveId(task))
                     .errorCode(result.getErrorCode() != null ? result.getErrorCode() : "EXECUTE_FAILED")
                     .reason(result.getMessage() != null ? result.getMessage() : "执行失败")
                     .build());
         }
     }
 
-    public void complete(ProcessContext context) {
+    public void complete(Task task) {
         // 完成由 PM 统一处理
     }
 
-    private void assignSerialNumber(ProcessContext context, DeviceResult result) {
-        if (result.getSerialNumber() == null || result.getSerialNumber().isBlank() || context.discId() == null) {
+    private void assignSerialNumber(Task task, DeviceResult result) {
+        if (result.getSerialNumber() == null || result.getSerialNumber().isBlank() || discId(task) == null) {
             return;
         }
-        Disc disc = discRepository.getById(context.discId());
+        Disc disc = discRepository.getById(discId(task));
         if (disc == null) {
-            log.warn("[刻录] 序列号回写时光盘不存在 | discId={}", context.discId().value());
+            log.warn("[刻录] 序列号回写时光盘不存在 | discId={}", discId(task).value());
             return;
         }
         DiscSerialNumber serialNumber = new DiscSerialNumber(result.getSerialNumber());
@@ -225,25 +232,86 @@ public class BurnProcessActions {
         discRepository.save(disc);
     }
 
-    private Device device(ProcessContext context) {
-        Device device = deviceRepository.getById(context.deviceId());
+    private BurnSpec spec(Task task) {
+        if (!(task.getSpec() instanceof BurnSpec spec)) {
+            throw new IllegalStateException("刻录任务规格缺失: " + task.getTaskId().value());
+        }
+        return spec;
+    }
+
+    private DiscId discId(Task task) {
+        return spec(task).discId();
+    }
+
+    private DriveId driveId(Task task) {
+        return spec(task).driveId();
+    }
+
+    private LogicalDiscId logicalDiscId(Task task) {
+        return spec(task).logicalDiscId();
+    }
+
+    private Disc disc(Task task) {
+        Disc disc = discRepository.getById(discId(task));
+        if (disc == null) {
+            throw new IllegalStateException("光盘不存在: " + value(discId(task)));
+        }
+        return disc;
+    }
+
+    private DiscPosition sourceLocation(Task task) {
+        return positionOf(disc(task).getCurrentLocation());
+    }
+
+    private DiscPosition homeLocation(Task task) {
+        return positionOf(disc(task).getHomeLocation());
+    }
+
+    private DiscPosition positionOf(DiscLocation location) {
+        if (location instanceof DiscLocation.InMagazineSlot slot) {
+            var magazine = magazineRepository.getById(slot.magazineId());
+            return magazine != null ? magazine.toPosition(slot.discSlot()) : null;
+        }
+        return null;
+    }
+
+    private Long value(Object id) {
+        if (id == null) {
+            return null;
+        }
+        if (id instanceof DiscId discId) {
+            return discId.value();
+        }
+        if (id instanceof DriveId driveId) {
+            return driveId.value();
+        }
+        if (id instanceof LogicalDiscId logicalDiscId) {
+            return logicalDiscId.value();
+        }
+        if (id instanceof org.dxy.domain.model.vo.id.DeviceId deviceId) {
+            return deviceId.value();
+        }
+        return null;
+    }
+    private Device device(Task task) {
+        Device device = deviceRepository.getById(deviceResolver.resolve(task));
         if (device == null) {
-            throw new IllegalStateException("设备不存在: " + context.deviceId());
+            throw new IllegalStateException("设备不存在: " + deviceResolver.resolve(task));
         }
         return device;
     }
 
-    private Drive drive(ProcessContext context) {
-        Drive drive = driveRepository.getById(context.driveId());
+    private Drive drive(Task task) {
+        Drive drive = driveRepository.getById(driveId(task));
         if (drive == null) {
-            throw new IllegalStateException("光驱不存在: " + context.driveIdRaw());
+            throw new IllegalStateException("光驱不存在: " + value(driveId(task)));
         }
         return drive;
     }
 
-    private Magazine magazine(ProcessContext context, DiscPosition position) {
+    private Magazine magazine(Task task, DiscPosition position) {
         DiscPosition pos = requirePosition(position, "盘匣槽位");
-        Magazine magazine = magazineRepository.getOneByCoordinate(context.deviceId(), pos.column(), pos.layer(), pos.magazineSlot());
+        Magazine magazine = magazineRepository.getOneByCoordinate(deviceResolver.resolve(task), pos.column(), pos.layer(), pos.magazineSlot());
         if (magazine == null) {
             throw new IllegalStateException("盘匣不存在: " + pos.column() + "/" + pos.layer() + "/" + pos.magazineSlot());
         }

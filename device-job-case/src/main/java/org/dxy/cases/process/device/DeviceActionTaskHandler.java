@@ -34,12 +34,14 @@ import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.model.vo.LocationType;
 import org.dxy.domain.model.vo.DeviceResult;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class DeviceActionTaskHandler {
+    private final TaskDeviceResolver deviceResolver;
 
     private final TaskRepository taskRepository;
     private final DiscRepository discRepository;
@@ -57,7 +59,7 @@ public class DeviceActionTaskHandler {
         if (task == null) {
             return;
         }
-        if (task.getSpec() == null || task.getDeviceId() == null) {
+        if (task.getSpec() == null || deviceResolver.resolve(task) == null) {
             failTask(task, "INVALID_DEVICE_ACTION", "任务缺少 spec 或设备ID");
             return;
         }
@@ -127,7 +129,7 @@ public class DeviceActionTaskHandler {
         }
         DiscPosition position = magazine.toPosition(slot.discSlot());
         return pickDiscManualUseCase.execute(PickDiscManualCommand.builder()
-                .deviceId(task.getDeviceId())
+                .deviceId(deviceResolver.resolve(task))
                 .taskId(task.getTaskId())
                 .column(position.column())
                 .layer(position.layer())
@@ -139,7 +141,7 @@ public class DeviceActionTaskHandler {
     private DeviceResult placeDisc(Task task, PlaceDiscSpec spec) {
         boolean toDrive = spec.driveId() != null;
         return placeDiscManualUseCase.execute(PlaceDiscManualCommand.builder()
-                .deviceId(task.getDeviceId())
+                .deviceId(deviceResolver.resolve(task))
                 .taskId(task.getTaskId())
                 .targetType(toDrive ? LocationType.DRIVE : LocationType.SLOT)
                 .targetRef(toDrive ? spec.driveId().value() : null)

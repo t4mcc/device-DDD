@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.execution.TaskExecutor;
 import org.dxy.cases.execution.TaskExecutorRegistry;
 import org.dxy.cases.scheduling.strategy.TaskExecutionStrategyFactory;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.dxy.cases.listener.EventListener;
 import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.model.vo.ProcessStatus;
@@ -59,6 +60,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
     private final TaskRepository taskRepository;
     private final TaskExecutorRegistry executorRegistry;
     private final TaskExecutionStrategyFactory executionStrategyFactory;
+    private final TaskDeviceResolver deviceResolver;
     private final ProcessRepository processRepository;
     private final EventBus eventBus;
 
@@ -194,8 +196,8 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
     private void schedulePendingDevices() {
         Set<DeviceId> devices = new LinkedHashSet<>();
         for (Task task : taskRepository.listPending()) {
-            if (task.getDeviceId() != null) {
-                devices.add(task.getDeviceId());
+            if (deviceResolver.resolve(task) != null) {
+                devices.add(deviceResolver.resolve(task));
             }
         }
         for (DeviceId deviceId : devices) {
@@ -212,7 +214,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
      */
     private void discardInterruptedTasks() {
         for (Task running : taskRepository.listRunning()) {
-            DeviceId deviceId = running.getDeviceId();
+            DeviceId deviceId = deviceResolver.resolve(running);
             if (deviceId == null) {
                 failInterruptedIfOrphan(running);
                 continue;
@@ -243,7 +245,7 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
         }
         log.warn("[任务调度] 清理未正常结束的任务 | 任务ID={}, 设备ID={}",
                 latest.getTaskId().value(),
-                latest.getDeviceId() != null ? latest.getDeviceId().value() : null);
+                deviceResolver.resolve(latest) != null ? deviceResolver.resolve(latest).value() : null);
         latest.fail("TASK_INTERRUPTED", "任务执行未正常结束，已自动标记失败");
         taskRepository.update(latest);
         flush(latest);
@@ -259,19 +261,19 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
     private void schedule(TaskId taskId) {
         log.info("[任务调度] 收到任务事件 | 任务ID={}", taskId.value());
         Task task = taskRepository.getById(taskId);
-        if (task == null || task.getDeviceId() == null) {
+        if (task == null || deviceResolver.resolve(task) == null) {
             log.warn("[任务调度] 任务或宿主设备不存在 | 任务ID={}", taskId.value());
             return;
         }
         log.info("[任务调度] 准备调度 | 任务ID={}, 状态={}, 设备ID={}",
-                taskId.value(), task.getStatus(), task.getDeviceId().value());
-        scheduleDevice(task.getDeviceId());
+                taskId.value(), task.getStatus(), deviceResolver.resolve(task).value());
+        scheduleDevice(deviceResolver.resolve(task));
     }
 
     private void scheduleNext(TaskId taskId) {
         Task task = taskRepository.getById(taskId);
-        if (task != null && task.getDeviceId() != null) {
-            scheduleDevice(task.getDeviceId());
+        if (task != null && deviceResolver.resolve(task) != null) {
+            scheduleDevice(deviceResolver.resolve(task));
         }
     }
 
@@ -295,7 +297,9 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
                             deviceKey, running.getTaskId().value());
                     return;
                 }
-                Task task = taskRepository.getOneNextPending(deviceId);
+                Task task = taskRepository.listPending().stream()
+                        .filter(candidate -> deviceId.equals(deviceResolver.resolve(candidate)))
+                        .findFirst().orElse(null);
                 if (task == null) {
                     log.debug("[任务调度] 没有待执行任务 | 设备ID={}", deviceKey);
                     return;
@@ -354,8 +358,8 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
      */
     private Task findRunningTask(DeviceId deviceId) {
         for (Task running : taskRepository.listRunning()) {
-            if (running.getDeviceId() == null
-                    || !deviceId.value().equals(running.getDeviceId().value())) {
+            if (deviceResolver.resolve(running) == null
+                    || !deviceId.value().equals(deviceResolver.resolve(running).value())) {
                 continue;
             }
             if (isInFlight(running)) {

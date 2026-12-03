@@ -29,6 +29,7 @@ import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.domain.port.repository.TaskRepository;
+import org.dxy.domain.port.TaskCodeGenerator;
 import org.dxy.domain.model.vo.TaskType;
 import org.dxy.type.dto.device.TaskResult;
 import org.springframework.stereotype.Component;
@@ -56,6 +57,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final IdGenerator idGenerator;
     private final TaskCreationStrategyRegistry strategyRegistry;
     private final TaskResourceResolver taskResourceResolver;
+    private final TaskCodeGenerator taskCodeGenerator;
     private final EventBus eventBus;
     private final TaskFailureRepository taskFailureRepository;
 
@@ -76,7 +78,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         CreateTaskCommand resolved = taskResourceResolver.resolve(command, device);
         TaskCreationStrategy strategy = strategyRegistry.get(resolved.taskType());
         Task task = strategy.create(taskId, resolved);
-        task.assignExecutor(hostDeviceId);
+        task.assignTaskCode(taskCodeGenerator.generate());
         taskRepository.save(task);
         publishAfterCommit(task);
         Task finished = taskRepository.getById(task.getTaskId());
@@ -108,6 +110,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
         TaskFailureRepository.TaskFailure failure = taskFailureRepository.getOneByTaskId(task.getTaskId()).orElse(null);
         return TaskResult.builder()
                 .taskId(task.getTaskId().value())
+                .taskCode(task.getTaskCode() != null ? task.getTaskCode().value() : null)
                 .taskType(task.getTaskType().name())
                 .status(task.getStatus().name())
                 .errorCode(failure != null ? failure.errorCode() : null)

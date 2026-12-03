@@ -24,6 +24,7 @@ import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.service.DiscMoveContext;
 import org.dxy.domain.service.DiscMoveResult;
 import org.dxy.domain.service.DiscMoveDomainService;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -36,6 +37,7 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class MoveTaskHandler {
+    private final TaskDeviceResolver deviceResolver;
 
     private final TaskRepository taskRepository;
     private final DiscRepository discRepository;
@@ -53,7 +55,7 @@ public class MoveTaskHandler {
             return;
         }
         MoveSpec spec = task.getSpec() instanceof MoveSpec m ? m : null;
-        if (spec == null || task.getDeviceId() == null) {
+        if (spec == null || deviceResolver.resolve(task) == null) {
             terminationPolicy.onFailure(taskId, spec != null ? spec.driveId() : null,
                     "MOVE_REQUEST_INVALID", "缺少 MoveSpec 或 deviceId");
             return;
@@ -64,10 +66,10 @@ public class MoveTaskHandler {
                     "光盘不存在: " + spec.discId().value());
             return;
         }
-        Device device = deviceRepository.getById(task.getDeviceId());
+        Device device = deviceRepository.getById(deviceResolver.resolve(task));
         if (device == null) {
             terminationPolicy.onFailure(taskId, spec.driveId(), "DEVICE_NOT_FOUND",
-                    "设备不存在: " + task.getDeviceId().value());
+                    "设备不存在: " + deviceResolver.resolve(task).value());
             return;
         }
 

@@ -1,8 +1,9 @@
 package org.dxy.cases.process.burn;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.cases.process.ProcessContext;
-import org.dxy.cases.process.ProcessGuard;
+
+
+import org.dxy.domain.model.aggregate.Task;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,33 +15,9 @@ public class BurnMoveProcess {
 
     private final BurnProcessActions actions;
 
-    public void loadToDrive(ProcessContext context, ProcessGuard guard) {
-        actions.carryToDrive(context);
-        guard.check();
-        actions.ejectTrayLoad(context);
-        guard.check();
-        actions.placeToDrive(context);
-        guard.check();
-        actions.retractTrayLoad(context);
-        guard.check();
-    }
+    public void loadToDrive(Task task) {
+        actions.carryToDrive(task);        actions.ejectTrayLoad(task);        actions.placeToDrive(task);        actions.retractTrayLoad(task);    }
 
-    public void returnHome(ProcessContext context, ProcessGuard guard) {
-        actions.ejectTrayReturn(context);
-        guard.check();
-        actions.pickFromDrive(context);
-        guard.check();
-        actions.retractTrayReturn(context);
-        guard.check();
-        actions.rotateHome(context);
-        guard.check();
-        actions.openHome(context);
-        guard.check();
-        actions.carryHome(context);
-        guard.check();
-        actions.placeHome(context);
-        guard.check();
-        actions.closeHome(context);
-        guard.check();
-    }
+    public void returnHome(Task task) {
+        actions.ejectTrayReturn(task);        actions.pickFromDrive(task);        actions.retractTrayReturn(task);        actions.rotateHome(task);        actions.openHome(task);        actions.carryHome(task);        actions.placeHome(task);        actions.closeHome(task);    }
 }

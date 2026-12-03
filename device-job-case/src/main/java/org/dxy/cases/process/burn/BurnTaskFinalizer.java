@@ -4,10 +4,11 @@ import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.TaskTerminationPolicy;
-import org.dxy.cases.process.ProcessStartContext;
+
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Burn;
 import org.dxy.domain.model.vo.TaskStatus;
+import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
@@ -33,13 +34,13 @@ public class BurnTaskFinalizer {
         processRepository.save(process);
     }
 
-    public void fail(Task task, Burn process, ProcessStartContext start, RuntimeException ex) {
+    public void fail(Task task, Burn process, DriveId driveId, RuntimeException ex) {
         log.error("[BURN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getBurnId().value(), ex);
         process.fail();
         processRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());
         if (latest != null && latest.getStatus() == TaskStatus.RUNNING) {
-            terminationPolicy.onFailure(task.getTaskId(), start.getDriveId(),
+            terminationPolicy.onFailure(task.getTaskId(), driveId,
                     "PROCESS_FAILED", ex.getMessage() != null ? ex.getMessage() : "流程执行失败");
         }
     }

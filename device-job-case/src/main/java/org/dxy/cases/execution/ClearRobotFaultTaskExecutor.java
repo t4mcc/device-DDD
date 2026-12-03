@@ -6,11 +6,13 @@ import org.dxy.domain.command.robot.ClearRobotFaultCommand;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.TaskType;
 import org.dxy.domain.model.vo.DeviceResult;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class ClearRobotFaultTaskExecutor implements TaskExecutor {
+    private final TaskDeviceResolver deviceResolver;
 
     private final ClearRobotFaultUseCase useCase;
 
@@ -21,7 +23,7 @@ public class ClearRobotFaultTaskExecutor implements TaskExecutor {
 
     @Override
     public void execute(Task task) {
-        DeviceResult result = useCase.execute(ClearRobotFaultCommand.builder().deviceId(task.getDeviceId()).build());
+        DeviceResult result = useCase.execute(ClearRobotFaultCommand.builder().deviceId(deviceResolver.resolve(task)).build());
         TaskExecutorSupport.finish(task, result);
     }
 }

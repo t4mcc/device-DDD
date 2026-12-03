@@ -7,11 +7,13 @@ import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.RotateDrumSpec;
 import org.dxy.domain.model.vo.TaskType;
 import org.dxy.domain.model.vo.DeviceResult;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class RotateDrumTaskExecutor implements TaskExecutor {
+    private final TaskDeviceResolver deviceResolver;
 
     private final RotateDrumUseCase useCase;
 
@@ -25,7 +27,7 @@ public class RotateDrumTaskExecutor implements TaskExecutor {
         RotateDrumSpec spec = (RotateDrumSpec) task.getSpec();
         DeviceResult result = useCase.execute(RotateDrumCommand.builder()
                 .taskId(task.getTaskId())
-                .deviceId(task.getDeviceId())
+                .deviceId(deviceResolver.resolve(task))
                 .targetColumn(spec.targetColumn())
                 .build());
         TaskExecutorSupport.finish(task, result);

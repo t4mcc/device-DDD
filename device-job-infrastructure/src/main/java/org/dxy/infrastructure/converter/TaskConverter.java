@@ -46,10 +46,10 @@ public class TaskConverter {
         return TaskPO.builder()
                 .id(task.getTaskId().value())
                 .taskType(task.getTaskType() != null ? task.getTaskType().name() : null)
+                .taskCode(task.getTaskCode() != null ? task.getTaskCode().value() : null)
                 .magazineId(magazineId(spec))
                 .discId(discId(spec))
                 .driveId(driveId(spec))
-                .deviceId(task.getDeviceId() != null ? task.getDeviceId().value() : null)
                 .targetColumn(targetColumn(spec))
                 .targetLayer(targetLayer(spec))
                 .targetSlot(targetSlot(spec))
@@ -67,8 +67,8 @@ public class TaskConverter {
         }
         return Task.builder()
                 .taskId(TaskId.builder().value(po.getId()).build())
+                .taskCode(po.getTaskCode() != null ? new org.dxy.domain.model.vo.TaskCode(po.getTaskCode()) : null)
                 .spec(toSpec(po))
-                .deviceId(po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null)
                 .status(po.getStatus() != null ? TaskStatus.valueOf(po.getStatus()) : null)
                 .build();
     }

@@ -1,8 +1,9 @@
 package org.dxy.cases.process.burn;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.cases.process.ProcessContext;
-import org.dxy.cases.process.ProcessGuard;
+
+
+import org.dxy.domain.model.aggregate.Task;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,18 +15,6 @@ public class BurnStartProcess {
 
     private final BurnProcessActions actions;
 
-    public void start(ProcessContext context, ProcessGuard guard) {
-        actions.bindDisc(context);
-        guard.check();
-        actions.reserveDrive(context);
-        guard.check();
-        actions.rotateSource(context);
-        guard.check();
-        actions.openSource(context);
-        guard.check();
-        actions.pickDisc(context);
-        guard.check();
-        actions.closeSource(context);
-        guard.check();
-    }
+    public void start(Task task) {
+        actions.bindDisc(task);        actions.reserveDrive(task);        actions.rotateSource(task);        actions.openSource(task);        actions.pickDisc(task);        actions.closeSource(task);    }
 }

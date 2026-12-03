@@ -32,6 +32,7 @@ import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.springframework.core.annotation.Order;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Order(0)
 @RequiredArgsConstructor
 public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
+    private final TaskDeviceResolver deviceResolver;
 
 
     private final TaskRepository taskRepository;
@@ -149,7 +151,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         }
 
         if (alarm && newlyFailed) {
-            alarmService.raiseAlarm("TASK_FAILED", taskId, task.getDeviceId(), errorCode + ": " + reason);
+            alarmService.raiseAlarm("TASK_FAILED", taskId, deviceResolver.resolve(task), errorCode + ": " + reason);
         }
     }
 

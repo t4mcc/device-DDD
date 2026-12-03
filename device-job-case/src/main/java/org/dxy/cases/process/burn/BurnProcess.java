@@ -1,8 +1,9 @@
 package org.dxy.cases.process.burn;
 
 import lombok.RequiredArgsConstructor;
-import org.dxy.cases.process.ProcessContext;
-import org.dxy.cases.process.ProcessGuard;
+
+
+import org.dxy.domain.model.aggregate.Task;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,8 +15,6 @@ public class BurnProcess {
 
     private final BurnProcessActions actions;
 
-    public void execute(ProcessContext context, ProcessGuard guard) {
-        actions.execute(context);
-        guard.check();
-    }
+    public void execute(Task task) {
+        actions.execute(task);    }
 }

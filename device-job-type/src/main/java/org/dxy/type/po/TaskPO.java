@@ -20,6 +20,9 @@ public class TaskPO extends BasePO {
 
     private String taskType;
 
+    /** 对外展示任务编码 */
+    private String taskCode;
+
     private Long magazineId;
 
     private Long discId;

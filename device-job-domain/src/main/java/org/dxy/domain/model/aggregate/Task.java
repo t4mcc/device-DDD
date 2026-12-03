@@ -13,10 +13,10 @@ import org.dxy.domain.event.task.TaskStartedEvent;
 import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
 import org.dxy.domain.model.aggregate.spec.TaskSpec;
-import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.model.vo.TaskCode;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.model.vo.TaskType;
 
@@ -32,10 +32,10 @@ public class Task extends Aggregate {
 
     /** 任务ID */
     private TaskId taskId;
+    /** 任务编码，用于对外展示 */
+    private TaskCode taskCode;
     /** 任务类型与类型专属资源 */
     private TaskSpec spec;
-    /** 执行任务的设备 */
-    private DeviceId deviceId;
     /** 任务状态：待调度/执行中/成功/失败/已取消 */
     private TaskStatus status;
 
@@ -57,8 +57,11 @@ public class Task extends Aggregate {
     }
 
     /** 指定任务执行的设备。 */
-    public void assignExecutor(DeviceId deviceId) {
-        this.deviceId = deviceId;
+
+
+    /** 绑定对外展示的任务编码 */
+    public void assignTaskCode(TaskCode taskCode) {
+        this.taskCode = taskCode;
     }
 
     /** 资源分配：为需要光盘/光驱的任务替换 spec。 */

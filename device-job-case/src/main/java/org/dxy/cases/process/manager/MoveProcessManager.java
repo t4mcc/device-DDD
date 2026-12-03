@@ -1,28 +1,27 @@
 package org.dxy.cases.process.manager;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.cases.process.executor.MoveProcessExecutor;
+import org.dxy.cases.process.handler.DeviceResultHandler;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Move;
-import org.dxy.domain.model.vo.id.MoveId;
-import org.dxy.domain.model.vo.DiscPosition;
+import org.dxy.domain.model.aggregate.spec.MoveSpec;
+import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.TaskStatus;
+import org.dxy.domain.model.vo.id.MoveId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.cases.process.handler.DeviceResultHandler;
-import org.dxy.domain.model.vo.ProcessType;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.springframework.stereotype.Component;
 
 /**
- * MOVE 流程管理器：创建 Move 流程记录并委托移盘处理器执行。
+ * MOVE 流程管理器：只在启动时接收 Task。
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class MoveProcessManager implements DeviceResultHandler {
+    private final TaskDeviceResolver deviceResolver;
 
     private final TaskRepository taskRepository;
     private final ProcessRepository processRepository;
@@ -34,21 +33,19 @@ public class MoveProcessManager implements DeviceResultHandler {
         return ProcessType.MOVE;
     }
 
-    public void start(ProcessStartContext start) {
-        Task task = taskRepository.getById(start.getTaskId());
-        if (task == null) {
+    public void start(Task task) {
+        if (task == null || !(task.getSpec() instanceof MoveSpec spec)) {
             return;
         }
-        if (processRepository.existsByTaskId(task.getTaskId(), org.dxy.domain.model.vo.ProcessType.MOVE)) {
+        if (processRepository.existsByTaskId(task.getTaskId(), ProcessType.MOVE)) {
             return;
         }
-        Move process = Move.create(MoveId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
-                start.getDiscId(), start.getDeviceId(),
-                position(start.getSourceLocation()), position(start.getHomeLocation()));
+        Move process = Move.create(MoveId.builder().value(idGenerator.generateId()).build(),
+                task.getTaskId(), spec.discId(), deviceResolver.resolve(task), null, null);
         processRepository.save(process);
         moveProcessExecutor.execute(task);
         Task latest = taskRepository.getById(task.getTaskId());
-        if (latest.getStatus() == TaskStatus.SUCCESS) {
+        if (latest == null || latest.getStatus() == TaskStatus.SUCCESS) {
             process.complete();
         } else if (latest.getStatus() == TaskStatus.FAILED || latest.getStatus() == TaskStatus.CANCELLED) {
             process.fail();
@@ -56,9 +53,5 @@ public class MoveProcessManager implements DeviceResultHandler {
             process.markUnknown();
         }
         processRepository.save(process);
-    }
-
-    private String position(DiscPosition position) {
-        return position == null ? null : position.toString();
     }
 }

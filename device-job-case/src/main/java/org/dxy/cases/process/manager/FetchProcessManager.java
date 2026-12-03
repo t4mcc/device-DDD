@@ -2,33 +2,37 @@ package org.dxy.cases.process.manager;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.TaskTerminationPolicy;
-import org.dxy.cases.process.ProcessContext;
-import org.dxy.cases.process.ProcessStartContext;
+import org.dxy.cases.process.handler.DeviceResultHandler;
 import org.dxy.cases.process.migrate.MigrateProcessActions;
+import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Fetch;
-import org.dxy.domain.model.vo.id.FetchId;
+import org.dxy.domain.model.aggregate.spec.MigrateSpec;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.MigrateReturnMode;
+import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.TaskStatus;
+import org.dxy.domain.model.vo.id.FetchId;
+import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
-import org.dxy.cases.process.handler.DeviceResultHandler;
-import org.dxy.domain.model.vo.ProcessType;
 import org.springframework.stereotype.Component;
 
 /**
- * FETCH（回迁）顺序流程管理器。
+ * FETCH（回迁）流程管理器：只在启动时接收 Task。
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class FetchProcessManager implements DeviceResultHandler {
 
     private final TaskRepository taskRepository;
     private final ProcessRepository processRepository;
+    private final DiscRepository discRepository;
+    private final DriveRepository driveRepository;
     private final TaskTerminationPolicy terminationPolicy;
     private final IdGenerator idGenerator;
     private final MigrateProcessActions actions;
@@ -39,93 +43,84 @@ public class FetchProcessManager implements DeviceResultHandler {
         return ProcessType.FETCH;
     }
 
-    public void start(ProcessStartContext start) {
-        Task task = taskRepository.getById(start.getTaskId());
-        if (task == null) {
+    public void start(Task task) {
+        if (task == null || !(task.getSpec() instanceof MigrateSpec spec)) {
             return;
         }
-        Fetch process = Fetch.create(FetchId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
-                start.getDiscId(), start.getDriveId(), start.getLogicalDiscId());
+        Fetch process = Fetch.create(FetchId.builder().value(idGenerator.generateId()).build(),
+                task.getTaskId(), spec.discId(), spec.driveId(), spec.logicalDiscId());
         processRepository.save(process);
-        ProcessContext context = ProcessContext.of(start);
         try {
-            actions.bindDisc(context);
+            actions.bindDisc(task);
             check(task);
-            actions.reserveDrive(context);
+            actions.reserveDrive(task);
             check(task);
-            if (!start.isDiscAlreadyInDrive()) {
-                actions.rotateSource(context);
+            if (!discAlreadyInDrive(spec)) {
+                actions.rotateSource(task);
                 check(task);
-                actions.openSource(context);
+                actions.openSource(task);
                 check(task);
-                actions.pickDisc(context);
+                actions.pickDisc(task);
                 check(task);
-                actions.closeSource(context);
+                actions.closeSource(task);
                 check(task);
-                actions.carryToDrive(context);
+                actions.carryToDrive(task);
                 check(task);
-                actions.ejectTrayLoad(context);
+                actions.ejectTrayLoad(task);
                 check(task);
-                actions.placeToDrive(context);
+                actions.placeToDrive(task);
                 check(task);
-                actions.retractTrayLoad(context);
+                actions.retractTrayLoad(task);
                 check(task);
             }
-            actions.execute(context);
+            actions.execute(task);
             check(task);
-            if (start.getMigrateReturnMode() != MigrateReturnMode.KEEP_DISC) {
-                actions.ejectTrayReturn(context);
+            if (spec.returnMode() != MigrateReturnMode.KEEP_DISC) {
+                actions.ejectTrayReturn(task);
                 check(task);
-                actions.pickFromDrive(context);
+                actions.pickFromDrive(task);
                 check(task);
-                actions.retractTrayReturn(context);
+                actions.retractTrayReturn(task);
                 check(task);
-                actions.rotateHome(context);
+                actions.rotateHome(task);
                 check(task);
-                actions.openHome(context);
+                actions.openHome(task);
                 check(task);
-                actions.carryHome(context);
+                actions.carryHome(task);
                 check(task);
-                actions.placeHome(context);
+                actions.placeHome(task);
                 check(task);
-                actions.closeHome(context);
+                actions.closeHome(task);
                 check(task);
             }
             task.complete("SUCCESS");
             taskRepository.update(task);
-            flush(task);
+            task.pullEvents().forEach(eventBus::post);
             process.complete();
             processRepository.save(process);
         } catch (RuntimeException ex) {
-            failProcess(task, process, start, ex);
+            process.fail();
+            processRepository.save(process);
+            Task latest = taskRepository.getById(task.getTaskId());
+            if (latest != null && latest.getStatus() == TaskStatus.RUNNING) {
+                terminationPolicy.onFailure(task.getTaskId(), spec.driveId(),
+                        "PROCESS_FAILED", ex.getMessage() != null ? ex.getMessage() : "流程执行失败");
+            }
         }
+    }
+
+    private boolean discAlreadyInDrive(MigrateSpec spec) {
+        if (spec.returnMode() != MigrateReturnMode.KEEP_DISC) {
+            return false;
+        }
+        Drive drive = driveRepository.getById(spec.driveId());
+        return drive != null && spec.discId().equals(drive.currentDisc());
     }
 
     private void check(Task task) {
         Task latest = taskRepository.getById(task.getTaskId());
-        if (latest.getStatus() != TaskStatus.RUNNING) {
-            throw new ProcessAbortedException("任务已终止: " + latest.getStatus());
-        }
-    }
-
-    private void failProcess(Task task, Fetch process, ProcessStartContext start, RuntimeException ex) {
-        log.error("[FETCH] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getFetchId().value(), ex);
-        process.fail();
-        processRepository.save(process);
-        Task latest = taskRepository.getById(task.getTaskId());
-        if (latest.getStatus() == TaskStatus.RUNNING) {
-            terminationPolicy.onFailure(task.getTaskId(), start.getDriveId(),
-                    "PROCESS_FAILED", ex.getMessage() != null ? ex.getMessage() : "流程执行失败");
-        }
-    }
-
-    private void flush(Task task) {
-        task.pullEvents().forEach(eventBus::post);
-    }
-
-    private static class ProcessAbortedException extends RuntimeException {
-        private ProcessAbortedException(String message) {
-            super(message);
+        if (latest == null || latest.getStatus() != TaskStatus.RUNNING) {
+            throw new IllegalStateException("任务已终止");
         }
     }
 }

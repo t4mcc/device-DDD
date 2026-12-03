@@ -1,6 +1,5 @@
 package org.dxy.cases.scheduling.strategy;
 
-import lombok.RequiredArgsConstructor;
 import org.dxy.cases.execution.TaskExecutor;
 import org.dxy.cases.execution.TaskExecutorRegistry;
 import org.dxy.domain.model.aggregate.Task;
@@ -15,7 +14,6 @@ import java.util.Map;
  * 任务执行策略工厂：优先使用按业务拆分的策略，其余任务回退到统一 TaskExecutor。
  */
 @Component
-@RequiredArgsConstructor
 public class TaskExecutionStrategyFactory {
 
     private final Map<TaskType, TaskExecutionStrategy> strategies = new EnumMap<>(TaskType.class);
