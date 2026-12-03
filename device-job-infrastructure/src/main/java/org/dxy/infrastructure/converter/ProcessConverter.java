@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * 转换器：各流程聚合 -> 统一流程表。
  */
 @Component
-public class ProcessRecordConverter {
+public class ProcessConverter {
 
     public ProcessPO toPO(Burn process) {
         return base(process.getBurnId().value(), process.getTaskId().value(),

@@ -13,7 +13,7 @@ import org.dxy.domain.model.vo.id.FetchId;
 import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.port.repository.ProcessRecordRepository;
+import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.cases.process.handler.DeviceResultHandler;
 import org.dxy.domain.model.vo.ProcessType;
@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 public class FetchProcessManager implements DeviceResultHandler {
 
     private final TaskRepository taskRepository;
-    private final ProcessRecordRepository processRecordRepository;
+    private final ProcessRepository processRepository;
     private final TaskTerminationPolicy terminationPolicy;
     private final IdGenerator idGenerator;
     private final MigrateProcessActions actions;
@@ -46,7 +46,7 @@ public class FetchProcessManager implements DeviceResultHandler {
         }
         Fetch process = Fetch.create(FetchId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDriveId(), start.getLogicalDiscId());
-        processRecordRepository.save(process);
+        processRepository.save(process);
         ProcessContext context = ProcessContext.of(start);
         try {
             actions.bindDisc(context);
@@ -95,7 +95,7 @@ public class FetchProcessManager implements DeviceResultHandler {
             taskRepository.update(task);
             flush(task);
             process.complete();
-            processRecordRepository.save(process);
+            processRepository.save(process);
         } catch (RuntimeException ex) {
             failProcess(task, process, start, ex);
         }
@@ -111,7 +111,7 @@ public class FetchProcessManager implements DeviceResultHandler {
     private void failProcess(Task task, Fetch process, ProcessStartContext start, RuntimeException ex) {
         log.error("[FETCH] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getFetchId().value(), ex);
         process.fail();
-        processRecordRepository.save(process);
+        processRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());
         if (latest.getStatus() == TaskStatus.RUNNING) {
             terminationPolicy.onFailure(task.getTaskId(), start.getDriveId(),

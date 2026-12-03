@@ -13,7 +13,7 @@ import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Burn;
 import org.dxy.domain.model.vo.id.BurnId;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.port.repository.ProcessRecordRepository;
+import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.cases.process.handler.DeviceResultHandler;
 import org.dxy.domain.model.vo.ProcessType;
@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
 public class BurnProcessManager implements DeviceResultHandler {
 
     private final TaskRepository taskRepository;
-    private final ProcessRecordRepository processRecordRepository;
+    private final ProcessRepository processRepository;
     private final IdGenerator idGenerator;
     private final BurnStartProcess startProcess;
     private final BurnMoveProcess moveProcess;
@@ -47,7 +47,7 @@ public class BurnProcessManager implements DeviceResultHandler {
         }
         Burn process = Burn.create(BurnId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDriveId(), start.getLogicalDiscId());
-        processRecordRepository.save(process);
+        processRepository.save(process);
         ProcessContext context = ProcessContext.of(start);
         ProcessGuard guard = () -> {
             Task latest = taskRepository.getById(task.getTaskId());

@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * 统一流程记录仓储：所有 Burn/Scan/Move/Fetch/Flip 共用一张流程表。
  */
-public interface ProcessRecordRepository {
+public interface ProcessRepository {
 
     boolean hasRunning(TaskId taskId);
 

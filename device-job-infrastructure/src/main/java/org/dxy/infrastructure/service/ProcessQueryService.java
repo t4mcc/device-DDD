@@ -2,9 +2,9 @@ package org.dxy.infrastructure.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import org.dxy.infrastructure.dao.mapper.ProcessRecordMapper;
+import org.dxy.infrastructure.dao.mapper.ProcessMapper;
 import org.dxy.type.po.ProcessPO;
-import org.dxy.type.vo.ProcessRecordVO;
+import org.dxy.type.vo.ProcessVO;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -16,22 +16,22 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ProcessQueryService {
 
-    private final ProcessRecordMapper processRecordMapper;
+    private final ProcessMapper processMapper;
 
-    public List<ProcessRecordVO> findByTaskId(Long taskId) {
+    public List<ProcessVO> findByTaskId(Long taskId) {
         if (taskId == null) {
             return List.of();
         }
         LambdaQueryWrapper<ProcessPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProcessPO::getTaskId, taskId)
                 .orderByAsc(ProcessPO::getId);
-        return processRecordMapper.selectList(wrapper).stream()
+        return processMapper.selectList(wrapper).stream()
                 .map(this::toVO)
                 .toList();
     }
 
-    private ProcessRecordVO toVO(ProcessPO po) {
-        return ProcessRecordVO.builder()
+    private ProcessVO toVO(ProcessPO po) {
+        return ProcessVO.builder()
                 .processId(po.getId())
                 .taskId(po.getTaskId())
                 .processType(po.getProcessType())

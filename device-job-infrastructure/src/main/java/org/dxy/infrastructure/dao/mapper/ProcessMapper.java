@@ -5,5 +5,5 @@ import org.apache.ibatis.annotations.Mapper;
 import org.dxy.type.po.ProcessPO;
 
 @Mapper
-public interface ProcessRecordMapper extends BaseMapper<ProcessPO> {
+public interface ProcessMapper extends BaseMapper<ProcessPO> {
 }

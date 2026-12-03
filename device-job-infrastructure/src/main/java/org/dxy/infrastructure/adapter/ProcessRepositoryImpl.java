@@ -10,9 +10,9 @@ import org.dxy.domain.model.aggregate.process.Scan;
 import org.dxy.domain.model.vo.ProcessStatus;
 import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.domain.port.repository.ProcessRecordRepository;
-import org.dxy.infrastructure.converter.ProcessRecordConverter;
-import org.dxy.infrastructure.dao.mapper.ProcessRecordMapper;
+import org.dxy.domain.port.repository.ProcessRepository;
+import org.dxy.infrastructure.converter.ProcessConverter;
+import org.dxy.infrastructure.dao.mapper.ProcessMapper;
 import org.dxy.type.po.ProcessPO;
 import org.springframework.stereotype.Repository;
 
@@ -24,10 +24,10 @@ import java.util.List;
  */
 @Repository
 @RequiredArgsConstructor
-public class ProcessRecordRepositoryImpl implements ProcessRecordRepository {
+public class ProcessRepositoryImpl implements ProcessRepository {
 
-    private final ProcessRecordMapper processRecordMapper;
-    private final ProcessRecordConverter processRecordConverter;
+    private final ProcessMapper processMapper;
+    private final ProcessConverter processConverter;
 
     @Override
     public boolean hasRunning(TaskId taskId) {
@@ -37,7 +37,7 @@ public class ProcessRecordRepositoryImpl implements ProcessRecordRepository {
         LambdaQueryWrapper<ProcessPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProcessPO::getTaskId, taskId.value())
                 .eq(ProcessPO::getStatus, ProcessStatus.RUNNING.name());
-        return processRecordMapper.selectCount(wrapper) > 0;
+        return processMapper.selectCount(wrapper) > 0;
     }
 
     @Override
@@ -48,43 +48,43 @@ public class ProcessRecordRepositoryImpl implements ProcessRecordRepository {
         LambdaQueryWrapper<ProcessPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(ProcessPO::getTaskId, taskId.value())
                 .eq(ProcessPO::getProcessType, processType.name());
-        return processRecordMapper.selectCount(wrapper) > 0;
+        return processMapper.selectCount(wrapper) > 0;
     }
 
     @Override
     public void save(Burn process) {
-        savePO(processRecordConverter.toPO(process));
+        savePO(processConverter.toPO(process));
     }
 
     @Override
     public void save(Scan process) {
-        savePO(processRecordConverter.toPO(process));
+        savePO(processConverter.toPO(process));
     }
 
     @Override
     public void save(Move process) {
-        savePO(processRecordConverter.toPO(process));
+        savePO(processConverter.toPO(process));
     }
 
     @Override
     public void save(Fetch process) {
-        savePO(processRecordConverter.toPO(process));
+        savePO(processConverter.toPO(process));
     }
 
     @Override
     public void save(Flip process) {
-        savePO(processRecordConverter.toPO(process));
+        savePO(processConverter.toPO(process));
     }
 
     private void savePO(ProcessPO po) {
         LocalDateTime now = LocalDateTime.now();
         po.setUpdateTime(now);
-        ProcessPO existing = processRecordMapper.selectById(po.getId());
+        ProcessPO existing = processMapper.selectById(po.getId());
         if (existing == null) {
             po.setCreateTime(now);
-            processRecordMapper.insert(po);
+            processMapper.insert(po);
         } else {
-            processRecordMapper.updateById(po);
+            processMapper.updateById(po);
         }
     }
 }

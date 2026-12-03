@@ -8,7 +8,7 @@ import org.dxy.cases.process.ProcessStartContext;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.process.Scan;
 import org.dxy.domain.model.vo.TaskStatus;
-import org.dxy.domain.port.repository.ProcessRecordRepository;
+import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 public class ScanTaskFinalizer {
 
     private final TaskRepository taskRepository;
-    private final ProcessRecordRepository processRecordRepository;
+    private final ProcessRepository processRepository;
     private final TaskTerminationPolicy terminationPolicy;
     private final EventBus eventBus;
 
@@ -30,13 +30,13 @@ public class ScanTaskFinalizer {
         taskRepository.update(task);
         task.pullEvents().forEach(eventBus::post);
         process.complete();
-        processRecordRepository.save(process);
+        processRepository.save(process);
     }
 
     public void fail(Task task, Scan process, ProcessStartContext start, RuntimeException ex) {
         log.error("[SCAN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getScanId().value(), ex);
         process.fail();
-        processRecordRepository.save(process);
+        processRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());
         if (latest != null && latest.getStatus() == TaskStatus.RUNNING) {
             terminationPolicy.onFailure(task.getTaskId(), start.getDriveId(),

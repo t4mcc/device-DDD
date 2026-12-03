@@ -6,7 +6,7 @@ import lombok.Builder;
  * 统一流程只读视图。
  */
 @Builder
-public record ProcessRecordVO(
+public record ProcessVO(
         Long processId,
         Long taskId,
         String processType,

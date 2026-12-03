@@ -14,7 +14,7 @@ import org.dxy.domain.model.aggregate.process.Scan;
 import org.dxy.domain.model.vo.id.ScanId;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.port.repository.ProcessRecordRepository;
+import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.cases.process.handler.DeviceResultHandler;
 import org.dxy.domain.model.vo.ProcessType;
@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 public class ScanProcessManager implements DeviceResultHandler {
 
     private final TaskRepository taskRepository;
-    private final ProcessRecordRepository processRecordRepository;
+    private final ProcessRepository processRepository;
     private final IdGenerator idGenerator;
     private final ScanStartProcess startProcess;
     private final ScanMoveProcess moveProcess;
@@ -48,7 +48,7 @@ public class ScanProcessManager implements DeviceResultHandler {
         }
         Scan process = Scan.create(ScanId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDriveId());
-        processRecordRepository.save(process);
+        processRepository.save(process);
         ProcessContext context = ProcessContext.of(start);
         ProcessGuard guard = () -> {
             Task latest = taskRepository.getById(task.getTaskId());

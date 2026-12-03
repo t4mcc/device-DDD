@@ -10,7 +10,7 @@ import org.dxy.domain.model.vo.id.MoveId;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.port.repository.ProcessRecordRepository;
+import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.cases.process.handler.DeviceResultHandler;
 import org.dxy.domain.model.vo.ProcessType;
@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 public class MoveProcessManager implements DeviceResultHandler {
 
     private final TaskRepository taskRepository;
-    private final ProcessRecordRepository processRecordRepository;
+    private final ProcessRepository processRepository;
     private final IdGenerator idGenerator;
     private final MoveProcessExecutor moveProcessExecutor;
 
@@ -39,13 +39,13 @@ public class MoveProcessManager implements DeviceResultHandler {
         if (task == null) {
             return;
         }
-        if (processRecordRepository.existsByTaskId(task.getTaskId(), org.dxy.domain.model.vo.ProcessType.MOVE)) {
+        if (processRepository.existsByTaskId(task.getTaskId(), org.dxy.domain.model.vo.ProcessType.MOVE)) {
             return;
         }
         Move process = Move.create(MoveId.builder().value(idGenerator.generateId()).build(), task.getTaskId(),
                 start.getDiscId(), start.getDeviceId(),
                 position(start.getSourceLocation()), position(start.getHomeLocation()));
-        processRecordRepository.save(process);
+        processRepository.save(process);
         moveProcessExecutor.execute(task);
         Task latest = taskRepository.getById(task.getTaskId());
         if (latest.getStatus() == TaskStatus.SUCCESS) {
@@ -55,7 +55,7 @@ public class MoveProcessManager implements DeviceResultHandler {
         } else {
             process.markUnknown();
         }
-        processRecordRepository.save(process);
+        processRepository.save(process);
     }
 
     private String position(DiscPosition position) {
