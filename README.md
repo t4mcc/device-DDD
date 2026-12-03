@@ -1,408 +1,266 @@
-# ⚙️ Device-Job — 工业设备任务调度引擎
+# Device-Job
 
-> 基于 **DDD + 六边形架构 + CQRS + 事件驱动** 的工业设备实时任务调度系统。
+> 一个以 **DDD 最佳实践** 为目标的工业设备任务调度工程。
+>
+> 用真实的光盘刻录产线，回答一个问题：当业务规则、硬件状态和长流程交织在一起时，领域模型应该长什么样？
 
 ---
 
-## 📦 项目概览
+## 项目定位
 
-Device-Job 专为光盘刻录产线场景设计，通过 **领域驱动设计** 将设备任务抽象为聚合、命令、事件，配合 **CQRS 读写分离** 保证命令侧的业务严谨性与查询侧的展示灵活性。
+Device-Job 服务的光盘刻录产线由转筒、盘匣、光驱、机械手和光盘等物理部件组成。平台负责把“刻录、扫描、迁移、取盘、还盘、翻转”等业务意图，翻译成安全、可恢复的设备动作序列。
+
+它不是一个“为了演示 DDD 而写的示例”，而是一个按生产约束打磨的工程：
+
+- **规则密集**：设备互斥、同设备串行、机械手单盘限制、托盘状态互锁。
+- **状态敏感**：光盘位置、光驱装载、机械手状态、流程进度必须始终一致。
+- **流程较长**：一次刻录跨越移盘、刻录、回迁等多个硬件动作。
+- **外部依赖真实**：PLC、对象存储、消息通道都可能失败或超时。
+
+因此，这个项目希望成为一份可评审、可讨论、可持续演进的 DDD 实践样本：**不是“用了哪些模式”，而是“每条业务规则是否只有一处归属”。**
+
+---
+
+## 这个项目想坚持的原则
+
+1. **业务语言优先**：代码中的名称直接来自领域，而不是数据库表或页面字段。
+2. **规则只写一次**：聚合负责自身不变式，跨聚合规则交给领域服务，流程推进交给应用层。
+3. **模型边界清晰**：聚合之间只通过身份引用，不持有对方的完整对象。
+4. **外部世界可替换**：硬件、存储、消息都通过端口接入，领域层不感知具体实现。
+5. **失败是流程的一部分**：长流程必须可中断、可恢复、可人工接管，而不是假设一切顺利。
+
+---
+
+## DDD 术语与本项目的对应关系
+
+| 术语 | 通俗理解 | 在本项目中的体现 |
+|------|----------|------------------|
+| **限界上下文** | 一个词在某个边界内只有一个含义 | 设备、任务、文件、流程各自独立建模 |
+| **聚合 / 聚合根** | 一致性边界；外部只能引用聚合根 | 设备、光盘、光驱、盘匣、任务、流程、文件等 |
+| **实体** | 有身份、有生命周期、状态会变化 | 设备内部的转筒、机械手等部件 |
+| **值对象** | 没有身份，只由属性定义，创建后不可变 | 光盘位置、盘位坐标、容量、块大小、任务编码 |
+| **领域服务** | 不属于单个聚合、又必须表达的业务规则 | 移盘协同、逻辑盘分配、策略与盘匣绑定 |
+| **领域事件** | 已经发生的业务事实 | 任务创建、资源分配、设备动作完成、流程结束 |
+| **仓储** | 以聚合为单位的持久化抽象 | 按聚合根读写，不暴露数据库细节 |
+| **端口与适配器** | 领域定义“需要什么”，基础设施提供“怎么做” | 设备执行、对象存储、文件清理、编码生成 |
+| **应用服务 / 用例** | 一次业务操作的编排与事务边界 | 创建任务、手动控制设备、取消任务等 |
+| **流程编排** | 跨多个步骤、多个聚合推进业务 | 刻录、扫描、移盘、取盘、翻转流程 |
+| **策略** | 可替换的业务决策点 | 任务创建、任务执行、资源选择 |
+| **读模型** | 面向查询与界面的数据组织 | 查询侧独立组织展示所需数据，不把读逻辑塞进聚合 |
+| **不变式** | 任何时候都必须成立的业务规则 | 光盘只有一个位置、机械手单盘、设备串行 |
+
+---
+
+## 分层与依赖
+
+```text
+┌──────────────────────────────────────────────┐
+│  接口层：HTTP / WebSocket / 消息入口          │
+├──────────────────────────────────────────────┤
+│  应用层：用例、调度、流程编排、事务与事件发布  │
+├──────────────────────────────────────────────┤
+│  领域层：聚合、实体、值对象、领域服务、领域事件 │
+│          端口定义（仓储 / 硬件 / 存储）        │
+├──────────────────────────────────────────────┤
+│  基础设施层：持久化、设备适配、对象存储、推送  │
+└──────────────────────────────────────────────┘
+```
+
+依赖方向始终指向领域：
+
+- **领域层**只表达业务，不依赖具体数据库、消息中间件或硬件 SDK。
+- **应用层**组织用例和流程，负责事务边界与事件发布，不承载业务规则。
+- **基础设施层**实现领域端口，把 MyBatis、WebSocket、PLC 等细节挡在核心之外。
+- **接口层**只做协议转换，不直接操作聚合。
+- **启动与配置**负责装配领域服务、事件总线和数据库迁移。
+- 前端与后台管理是独立应用，不与后端领域模型耦合。
+
+---
+
+## 领域模型全景
+
+### 设备上下文
+
+- **设备**：产线的物理单元，包含转筒和机械手两个子实体。
+- **光驱**：独占资源，维护忙碌、故障、托盘等自身状态。
+- **盘匣**：存储光盘的容器，维护开合状态和槽位几何。
+- **机械手**：单盘搬运机构，只维护空闲、携带、故障等运行状态。
+- **光盘**：位置的唯一权威。它在盘匣、光驱、机械手之间移动，其他部件不替它记账。
+
+### 任务上下文
+
+- **任务单**：只保存任务身份、类型规格和生命周期状态，不预绑定执行设备。
+- **任务规格**：由任务类型决定所需资源，例如光盘、光驱、盘匣、文件或逻辑盘。
+- **任务工厂**：保证每种任务都以一致的方式创建，并产生对应的创建事件。
+
+### 文件上下文
+
+- **桶**、**写入策略**、**逻辑盘**、**文件**与**块**构成文件生命周期模型。
+- 逻辑盘只记录策略与创建时容量；文件分配以块为单位，块不可再分。
+- 文件可能跨盘存放，跨盘状态以块的实际位置为准，而不是额外维护一份“真相”。
+
+### 流程上下文
+
+- **刻录、扫描、移盘、取盘、翻转**各自拥有独立的流程聚合。
+- 每个流程只关心自己的阶段、资源和生命周期，不共享一个“万能流程对象”。
+- 流程状态是业务事实，不是调度器的临时变量。
+
+### 三条关键模型规则
+
+1. **光盘位置只有一个权威**：位置属于光盘，光驱、机械手、盘匣只描述自己的状态。
+2. **任务不指定设备**：任务只声明需要什么资源，执行时由资源反推设备并按设备串行调度。
+3. **聚合之间只存身份**：需要协作时通过领域服务或应用层编排，不把另一个聚合塞进当前聚合。
+
+---
+
+## 领域服务：跨聚合规则的家
+
+当一条规则同时涉及多个聚合，放进任何一个聚合都会造成职责倾斜时，本项目使用领域服务：
+
+- **移盘协同**：光盘、源容器、目标容器、机械手必须共同满足前置条件；执行后统一落定各自状态。
+- **逻辑盘分配**：按顺序消费可用逻辑盘，块按原始顺序写入，容量与封盘规则集中表达。
+- **策略与盘匣绑定**：策略可用范围与盘匣归属之间的约束，不属于某一个聚合。
+
+领域服务保持“纯粹”：通过参数和端口获得所需能力，不依赖仓储实现，也不依赖 Spring。
+
+---
+
+## 仓储与端口
+
+- 仓储以**聚合**为单位，而不是以表为单位。
+- 读取聚合时返回完整的业务对象；调用方看不到 PO、SQL 或缓存。
+- 外部能力通过端口表达：设备执行、对象存储、文件清理、任务编码生成。
+- 适配器负责把端口翻译成具体技术实现，替换硬件或存储时不改领域代码。
+- **事务边界在应用层**：领域对象只负责状态与规则，提交与回滚由用例统一控制。
+
+---
+
+## 应用层：用例、调度与编排
+
+应用层做三件事，且只做这三件事：
+
+1. **组织用例**：一次业务操作对应一个明确的用例入口，负责加载聚合、调用领域能力、保存结果。
+2. **调度任务**：按设备串行执行，启动时恢复待处理任务，并用周期扫描兜底遗漏。
+3. **编排流程**：把领域事件翻译成下一步业务动作，推动长流程前进。
+
+几个刻意坚持的设计：
+
+- **创建任务只有一个入口**：任务身份与任务编码由应用层生成，接口层不能自行拼装聚合。
+- **设备在运行时解析**：任务不保存设备字段，调度时根据任务资源反推所属设备。
+- **流程按类型拆分**：刻录、扫描、移盘、取盘、翻转各有自己的流程模型和阶段编排，避免一个通用流程类不断膨胀。
+- **中断不重放**：涉及硬件动作的流程中断后进入人工处理，不盲目重试已经可能执行过的动作。
+- **事件提交后发布**：聚合先完成状态变更，应用层在事务提交后统一发布领域事件。
+
+---
+
+## 事件驱动与一致性
+
+- 领域事件表达“已经发生的事实”，由聚合产生，由应用层发布。
+- 订阅者可以推进流程、同步其他聚合的状态，或向界面推送实时变化。
+- 跨聚合一致性采用**最终一致**，强一致只保留在单个聚合内部。
+- 设备状态通过原生 WebSocket 实时推送，前端不靠轮询猜测设备状态。
+- 失败事件同样是一等公民：它们驱动故障标记、流程终止和人工介入。
+
+---
+
+## 关键设计决策
+
+| 决策 | 原因 |
+|------|------|
+| 任务单不保存执行设备 | 设备是执行期资源，提前绑定会让任务模型过早耦合调度细节 |
+| 光盘位置由光盘维护 | 避免光驱、机械手、盘匣各存一份位置后互相矛盾 |
+| 光驱与机械手只维护自身状态 | 物理部件不应替其他部件记账，职责单一才能保证一致性 |
+| 流程按业务动作拆分聚合 | 每类流程的规则和恢复策略不同，通用流程模型会侵蚀业务语义 |
+| 文件分配以块为单位 | 块不可分，跨盘与容量计算才能有确定结果 |
+| 事件在提交后发布 | 避免“事件已发出、事务却回滚”的假事实 |
+| 硬件动作与状态落定分离 | 先确认硬件事实，再更新领域状态，失败可进入补偿或人工处理 |
+
+---
+
+## 如何阅读这个项目
+
+建议按“业务 → 模型 → 编排 → 基础设施”的顺序阅读：
+
+1. **先看业务故事**：一条刻录任务从创建到完成，中间经过哪些设备、哪些状态。
+2. **再看聚合边界**：哪些规则被放进了聚合，哪些被刻意留在外面。
+3. **再看领域服务**：跨聚合规则为什么没有塞进某一个聚合。
+4. **然后看用例与流程**：一次业务操作如何组织事务，流程如何从事件推进。
+5. **最后看适配器**：哪些外部依赖被端口隔离，替换它们需要改哪里。
+
+可以用下面几个问题自检这个项目是否真的在实践 DDD：
+
+- 同一条业务规则，是否只存在一处？
+- 聚合能否在不启动数据库和硬件的情况下被理解和验证？
+- 新增一种任务或流程时，是否只需要扩展，而不是修改大量条件分支？
+- 外部系统替换时，领域层是否完全不需要改动？
+- 流程失败后，系统是否知道“哪些动作可能已经发生”？
+
+---
+
+## 技术栈
 
 | 维度 | 选型 |
 |------|------|
 | 语言 | Java 17 |
 | 框架 | Spring Boot 3.5 |
 | 架构 | DDD + 六边形架构 |
-| 模式 | CQRS（命令/查询分离） |
-| 事件 | Guava EventBus（基础设施） + Spring `@EventListener`（领域编排） |
 | 持久化 | MyBatis-Plus + Flyway |
-| 前端 | Vue 3 + Element Plus + TypeScript |
+| 事件 | 进程内领域事件总线 |
+| 实时通信 | 原生 WebSocket |
+| 前端 | Vue 3 + TypeScript + Vite |
+| 后台管理 | 独立后台应用 |
 
 ---
 
-## 🧱 DDD 分层架构
+## 快速开始
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    device-job-trigger                     │
-│   HTTP 控制器 · Guava EventBus 监听器 · 设备事件回调     │
-├─────────────────────────────────────────────────────────┤
-│                   device-job-application                  │
-│   Process Manager 编排 · 命令调度 · 应用端口定义          │
-├─────────────────────────────────────────────────────────┤
-│                     device-job-domain                     │
-│   聚合(Task/Disc/Drive/Robot) · 命令 · 领域事件 · 端口    │
-├─────────────────────────────────────────────────────────┤
-│                device-job-infrastructure                  │
-│   适配器(Repository/Device) · MyBatis · 设备驱动          │
-├─────────────────────────────────────────────────────────┤
-│              device-job-type (共享常量/DTO/PO)            │
-└─────────────────────────────────────────────────────────┘
-```
+前置条件：JDK 17、MySQL、pnpm。
 
-### 各模块职责
-
-| 模块 | 职责 |
-|------|------|
-| `device-job-type` | 共享常量（`TaskType`/`ProcessStep`/`ProcessStatus`）、DTO、PO、设备事件 |
-| `device-job-domain` | 领域核心：聚合根（`Task`）、命令（`*Command`）、领域事件（`*Event`）、端口定义 |
-| `device-job-application` | 应用编排：Process Manager（`TaskProcessManager`）、命令处理器（`CommandDispatcher`）、补偿注册表（`CompensationRegistry`） |
-| `device-job-infrastructure` | 适配器实现：Repository、`DeviceExecutionAdapter`、`TaskReadSyncListener`、`DeviceOperator` |
-| `device-job-trigger` | 外部入口：HTTP Controller（`TaskGroupController`/`TaskController`）、Guava 监听器 |
-| `device-job-app` | Spring Boot 启动类 + Guava EventBus 配置 |
-
-### 依赖方向
-
-```
-Trigger → Application → Domain ← Infrastructure
-                          ↓
-                     端口接口
-                          ↓
-                    适配器实现
-```
-
----
-
-## 🎯 CQRS 模式
-
-系统将 **命令侧（写）** 与 **查询侧（读）** 完全分离：
-
-### 命令侧（Command Model）— `task` 表
-
-- **聚合根** `Task` 封装完整的业务状态机，校验每一步的合法性
-- 接收 `*Command` → 校验状态 → 变更聚合状态 → 发布 `*Event`
-- 事件驱动 Process Manager 进行下一步编排
-- 使用 **Guava EventBus** 在领域层与应用层之间传递事件
-
-**典型命令流：**
-```
-TaskCreatedCommand → Task.handle() → TaskCreatedEvent
-                                                ↓
-                        TaskProcessManager 监听到事件
-                                                ↓
-                          ResourcesAllocatedCommand → Task.handle() → ...
-```
-
-### 查询侧（Query Model）— `task_read` 表
-
-- 独立的 **读模型**，通过 `TaskReadSyncListener` 订阅领域事件，实时同步
-- 树形结构，`level` 字段区分层级：`level=1` 任务组、`level=2` 子任务
-- 按 `parentId` 建立父子关系，前端展开时按需加载子节点
-
-**同步流：**
-```
-TaskCreatedEvent → TaskReadSyncListener → INSERT task_read (level=1 组 + level=2 子任务)
-ResourcesAllocatedEvent → TaskReadSyncListener → UPDATE disc_id / drive_id
-BurnSucceededEvent → TaskReadSyncListener → UPDATE 子任务状态
-```
-
----
-
-## 🔄 任务类型与状态机
-
-### 三种任务类型
-
-| 类型 | 说明 | 步骤链 |
-|------|------|--------|
-| `BURN` | 标准刻录 | `INIT → RES_ALLOC → MOVE_IN → BURN → MOVE_OUT` |
-| `MIGRATE` | 迁移刻录 | `INIT → RES_ALLOC → MOVE_IN → BURN → MIGRATE → MOVE_OUT` |
-| `CLEANUP` | 清理 | `INIT → RES_ALLOC → CLEAN` |
-
-### 核心步骤
-
-| 步骤 | 含义 | 业务动作 |
-|------|------|----------|
-| `INIT` | 初始 | 任务创建，等待资源分配 |
-| `RES_ALLOC` | 资源分配 | 分配光盘(disc)与光驱(drive) |
-| `MOVE_IN` | **移盘** | 机械臂将光盘从盘匣移至光驱 |
-| `BURN` | **刻录** | 光驱执行刻录操作 |
-| `MIGRATE` | **迁移** | (仅 MIGRATE 类型) 数据迁移 |
-| `MOVE_OUT` | **还盘** | 机械臂将光盘从光驱归回盘匣 |
-| `CLEAN` | 清理 | 清理光驱/设备 |
-
-### 任务状态
-
-| 状态 | 含义 |
-|------|------|
-| `INIT` | 任务已创建 |
-| `READY` | 资源已分配，待执行 |
-| `RUNNING` | 正在执行 |
-| `COMPLETED` | 全部步骤完成 |
-| `FAILED` | 步骤失败，任务终止 |
-
----
-
----
-
-## 🧭 Process Manager 编排层
-
-`TaskProcessManager` 是整个任务流转的 **流程编排中枢**，位于应用层（`device-job-application`），通过 Guava EventBus `@Subscribe` 订阅所有领域事件，驱动任务逐步推进。
-
-> **为什么是 Process Manager 而不是 Saga？**
-> Burn/Scan/Migration 这类设备操作本质是**流程编排**（orchestration），不是长事务一致性协议。
-> Process Manager 显式维护每个任务的流程实例状态（`ProcessInstance`：当前步骤、已分配资源、状态），
-> 根据「事件 + 当前步骤」路由下一步命令；补偿只是注册在具体步骤上的**可选能力**，
-> 而不是像 Saga 那样为整个流程默认定义补偿链。
-
-### Process Manager 职责
-
-| 能力 | 说明 |
-|------|------|
-| **流程实例** | `ProcessInstance` 跟踪 taskId/taskType/当前步骤/资源/状态 |
-| **事件监听** | 订阅领域事件，覆盖任务全生命周期 |
-| **命令调度** | 通过 `CommandDispatcher` 将下一步命令发回领域层 |
-| **步骤路由** | 按事件 + 当前步骤推进 `ProcessStep`（WAITING_MOVE → MOVING → BURNING → RETURNING → FINISHED） |
-| **设备调用** | 设备调用在命令处理器中通过 `DeviceExecution` 端口执行 |
-| **可选补偿** | `CompensationRegistry` 按步骤注册补偿动作，失败时仅对已注册步骤执行 |
-
-### 编排示例 — BURN 类型
-
-```
-TaskProcessManager 监听        → 派发命令             → 下一个事件
-────────────────────────────────────────────────────────
-TaskCreatedEvent       → ResourcesAllocatedCommand   → ResourcesAllocatedEvent
-ResourcesAllocatedEvent  → TaskStartedCommand + MoveDiscCommand
-  (ProcessInstance.assignResources, step → MOVING)
-DriveLoadedEvent       → BurnDiscCommand              → DriveCompletedEvent
-  (step → BURNING)
-DriveCompletedEvent    → ReturnDiscCommand            → DiscReturnedToSlotEvent
-  (step → RETURNING)
-DiscReturnedToSlotEvent → TaskCompletedCommand        → 任务完成
-  (step → FINISHED, ProcessInstance.complete())
-```
-
-### 补偿（可选能力）
-
-```java
-// 仅 MOVING 步骤注册了补偿：移盘失败时释放已分配的光盘资源
-registry.register(ProcessStep.MOVING, instance -> {
-    Disc disc = discRepository.getById(instance.getDiscId());
-    disc.release();
-    discRepository.update(disc);
-});
-```
-
-未注册补偿的步骤失败时仅标记流程失败，不执行任何回滚——这正是"补偿是可选能力"而非默认语义的体现。
-
----
-
-## 🗄️ Flyway 数据库迁移
-
-项目使用 **Flyway** 自动管理数据库版本，启动时自动检测并执行未运行的迁移脚本，无需手动建表。
-
-### 配置
-
-```yaml
-# application-dev.yml
-spring:
-  flyway:
-    enabled: true               # 启用 Flyway
-    baseline-on-migrate: true   # 非空库也允许基线
-    clean-disabled: true        # 禁止误删数据
-    locations: classpath:db/migration
-    table: flyway_schema_history
-```
-
-### 迁移脚本
-
-`device-job-app/src/main/resources/db/migration/`
-
-| 版本 | 文件 | 内容 |
-|------|------|------|
-| V1 | `V1__device.sql` | 创建设备表 |
-| V2 | `V2__disc.sql` | 创建光盘表 |
-| V3 | `V3__drive.sql` | 创建光驱表 |
-| V4 | `V4__magazine.sql` | 创建盘匣表 |
-| V5 | `V5__task.sql` | 创建任务表（命令模型） |
-| V6 | `V6__domain_event.sql` | 创建领域事件表 |
-| V7 | `V7__task_read.sql` | 创建读模型表（CQRS 查询侧） |
-
-启动时 Flyway 自动按版本号顺序执行，`flyway_schema_history` 表记录执行历史。如需种子数据，可在对应 V 版本中直接编写 INSERT 语句。
-
----
-
-## ⚡ 核心流程详解
-
-### 刻录流程（BURN）
-
-```
-用户创建任务
-     │
-     ▼
-TaskCreatedEvent ──→ TaskReadSyncListener ──→ INSERT task_read (组+子任务)
-     │
-     ▼
-TaskProcessManager ──→ ResourcesAllocatedCommand
-     │
-     ▼
-ResourcesAllocatedEvent ──→ TaskReadSyncListener ──→ UPDATE disc_id/drive_id
-     │
-     ▼
-TaskProcessManager ──→ TaskStartedCommand + MoveDiscCommand（ProcessInstance.assignResources）
-     │
-     ▼
-MoveDiscCommandHandler ──→ DeviceExecution.moveDisc()
-     │                          │
-     │                          ▼
-     │                  DeviceOperator.placeDisc() → DeviceResult
-     │                          │
-     │                          ▼
-     │                  Drive.confirmLoaded() → DriveLoadedEvent
-     │                          │
-     ▼                          ▼
-TaskProcessManager ◄── DriveLoadedEvent（step → BURNING）
-     │
-     └──→ BurnDiscCommand
-              │
-              ▼
-            ...（刻录 → 还盘 → 完成）
-```
-
-### 完整链路对照表
-
-```
-用户触发 → TaskCreatedEvent
-  → ProcessManager: 建立 ProcessInstance → 分配资源 → ResourcesAllocatedEvent
-    → SyncListener: 写入 discId/driveId
-    → ProcessManager: 下一步 = TaskStarted + MoveDisc
-  → Handler: 通知设备移盘 → DeviceExecution.moveDisc()
-    → Adapter: deviceOperator.placeDisc()
-    → 聚合事件: DriveLoadedEvent（step → BURNING）
-  → ProcessManager: 移盘完成 → 下一步 = BurnDiscCommand
-  → Handler: 通知设备刻录 → DeviceExecution.burn()
-    → Adapter: deviceOperator.startBurn()
-    → 聚合事件: DriveCompletedEvent（step → RETURNING）
-  → ProcessManager: 刻录完成 → 下一步 = ReturnDiscCommand
-  → Handler: 通知设备还盘 → DeviceExecution.returnDisc()
-    → Adapter: deviceOperator.returnDisc()
-    → 聚合事件: DiscReturnedToSlotEvent（step → FINISHED，流程完成）
-  → ProcessManager: 还盘完成 → TaskCompletedCommand
-    → SyncListener: 更新 MOVE_OUT 状态 + 组状态 = COMPLETED
-```
-
-### 事件总线模型
-
-系统使用 **两个事件总线** 协同工作：
-
-```
-┌────────────────────────────────────────────────────┐
-│                   领域事件总线                        │
-│              (Guava EventBus)                       │
-│                                                      │
-│  TaskCreatedEvent → [TaskProcessManager,            │
-│                      TaskReadSyncListener]          │
-│  ResourcesAllocatedEvent → [同上]                    │
-│  DriveLoadedEvent → [同上]                          │
-│  DriveCompletedEvent → [同上]                       │
-│  ...                                                 │
-└────────────────────────────────────────────────────┘
-                   ↕ 事件驱动
-┌────────────────────────────────────────────────────┐
-│                   设备事件总线                        │
-│              (Guava EventBus)                       │
-│                                                      │
-│  DiscMoveCompleted → DiscMoveCommandListener        │
-│  BurnCompleted → [相应监听器]                        │
-│  DiscReturnCompleted → [相应监听器]                  │
-└────────────────────────────────────────────────────┘
-```
-
----
-
-## 🗄️ CQRS 读模型 — 树形展示
-
-### 表结构 `task_read`
+1）创建数据库（字符集 `utf8mb4`，库名含连字符，需使用反引号）：
 
 ```sql
-task_read (
-  id            BIGINT        -- 节点ID
-  task_group_id BIGINT        -- 任务组ID，同组共享
-  parent_id     BIGINT        -- 父节点ID，根节点为 NULL
-  task_name     VARCHAR(256)  -- 节点名称
-  task_type     VARCHAR(50)   -- 任务类型
-  step_code     VARCHAR(50)   -- 步骤码
-  status        VARCHAR(20)   -- 状态
-  error_message VARCHAR(500)  -- 错误信息
-  device_id     BIGINT        -- 设备ID
-  disc_id       BIGINT        -- 光盘ID
-  drive_id      BIGINT        -- 光驱ID
-  level         TINYINT       -- 层级: 1=任务组, 2=子任务
-  sort_order    INT           -- 排序
-)
+CREATE DATABASE IF NOT EXISTS `device-job` DEFAULT CHARSET utf8mb4;
 ```
 
-### 前端展示
-
-```
-┌─ 任务组 (level=1) ─────────────────────────────────┐
-│ 任务组ID │ 类型 │ 状态 │ 设备ID │ 创建时间 │ 展开 ▶ │
-├────────────────────────────────────────────────────┤
-│ 展开后显示子任务 (level=2):                          │
-│ ┌─ 子表格 ───────────────────────────────────────┐ │
-│ │ 子任务(移盘) │ 状态 │ 光盘ID │ 光驱ID │ 错误信息 │ │
-│ │ 子任务(刻录) │ 状态 │ 光盘ID │ 光驱ID │ 错误信息 │ │
-│ │ 子任务(回迁) │ 状态 │ 光盘ID │ 光驱ID │ 错误信息 │ │
-│ └─────────────────────────────────────────────────┘ │
-└────────────────────────────────────────────────────┘
-```
-
-- 根节点列表只查 `level=1` 的数据
-- 展开行时按 `parentId` 动态加载子节点
-- 支持按状态（INIT/READY/RUNNING/COMPLETED/FAILED）和类型（BURN/MIGRATE/CLEANUP）筛选
-
----
-
-## 🧩 关键代码位置
-
-| 关注点 | 文件 |
-|--------|------|
-| 任务聚合状态机 | `device-job-domain/.../aggregate/Task.java` |
-| 领域事件定义 | `device-job-domain/.../event/task/*.java`、`event/drive/*.java`、`event/disc/*.java` |
-| 命令定义 | `device-job-domain/.../command/burn/*.java`、`command/task/*.java` |
-| Process Manager 编排 | `device-job-application/.../process/TaskProcessManager.java` |
-| 流程实例状态 | `device-job-application/.../process/ProcessInstance.java` |
-| 补偿能力 | `device-job-application/.../process/CompensationRegistry.java` + `ProcessCompensationConfig.java` |
-| CQRS 读模型同步 | `device-job-infrastructure/.../listener/TaskReadSyncListener.java` |
-| 设备执行适配器 | `device-job-infrastructure/.../adapter/DeviceExecutionAdapter.java` |
-| 设备驱动抽象 | `device-job-infrastructure/.../device/DeviceOperator.java` |
-| 读模型 REST API | `device-job-trigger/.../http/TaskGroupController.java` |
-| EventBus 配置 | `device-job-app/.../config/GuavaConfig.java` |
-| 前端任务页面 | `device-job-ui/src/views/task/index.vue` |
-| 前端 API 定义 | `device-job-ui/src/api/modules/system.ts` |
-
----
-
-## 🔧 快速开始
+2）构建并启动后端（Windows 使用 `mvnw.cmd`，macOS/Linux 使用 `./mvnw`）：
 
 ```bash
-# 1. 创建数据库
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS device_job DEFAULT CHARSET utf8mb4;"
-
-# 2. 启动后端 — Flyway 自动建表（无需手动执行 SQL）
-cd device-job-app
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-
-# 启动前端
-cd device-job-ui
-npm install
-npm run dev
-
-# 访问 http://localhost:8848
+./mvnw.cmd -pl device-job-app -am -DskipTests install
+./mvnw.cmd -pl device-job-app spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
-### 环境配置
+3）启动前端：
+
+```bash
+cd device-job-ui
+pnpm install
+pnpm dev
+```
 
 - 后端端口：`8081`
 - 前端端口：`8848`
-- 前端代理：`/api/device` → `localhost:8081`，`/api/admin` → `localhost:80`
-- 数据库：`device_job`，用户 `root`，密码 `123456`
+- 数据库：`device-job`（开发环境默认 `root` / `123456`）
+- 前端通过 Vite 代理访问后端与独立后台服务
 
 ---
 
-## 📐 架构原则
+## 工程约定
 
-1. **领域层零依赖** — domain 层不依赖任何框架或基础设施
-2. **端口适配器** — 所有外部依赖通过端口接口反转
-3. **事件驱动** — 聚合状态变更通过事件通知下游，不直接调用
-4. **CQRS 读写分离** — 命令走 `Task` 聚合 + `task` 表，查询走 `task_read` 读模型
-5. **Process Manager 编排** — 跨步骤流程由 `TaskProcessManager` 统一编排，显式维护流程实例状态；补偿作为可选能力按步骤注册，而非 Saga 式默认补偿链
+- 领域注释使用中文，类型、方法和变量使用英文。
+- 参数错误使用 `IllegalArgumentException`；业务规则违反使用领域异常。
+- 领域异常向上传播，不在应用层重复包装。
+- 数据库迁移只追加、不修改历史脚本。
+- 新增任务类型或流程时，优先扩展模型与策略，而不是在主流程里增加条件分支。
+
+---
+
+## 持续演进
+
+这个项目的目标不是“完成一个系统”，而是持续回答：
+
+- 领域边界是否还能更准确？
+- 哪些规则仍然散落在应用层或基础设施层？
+- 流程恢复与人工接管是否足够安全？
+- 新同学能否只读领域代码就理解业务？
+
+欢迎把它当作一份可讨论的 DDD 样本，而不只是一套能跑的服务。
