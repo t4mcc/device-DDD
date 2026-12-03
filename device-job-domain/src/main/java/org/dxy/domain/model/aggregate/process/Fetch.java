@@ -36,6 +36,7 @@ public class Fetch extends Aggregate {
         this.driveId = driveId;
         this.logicalDiscId = logicalDiscId;
         this.status = ProcessStatus.RUNNING;
+
     }
 
     public static Fetch create(FetchId fetchId, TaskId taskId, DiscId discId, DriveId driveId,
