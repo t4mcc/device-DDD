@@ -41,6 +41,7 @@ public class Fetch extends Aggregate {
     public static Fetch create(FetchId fetchId, TaskId taskId, DiscId discId, DriveId driveId,
                                LogicalDiscId logicalDiscId) {
         return new Fetch(fetchId, taskId, discId, driveId, logicalDiscId);
+
     }
 
     public static Fetch load(FetchId fetchId, TaskId taskId, DiscId discId, DriveId driveId,
