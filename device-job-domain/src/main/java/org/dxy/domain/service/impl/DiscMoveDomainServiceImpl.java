@@ -45,7 +45,6 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
             requireBusiness(isInSlot(context.sourceMagazine(), context.from().discSlot(), context.disc()),
                     "源槽位没有该光盘");
             require(context.targetDrive() != null, "目标光驱不存在");
-            requireBusiness(!context.targetDrive().hasDisc(), "光驱内已有光盘");
 
             DiscPosition from = context.sourceMagazine().toPosition(context.from().discSlot());
             rotateIfNeeded(context.device(), from.column(), context.taskId(),
@@ -309,7 +308,6 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
         require(device != null, "设备不存在");
         RobotArm robot = device.getRobot();
         require(robot != null, "机械手不存在");
-        requireBusiness(robot.getCarryingDiscId() == null, "机械手已携带光盘");
         requireBusiness(robot.getStatus() == RobotStatus.IDLE, "机械手不在空闲状态: " + robot.getStatus());
     }
 

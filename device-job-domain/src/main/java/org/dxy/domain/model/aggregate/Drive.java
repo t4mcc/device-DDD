@@ -1,7 +1,5 @@
 package org.dxy.domain.model.aggregate;
 
-import org.dxy.domain.model.vo.id.DeviceId;
-
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,6 +9,7 @@ import org.dxy.domain.event.drive.DriveReservedEvent;
 import org.dxy.domain.event.drive.DriveStatusChangedEvent;
 import org.dxy.domain.event.drive.TrayEjectedEvent;
 import org.dxy.domain.event.drive.TrayRetractedEvent;
+import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -20,7 +19,8 @@ import org.dxy.domain.model.vo.TrayState;
 import java.time.LocalDateTime;
 
 /**
- * 聚合根：光驱（独占、抽片状态、装载）
+ * 聚合根：光驱（独占、抽片状态）。
+ * <p>光驱不维护当前光盘；光盘当前位置由 Disc 权威维护。</p>
  */
 @Getter
 @Builder
@@ -33,9 +33,6 @@ public class Drive extends Aggregate {
     private DeviceId deviceId;
     /** 光驱状态：空闲/忙碌/故障/离线 */
     private DriveStatus status;
-    /** 当前装载的光盘；空表示无盘，通过 {@link #hasDisc()} / {@link #currentDisc()} 访问。 */
-    @Getter(AccessLevel.NONE)
-    private DiscId currentDiscId;
     /** 抽片状态：收回/弹出 */
     private TrayState trayState;
 
@@ -48,28 +45,17 @@ public class Drive extends Aggregate {
                 .build();
     }
 
-    public static Drive load(DriveId driveId, DeviceId deviceId, DriveStatus status, DiscId currentDiscId, TrayState trayState) {
+    public static Drive load(DriveId driveId, DeviceId deviceId, DriveStatus status, TrayState trayState) {
         return Drive.builder()
                 .driveId(driveId)
                 .deviceId(deviceId)
                 .status(status)
-                .currentDiscId(currentDiscId)
                 .trayState(trayState != null ? trayState : TrayState.RETRACTED)
                 .build();
     }
 
     public boolean isIdle() {
         return status == DriveStatus.IDLE;
-    }
-
-    /** 光驱内是否装载光盘。 */
-    public boolean hasDisc() {
-        return currentDiscId != null;
-    }
-
-    /** 当前装载的光盘；无盘时返回 null。 */
-    public DiscId currentDisc() {
-        return currentDiscId;
     }
 
     public boolean reserve(TaskId taskId) {
@@ -93,8 +79,8 @@ public class Drive extends Aggregate {
         return true;
     }
 
+    /** 记录装盘事件；光盘位置由 Disc 维护。 */
     public void loadDisc(TaskId taskId, DiscId discId) {
-        this.currentDiscId = discId;
         addEvent(org.dxy.domain.event.drive.DriveLoadedEvent.builder()
                 .taskId(taskId)
                 .driveId(driveId)
@@ -104,7 +90,6 @@ public class Drive extends Aggregate {
 
     public void release(TaskId taskId) {
         this.status = DriveStatus.IDLE;
-        this.currentDiscId = null;
         this.trayState = TrayState.RETRACTED;
         addEvent(org.dxy.domain.event.drive.DriveReleasedEvent.builder()
                 .taskId(taskId)
@@ -114,7 +99,6 @@ public class Drive extends Aggregate {
 
     public void forceRelease(TaskId taskId) {
         this.status = DriveStatus.IDLE;
-        this.currentDiscId = null;
         this.trayState = TrayState.RETRACTED;
         addEvent(org.dxy.domain.event.drive.DriveForceReleasedEvent.builder()
                 .taskId(taskId)
@@ -152,7 +136,7 @@ public class Drive extends Aggregate {
                 .build());
     }
 
-    /** 清除光驱故障（维护/复位）：FAULT → IDLE。 */
+    /** 清除光驱故障（维护复位）：FAULT → IDLE。 */
     public void clearFault() {
         if (this.status != DriveStatus.FAULT) {
             return;

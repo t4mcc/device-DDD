@@ -55,7 +55,11 @@ public class PlaceDiscManualUseCaseImpl implements PlaceDiscManualUseCase {
         }
         DiscId discId;
         try {
-            discId = device.requireCarriedDiscId();
+            Disc carried = discRepository.findCarried(command.deviceId());
+            if (carried == null) {
+                throw new IllegalStateException("机械手未携带光盘");
+            }
+            discId = carried.getDiscId();
         } catch (IllegalStateException e) {
             return DeviceResult.fail("NO_DISC", e.getMessage());
         }

@@ -28,6 +28,7 @@ import org.dxy.domain.model.aggregate.spec.RetractTraySpec;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.TaskId;
+import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.model.vo.TaskStatus;
@@ -53,6 +54,7 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
 
     private final TaskRepository taskRepository;
     private final DriveRepository driveRepository;
+    private final DiscRepository discRepository;
     private final AlarmService alarmService;
     private final DeviceStateCommandHandler commandHandler;
     private final EventBus eventBus;
@@ -176,16 +178,17 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
         if (drive == null) {
             return;
         }
-        if (!drive.hasDisc()) {
+        org.dxy.domain.model.aggregate.Disc disc = discRepository.findByCurrentDrive(driveId);
+        if (disc == null) {
             drive.forceRelease(taskId);
             driveRepository.save(drive);
             flush(drive);
         } else {
             commandHandler.handle(MarkDiscAbnormalCommand.builder()
-                    .discId(drive.currentDisc()).taskId(taskId)
+                    .discId(disc.getDiscId()).taskId(taskId)
                     .reason("终态收敛: 光驱内仍有盘").build());
-            log.warn("[Termination] drive still holds disc, keep currentDiscId | driveId={}, discId={}",
-                    driveId.value(), drive.currentDisc().value());
+            log.warn("[Termination] drive still holds disc | driveId={}, discId={}",
+                    driveId.value(), disc.getDiscId().value());
         }
     }
 

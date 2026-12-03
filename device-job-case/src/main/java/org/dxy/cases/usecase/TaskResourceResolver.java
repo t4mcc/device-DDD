@@ -68,8 +68,9 @@ public class TaskResourceResolver {
 
     private CreateTaskCommand resolvePlaceDisc(CreateTaskCommand command, Device device) {
         DiscId discId = command.discId();
-        if (discId == null) {
-            discId = device != null ? device.getCarriedDiscId() : null;
+        if (discId == null && device != null) {
+            Disc carried = discRepository.findCarried(device.getDeviceId());
+            discId = carried != null ? carried.getDiscId() : null;
         }
         if (discId == null) {
             throw new IllegalStateException("机械手未携带光盘，无法放盘");
@@ -99,12 +100,9 @@ public class TaskResourceResolver {
             requireDisc(command.discId());
             return command;
         }
-        if (!drive.hasDisc()) {
-            throw new IllegalStateException("光驱内没有光盘: " + command.driveId().value());
-        }
-        Disc disc = discRepository.getById(drive.currentDisc());
+        Disc disc = discRepository.findByCurrentDrive(command.driveId());
         if (disc == null) {
-            throw new IllegalStateException("光驱当前光盘不存在: " + drive.currentDisc().value());
+            throw new IllegalStateException("光驱内没有光盘: " + command.driveId().value());
         }
         if (!(disc.getCurrentLocation() instanceof DiscLocation.InDrive from)
                 || !from.driveId().equals(drive.getDriveId())) {

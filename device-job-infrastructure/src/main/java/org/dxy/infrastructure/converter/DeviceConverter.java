@@ -3,13 +3,8 @@ package org.dxy.infrastructure.converter;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.entity.RobotArm;
 import org.dxy.domain.model.entity.Drum;
-import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DeviceModel;
-import org.dxy.domain.model.vo.DiscPosition;
-import org.dxy.domain.model.vo.MagazinePosition;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.model.vo.id.DiscId;
-import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.DeviceStatus;
 import org.dxy.domain.model.vo.DrumStatus;
 import org.dxy.domain.model.vo.RobotStatus;
@@ -24,30 +19,6 @@ public class DeviceConverter {
 
     public DevicePO toPO(Device device) {
         RobotArm robot = device.getRobot();
-        CarryTarget target = robot != null ? robot.getCurrentTarget() : null;
-        String targetType = null;
-        Long targetDriveId = null;
-        Integer targetColumn = null;
-        Integer targetLayer = null;
-        Integer targetSlot = null;
-        Integer targetDiscIndex = null;
-        if (target instanceof CarryTarget.DriveTarget drive) {
-            targetType = "DRIVE";
-            targetDriveId = drive.driveId().value();
-        } else if (target instanceof CarryTarget.SlotTarget slot) {
-            targetType = "SLOT";
-            targetColumn = slot.position().column();
-            targetLayer = slot.position().layer();
-            targetSlot = slot.position().magazineSlot();
-            targetDiscIndex = slot.position().discSlot();
-        } else if (target instanceof CarryTarget.MagazineTarget magazine) {
-            targetType = "MAGAZINE";
-            targetColumn = magazine.position().column();
-            targetLayer = magazine.position().layer();
-            targetSlot = magazine.position().magazineSlot();
-        } else if (target instanceof CarryTarget.HomeTarget) {
-            targetType = "HOME";
-        }
         return DevicePO.builder()
                 .id(device.getDeviceId().value())
                 .ip(device.getIp())
@@ -64,14 +35,6 @@ public class DeviceConverter {
                 .slotsPerMagazine(device.getDrum() != null ? device.getDrum().getSlotsPerMagazine() : null)
                 .drives(device.getModel() != null ? device.getModel().getDrives() : null)
                 .robotStatus(robot != null && robot.getStatus() != null ? robot.getStatus().name() : null)
-                .robotCarryingDiscId(robot != null && robot.getCarryingDiscId() != null
-                        ? robot.getCarryingDiscId().value() : null)
-                .robotTargetType(targetType)
-                .robotTargetDriveId(targetDriveId)
-                .robotTargetColumn(targetColumn)
-                .robotTargetLayer(targetLayer)
-                .robotTargetSlot(targetSlot)
-                .robotTargetDiscIndex(targetDiscIndex)
                 .build();
     }
 
@@ -90,9 +53,7 @@ public class DeviceConverter {
                 ? DeviceModel.fromCode(po.getModel())
                 : DeviceModel.CDL_600;
         RobotArm robot = RobotArm.load(
-                po.getRobotStatus() != null ? RobotStatus.valueOf(po.getRobotStatus()) : RobotStatus.IDLE,
-                po.getRobotCarryingDiscId() != null ? DiscId.builder().value(po.getRobotCarryingDiscId()).build() : null,
-                toTarget(po));
+                po.getRobotStatus() != null ? RobotStatus.valueOf(po.getRobotStatus()) : RobotStatus.IDLE);
         return Device.load(
                 DeviceId.builder().value(po.getId()).build(),
                 po.getIp(),
@@ -103,36 +64,5 @@ public class DeviceConverter {
                 drum,
                 robot
         );
-    }
-
-    private CarryTarget toTarget(DevicePO po) {
-        String type = po.getRobotTargetType();
-        if ("DRIVE".equals(type) && po.getRobotTargetDriveId() != null) {
-            return CarryTarget.toDrive(DriveId.builder().value(po.getRobotTargetDriveId()).build());
-        }
-        if ("HOME".equals(type)) {
-            return CarryTarget.home();
-        }
-        if ("SLOT".equals(type)
-                && isPositive(po.getRobotTargetColumn())
-                && isPositive(po.getRobotTargetLayer())
-                && isPositive(po.getRobotTargetSlot())
-                && isPositive(po.getRobotTargetDiscIndex())) {
-            return CarryTarget.toSlot(new DiscPosition(
-                    po.getRobotTargetColumn(), po.getRobotTargetLayer(),
-                    po.getRobotTargetSlot(), po.getRobotTargetDiscIndex()));
-        }
-        if (("SLOT".equals(type) || "MAGAZINE".equals(type))
-                && isPositive(po.getRobotTargetLayer())
-                && isPositive(po.getRobotTargetSlot())) {
-            int column = isPositive(po.getRobotTargetColumn()) ? po.getRobotTargetColumn() : 1;
-            return CarryTarget.toMagazine(new MagazinePosition(
-                    column, po.getRobotTargetLayer(), po.getRobotTargetSlot()));
-        }
-        return null;
-    }
-
-    private boolean isPositive(Integer value) {
-        return value != null && value > 0;
     }
 }

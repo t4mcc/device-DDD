@@ -113,8 +113,10 @@ public class FetchProcessManager implements DeviceResultHandler {
         if (spec.returnMode() != MigrateReturnMode.KEEP_DISC) {
             return false;
         }
-        Drive drive = driveRepository.getById(spec.driveId());
-        return drive != null && spec.discId().equals(drive.currentDisc());
+        Disc disc = discRepository.getById(spec.discId());
+        return disc != null
+                && disc.getCurrentLocation() instanceof DiscLocation.InDrive inDrive
+                && inDrive.driveId().equals(spec.driveId());
     }
 
     private void check(Task task) {

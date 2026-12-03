@@ -11,10 +11,9 @@ export interface DrumVO {
 }
 
 export interface RobotVO {
-  robotId: number;
+  deviceId: number;
   status: string;
   carryingDiscId: number | null;
-  zPosition: number | null;
 }
 
 export interface DriveVO {

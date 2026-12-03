@@ -59,7 +59,6 @@ public class MoveRobotArmUseCaseImpl implements MoveRobotArmUseCase {
             return result;
         }
         device.robotArmMovedTo(target);
-        deviceRepository.save(device);
         for (DomainEvent event : device.pullEvents()) {
             eventBus.post(event);
         }

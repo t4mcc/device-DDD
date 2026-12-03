@@ -7,7 +7,6 @@ import lombok.Getter;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.event.device.DeviceActivatedEvent;
 import org.dxy.domain.event.device.DeviceDeactivatedEvent;
-import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.event.device.DeviceRegisteredEvent;
 import org.dxy.domain.event.device.DeviceStatusChangedEvent;
 import org.dxy.domain.model.entity.Drum;
@@ -140,20 +139,6 @@ public class Device extends Aggregate {
         return activated;
     }
 
-    /** 当前机械手携带的光盘；空手返回 null。 */
-    public DiscId getCarriedDiscId() {
-        return robot != null ? robot.getCarryingDiscId() : null;
-    }
-
-    /** 取机械手携带的光盘；空手时拒绝。 */
-    public DiscId requireCarriedDiscId() {
-        DiscId discId = getCarriedDiscId();
-        if (discId == null) {
-            throw new DomainException("机械手未携带光盘");
-        }
-        return discId;
-    }
-
     /**
      * 变更设备运行状态，并记录状态变更事件。
      *
@@ -256,8 +241,8 @@ public class Device extends Aggregate {
     /**
      * 校验机械手目标盘匣并解析为搬运目标。
      * <p>只做领域规则校验，不执行硬件移动、不改变机械手状态；真正的硬件移动
-     * 由应用层调用 {@code DeviceExecution.carryMove(...)} 完成，成功后调用
-     * {@link #robotArmMovedTo(CarryTarget)} 更新位置并发布事件。</p>
+     * 由应用层调用 {@code DeviceExecution.carryMove(...)} 完成。目标属于业务调度信息，
+     * 随命令/流程传递，不在机械手上持久化。</p>
      *
      * @param layer        层号（1 基）
      * @param magazineSlot 层内盘匣位（1 基）
@@ -268,7 +253,8 @@ public class Device extends Aggregate {
     }
 
     /**
-     * 记录机械手已移动到目标位置（硬件执行成功后调用）。
+     * 登记机械手已移动到目标位置（硬件执行成功后调用）。
+     * <p>目标只作为事实随事件发布，不写入设备/机械手状态。</p>
      *
      * @param target 已到达的目标位置
      */

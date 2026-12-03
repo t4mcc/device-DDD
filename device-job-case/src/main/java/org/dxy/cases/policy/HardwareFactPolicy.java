@@ -9,7 +9,6 @@ import org.dxy.domain.command.drive.MarkDriveBusyCommand;
 import org.dxy.domain.command.drive.MarkDriveFaultCommand;
 import org.dxy.domain.command.drive.MarkDriveIdleCommand;
 import org.dxy.domain.command.robot.MarkRobotFaultCommand;
-import org.dxy.domain.command.robot.UpdateRobotArmPositionCommand;
 import org.dxy.domain.event.exec.BurnCompletedEvent;
 import org.dxy.domain.event.exec.BurnFailedEvent;
 import org.dxy.domain.event.exec.BurnStartedEvent;
@@ -20,7 +19,6 @@ import org.dxy.domain.event.exec.ScanCompletedEvent;
 import org.dxy.domain.event.exec.ScanFailedEvent;
 import org.dxy.domain.event.exec.ScanStartedEvent;
 import org.dxy.domain.event.robot.DiscMoveFailedEvent;
-import org.dxy.domain.event.robot.DiscMovedEvent;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.springframework.stereotype.Component;
 
@@ -83,14 +81,6 @@ public class HardwareFactPolicy implements EventListener<BurnStartedEvent> {
     public void on(MigrationFailedEvent event) {
         commandHandler.handle(MarkDriveFaultCommand.builder()
                 .driveId(event.driveId()).taskId(event.taskId()).reason(event.errorCode()).build());
-    }
-
-    @Subscribe
-    public void on(DiscMovedEvent event) {
-        commandHandler.handle(UpdateRobotArmPositionCommand.builder()
-                .deviceId(event.deviceId())
-                .target(event.target())
-                .build());
     }
 
     @Subscribe

@@ -482,7 +482,7 @@ export function useDrumAnimation(
         if (Number.isFinite(to) && to !== selectedColumn.value) applyRotate(to);
         break;
       }
-      case "ROBOT_STATE_CHANGED": {
+      case "ROBOT_ARM_MOVED": {
         // 本地动画进行中不打断
         if (armState.value !== "idle") break;
         const z = Number(payload.zPosition);

@@ -82,7 +82,6 @@ org\dxy\type\dto\device\ClearRobotFaultRequest.class
 org\dxy\type\dto\device\DeviceConfigSnapshot.class
 org\dxy\type\dto\device\TaskResult$TaskResultBuilder.class
 org\dxy\type\vo\DiscVO$DiscVOBuilder.class
-org\dxy\type\po\ProcessInstancePO.class
 org\dxy\type\po\FileCrossDiscPO.class
 org\dxy\type\constant\TaskStep.class
 org\dxy\type\dto\task\PlaceDiscTaskRequest.class
@@ -113,7 +112,6 @@ org\dxy\type\vo\DrumVO.class
 org\dxy\type\dto\device\RotateDrumRequest.class
 org\dxy\type\vo\BucketVO$BucketVOBuilder.class
 org\dxy\type\dto\device\DriveConfig.class
-org\dxy\type\po\ProcessInstancePO$ProcessInstancePOBuilder.class
 org\dxy\type\vo\OperationStrategyVO$OperationStrategyVOBuilder.class
 org\dxy\type\po\DevicePO$DevicePOBuilder.class
 org\dxy\type\po\AlarmPO$AlarmPOBuilder.class

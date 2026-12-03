@@ -26,4 +26,10 @@ public interface DiscRepository extends BaseRepository<Disc, DiscId> {
      * @return 不存在时返回 null
      */
     Disc getOneByPosition(DeviceId deviceId, int column, int layer, int magazineSlot, int discSlot);
+
+    /** 按当前位置查询光驱内的光盘 */
+    Disc findByCurrentDrive(org.dxy.domain.model.vo.id.DriveId driveId);
+
+    /** 查询某设备机械手当前携带的光盘（位置由 Disc 权威维护） */
+    Disc findCarried(DeviceId deviceId);
 }

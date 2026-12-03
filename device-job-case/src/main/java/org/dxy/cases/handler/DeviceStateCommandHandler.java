@@ -7,7 +7,6 @@ import org.dxy.domain.command.drive.MarkDriveBusyCommand;
 import org.dxy.domain.command.drive.MarkDriveFaultCommand;
 import org.dxy.domain.command.drive.MarkDriveIdleCommand;
 import org.dxy.domain.command.robot.MarkRobotFaultCommand;
-import org.dxy.domain.command.robot.UpdateRobotArmPositionCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
@@ -41,16 +40,6 @@ public class DeviceStateCommandHandler {
 
     public void handle(MarkDriveFaultCommand command) {
         changeDriveStatus(command.driveId(), DriveStatus.FAULT);
-    }
-
-    public void handle(UpdateRobotArmPositionCommand command) {
-        Device device = deviceRepository.getById(command.deviceId());
-        if (device == null) {
-            return;
-        }
-        device.robotArmMovedTo(command.target());
-        deviceRepository.save(device);
-        flush(device);
     }
 
     public void handle(MarkRobotFaultCommand command) {

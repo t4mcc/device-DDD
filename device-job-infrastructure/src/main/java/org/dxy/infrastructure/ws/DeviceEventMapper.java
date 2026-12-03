@@ -18,6 +18,7 @@ import org.dxy.domain.event.robot.DiscMovedEvent;
 import org.dxy.domain.event.robot.DiscPickedEvent;
 import org.dxy.domain.event.robot.DiscPlacedEvent;
 import org.dxy.domain.event.robot.DiscReturnedEvent;
+import org.dxy.domain.event.robot.RobotArmMovedEvent;
 import org.dxy.domain.event.robot.RobotStateChangedEvent;
 import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscLocation;
@@ -44,6 +45,7 @@ public class DeviceEventMapper {
 
     public static final String DRUM_ROTATED = "DRUM_ROTATED";
     public static final String ROBOT_STATE_CHANGED = "ROBOT_STATE_CHANGED";
+    public static final String ROBOT_ARM_MOVED = "ROBOT_ARM_MOVED";
     public static final String DISC_PICKED = "DISC_PICKED";
     public static final String DISC_PLACED = "DISC_PLACED";
     public static final String DISC_MOVED = "DISC_MOVED";
@@ -89,8 +91,12 @@ public class DeviceEventMapper {
             return new MappedDeviceEvent(ROBOT_STATE_CHANGED, null, null, null, payload(
                     "deviceId", e.deviceId().value(),
                     "oldStatus", name(e.oldStatus()),
-                    "newStatus", name(e.newStatus()),
-                    "zPosition", e.target() != null ? AxisResolver.zFor(e.target()) : null));
+                    "newStatus", name(e.newStatus())));
+        }
+        if (event instanceof RobotArmMovedEvent e) {
+            return new MappedDeviceEvent(ROBOT_ARM_MOVED, e.deviceId().value(), null, null, payload(
+                    "deviceId", e.deviceId().value(),
+                    "zPosition", AxisResolver.zFor(e.target())));
         }
         if (event instanceof DiscPickedEvent e) {
             return new MappedDeviceEvent(DISC_PICKED, null, e.discId().value(), null, payload(

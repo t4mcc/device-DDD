@@ -2,18 +2,15 @@ package org.dxy.infrastructure.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.DiscLocationType;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.MagazineOpenState;
-import org.dxy.domain.model.vo.MagazinePosition;
 import org.dxy.domain.model.vo.TrayState;
 import org.dxy.infrastructure.dao.service.DeviceService;
 import org.dxy.infrastructure.dao.service.DiscService;
 import org.dxy.infrastructure.dao.service.DriveService;
 import org.dxy.infrastructure.dao.service.MagazineService;
-import org.dxy.infrastructure.device.AxisResolver;
 import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;
 import org.dxy.type.po.DrivePO;
@@ -76,8 +73,7 @@ public class DeviceStatusQueryService {
         return RobotVO.builder()
                 .deviceId(po.getId())
                 .status(po.getRobotStatus())
-                .carryingDiscId(po.getRobotCarryingDiscId())
-                .zPosition(robotZ(po))
+                .carryingDiscId(currentCarriedDiscId(deviceId))
                 .build();
     }
 
@@ -161,10 +157,28 @@ public class DeviceStatusQueryService {
                 .deviceId(po.getDeviceId())
                 .driveId(po.getId())
                 .status(po.getStatus())
-                .currentDiscId(po.getCurrentDiscId())
+                .currentDiscId(currentDiscId(po.getId()))
                 .trayState(po.getTrayState())
                 .trayOpen(TrayState.EJECTED.name().equalsIgnoreCase(po.getTrayState()))
                 .build();
+    }
+
+    private Long currentDiscId(Long driveId) {
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getCurrentType, DiscLocationType.IN_DRIVE.name())
+                .eq(DiscPO::getCurrentDriveId, driveId)
+                .last("limit 1");
+        DiscPO disc = discService.getOne(wrapper);
+        return disc != null ? disc.getId() : null;
+    }
+
+    private Long currentCarriedDiscId(Long deviceId) {
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getCurrentType, DiscLocationType.CARRIED.name())
+                .eq(DiscPO::getDeviceId, deviceId)
+                .last("limit 1");
+        DiscPO disc = discService.getOne(wrapper);
+        return disc != null ? disc.getId() : null;
     }
 
     private MagazineVO toMagazineVO(MagazinePO po, Map<Integer, Long> slots) {
@@ -244,24 +258,5 @@ public class DeviceStatusQueryService {
     private String formatPosition(DiscPosition position) {
         return position.column() + "-" + position.layer() + "-"
                 + position.magazineSlot() + "-" + position.discSlot();
-    }
-
-    private Integer robotZ(DevicePO po) {
-        if (po.getRobotTargetDriveId() != null) {
-            List<DriveVO> drives = getDrives(po.getId());
-            for (int i = 0; i < drives.size(); i++) {
-                if (po.getRobotTargetDriveId().equals(drives.get(i).driveId())) {
-                    return AxisResolver.zForDriveIndex(i);
-                }
-            }
-            return 0;
-        }
-        if (po.getRobotTargetLayer() != null && po.getRobotTargetSlot() != null) {
-            int column = po.getRobotTargetColumn() != null && po.getRobotTargetColumn() > 0
-                    ? po.getRobotTargetColumn() : 1;
-            return AxisResolver.zFor(CarryTarget.toMagazine(new MagazinePosition(
-                    column, po.getRobotTargetLayer(), po.getRobotTargetSlot())));
-        }
-        return 0;
     }
 }

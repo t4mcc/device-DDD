@@ -7,7 +7,6 @@ import lombok.Builder;
 public record RobotVO(
         Long deviceId,
         String status,
-        Long carryingDiscId,
-        Integer zPosition
+        Long carryingDiscId
 ) {
 }

@@ -74,27 +74,6 @@ public class DevicePO extends BasePO {
     /** 机械手状态：IDLE / CARRYING / FAULT ... */
     private String robotStatus;
 
-    /** 机械手当前携带的光盘ID（null = 未持盘） */
-    private Long robotCarryingDiscId;
-
-    /** 机械手目标类型：DRIVE（光驱）/ SLOT（盘匣槽位），可空 */
-    private String robotTargetType;
-
-    /** 目标光驱ID（robotTargetType=DRIVE 时有效） */
-    private Long robotTargetDriveId;
-
-    /** 目标列（robotTargetType=SLOT 时有效） */
-    private Integer robotTargetColumn;
-
-    /** 目标层（robotTargetType=SLOT 时有效） */
-    private Integer robotTargetLayer;
-
-    /** 目标盘匣号（robotTargetType=SLOT 时有效） */
-    private Integer robotTargetSlot;
-
-    /** 目标盘位/盘匣内光盘序号（robotTargetType=SLOT 时有效） */
-    private Integer robotTargetDiscIndex;
-
     // ════════════════════════════════════════════════════════════
     // 光驱配置
     // ════════════════════════════════════════════════════════════

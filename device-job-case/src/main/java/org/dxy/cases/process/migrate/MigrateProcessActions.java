@@ -252,8 +252,9 @@ public class MigrateProcessActions {
         if (migrateReturnMode(task) != MigrateReturnMode.KEEP_DISC) {
             return false;
         }
-        Drive drive = driveRepository.getById(driveId(task));
-        return drive != null && discId(task).equals(drive.currentDisc());
+        Disc disc = disc(task);
+        return disc.getCurrentLocation() instanceof DiscLocation.InDrive inDrive
+                && inDrive.driveId().equals(driveId(task));
     }
 
     private Disc disc(Task task) {

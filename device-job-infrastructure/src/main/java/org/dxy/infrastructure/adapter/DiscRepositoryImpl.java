@@ -97,4 +97,30 @@ public class DiscRepositoryImpl
         return po == null ? null : discConverter.toDomain(po);
     }
 
+    @Override
+    public Disc findByCurrentDrive(org.dxy.domain.model.vo.id.DriveId driveId) {
+        if (driveId == null || driveId.value() == null) {
+            return null;
+        }
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getCurrentType, DiscLocationType.IN_DRIVE.name())
+                .eq(DiscPO::getCurrentDriveId, driveId.value())
+                .last("limit 1");
+        DiscPO po = discService.getOne(wrapper);
+        return po == null ? null : discConverter.toDomain(po);
+    }
+
+    @Override
+    public Disc findCarried(DeviceId deviceId) {
+        if (deviceId == null || deviceId.value() == null) {
+            return null;
+        }
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getCurrentType, DiscLocationType.CARRIED.name())
+                .eq(DiscPO::getDeviceId, deviceId.value())
+                .last("limit 1");
+        DiscPO po = discService.getOne(wrapper);
+        return po == null ? null : discConverter.toDomain(po);
+    }
+
 }
