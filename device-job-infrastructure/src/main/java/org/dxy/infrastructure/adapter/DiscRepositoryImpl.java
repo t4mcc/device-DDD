@@ -7,7 +7,6 @@ import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.DiscLocationType;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.DiscSerialNumber;
-import org.dxy.domain.model.vo.DiscStatus;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.MagazineId;
@@ -58,9 +57,7 @@ public class DiscRepositoryImpl
     @Override
     public List<Disc> listAvailable() {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DiscPO::getStatus, DiscStatus.BLANK.name())
-                .eq(DiscPO::getDisabled, false)
-                .eq(DiscPO::getCurrentType, DiscLocationType.IN_MAGAZINE_SLOT.name())
+        wrapper.eq(DiscPO::getCurrentType, DiscLocationType.IN_MAGAZINE_SLOT.name())
                 .isNotNull(DiscPO::getModel);
         return discService.list(wrapper).stream().map(discConverter::toDomain).toList();
     }
@@ -77,8 +74,6 @@ public class DiscRepositoryImpl
                 .eq(DiscPO::getCurrentType, DiscLocationType.IN_MAGAZINE_SLOT.name())
                 .in(DiscPO::getCurrentMagazineId, ids)
                 .eq(DiscPO::getModel, model.getModel())
-                .eq(DiscPO::getStatus, DiscStatus.BLANK.name())
-                .eq(DiscPO::getDisabled, false)
                 .orderByAsc(DiscPO::getId);
         return discService.list(wrapper).stream().map(discConverter::toDomain).toList();
     }

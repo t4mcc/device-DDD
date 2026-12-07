@@ -1,6 +1,6 @@
 package org.dxy.cases.process.executor;
 
-import org.dxy.domain.model.aggregate.process.Move;
+import org.dxy.domain.model.aggregate.process.Process;
 import org.springframework.stereotype.Component;
 
 /**
@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class MovePositionService {
 
-    public void apply(Move move) {
+    public void apply(Process process) {
         // 位置更新已由 MoveTaskHandler 内的领域服务完成
     }
 }

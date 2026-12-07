@@ -41,7 +41,7 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
             validateCommon(context.disc(), context.device());
             require(context.sourceMagazine() != null, "源盘匣不存在");
             require(context.from() != null, "源槽位缺失");
-            requireBusiness(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getStatus());
+            requireBusiness(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getCurrentLocation());
             requireBusiness(isInSlot(context.sourceMagazine(), context.from().discSlot(), context.disc()),
                     "源槽位没有该光盘");
             require(context.targetDrive() != null, "目标光驱不存在");
@@ -79,7 +79,7 @@ public class DiscMoveDomainServiceImpl implements DiscMoveDomainService {
             require(context.targetMagazine() != null, "目标盘匣不存在");
             require(context.from() != null, "源槽位缺失");
             require(context.to() != null, "目标槽位缺失");
-            requireBusiness(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getStatus());
+            requireBusiness(context.disc().isInLibrary(), "光盘不在库: " + context.disc().getCurrentLocation());
             requireBusiness(isInSlot(context.sourceMagazine(), context.from().discSlot(), context.disc()),
                     "源槽位没有该光盘");
 

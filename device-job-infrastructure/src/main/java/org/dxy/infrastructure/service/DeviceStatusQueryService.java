@@ -9,13 +9,16 @@ import org.dxy.domain.model.vo.MagazineOpenState;
 import org.dxy.domain.model.vo.TrayState;
 import org.dxy.infrastructure.dao.service.DeviceService;
 import org.dxy.infrastructure.dao.service.DiscService;
+import org.dxy.infrastructure.dao.service.DiscSideService;
 import org.dxy.infrastructure.dao.service.DriveService;
 import org.dxy.infrastructure.dao.service.MagazineService;
 import org.dxy.type.po.DevicePO;
 import org.dxy.type.po.DiscPO;
+import org.dxy.type.po.DiscSidePO;
 import org.dxy.type.po.DrivePO;
 import org.dxy.type.po.MagazinePO;
 import org.dxy.type.vo.DeviceVO;
+import org.dxy.type.vo.DiscSideVO;
 import org.dxy.type.vo.DiscVO;
 import org.dxy.type.vo.DriveVO;
 import org.dxy.type.vo.DrumVO;
@@ -27,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * 设备状态查询服务（只读）：直接查询写侧 PO，在应用层组装 DTO。
@@ -40,6 +44,7 @@ public class DeviceStatusQueryService {
     private final DriveService driveService;
     private final MagazineService magazineService;
     private final DiscService discService;
+    private final DiscSideService discSideService;
 
     public DrumVO getDrum(Long deviceId) {
         DevicePO po = deviceService.getById(deviceId);
@@ -105,8 +110,17 @@ public class DeviceStatusQueryService {
     public List<DiscVO> getDiscs(Long deviceId) {
         LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(DiscPO::getDeviceId, deviceId).orderByAsc(DiscPO::getId);
-        return discService.list(wrapper).stream()
-                .map(this::toDiscVO)
+        List<DiscPO> discs = discService.list(wrapper);
+        if (discs.isEmpty()) {
+            return List.of();
+        }
+        List<Long> discIds = discs.stream().map(DiscPO::getId).toList();
+        LambdaQueryWrapper<DiscSidePO> sideWrapper = new LambdaQueryWrapper<>();
+        sideWrapper.in(DiscSidePO::getDiscId, discIds).orderByAsc(DiscSidePO::getSide);
+        Map<Long, List<DiscSidePO>> sidesByDisc = discSideService.list(sideWrapper).stream()
+                .collect(Collectors.groupingBy(DiscSidePO::getDiscId));
+        return discs.stream()
+                .map(po -> toDiscVO(po, sidesByDisc.getOrDefault(po.getId(), List.of())))
                 .toList();
     }
 
@@ -206,32 +220,54 @@ public class DeviceStatusQueryService {
         return sb.toString();
     }
 
-    private DiscVO toDiscVO(DiscPO po) {
+    private DiscVO toDiscVO(DiscPO po, List<DiscSidePO> sidePOs) {
+        String faceUpSide = po.getFaceUpSide() != null ? po.getFaceUpSide() : "A";
+        List<DiscSideVO> sides = sidePOs.stream()
+                .map(this::toDiscSideVO)
+                .toList();
+        DiscSidePO faceUp = sidePOs.stream()
+                .filter(side -> faceUpSide.equalsIgnoreCase(side.getSide()))
+                .findFirst()
+                .orElse(null);
         return DiscVO.builder()
                 .discId(po.getId())
                 .discCode(po.getDiscCode())
                 .serialNumber(po.getSerialNumber())
                 .model(po.getModel())
-                .capacityBytes(capacityBytesOf(po.getModel()))
-                .usableCapacityBytes(usableCapacityBytesOf(po.getModel()))
-                .usedCapacity(po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L)
-                .status(po.getStatus())
-                .disabled(Boolean.TRUE.equals(po.getDisabled()))
+                .faceUpSide(faceUpSide)
+                .sides(sides)
+                .capacityBytes(faceUp != null ? faceUp.getCapacity() : capacityBytesOf(po.getModel()))
+                .usableCapacityBytes(faceUp != null ? faceUp.getUsableCapacity() : usableCapacityBytesOf(po.getModel()))
+                .usedCapacity(faceUp != null && faceUp.getUsedCapacity() != null ? faceUp.getUsedCapacity() : 0L)
+                .status(faceUp != null ? faceUp.getStatus() : null)
+                .disabled(faceUp != null && Boolean.TRUE.equals(faceUp.getDisabled()))
                 .currentLocation(locationOf(po))
                 .currentDriveId(po.getCurrentDriveId())
                 .build();
     }
 
-    /** 标称容量由型号推导；型号未登记或未知时返回 null。 */
-    private Long capacityBytesOf(String modelCode) {
-        DiscModel model = DiscModel.fromModelOrNull(modelCode);
-        return model != null ? model.getCapacity() : null;
+    private DiscSideVO toDiscSideVO(DiscSidePO po) {
+        return DiscSideVO.builder()
+                .discSideId(po.getId())
+                .side(po.getSide())
+                .capacity(po.getCapacity())
+                .usableCapacity(po.getUsableCapacity())
+                .usedCapacity(po.getUsedCapacity())
+                .status(po.getStatus())
+                .disabled(Boolean.TRUE.equals(po.getDisabled()))
+                .build();
     }
 
-    /** 实际可写容量由型号推导；型号未登记或未知时返回 null。 */
+    /** 标称容量由型号单面推导；型号未登记或未知时返回 null。 */
+    private Long capacityBytesOf(String modelCode) {
+        DiscModel model = DiscModel.fromModelOrNull(modelCode);
+        return model != null ? model.capacityPerSide() : null;
+    }
+
+    /** 实际可写容量由型号单面推导；型号未登记或未知时返回 null。 */
     private Long usableCapacityBytesOf(String modelCode) {
         DiscModel model = DiscModel.fromModelOrNull(modelCode);
-        return model != null ? model.getUsableCapacity() : null;
+        return model != null ? model.usableCapacityPerSide() : null;
     }
 
     /** 由写侧位置字段推导台账字符串；盘匣坐标从 magazine PO 取。 */

@@ -8,13 +8,14 @@ import org.dxy.cases.process.migrate.MigrateProcessActions;
 import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.aggregate.process.Fetch;
+import org.dxy.domain.model.aggregate.process.Process;
+import org.dxy.domain.model.aggregate.process.spec.FetchProcessSpec;
 import org.dxy.domain.model.aggregate.spec.MigrateSpec;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.MigrateReturnMode;
 import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.TaskStatus;
-import org.dxy.domain.model.vo.id.FetchId;
+import org.dxy.domain.model.vo.id.ProcessId;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.IdGenerator;
@@ -47,8 +48,9 @@ public class FetchProcessManager implements DeviceResultHandler {
         if (task == null || !(task.getSpec() instanceof MigrateSpec spec)) {
             return;
         }
-        Fetch process = Fetch.create(FetchId.builder().value(idGenerator.generateId()).build(),
-                task.getTaskId(), spec.discId(), spec.driveId(), spec.logicalDiscId());
+        Process process = Process.create(ProcessId.builder().value(idGenerator.generateId()).build(),
+                task.getTaskId(),
+                new FetchProcessSpec(spec.discId(), spec.driveId(), spec.logicalDiscId()));
         processRepository.save(process);
         try {
             actions.bindDisc(task);

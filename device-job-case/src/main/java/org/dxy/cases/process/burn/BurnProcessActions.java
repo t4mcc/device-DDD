@@ -15,6 +15,7 @@ import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.BurnSpec;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.DiscSide;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.CarryTarget;
@@ -22,6 +23,7 @@ import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DiscSideRepository;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
@@ -47,6 +49,7 @@ public class BurnProcessActions {
     private final MagazineRepository magazineRepository;
     private final DriveRepository driveRepository;
     private final DiscRepository discRepository;
+    private final DiscSideRepository discSideRepository;
     private final DeviceExecution deviceExecution;
     private final StateSyncPolicy stateSyncPolicy;
     private final EventBus eventBus;
@@ -56,9 +59,15 @@ public class BurnProcessActions {
         if (disc == null) {
             throw new IllegalStateException("光盘不存在: " + value(discId(task)));
         }
-        if (!disc.isAvailableForBurn()) {
+        if (!disc.hasRegisteredSpec()) {
+            disc.bindFailed(task.getTaskId(), "DISC_NOT_REGISTERED", "光盘未登记型号");
+            save(disc);
+            return;
+        }
+        DiscSide side = discSideRepository.findByDiscIdAndSide(disc.getDiscId(), disc.getFaceUpSide());
+        if (!disc.isInLibrary() || side == null || !side.isWritable()) {
             disc.bindFailed(task.getTaskId(), "DISC_NOT_AVAILABLE",
-                    "光盘未登记型号/容量、已禁用或不在库");
+                    "光盘不在库、当前盘面不可写或已被禁用");
             save(disc);
             return;
         }

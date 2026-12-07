@@ -233,10 +233,10 @@
               >
                 <DiscCard
                   v-for="d in discsByMagazine(mag.id)"
-                  :key="d.id"
-                  :disc-no="d.discNo"
-                  :disc-type="d.discType"
-                  :writable="d.writable"
+                  :key="d.discId"
+                  :disc-no="d.discCode"
+                  :disc-type="d.model || d.faceUpSide"
+                  :writable="d.status === 'UNUSED' || d.status === 'WRITING'"
                 />
               </MagazineCard>
             </div>

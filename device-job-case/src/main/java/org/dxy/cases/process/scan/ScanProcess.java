@@ -2,15 +2,18 @@ package org.dxy.cases.process.scan;
 
 import com.google.common.eventbus.EventBus;
 import lombok.RequiredArgsConstructor;
+import org.dxy.cases.disc.DiscSideProvisioner;
+import org.dxy.cases.support.TaskDeviceResolver;
 import org.dxy.domain.event.exec.ScanCompletedEvent;
 import org.dxy.domain.event.exec.ScanFailedEvent;
 import org.dxy.domain.event.exec.ScanStartedEvent;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.DiscSide;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.DiscScanResult;
 import org.dxy.domain.port.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
-import org.dxy.cases.support.TaskDeviceResolver;
+import org.dxy.domain.port.repository.DiscSideRepository;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,6 +27,8 @@ public class ScanProcess {
     private final ScanTaskSupport support;
     private final DeviceExecution deviceExecution;
     private final DiscRepository discRepository;
+    private final DiscSideRepository discSideRepository;
+    private final DiscSideProvisioner discSideProvisioner;
     private final EventBus eventBus;
 
     public void execute(Task task) {
@@ -36,13 +41,21 @@ public class ScanProcess {
             if (disc == null) {
                 throw new IllegalStateException("光盘不存在: " + support.discId(task).value());
             }
-            disc.applyScanResult(result);
-            discRepository.save(disc);
-            disc.pullEvents().forEach(eventBus::post);
+            if (result.model() != null) {
+                disc.confirmSpec(result.model());
+                discRepository.save(disc);
+                disc.pullEvents().forEach(eventBus::post);
+            }
+            discSideProvisioner.ensureSides(disc);
+            DiscSide side = discSideRepository.findByDiscIdAndSide(disc.getDiscId(), disc.getFaceUpSide());
+            if (side != null && result.sideStatus() != null) {
+                side.applyScanStatus(result.sideStatus());
+                discSideRepository.save(side);
+            }
             eventBus.post(ScanCompletedEvent.builder()
                     .deviceId(deviceResolver.resolve(task)).taskId(task.getTaskId())
                     .discId(support.discId(task)).driveId(support.driveId(task))
-                    .model(result.model()).status(result.status()).build());
+                    .model(result.model()).side(disc.getFaceUpSide()).sideStatus(result.sideStatus()).build());
         } else {
             eventBus.post(ScanFailedEvent.builder()
                     .deviceId(deviceResolver.resolve(task)).taskId(task.getTaskId())

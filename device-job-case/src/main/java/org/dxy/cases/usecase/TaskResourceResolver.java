@@ -4,8 +4,10 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.domain.command.task.CreateTaskCommand;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.DiscSide;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Magazine;
+import org.dxy.domain.exception.DomainException;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -13,6 +15,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DiscSideRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.model.vo.TaskType;
@@ -28,6 +31,7 @@ public class TaskResourceResolver {
 
     private final MagazineRepository magazineRepository;
     private final DiscRepository discRepository;
+    private final DiscSideRepository discSideRepository;
     private final DriveRepository driveRepository;
 
     public CreateTaskCommand resolve(CreateTaskCommand command, Device device) {
@@ -162,8 +166,15 @@ public class TaskResourceResolver {
         if (disc == null) {
             throw new IllegalArgumentException("光盘不存在: " + discId.value());
         }
-        if (!disc.isAvailableForBurn()) {
-            disc.ensureAvailableForBurn();
+        if (!disc.hasRegisteredSpec()) {
+            throw new DomainException("光盘未登记型号: " + discId.value());
+        }
+        if (!disc.isInLibrary()) {
+            throw new DomainException("光盘不在盘匣槽位: " + discId.value());
+        }
+        DiscSide side = discSideRepository.findByDiscIdAndSide(disc.getDiscId(), disc.getFaceUpSide());
+        if (side == null || !side.isWritable()) {
+            throw new DomainException("光盘当前盘面不可写: " + discId.value() + " / " + disc.getFaceUpSide());
         }
     }
 

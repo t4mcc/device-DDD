@@ -10,7 +10,9 @@ import org.dxy.domain.command.device.CreateDeviceCommand;
 import org.dxy.domain.command.device.SetDeviceActivatedCommand;
 import org.dxy.domain.command.disc.ConfirmDiscMediaCommand;
 import org.dxy.domain.model.vo.DiscModel;
+import org.dxy.domain.model.vo.DiscSideStatus;
 import org.dxy.domain.model.vo.DiscStatus;
+import org.dxy.domain.model.vo.SideType;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.infrastructure.service.DeviceStatusQueryService;
@@ -107,7 +109,8 @@ public class DeviceController {
                     .discIds(request.discIds() == null ? null : request.discIds().stream()
                             .map(value -> DiscId.builder().value(value).build()).toList())
                     .model(DiscModel.fromModel(request.model()))
-                    .status(parseDiscStatus(request.status()))
+                    .status(parseDiscSideStatus(request.status()))
+                    .side(parseSideType(request.side()))
                     .build());
             return R.ok();
         } catch (Exception e) {
@@ -116,14 +119,34 @@ public class DeviceController {
         }
     }
 
-    private DiscStatus parseDiscStatus(String value) {
+    private DiscSideStatus parseDiscSideStatus(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("介质状态不能为空");
         }
+        String normalized = value.trim().toUpperCase();
         try {
-            return DiscStatus.valueOf(value.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
+            return DiscSideStatus.valueOf(normalized);
+        } catch (IllegalArgumentException ignored) {
+            try {
+                DiscSideStatus mapped = DiscStatus.valueOf(normalized).toSideStatus();
+                if (mapped != null) {
+                    return mapped;
+                }
+            } catch (IllegalArgumentException ignoredAgain) {
+                // 继续抛出统一错误
+            }
             throw new IllegalArgumentException("不支持的介质状态: " + value);
+        }
+    }
+
+    private SideType parseSideType(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return SideType.valueOf(value.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("不支持的盘面: " + value);
         }
     }
 }

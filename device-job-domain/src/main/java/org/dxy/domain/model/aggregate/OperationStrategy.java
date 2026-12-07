@@ -122,9 +122,9 @@ public class OperationStrategy extends Aggregate {
         return Collections.unmodifiableSet(magazineIds);
     }
 
-    /** 逻辑盘目标容量：型号实际可写容量。 */
+    /** 逻辑盘目标容量：型号单面实际可写容量。 */
     public long targetCapacityBytes() {
-        return discModel.getUsableCapacity();
+        return discModel.usableCapacityPerSide();
     }
 
     private void validate() {

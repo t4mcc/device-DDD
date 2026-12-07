@@ -13,6 +13,7 @@ import org.dxy.domain.event.task.TaskCancelledEvent;
 import org.dxy.domain.event.task.TaskCompletedEvent;
 import org.dxy.domain.event.task.TaskFailedEvent;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.DiscSide;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.LogicalDisc;
 import org.dxy.domain.model.aggregate.OperationStrategy;
@@ -27,7 +28,9 @@ import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
 import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DiscSideRepository;
 import org.dxy.domain.port.repository.DriveRepository;
+import org.dxy.domain.service.DiscSideTarget;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
 import org.dxy.domain.port.repository.OperationStrategyRepository;
 import org.dxy.domain.port.repository.TaskRepository;
@@ -42,7 +45,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 逻辑盘刻录编排：封盘后选盘/选光驱，创建 BURN 任务，并在任务成功后把逻辑盘收敛为 COMPLETED。
@@ -55,6 +60,7 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
 
     private final LogicalDiscRepository logicalDiscRepository;
     private final DiscRepository discRepository;
+    private final DiscSideRepository discSideRepository;
     private final DriveRepository driveRepository;
     private final OperationStrategyRepository strategyRepository;
     private final TaskRepository taskRepository;
@@ -226,18 +232,27 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
                         List.copyOf(strategy.getMagazineIds()), strategy.getDiscModel())
                 : discRepository.listAvailable();
         List<Disc> discs = available.stream()
-                .filter(Disc::isAvailableForBurn)
-                .filter(disc -> disc.getUsableCapacity() != null
-                        && disc.getUsableCapacity() - disc.getUsedCapacity() >= logicalDisc.getUsedBytes())
                 .filter(disc -> disc.getDeviceId() != null)
                 .filter(disc -> !boundDiscIds.contains(disc.getDiscId().value()))
                 .sorted(Comparator.comparing(disc -> disc.getDiscId().value()))
                 .toList();
+        Map<String, DiscSide> sideByDiscAndType = discSideRepository
+                .listByDiscIds(discs.stream().map(Disc::getDiscId).toList())
+                .stream()
+                .collect(Collectors.toMap(
+                        side -> sideKey(side.getDiscId(), side.getSide().name()),
+                        side -> side,
+                        (first, second) -> first));
         List<Drive> drives = driveRepository.listIdle().stream()
                 .filter(drive -> drive.getDeviceId() != null)
                 .sorted(Comparator.comparing(drive -> drive.getDriveId().value()))
                 .toList();
         for (Disc disc : discs) {
+            DiscSide side = sideByDiscAndType.get(sideKey(disc.getDiscId(), disc.getFaceUpSide().name()));
+            DiscSideTarget target = side != null ? new DiscSideTarget(disc, side) : null;
+            if (!canUse(target, logicalDisc.getUsedBytes())) {
+                continue;
+            }
             for (Drive drive : drives) {
                 if (disc.getDeviceId().equals(drive.getDeviceId())) {
                     return new ResourcePair(disc.getDiscId(), drive.getDriveId());
@@ -256,8 +271,35 @@ public class LogicalDiscBurnCoordinator implements EventListener<LogicalDiscSeal
             log.warn("[逻辑盘] 物理光盘不存在，跳过容量回写 | discId={}", spec.discId().value());
             return;
         }
-        physical.finalizeBurn(logicalDisc.getUsedBytes());
-        discRepository.save(physical);
+        DiscSide side = discSideRepository.findByDiscIdAndSide(physical.getDiscId(), physical.getFaceUpSide());
+        if (side == null) {
+            log.warn("[逻辑盘] 光盘盘面不存在，跳过容量回写 | discId={}, side={}",
+                    spec.discId().value(), physical.getFaceUpSide());
+            return;
+        }
+        side.addUsedCapacity(logicalDisc.getUsedBytes());
+        side.close();
+        discSideRepository.save(side);
+    }
+
+    private String sideKey(org.dxy.domain.model.vo.id.DiscId discId, String side) {
+        return discId.value() + ":" + side;
+    }
+
+    /**
+     * 当前朝上盘面是否可用于本次逻辑盘写入。
+     */
+    static boolean canUse(Disc disc, DiscSide side, long requiredBytes) {
+        return disc != null
+                && side != null
+                && side.getDiscId().equals(disc.getDiscId())
+                && side.getSide() == disc.getFaceUpSide()
+                && side.isWritable()
+                && side.remainingCapacity() >= requiredBytes;
+    }
+
+    static boolean canUse(DiscSideTarget target, long requiredBytes) {
+        return target != null && canUse(target.disc(), target.discSide(), requiredBytes);
     }
 
     private TransactionTemplate transactionTemplate() {

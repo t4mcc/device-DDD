@@ -36,15 +36,27 @@ export interface MagazineVO {
   open?: boolean;
 }
 
+export interface DiscSideVO {
+  discSideId: number;
+  side: string;
+  capacity: number;
+  usableCapacity: number;
+  usedCapacity: number;
+  status: string;
+  disabled: boolean;
+}
+
 export interface DiscVO {
   discId: number;
   discCode: string;
   serialNumber?: string | null;
   model?: string | null;
+  faceUpSide: string;
+  sides: DiscSideVO[];
   capacityBytes?: number | null;
   usableCapacityBytes?: number | null;
   usedCapacity?: number;
-  status: string;
+  status?: string;
   disabled?: boolean;
   currentLocation: string;
   currentDriveId: number | null;

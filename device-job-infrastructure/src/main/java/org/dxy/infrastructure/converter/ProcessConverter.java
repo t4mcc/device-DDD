@@ -1,90 +1,120 @@
 package org.dxy.infrastructure.converter;
 
-import org.dxy.domain.model.aggregate.process.Burn;
-import org.dxy.domain.model.aggregate.process.Fetch;
-import org.dxy.domain.model.aggregate.process.Flip;
-import org.dxy.domain.model.aggregate.process.Move;
-import org.dxy.domain.model.aggregate.process.Scan;
+import org.dxy.domain.model.aggregate.process.Process;
+import org.dxy.domain.model.aggregate.process.spec.BurnProcessSpec;
+import org.dxy.domain.model.aggregate.process.spec.FetchProcessSpec;
+import org.dxy.domain.model.aggregate.process.spec.FlipProcessSpec;
+import org.dxy.domain.model.aggregate.process.spec.MoveProcessSpec;
+import org.dxy.domain.model.aggregate.process.spec.ProcessSpec;
+import org.dxy.domain.model.aggregate.process.spec.ScanProcessSpec;
+import org.dxy.domain.model.vo.ProcessStatus;
+import org.dxy.domain.model.vo.ProcessType;
+import org.dxy.domain.model.vo.id.DeviceId;
+import org.dxy.domain.model.vo.id.DiscId;
+import org.dxy.domain.model.vo.id.DriveId;
+import org.dxy.domain.model.vo.id.LogicalDiscId;
+import org.dxy.domain.model.vo.id.ProcessId;
+import org.dxy.domain.model.vo.id.TaskId;
 import org.dxy.type.po.ProcessPO;
 import org.springframework.stereotype.Component;
 
 /**
- * 转换器：各流程聚合 -> 统一流程表。
+ * 转换器：通用流程聚合 <-> 统一流程表。
  */
 @Component
 public class ProcessConverter {
 
-    public ProcessPO toPO(Burn process) {
-        return base(process.getBurnId().value(), process.getTaskId().value(),
-                process.getProcessType().name(), process.getStatus())
-                .discId(value(process.getDiscId()))
-                .driveId(value(process.getDriveId()))
-                .logicalDiscId(value(process.getLogicalDiscId()))
-                .build();
+    public ProcessPO toPO(Process process) {
+        ProcessPO.ProcessPOBuilder builder = ProcessPO.builder()
+                .id(process.getProcessId().value())
+                .taskId(process.getTaskId().value())
+                .processType(process.getProcessType().name())
+                .status(process.getStatus() != null ? process.getStatus().name() : null)
+                .attemptCount(process.getAttemptCount());
+
+        ProcessSpec spec = process.getSpec();
+        if (spec instanceof BurnProcessSpec burn) {
+            builder.discId(value(burn.discId()))
+                    .driveId(value(burn.driveId()))
+                    .logicalDiscId(value(burn.logicalDiscId()));
+        } else if (spec instanceof ScanProcessSpec scan) {
+            builder.discId(value(scan.discId()))
+                    .driveId(value(scan.driveId()));
+        } else if (spec instanceof MoveProcessSpec move) {
+            builder.discId(value(move.discId()))
+                    .deviceId(value(move.deviceId()))
+                    .sourceLocation(move.sourceLocation())
+                    .targetLocation(move.targetLocation());
+        } else if (spec instanceof FetchProcessSpec fetch) {
+            builder.discId(value(fetch.discId()))
+                    .driveId(value(fetch.driveId()))
+                    .logicalDiscId(value(fetch.logicalDiscId()));
+        } else if (spec instanceof FlipProcessSpec flip) {
+            builder.discId(value(flip.discId()))
+                    .side(flip.side());
+        } else {
+            throw new IllegalArgumentException("未知流程规格: " + spec.getClass().getName());
+        }
+        return builder.build();
     }
 
-    public ProcessPO toPO(Scan process) {
-        return base(process.getScanId().value(), process.getTaskId().value(),
-                process.getProcessType().name(), process.getStatus())
-                .discId(value(process.getDiscId()))
-                .driveId(value(process.getDriveId()))
-                .build();
-    }
-
-    public ProcessPO toPO(Move process) {
-        return base(process.getMoveId().value(), process.getTaskId().value(),
-                process.getProcessType().name(), process.getStatus())
-                .discId(value(process.getDiscId()))
-                .deviceId(value(process.getDeviceId()))
-                .sourceLocation(process.getSourceLocation())
-                .targetLocation(process.getTargetLocation())
-                .attemptCount(process.getAttemptCount())
-                .build();
-    }
-
-    public ProcessPO toPO(Fetch process) {
-        return base(process.getFetchId().value(), process.getTaskId().value(),
-                process.getProcessType().name(), process.getStatus())
-                .discId(value(process.getDiscId()))
-                .driveId(value(process.getDriveId()))
-                .logicalDiscId(value(process.getLogicalDiscId()))
-                .build();
-    }
-
-    public ProcessPO toPO(Flip process) {
-        return base(process.getFlipId().value(), process.getTaskId().value(),
-                process.getProcessType().name(), process.getStatus())
-                .discId(value(process.getDiscId()))
-                .side(process.getSide())
-                .build();
-    }
-
-    private ProcessPO.ProcessPOBuilder base(Long id, Long taskId, String type,
-                                                        org.dxy.domain.model.vo.ProcessStatus status) {
-        return ProcessPO.builder()
-                .id(id)
-                .taskId(taskId)
-                .processType(type)
-                .status(status != null ? status.name() : null)
-                .attemptCount(0);
-    }
-
-    private Long value(Object id) {
-        if (id == null) {
+    public Process toDomain(ProcessPO po) {
+        if (po == null) {
             return null;
         }
-        if (id instanceof org.dxy.domain.model.vo.id.DiscId discId) {
-            return discId.value();
-        }
-        if (id instanceof org.dxy.domain.model.vo.id.DriveId driveId) {
-            return driveId.value();
-        }
-        if (id instanceof org.dxy.domain.model.vo.id.LogicalDiscId logicalDiscId) {
-            return logicalDiscId.value();
-        }
-        if (id instanceof org.dxy.domain.model.vo.id.DeviceId deviceId) {
-            return deviceId.value();
-        }
-        return null;
+        ProcessType type = ProcessType.valueOf(po.getProcessType());
+        ProcessSpec spec = switch (type) {
+            case BURN -> new BurnProcessSpec(discId(po.getDiscId()), driveId(po.getDriveId()),
+                    logicalDiscId(po.getLogicalDiscId()));
+            case SCAN -> new ScanProcessSpec(discId(po.getDiscId()), driveId(po.getDriveId()));
+            case MOVE -> new MoveProcessSpec(discId(po.getDiscId()), deviceId(po.getDeviceId()),
+                    po.getSourceLocation(), po.getTargetLocation());
+            case FETCH -> new FetchProcessSpec(discId(po.getDiscId()), driveId(po.getDriveId()),
+                    logicalDiscId(po.getLogicalDiscId()));
+            case FLIP -> new FlipProcessSpec(discId(po.getDiscId()), po.getSide());
+        };
+        return Process.load(processId(po.getId()), taskId(po.getTaskId()), spec,
+                po.getStatus() != null ? ProcessStatus.valueOf(po.getStatus()) : ProcessStatus.RUNNING,
+                po.getAttemptCount() != null ? po.getAttemptCount() : 0);
+    }
+
+    private Long value(DiscId id) {
+        return id != null ? id.value() : null;
+    }
+
+    private Long value(DriveId id) {
+        return id != null ? id.value() : null;
+    }
+
+    private Long value(DeviceId id) {
+        return id != null ? id.value() : null;
+    }
+
+    private Long value(LogicalDiscId id) {
+        return id != null ? id.value() : null;
+    }
+
+    private DiscId discId(Long value) {
+        return value != null ? DiscId.builder().value(value).build() : null;
+    }
+
+    private DriveId driveId(Long value) {
+        return value != null ? DriveId.builder().value(value).build() : null;
+    }
+
+    private DeviceId deviceId(Long value) {
+        return value != null ? DeviceId.builder().value(value).build() : null;
+    }
+
+    private LogicalDiscId logicalDiscId(Long value) {
+        return value != null ? LogicalDiscId.builder().value(value).build() : null;
+    }
+
+    private ProcessId processId(Long value) {
+        return ProcessId.builder().value(value).build();
+    }
+
+    private TaskId taskId(Long value) {
+        return TaskId.builder().value(value).build();
     }
 }

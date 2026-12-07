@@ -2,11 +2,7 @@ package org.dxy.infrastructure.adapter;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import org.dxy.domain.model.aggregate.process.Burn;
-import org.dxy.domain.model.aggregate.process.Fetch;
-import org.dxy.domain.model.aggregate.process.Flip;
-import org.dxy.domain.model.aggregate.process.Move;
-import org.dxy.domain.model.aggregate.process.Scan;
+import org.dxy.domain.model.aggregate.process.Process;
 import org.dxy.domain.model.vo.ProcessStatus;
 import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.id.TaskId;
@@ -17,7 +13,6 @@ import org.dxy.type.po.ProcessPO;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 仓储实现：统一流程表。
@@ -52,27 +47,7 @@ public class ProcessRepositoryImpl implements ProcessRepository {
     }
 
     @Override
-    public void save(Burn process) {
-        savePO(processConverter.toPO(process));
-    }
-
-    @Override
-    public void save(Scan process) {
-        savePO(processConverter.toPO(process));
-    }
-
-    @Override
-    public void save(Move process) {
-        savePO(processConverter.toPO(process));
-    }
-
-    @Override
-    public void save(Fetch process) {
-        savePO(processConverter.toPO(process));
-    }
-
-    @Override
-    public void save(Flip process) {
+    public void save(Process process) {
         savePO(processConverter.toPO(process));
     }
 

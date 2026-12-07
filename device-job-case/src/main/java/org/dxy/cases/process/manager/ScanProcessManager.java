@@ -8,11 +8,12 @@ import org.dxy.cases.process.scan.ScanReturnProcess;
 import org.dxy.cases.process.scan.ScanStartProcess;
 import org.dxy.cases.process.scan.ScanTaskFinalizer;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.aggregate.process.Scan;
+import org.dxy.domain.model.aggregate.process.Process;
 import org.dxy.domain.model.aggregate.spec.ScanSpec;
+import org.dxy.domain.model.aggregate.process.spec.ScanProcessSpec;
 import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.TaskStatus;
-import org.dxy.domain.model.vo.id.ScanId;
+import org.dxy.domain.model.vo.id.ProcessId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
@@ -43,8 +44,8 @@ public class ScanProcessManager implements DeviceResultHandler {
         if (task == null || !(task.getSpec() instanceof ScanSpec spec)) {
             return;
         }
-        Scan process = Scan.create(ScanId.builder().value(idGenerator.generateId()).build(),
-                task.getTaskId(), spec.discId(), spec.driveId());
+        Process process = Process.create(ProcessId.builder().value(idGenerator.generateId()).build(),
+                task.getTaskId(), new ScanProcessSpec(spec.discId(), spec.driveId()));
         processRepository.save(process);
         try {
             startProcess.start(task);

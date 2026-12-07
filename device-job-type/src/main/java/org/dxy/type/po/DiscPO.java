@@ -25,10 +25,9 @@ public class DiscPO extends BasePO {
 
     /** 光盘型号（人工登记，容量由型号推导） */
     private String model;
-    /** 已分配/已写入空间（字节） */
-    private Long usedCapacity;
-    /** 是否被禁用 */
-    private Boolean disabled;
+
+    /** 当前朝上的盘面：A / B */
+    private String faceUpSide;
 
     /** 归属盘匣（入库固化，归还目标） */
     private Long homeMagazineId;
@@ -40,9 +39,6 @@ public class DiscPO extends BasePO {
     private Long currentMagazineId;
     private Integer currentSlotIndex;
     private Long currentDriveId;
-
-    /** 介质生命周期：UNKNOWN/BLANK/UNFINALIZED/FINALIZED/DAMAGED */
-    private String status;
 
     private Long deviceId;
 

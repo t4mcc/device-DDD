@@ -5,16 +5,16 @@ import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscLocationType;
 import org.dxy.domain.model.vo.DiscModel;
 import org.dxy.domain.model.vo.DiscSerialNumber;
+import org.dxy.domain.model.vo.SideType;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
-import org.dxy.domain.model.vo.DiscStatus;
 import org.dxy.type.po.DiscPO;
 import org.springframework.stereotype.Component;
 
 /**
- * 转换器：Disc 聚合 ↔ DiscPO（位置用类型化 {@link DiscLocation} 表达）。
+ * 转换器：物理光盘 Disc <-> DiscPO（位置用类型化 DiscLocation 表达）。
  */
 @Component
 public class DiscConverter {
@@ -27,15 +27,13 @@ public class DiscConverter {
                 .discCode(disc.getDiscCode())
                 .serialNumber(disc.getSerialNumber() != null ? disc.getSerialNumber().value() : null)
                 .model(disc.getModel() != null ? disc.getModel().getModel() : null)
-                .usedCapacity(disc.getUsedCapacity())
-                .disabled(disc.isDisabled())
+                .faceUpSide(disc.getFaceUpSide() != null ? disc.getFaceUpSide().name() : null)
                 .homeMagazineId(magazineIdOf(home))
                 .homeSlotIndex(slotIndexOf(home))
                 .currentType(typeOf(cur))
                 .currentMagazineId(magazineIdOf(cur))
                 .currentSlotIndex(slotIndexOf(cur))
                 .currentDriveId(driveIdOf(cur))
-                .status(disc.getStatus() != null ? disc.getStatus().name() : null)
                 .deviceId(disc.getDeviceId() != null ? disc.getDeviceId().value() : null)
                 .build();
     }
@@ -46,18 +44,17 @@ public class DiscConverter {
         }
         DiscLocation home = toLocation(DiscLocationType.IN_MAGAZINE_SLOT.name(),
                 po.getHomeMagazineId(), po.getHomeSlotIndex(), null);
-        DiscLocation current = toLocation(po.getCurrentType(), po.getCurrentMagazineId(), po.getCurrentSlotIndex(), po.getCurrentDriveId());
+        DiscLocation current = toLocation(po.getCurrentType(), po.getCurrentMagazineId(),
+                po.getCurrentSlotIndex(), po.getCurrentDriveId());
         return Disc.load(
                 DiscId.builder().value(po.getId()).build(),
                 po.getDiscCode(),
                 po.getSerialNumber() != null ? new DiscSerialNumber(po.getSerialNumber()) : null,
                 DiscModel.fromModelOrNull(po.getModel()),
-                po.getUsedCapacity() != null ? po.getUsedCapacity() : 0L,
-                Boolean.TRUE.equals(po.getDisabled()),
                 home,
-                po.getStatus() != null ? DiscStatus.valueOf(po.getStatus()) : DiscStatus.UNKNOWN,
                 current,
-                po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null
+                po.getDeviceId() != null ? DeviceId.builder().value(po.getDeviceId()).build() : null,
+                po.getFaceUpSide() != null ? SideType.valueOf(po.getFaceUpSide()) : SideType.A
         );
     }
 

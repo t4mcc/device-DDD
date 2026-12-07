@@ -6,6 +6,7 @@ import java.util.List;
 public record ConfirmDiscMediaRequest(
         List<Long> discIds,
         String model,
-        String status
+        String status,
+        String side
 ) {
 }

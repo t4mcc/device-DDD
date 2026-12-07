@@ -13,7 +13,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.domain.port.repository.IdGenerator;
-import org.dxy.domain.model.vo.DiscStatus;
+import org.dxy.domain.model.vo.SideType;
 import org.dxy.domain.model.vo.MagazineOpenState;
 import org.springframework.stereotype.Component;
 
@@ -57,8 +57,8 @@ public class DeviceCompositionFactory {
                                 .value(idGenerator.generateId()).build();
                         DiscLocation home = new DiscLocation.InMagazineSlot(magazineId, d);
                         discs.add(Disc.load(discId, "DISC-" + discId.value(),
-                                null, null, 0L, false,
-                                home, DiscStatus.UNKNOWN, home, deviceId));
+                                null, null,
+                                home, home, deviceId, SideType.A));
                     }
                     magazines.add(Magazine.load(id, magazineId, c, l, m,
                             MagazineOpenState.CLOSED));

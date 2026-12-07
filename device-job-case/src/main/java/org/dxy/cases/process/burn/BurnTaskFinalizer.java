@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.TaskTerminationPolicy;
 
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.aggregate.process.Burn;
+import org.dxy.domain.model.aggregate.process.Process;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.ProcessRepository;
@@ -26,7 +26,7 @@ public class BurnTaskFinalizer {
     private final TaskTerminationPolicy terminationPolicy;
     private final EventBus eventBus;
 
-    public void complete(Task task, Burn process) {
+    public void complete(Task task, Process process) {
         task.complete("SUCCESS");
         taskRepository.update(task);
         task.pullEvents().forEach(eventBus::post);
@@ -34,8 +34,8 @@ public class BurnTaskFinalizer {
         processRepository.save(process);
     }
 
-    public void fail(Task task, Burn process, DriveId driveId, RuntimeException ex) {
-        log.error("[BURN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getBurnId().value(), ex);
+    public void fail(Task task, Process process, DriveId driveId, RuntimeException ex) {
+        log.error("[BURN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getProcessId().value(), ex);
         process.fail();
         processRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());

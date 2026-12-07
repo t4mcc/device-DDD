@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dxy.cases.policy.TaskTerminationPolicy;
 
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.aggregate.process.Scan;
+import org.dxy.domain.model.aggregate.process.Process;
 import org.dxy.domain.model.vo.TaskStatus;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.ProcessRepository;
@@ -26,7 +26,7 @@ public class ScanTaskFinalizer {
     private final TaskTerminationPolicy terminationPolicy;
     private final EventBus eventBus;
 
-    public void complete(Task task, Scan process) {
+    public void complete(Task task, Process process) {
         task.complete("SUCCESS");
         taskRepository.update(task);
         task.pullEvents().forEach(eventBus::post);
@@ -34,8 +34,8 @@ public class ScanTaskFinalizer {
         processRepository.save(process);
     }
 
-    public void fail(Task task, Scan process, DriveId driveId, RuntimeException ex) {
-        log.error("[SCAN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getScanId().value(), ex);
+    public void fail(Task task, Process process, DriveId driveId, RuntimeException ex) {
+        log.error("[SCAN] 流程失败 | taskId={}, processId={}", task.getTaskId().value(), process.getProcessId().value(), ex);
         process.fail();
         processRepository.save(process);
         Task latest = taskRepository.getById(task.getTaskId());

@@ -4,11 +4,12 @@ import lombok.RequiredArgsConstructor;
 import org.dxy.cases.process.executor.MoveProcessExecutor;
 import org.dxy.cases.process.handler.DeviceResultHandler;
 import org.dxy.domain.model.aggregate.Task;
-import org.dxy.domain.model.aggregate.process.Move;
+import org.dxy.domain.model.aggregate.process.Process;
+import org.dxy.domain.model.aggregate.process.spec.MoveProcessSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
 import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.TaskStatus;
-import org.dxy.domain.model.vo.id.MoveId;
+import org.dxy.domain.model.vo.id.ProcessId;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.ProcessRepository;
 import org.dxy.domain.port.repository.TaskRepository;
@@ -40,8 +41,9 @@ public class MoveProcessManager implements DeviceResultHandler {
         if (processRepository.existsByTaskId(task.getTaskId(), ProcessType.MOVE)) {
             return;
         }
-        Move process = Move.create(MoveId.builder().value(idGenerator.generateId()).build(),
-                task.getTaskId(), spec.discId(), deviceResolver.resolve(task), null, null);
+        Process process = Process.create(ProcessId.builder().value(idGenerator.generateId()).build(),
+                task.getTaskId(),
+                new MoveProcessSpec(spec.discId(), deviceResolver.resolve(task), null, null));
         processRepository.save(process);
         moveProcessExecutor.execute(task);
         Task latest = taskRepository.getById(task.getTaskId());

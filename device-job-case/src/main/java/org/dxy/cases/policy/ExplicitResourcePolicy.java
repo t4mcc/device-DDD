@@ -3,11 +3,13 @@ package org.dxy.cases.policy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dxy.domain.model.aggregate.Disc;
+import org.dxy.domain.model.aggregate.DiscSide;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.port.repository.DiscRepository;
+import org.dxy.domain.port.repository.DiscSideRepository;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.springframework.stereotype.Component;
 
@@ -20,12 +22,17 @@ import org.springframework.stereotype.Component;
 public class ExplicitResourcePolicy {
 
     private final DiscRepository discRepository;
+    private final DiscSideRepository discSideRepository;
     private final DriveRepository driveRepository;
 
     public boolean validate(DiscId discId, DriveId driveId) {
         if (discId != null) {
             Disc disc = discRepository.getById(discId);
-            if (disc == null || !disc.isAvailableForBurn()) {
+            if (disc == null || !disc.hasRegisteredSpec() || !disc.isInLibrary()) {
+                return false;
+            }
+            DiscSide side = discSideRepository.findByDiscIdAndSide(disc.getDiscId(), disc.getFaceUpSide());
+            if (side == null || !side.isWritable()) {
                 return false;
             }
         }
