@@ -8,14 +8,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("process")
-public class ProcessPO {
+public class ProcessPO extends BasePO {
 
     @TableId(type = IdType.INPUT)
     private Long id;
@@ -30,8 +28,4 @@ public class ProcessPO {
     private String status;
 
     private Integer attemptCount;
-
-    private LocalDateTime createTime;
-
-    private LocalDateTime updateTime;
 }

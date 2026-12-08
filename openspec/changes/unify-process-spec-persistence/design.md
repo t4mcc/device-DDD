@@ -78,6 +78,7 @@ create_by, create_time, update_by, update_time, del_flag
 - **V79**：将 `process_record` 重命名为 `process`。
 - **V80**：新增 `process.spec JSON`，按 `process_type` 从旧列回填。
 - **V81**：删除旧资源/位置列。
+- **V82**：补充 `create_by`、`update_by`、`del_flag`，与 `BasePO` 对齐。
 
 回填规则：
 
@@ -106,7 +107,8 @@ create_by, create_time, update_by, update_time, del_flag
 5. 改造 `ProcessQueryService`、`ProcessVO` 与任务 UI 流程表。
 6. 验证历史流程可读、任务详情/展开正常。
 7. 新增 V81：删除旧资源/位置列。
-8. 回滚：V80 后恢复旧列读写；V81 后需从备份恢复旧列。
+8. 新增 V82：补充审计字段，使 `process` 与 `BasePO` 对齐。
+9. 回滚：V80 后恢复旧列读写；V81 后需从备份恢复旧列。
 
 ## Open Questions
 

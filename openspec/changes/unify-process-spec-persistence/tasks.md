@@ -9,7 +9,7 @@
 
 ## 2. 流程持久化
 
-- [ ] 2.1 `ProcessPO` 新增 `spec`，删除 `discId`、`driveId`、`logicalDiscId`、`deviceId`、`sourceLocation`、`targetLocation`、`side`
+- [ ] 2.1 `ProcessPO` 继承 `BasePO`，新增 `spec`，删除 `discId`、`driveId`、`logicalDiscId`、`deviceId`、`sourceLocation`、`targetLocation`、`side` 及重复的 `createTime`/`updateTime`
 - [ ] 2.2 `ProcessConverter.toPO` 只映射基础字段并编码 `spec`
 - [ ] 2.3 `ProcessConverter.toDomain` 按 `processType` 解码 `spec`
 - [ ] 2.4 删除 `ProcessConverter` 中逐类型资源列映射方法
@@ -18,7 +18,8 @@
 - [ ] 2.7 在 V80 中按 `process_type` 从旧列回填 `spec`
 - [ ] 2.8 回填后校验 `process_type` 已知但 `spec` 为空的记录
 - [ ] 2.9 新增 V81 迁移：删除旧资源/位置列
-- [ ] 2.10 确认 `process` 表最终只保留核心字段与 `spec`
+- [ ] 2.10 新增 V82 迁移：为 `process` 增加 `create_by`、`update_by`、`del_flag` 审计字段
+- [ ] 2.11 确认 `process` 表最终只保留核心字段与 `spec`
 
 ## 3. 流程查询
 
