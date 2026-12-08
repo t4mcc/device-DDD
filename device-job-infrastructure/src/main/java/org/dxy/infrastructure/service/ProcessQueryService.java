@@ -2,6 +2,7 @@ package org.dxy.infrastructure.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
+import org.dxy.infrastructure.converter.ProcessSpecCodec;
 import org.dxy.infrastructure.dao.mapper.ProcessMapper;
 import org.dxy.type.po.ProcessPO;
 import org.dxy.type.vo.ProcessVO;
@@ -17,6 +18,7 @@ import java.util.List;
 public class ProcessQueryService {
 
     private final ProcessMapper processMapper;
+    private final ProcessSpecCodec processSpecCodec;
 
     public List<ProcessVO> findByTaskId(Long taskId) {
         if (taskId == null) {
@@ -35,11 +37,8 @@ public class ProcessQueryService {
                 .processId(po.getId())
                 .taskId(po.getTaskId())
                 .processType(po.getProcessType())
+                .spec(processSpecCodec.toView(po.getSpec(), po.getProcessType()))
                 .status(po.getStatus())
-                .discId(po.getDiscId())
-                .driveId(po.getDriveId())
-                .logicalDiscId(po.getLogicalDiscId())
-                .deviceId(po.getDeviceId())
                 .build();
     }
 }

@@ -1,5 +1,6 @@
 package org.dxy.infrastructure.converter;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.dxy.domain.model.aggregate.process.Process;
 import org.dxy.domain.model.aggregate.process.spec.BurnProcessSpec;
 import org.dxy.domain.model.aggregate.process.spec.FetchProcessSpec;
@@ -18,11 +19,12 @@ import org.dxy.type.po.ProcessPO;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProcessConverterTest {
 
-    private final ProcessConverter converter = new ProcessConverter();
+    private final ProcessSpecCodec codec = new ProcessSpecCodec(new ObjectMapper());
+    private final ProcessConverter converter = new ProcessConverter(codec);
     private final ProcessId processId = ProcessId.builder().value(1L).build();
     private final TaskId taskId = TaskId.builder().value(2L).build();
     private final DiscId discId = DiscId.builder().value(10L).build();
@@ -37,9 +39,8 @@ class ProcessConverterTest {
         ProcessPO po = converter.toPO(process);
 
         assertEquals("BURN", po.getProcessType());
-        assertEquals(10L, po.getDiscId());
-        assertEquals(20L, po.getDriveId());
-        assertEquals(30L, po.getLogicalDiscId());
+        assertTrue(po.getSpec().contains("\"type\":\"BURN\""));
+        assertTrue(po.getSpec().contains("\"discId\":10"));
         assertRoundTrip(process);
     }
 
@@ -50,8 +51,7 @@ class ProcessConverterTest {
         ProcessPO po = converter.toPO(process);
 
         assertEquals("SCAN", po.getProcessType());
-        assertEquals(10L, po.getDiscId());
-        assertEquals(20L, po.getDriveId());
+        assertTrue(po.getSpec().contains("\"driveId\":20"));
         assertRoundTrip(process);
     }
 
@@ -62,10 +62,8 @@ class ProcessConverterTest {
         ProcessPO po = converter.toPO(process);
 
         assertEquals("MOVE", po.getProcessType());
-        assertEquals(10L, po.getDiscId());
-        assertEquals(40L, po.getDeviceId());
-        assertNull(po.getSourceLocation());
-        assertNull(po.getTargetLocation());
+        assertTrue(po.getSpec().contains("\"deviceId\":40"));
+        assertTrue(po.getSpec().contains("\"sourceLocation\":null"));
         assertRoundTrip(process);
     }
 
@@ -76,9 +74,7 @@ class ProcessConverterTest {
         ProcessPO po = converter.toPO(process);
 
         assertEquals("FETCH", po.getProcessType());
-        assertEquals(10L, po.getDiscId());
-        assertEquals(20L, po.getDriveId());
-        assertEquals(30L, po.getLogicalDiscId());
+        assertTrue(po.getSpec().contains("\"logicalDiscId\":30"));
         assertRoundTrip(process);
     }
 
@@ -89,8 +85,7 @@ class ProcessConverterTest {
         ProcessPO po = converter.toPO(process);
 
         assertEquals("FLIP", po.getProcessType());
-        assertEquals(10L, po.getDiscId());
-        assertEquals("B", po.getSide());
+        assertTrue(po.getSpec().contains("\"side\":\"B\""));
         assertRoundTrip(process);
     }
 

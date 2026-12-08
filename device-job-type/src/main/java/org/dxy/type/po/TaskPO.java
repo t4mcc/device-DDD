@@ -23,35 +23,15 @@ public class TaskPO extends BasePO {
     /** 对外展示任务编码 */
     private String taskCode;
 
-    private Long magazineId;
-
-    private Long discId;
-
-    private Long driveId;
-
-    /** 执行设备 */
-    private Long deviceId;
-
-    private Integer targetColumn;
-    private Integer targetLayer;
-    private Integer targetSlot;
-    private Integer targetDiscIndex;
+    /** 任务参数：带 type 的扁平 JSON */
+    private String spec;
 
     private String status;
 
-    /** 失败错误码，仅用于查询展示，不属于 Task 聚合。 */
+    /** 失败错误码，仅用于查询展示，不属于 Task 聚合 */
     private String errorCode;
 
-    /** 失败原因，仅用于查询展示，不属于 Task 聚合。 */
+    /** 失败原因，仅用于查询展示，不属于 Task 聚合 */
     private String errorReason;
-
-    /** 逻辑盘ID（仅自动逻辑盘刻录） */
-    private Long logicalDiscId;
-
-    /** 文件ID列表，逗号分隔（仅清理任务） */
-    private String fileIds;
-
-    /** 回迁还盘模式（仅 MIGRATE） */
-    private String migrateReturnMode;
 
 }

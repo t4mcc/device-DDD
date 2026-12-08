@@ -10,10 +10,7 @@ public record ProcessVO(
         Long processId,
         Long taskId,
         String processType,
-        String status,
-        Long discId,
-        Long driveId,
-        Long logicalDiscId,
-        Long deviceId
+        ProcessSpecVO spec,
+        String status
 ) {
 }

@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@TableName("process_record")
+@TableName("process")
 public class ProcessPO {
 
     @TableId(type = IdType.INPUT)
@@ -24,21 +24,10 @@ public class ProcessPO {
 
     private String processType;
 
+    /** 流程参数：带 type 的扁平 JSON */
+    private String spec;
+
     private String status;
-
-    private Long discId;
-
-    private Long driveId;
-
-    private Long logicalDiscId;
-
-    private Long deviceId;
-
-    private String sourceLocation;
-
-    private String targetLocation;
-
-    private String side;
 
     private Integer attemptCount;
 

@@ -1,0 +1,14 @@
+-- 删除任务表的逐类型资源列；任务参数统一保存在 spec
+ALTER TABLE `task`
+    DROP COLUMN `magazine_id`,
+    DROP COLUMN `disc_id`,
+    DROP COLUMN `drive_id`,
+    DROP COLUMN `device_id`,
+    DROP COLUMN `robot_id`,
+    DROP COLUMN `target_column`,
+    DROP COLUMN `target_layer`,
+    DROP COLUMN `target_slot`,
+    DROP COLUMN `target_disc_index`,
+    DROP COLUMN `logical_disc_id`,
+    DROP COLUMN `file_ids`,
+    DROP COLUMN `migrate_return_mode`;

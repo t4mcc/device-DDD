@@ -1,0 +1,9 @@
+-- 删除流程表的逐类型资源/位置列；流程参数统一保存在 spec
+ALTER TABLE `process`
+    DROP COLUMN `disc_id`,
+    DROP COLUMN `drive_id`,
+    DROP COLUMN `logical_disc_id`,
+    DROP COLUMN `device_id`,
+    DROP COLUMN `source_location`,
+    DROP COLUMN `target_location`,
+    DROP COLUMN `side`;

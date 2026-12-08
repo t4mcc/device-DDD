@@ -274,60 +274,6 @@ export const getRobotListApi = (deviceId: number | string): Promise<any> => {
   return http.get(`/api/device/devices/${deviceId}/robots`, undefined, { baseURL: "" } as any) as any;
 };
 
-// ==================== 任务管理 ====================
-
-/** 任务列表 */
-export const getTaskListApi = (params?: System.Task.ResTask): Promise<any> => {
-  return http.get(`/api/device/tasks`, params, { baseURL: "" } as any) as any;
-};
-
-/** 按状态筛选任务 */
-export const getTaskListByStatusApi = (status: string): Promise<any> => {
-  return http.get(`/api/device/tasks`, { status }, { baseURL: "" } as any) as any;
-};
-
-/** 按类型筛选任务 */
-export const getTaskListByTypeApi = (taskType: string): Promise<any> => {
-  return http.get(`/api/device/tasks`, { taskType }, { baseURL: "" } as any) as any;
-};
-
-/** 任务详情 */
-export const getTaskDetailApi = (id: number): Promise<any> => {
-  return http.get(`/api/device/tasks/${id}`, undefined, { baseURL: "" } as any) as any;
-};
-
-/** 创建任务 */
-export const createTaskForDeviceApi = (params: System.Device.CreateTaskRequest) => {
-  return http.post(`/api/device/tasks`, params, { baseURL: "" } as any);
-};
-
-// ==================== 任务组读模型 ====================
-
-/** 根节点列表（任务组） */
-export const getTaskGroupListApi = (): Promise<System.TaskGroup.ResTaskReadNode[]> => {
-  return http.get(`/api/device/task-groups`, undefined, { baseURL: "" } as any) as any;
-};
-
-/** 按状态筛选根节点 */
-export const getTaskGroupListByStatusApi = (status: string): Promise<System.TaskGroup.ResTaskReadNode[]> => {
-  return http.get(`/api/device/task-groups`, { status }, { baseURL: "" } as any) as any;
-};
-
-/** 按类型筛选根节点 */
-export const getTaskGroupListByTypeApi = (taskType: string): Promise<System.TaskGroup.ResTaskReadNode[]> => {
-  return http.get(`/api/device/task-groups`, { taskType }, { baseURL: "" } as any) as any;
-};
-
-/** 节点详情 */
-export const getTaskGroupDetailApi = (id: number): Promise<System.TaskGroup.ResTaskReadNode> => {
-  return http.get(`/api/device/task-groups/${id}`, undefined, { baseURL: "" } as any) as any;
-};
-
-/** 子节点列表（展开用） */
-export const getTaskGroupChildrenApi = (groupId: number): Promise<System.TaskGroup.ResTaskReadNode[]> => {
-  return http.get(`/api/device/task-groups/${groupId}/children`, undefined, { baseURL: "" } as any) as any;
-};
-
 // ==================== 操作日志 ====================
 
 export const getOperlogListApi = (params?: any): Promise<System.Log.ResPage> => {

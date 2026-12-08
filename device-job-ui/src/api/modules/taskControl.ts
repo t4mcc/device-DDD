@@ -1,4 +1,4 @@
-import { post } from "@/api/deviceJob";
+import { get, post } from "@/api/deviceJob";
 import type {
   AcknowledgeAlarmParams,
   BurnTaskParams,
@@ -19,7 +19,11 @@ import type {
   RetractTrayTaskParams,
   ReturnDriveDiscTaskParams,
   RotateDrumTaskParams,
-  ScanTaskParams
+  ScanTaskParams,
+  TaskDetailVO,
+  TaskPageVO,
+  TaskQueryParams,
+  TaskSummaryVO
 } from "@/api/interface/deviceControl";
 
 export interface TaskResult {
@@ -73,3 +77,14 @@ export const cancelTaskApi = (params: CancelTaskParams) => post<void>(`/api/task
 export const recoverDiscApi = (params: RecoverDiscParams) => post<void>(`/api/tasks/disc/recover`, params);
 
 export const acknowledgeAlarmApi = (params: AcknowledgeAlarmParams) => post<void>(`/api/tasks/alarm/ack`, params);
+
+// ==================== 任务查询 ====================
+
+/** 任务列表（分页 + 状态/类型筛选） */
+export const getTaskListApi = (params?: TaskQueryParams) => get<TaskPageVO>(`/api/tasks`, params);
+
+/** 任务状态汇总 */
+export const getTaskSummaryApi = () => get<TaskSummaryVO>(`/api/tasks/summary`);
+
+/** 任务详情（任务 + 流程记录） */
+export const getTaskDetailApi = (taskId: number) => get<TaskDetailVO>(`/api/tasks/${taskId}`);

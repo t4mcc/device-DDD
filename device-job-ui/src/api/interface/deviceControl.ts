@@ -244,3 +244,62 @@ export interface AcknowledgeAlarmParams {
   alarmId: number;
   operatorId?: number;
 }
+
+// 任务查询
+export interface TaskQueryParams {
+  status?: string;
+  taskType?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface TaskSpecVO {
+  type: string;
+  params: Record<string, any>;
+}
+
+export interface TaskVO {
+  taskId: number;
+  taskCode?: string | null;
+  taskType: string;
+  spec?: TaskSpecVO | null;
+  status: string;
+  errorCode?: string | null;
+  errorReason?: string | null;
+  createTime?: string | null;
+  updateTime?: string | null;
+}
+
+export interface TaskPageVO {
+  items: TaskVO[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface TaskSummaryVO {
+  total: number;
+  pending: number;
+  running: number;
+  success: number;
+  failed: number;
+  cancelled: number;
+}
+
+export interface ProcessSpecVO {
+  type: string;
+  params: Record<string, any>;
+}
+
+export interface TaskProcessVO {
+  processId: number;
+  taskId: number;
+  processType: string;
+  status: string;
+  spec?: ProcessSpecVO | null;
+}
+
+export interface TaskDetailVO {
+  task: TaskVO;
+  processes: TaskProcessVO[];
+}

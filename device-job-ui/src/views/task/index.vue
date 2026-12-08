@@ -28,8 +28,9 @@
           >
             <line x1="4" y1="6" x2="20" y2="6" />
             <line x1="8" y1="12" x2="16" y2="12" />
-            <line x1="10" y1="18" x2="14" y2="18" /></svg
-          >状态
+            <line x1="10" y1="18" x2="14" y2="18" />
+          </svg>
+          状态
           <select v-model="filterStatus">
             <option value="">全部</option>
             <option v-for="s in statusOptions" :key="s" :value="s">{{ statusLabel(s) }}</option>
@@ -46,8 +47,9 @@
             stroke-linecap="round"
           >
             <polyline points="15 14 20 9 15 4" />
-            <path d="M4 20v-7a4 4 0 0 1 4-4h12" /></svg
-          >类型
+            <path d="M4 20v-7a4 4 0 0 1 4-4h12" />
+          </svg>
+          类型
           <select v-model="filterType">
             <option value="">全部</option>
             <option v-for="t in typeOptions" :key="t" :value="t">{{ typeLabel(t) }}</option>
@@ -64,9 +66,11 @@
             stroke-linecap="round"
           >
             <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" /></svg
-          >查询
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          查询
         </button>
+        <button class="dv-btn" @click="resetFilters">重置</button>
       </div>
     </header>
 
@@ -75,21 +79,21 @@
         <thead>
           <tr>
             <th class="dv-tsk-th ex"></th>
-            <th class="dv-tsk-th">任务组</th>
+            <th class="dv-tsk-th">任务编码</th>
             <th class="dv-tsk-th">类型</th>
             <th class="dv-tsk-th">状态</th>
-            <th class="dv-tsk-th">设备ID</th>
+            <th class="dv-tsk-th">任务参数</th>
             <th class="dv-tsk-th">创建时间</th>
             <th class="dv-tsk-th op">操作</th>
           </tr>
         </thead>
         <tbody>
-          <template v-for="row in tableData" :key="row.id">
-            <tr class="dv-tsk-tr" :class="{ on: expandedSet.has(row.id) }" @click="toggleExpand(row)">
+          <template v-for="row in tableData" :key="row.taskId">
+            <tr class="dv-tsk-tr" :class="{ on: expandedSet.has(row.taskId) }" @click="toggleExpand(row)">
               <td class="dv-tsk-td ex">
                 <svg
                   class="dv-tsk-ch"
-                  :class="{ on: expandedSet.has(row.id) }"
+                  :class="{ on: expandedSet.has(row.taskId) }"
                   width="10"
                   height="10"
                   viewBox="0 0 24 24"
@@ -101,17 +105,17 @@
                   <polyline points="9 18 15 12 9 6" />
                 </svg>
               </td>
-              <td class="dv-tsk-td nm">{{ row.taskName }}</td>
+              <td class="dv-tsk-td nm">{{ taskCode(row) }}</td>
               <td class="dv-tsk-td tp">
                 <span class="dv-tsk-bdg" :class="typeCls(row.taskType)">{{ typeLabel(row.taskType) }}</span>
               </td>
               <td class="dv-tsk-td st">
                 <span class="dv-tsk-bdg" :class="statusCls(row.status)">{{ statusLabel(row.status) }}</span>
               </td>
-              <td class="dv-tsk-td mono">{{ row.deviceId ?? "-" }}</td>
-              <td class="dv-tsk-td mono">{{ row.createTime }}</td>
+              <td class="dv-tsk-td mono">{{ specSummary(row) }}</td>
+              <td class="dv-tsk-td mono">{{ formatTime(row.createTime) }}</td>
               <td class="dv-tsk-td op">
-                <button class="dv-tsk-act" @click.stop="detailRef?.openDialog(row)">
+                <button class="dv-tsk-act" @click.stop="detailRef?.openDialog(row.taskId)">
                   <svg
                     width="13"
                     height="13"
@@ -122,41 +126,34 @@
                     stroke-linecap="round"
                   >
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" /></svg
-                  >详情
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  详情
                 </button>
               </td>
             </tr>
-            <tr v-if="expandedSet.has(row.id)" class="dv-tsk-sub-tr">
+            <tr v-if="expandedSet.has(row.taskId)" class="dv-tsk-sub-tr">
               <td colspan="7" class="dv-tsk-sub-td">
-                <div v-if="!row._children || !row._children.length" class="dv-tsk-none">暂无子任务</div>
+                <div v-if="!row._processes || !row._processes.length" class="dv-tsk-none">暂无流程记录</div>
                 <table v-else class="dv-tsk-sub-tbl">
                   <thead>
                     <tr>
-                      <th class="dv-tsk-th">子任务</th>
+                      <th class="dv-tsk-th">流程ID</th>
+                      <th class="dv-tsk-th">类型</th>
                       <th class="dv-tsk-th">状态</th>
-                      <th class="dv-tsk-th">光盘ID</th>
-                      <th class="dv-tsk-th">光驱ID</th>
-                      <th class="dv-tsk-th">错误信息</th>
+                      <th class="dv-tsk-th">流程参数</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="sub in row._children" :key="sub.id" class="dv-tsk-sub-tr-r">
+                    <tr v-for="p in row._processes" :key="p.processId" class="dv-tsk-sub-tr-r">
+                      <td class="dv-tsk-td mono">{{ p.processId }}</td>
                       <td class="dv-tsk-td">
-                        <span class="dv-tsk-sub-nm">{{ sub.taskName }}</span>
-                        <span class="dv-tsk-step">{{ sub.stepCode }}</span>
+                        <span class="dv-tsk-sub-nm">{{ processTypeLabel(p.processType) }}</span>
                       </td>
                       <td class="dv-tsk-td st">
-                        <span class="dv-tsk-bdg sm" :class="subCls(sub.status)">{{
-                          sub.status ? statusLabel(sub.status) : "等待中"
-                        }}</span>
+                        <span class="dv-tsk-bdg sm" :class="statusCls(p.status)">{{ statusLabel(p.status) }}</span>
                       </td>
-                      <td class="dv-tsk-td mono">{{ sub.discId ?? "-" }}</td>
-                      <td class="dv-tsk-td mono">{{ sub.driveId ?? "-" }}</td>
-                      <td class="dv-tsk-td">
-                        <span v-if="sub.errorMessage" class="dv-tsk-err">{{ sub.errorMessage }}</span>
-                        <span v-else class="dv-tsk-null">-</span>
-                      </td>
+                      <td class="dv-tsk-td mono">{{ processSpecSummary(p) }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -164,10 +161,16 @@
             </tr>
           </template>
           <tr v-if="!tableData.length">
-            <td colspan="7" class="dv-tsk-empty">暂无任务数据</td>
+            <td colspan="8" class="dv-tsk-empty">暂无任务数据</td>
           </tr>
         </tbody>
       </table>
+      <div class="dv-tsk-pager" v-if="total > size">
+        <button class="dv-tsk-pg" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
+        <span class="dv-tsk-pg-info">{{ page }} / {{ totalPages }}</span>
+        <button class="dv-tsk-pg" :disabled="page >= totalPages" @click="goPage(page + 1)">下一页</button>
+        <span class="dv-tsk-pg-total">共 {{ total }} 条</span>
+      </div>
     </div>
 
     <TaskDetailDialog ref="detailRef" />
@@ -175,125 +178,264 @@
 </template>
 
 <script setup lang="ts" name="taskManage">
-import { ref, computed, onMounted } from "vue";
-import {
-  getTaskGroupListApi,
-  getTaskGroupListByStatusApi,
-  getTaskGroupListByTypeApi,
-  getTaskGroupChildrenApi
-} from "@/api/modules/system";
+import { computed, onMounted, ref } from "vue";
+import { getTaskDetailApi, getTaskListApi, getTaskSummaryApi } from "@/api/modules/taskControl";
+import type { TaskProcessVO, TaskSummaryVO, TaskVO } from "@/api/interface/deviceControl";
 import TaskDetailDialog from "./detail.vue";
 
-const loading = ref(false);
-const tableData = ref<any[]>([]);
+type TaskRow = TaskVO & { _processes?: TaskProcessVO[] };
 
+const loading = ref(false);
+const tableData = ref<TaskRow[]>([]);
+const total = ref(0);
+const page = ref(1);
+const size = ref(20);
 const filterStatus = ref("");
 const filterType = ref("");
-
-const statusOptions = ["INIT", "READY", "RUNNING", "COMPLETED", "FAILED"];
-const typeOptions = ["BURN", "MIGRATE", "CLEANUP", "DEVICE_CONFIG"];
-
-const expandedSet = ref(new Set<string>());
-
-const stats = computed(() => {
-  const m: Record<string, number> = {};
-  tableData.value.forEach((t: any) => {
-    m[t.status] = (m[t.status] || 0) + 1;
-  });
-  return [
-    { val: tableData.value.length, label: "总计", cls: "all" },
-    { val: m["INIT"] || 0, label: "初始化", cls: "init" },
-    { val: m["READY"] || 0, label: "就绪", cls: "ready" },
-    { val: m["RUNNING"] || 0, label: "运行中", cls: "running" },
-    { val: m["COMPLETED"] || 0, label: "已完成", cls: "completed" },
-    { val: m["FAILED"] || 0, label: "失败", cls: "failed" }
-  ];
+const detailRef = ref<any>(null);
+const expandedSet = ref(new Set<number>());
+const summary = ref<TaskSummaryVO>({
+  total: 0,
+  pending: 0,
+  running: 0,
+  success: 0,
+  failed: 0,
+  cancelled: 0
 });
 
-const detailRef = ref<any>(null);
+const statusOptions = ["PENDING", "RUNNING", "SUCCESS", "FAILED", "CANCELLED"];
+const typeOptions = [
+  "BURN",
+  "SCAN",
+  "MIGRATE",
+  "MOVE",
+  "OPEN_MAGAZINE",
+  "CLOSE_MAGAZINE",
+  "PICK_DISC",
+  "PLACE_DISC",
+  "EJECT_TRAY",
+  "RETRACT_TRAY",
+  "ROTATE_DRUM",
+  "HOME_DRUM",
+  "MOVE_ROBOT_ARM",
+  "HOME_ROBOT_ARM",
+  "CLEAR_ROBOT_FAULT",
+  "CLEAR_DRIVE_FAULT",
+  "CLEAN"
+];
+
+const TYPE_LABELS: Record<string, string> = {
+  BURN: "刻录",
+  SCAN: "扫描",
+  MIGRATE: "回迁",
+  MOVE: "移盘",
+  OPEN_MAGAZINE: "拉开盘匣",
+  CLOSE_MAGAZINE: "关闭盘匣",
+  PICK_DISC: "机械手取盘",
+  PLACE_DISC: "机械手放盘",
+  EJECT_TRAY: "弹出抽片",
+  RETRACT_TRAY: "收回抽片",
+  ROTATE_DRUM: "转筒旋转",
+  HOME_DRUM: "转筒归位",
+  MOVE_ROBOT_ARM: "机械手移动",
+  HOME_ROBOT_ARM: "机械手归位",
+  CLEAR_ROBOT_FAULT: "清除机械手故障",
+  CLEAR_DRIVE_FAULT: "清除光驱故障",
+  CLEAN: "文件清理"
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  PENDING: "待调度",
+  RUNNING: "执行中",
+  SUCCESS: "成功",
+  FAILED: "失败",
+  CANCELLED: "已取消"
+};
+
+const stats = computed(() => [
+  { val: summary.value.total, label: "总计", cls: "all" },
+  { val: summary.value.pending, label: "待调度", cls: "init" },
+  { val: summary.value.running, label: "执行中", cls: "running" },
+  { val: summary.value.success, label: "成功", cls: "completed" },
+  { val: summary.value.failed, label: "失败", cls: "failed" },
+  { val: summary.value.cancelled, label: "已取消", cls: "ready" }
+]);
+
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / size.value)));
 
 function typeLabel(t: string) {
-  const m: Record<string, string> = { BURN: "刻录", MIGRATE: "回迁", CLEANUP: "清理", DEVICE_CONFIG: "设备配置" };
-  return m[t] || t;
+  return TYPE_LABELS[t] || t;
+}
+
+function processTypeLabel(t: string) {
+  return TYPE_LABELS[t] || t;
 }
 
 function statusLabel(s: string) {
-  const m: Record<string, string> = {
-    INIT: "初始化",
-    READY: "就绪",
-    RUNNING: "运行中",
-    COMPLETED: "已完成",
-    FAILED: "失败",
-    PENDING: "等待中",
-    SUCCESS: "成功"
-  };
-  return m[s] || s;
+  return STATUS_LABELS[s] || s;
 }
 
 function typeCls(t: string) {
-  const m: Record<string, string> = { BURN: "gold", MIGRATE: "grn", CLEANUP: "gry", DEVICE_CONFIG: "gry" };
+  const m: Record<string, string> = { BURN: "gold", SCAN: "grn", MIGRATE: "grn", CLEAN: "gry" };
   return m[t] || "gry";
 }
 
 function statusCls(s: string) {
-  const m: Record<string, string> = { INIT: "gry", READY: "gry", RUNNING: "gold", COMPLETED: "grn", FAILED: "red" };
+  const m: Record<string, string> = {
+    PENDING: "gry",
+    RUNNING: "gold",
+    SUCCESS: "grn",
+    FAILED: "red",
+    CANCELLED: "gry"
+  };
   return m[s] || "gry";
 }
 
-function subCls(s: string) {
-  const m: Record<string, string> = { PENDING: "gry", RUNNING: "gold", SUCCESS: "grn", FAILED: "red" };
-  return m[s] || "gry";
+function taskCode(row: TaskVO) {
+  return row.taskCode || `#${row.taskId}`;
 }
 
-async function fetchGroupList() {
+function specSummary(row: TaskVO) {
+  const spec = row.spec;
+  if (!spec || !spec.params) return "无任务参数";
+  const p = spec.params;
+  switch (spec.type) {
+    case "BURN":
+    case "MIGRATE":
+      return `盘 ${p.discId ?? "-"} / 驱 ${p.driveId ?? "-"} / 逻辑盘 ${p.logicalDiscId ?? "-"}`;
+    case "SCAN":
+    case "MOVE":
+      return `盘 ${p.discId ?? "-"} / 驱 ${p.driveId ?? "-"}`;
+    case "OPEN_MAGAZINE":
+    case "CLOSE_MAGAZINE":
+      return `盘匣 ${p.magazineId ?? "-"}`;
+    case "PICK_DISC":
+      return `光盘 ${p.discId ?? "-"}`;
+    case "PLACE_DISC":
+      return `盘 ${p.discId ?? "-"} / 驱 ${p.driveId ?? "-"} / 位置 ${positionSummary(p)}`;
+    case "EJECT_TRAY":
+    case "RETRACT_TRAY":
+    case "CLEAR_DRIVE_FAULT":
+      return `光驱 ${p.driveId ?? "-"}`;
+    case "ROTATE_DRUM":
+      return `目标列 ${p.targetColumn ?? "-"}`;
+    case "MOVE_ROBOT_ARM":
+      return `层 ${p.targetLayer ?? "-"} / 槽 ${p.targetSlot ?? "-"}`;
+    case "CLEAN":
+      return `文件 ${fileCount(p.fileIds)} 个`;
+    default:
+      return "无任务参数";
+  }
+}
+
+function processSpecSummary(row: TaskProcessVO) {
+  const spec = row.spec;
+  if (!spec || !spec.params) return "无流程参数";
+  const p = spec.params;
+  switch (spec.type) {
+    case "BURN":
+    case "FETCH":
+      return `盘 ${p.discId ?? "-"} / 驱 ${p.driveId ?? "-"} / 逻辑盘 ${p.logicalDiscId ?? "-"}`;
+    case "SCAN":
+      return `盘 ${p.discId ?? "-"} / 驱 ${p.driveId ?? "-"}`;
+    case "MOVE":
+      return `盘 ${p.discId ?? "-"} / 设备 ${p.deviceId ?? "-"} / ${p.sourceLocation ?? "-"} -> ${p.targetLocation ?? "-"}`;
+    case "FLIP":
+      return `盘 ${p.discId ?? "-"} / 面 ${p.side ?? "-"}`;
+    default:
+      return "无流程参数";
+  }
+}
+
+function positionSummary(params: Record<string, any>) {
+  const values = [params.targetColumn, params.targetLayer, params.targetMagazineSlot, params.targetDiscSlot].filter(
+    value => value !== null && value !== undefined
+  );
+  return values.length ? values.join("-") : "-";
+}
+
+function fileCount(fileIds: any) {
+  if (Array.isArray(fileIds)) return fileIds.length;
+  if (typeof fileIds === "string" && fileIds.trim()) {
+    return fileIds.split(",").filter(value => value.trim()).length;
+  }
+  return 0;
+}
+
+function formatTime(value?: string | null) {
+  if (!value) return "-";
+  return String(value).replace("T", " ").slice(0, 19);
+}
+
+async function fetchList() {
   loading.value = true;
   try {
-    const res: any = await getTaskGroupListApi();
-    const raw: any[] = Array.isArray(res) ? res : res.data || [];
-    tableData.value = raw;
-    filterStatus.value = "";
-    filterType.value = "";
-    expandedSet.value = new Set();
+    const res = await getTaskListApi({
+      status: filterStatus.value || undefined,
+      taskType: filterType.value || undefined,
+      page: page.value,
+      size: size.value
+    });
+    tableData.value = (res.items || []).map(row => ({ ...row }));
+    total.value = res.total || 0;
+  } catch {
+    tableData.value = [];
+    total.value = 0;
   } finally {
     loading.value = false;
   }
 }
 
-async function toggleExpand(row: any) {
-  const s = new Set(expandedSet.value);
-  if (s.has(row.id)) {
-    s.delete(row.id);
-  } else {
-    if (!row._children) {
-      const res: any = await getTaskGroupChildrenApi(row.id);
-      row._children = Array.isArray(res) ? res : res.data || [];
-    }
-    s.add(row.id);
+async function fetchSummary() {
+  try {
+    summary.value = await getTaskSummaryApi();
+  } catch {
+    // 汇总失败时保留上一次值，列表仍可使用
   }
-  expandedSet.value = s;
+}
+
+async function toggleExpand(row: TaskRow) {
+  const next = new Set(expandedSet.value);
+  if (next.has(row.taskId)) {
+    next.delete(row.taskId);
+  } else {
+    if (!row._processes) {
+      try {
+        const detail = await getTaskDetailApi(row.taskId);
+        row._processes = detail.processes || [];
+      } catch {
+        row._processes = [];
+      }
+    }
+    next.add(row.taskId);
+  }
+  expandedSet.value = next;
 }
 
 async function onFilterChange() {
-  loading.value = true;
-  try {
-    let res: any;
-    if (filterStatus.value) {
-      res = await getTaskGroupListByStatusApi(filterStatus.value);
-    } else if (filterType.value) {
-      res = await getTaskGroupListByTypeApi(filterType.value);
-    } else {
-      res = await getTaskGroupListApi();
-    }
-    const raw: any[] = Array.isArray(res) ? res : res.data || [];
-    tableData.value = raw;
-    expandedSet.value = new Set();
-  } finally {
-    loading.value = false;
-  }
+  page.value = 1;
+  expandedSet.value = new Set();
+  await fetchList();
+}
+
+async function resetFilters() {
+  filterStatus.value = "";
+  filterType.value = "";
+  page.value = 1;
+  expandedSet.value = new Set();
+  await fetchList();
+}
+
+async function goPage(nextPage: number) {
+  if (nextPage < 1 || nextPage > totalPages.value) return;
+  page.value = nextPage;
+  expandedSet.value = new Set();
+  await fetchList();
 }
 
 onMounted(() => {
-  fetchGroupList();
+  void fetchList();
+  void fetchSummary();
 });
 </script>
 
@@ -742,5 +884,29 @@ onMounted(() => {
     align-items: flex-start;
     gap: 10px;
   }
+}
+.dv-tsk-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 4px 0;
+  color: var(--c-t2);
+  font-size: 12px;
+}
+.dv-tsk-pg {
+  border: 1px solid var(--c-b);
+  background: var(--c-s2);
+  color: var(--c-t);
+  border-radius: var(--rad-xs);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.dv-tsk-pg:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.dv-tsk-pg-total {
+  color: var(--c-t3);
 }
 </style>
