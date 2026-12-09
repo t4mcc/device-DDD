@@ -1,1162 +1,180 @@
 <template>
-  <div class="dv" v-loading="loading">
-    <header class="dv-hdr">
-      <div class="dv-hdr-t">
-        <div class="dv-hdr-l">
-          <h1 class="dv-hdr-title">设备控制台</h1>
-          <p class="dv-hdr-sub">光存储设备管理面板</p>
-        </div>
-        <div class="dv-hdr-r">
-          <button class="dv-btn dv-btn-gh" @click="handleSync">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-            >
-              <path d="M1 4v6h6" />
-              <path d="M23 20v-6h-6" />
-              <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10" />
-              <path d="M22 14l-4.64 4.36A9 9 0 0 1 3.51 15" />
-            </svg>
-            同步
-          </button>
-          <button class="dv-btn dv-btn-gold" @click="handleAdd">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-            >
-              <path d="M12 5v14" />
-              <path d="M5 12h14" />
-            </svg>
-            添加设备
-          </button>
-        </div>
-      </div>
-      <div class="dv-mtrs">
-        <div v-for="m in metrics" :key="m.label" class="dv-mtr">
-          <span class="dv-mtr-v">{{ m.val }}</span>
-          <span class="dv-mtr-l">{{ m.label }}</span>
-          <div class="dv-mtr-tr"><div class="dv-mtr-f" :style="{ width: m.pct + '%' }"></div></div>
-        </div>
-      </div>
-      <div class="dv-rack">
-        <div class="dv-rack-label">
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          >
-            <rect x="4" y="2" width="16" height="20" rx="2" />
-            <line x1="4" y1="8" x2="20" y2="8" />
-            <line x1="4" y1="14" x2="20" y2="14" />
-          </svg>
-          <span>设备机箱</span>
-          <span class="dv-rack-c">{{ devices.length }}</span>
-        </div>
-        <div class="dv-rack-b" v-if="devices.length">
-          <button
-            v-for="dev in devices"
-            :key="dev.id"
-            class="dv-blade"
-            :class="{ on: activeId === dev.id }"
-            @click="selectDevice(dev.id)"
-          >
-            <div class="dv-blade-dot" :class="(dev.status || 'idle').toLowerCase()"></div>
-            <div class="dv-blade-b">
-              <span class="dv-blade-n">{{ dev.deviceName || dev.deviceCode }}</span>
-              <span class="dv-blade-c">{{ dev.deviceCode }}</span>
-            </div>
-          </button>
-        </div>
-        <div v-else class="dv-rack-empty">暂无设备，点击「添加设备」开始</div>
-      </div>
-    </header>
+  <div class="device-page" v-loading="loading || detailLoading">
+    <DeviceHeader :loading="loading || detailLoading" @refresh="refresh" @sync="syncCurrent" @add="addVisible = true" />
 
-    <template v-if="activeDev">
-      <div class="dv-body">
-        <!-- 设备信息 -->
-        <section class="dv-sec">
-          <div class="dv-sec-h" style="cursor: default">
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            >
-              <rect x="2" y="3" width="20" height="14" rx="2" />
-              <line x1="8" y1="21" x2="16" y2="21" />
-              <line x1="12" y1="17" x2="12" y2="21" />
-            </svg>
-            <span>设备信息</span>
-            <div class="dv-sp"></div>
-            <div class="dv-acts">
-              <button class="dv-btn dv-btn-xs dv-btn-gld" @click="handleCreateTask('BURN')">
-                <svg
-                  width="11"
-                  height="11"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                >
-                  <circle cx="12" cy="12" r="5" />
-                  <path d="M12 1v2" />
-                  <path d="M12 21v2" />
-                  <path d="M4.22 4.22l1.42 1.42" />
-                  <path d="M18.36 18.36l1.42 1.42" />
-                  <path d="M1 12h2" />
-                  <path d="M21 12h2" />
-                  <path d="M4.22 19.78l1.42-1.42" />
-                  <path d="M18.36 5.64l1.42-1.42" />
-                </svg>
-                刻录
-              </button>
-              <button class="dv-btn dv-btn-xs dv-btn-amb" @click="handleCreateTask('MIGRATE')">
-                <svg
-                  width="11"
-                  height="11"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                >
-                  <polyline points="15 14 20 9 15 4" />
-                  <path d="M4 20v-7a4 4 0 0 1 4-4h12" />
-                </svg>
-                回迁
-              </button>
-              <button class="dv-btn dv-btn-xs dv-btn-ros" @click="handleCreateTask('CLEANUP')">
-                <svg
-                  width="11"
-                  height="11"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                >
-                  <path d="M3 6h18" />
-                  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
-                  <path d="M19 6l-.867 12.142A2 2 0 0 1 16.138 20H7.862a2 2 0 0 1-1.995-1.858L5 6" />
-                </svg>
-                清理
-              </button>
-            </div>
-          </div>
-          <div class="dv-sec-b">
-            <div class="dv-info-g">
-              <div class="dv-info-c">
-                <span class="dv-info-l">ID</span><span class="dv-info-v mono">{{ activeDev.id }}</span>
-              </div>
-              <div class="dv-info-c">
-                <span class="dv-info-l">编码</span><span class="dv-info-v mono">{{ activeDev.deviceCode }}</span>
-              </div>
-              <div class="dv-info-c">
-                <span class="dv-info-l">名称</span><span class="dv-info-v">{{ activeDev.deviceName }}</span>
-              </div>
-              <div class="dv-info-c">
-                <span class="dv-info-l">主机</span><span class="dv-info-v mono">{{ activeDev.host }}</span>
-              </div>
-              <div class="dv-info-c">
-                <span class="dv-info-l">端口</span><span class="dv-info-v mono">{{ activeDev.port }}</span>
-              </div>
-              <div class="dv-info-c">
-                <span class="dv-info-l">状态</span>
-                <span class="dv-badge" :class="(activeDev.status || 'idle').toLowerCase()">
-                  {{ activeDev.status || "空闲" }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
+    <DeviceTabs :model-value="activeId" :devices="tabs" @update:model-value="handleDeviceChange" />
 
-        <!-- 盘匣 -->
-        <section class="dv-sec">
-          <div class="dv-sec-h" @click="toggleSec('magazines')">
-            <svg
-              class="dv-ch"
-              :class="{ on: secs.magazines }"
-              width="11"
-              height="11"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            >
-              <rect x="2" y="4" width="20" height="16" rx="2" />
-              <line x1="2" y1="10" x2="22" y2="10" />
-            </svg>
-            <span>盘匣</span>
-            <span class="dv-pill">{{ magazines.length }}</span>
-            <div class="dv-sp"></div>
-            <span class="dv-tg">{{ secs.magazines ? "收起" : "展开" }}</span>
-          </div>
-          <div v-show="secs.magazines" class="dv-sec-b">
-            <div v-if="!magazines.length" class="dv-none">暂无盘匣</div>
-            <div class="dv-mag-list">
-              <MagazineCard
-                v-for="mag in magazines"
-                :key="mag.id"
-                :name="mag.magazineName || mag.magazineCode"
-                :code="mag.magazineCode"
-                :disc-count="discsByMagazine(mag.id).length"
-              >
-                <DiscCard
-                  v-for="d in discsByMagazine(mag.id)"
-                  :key="d.discId"
-                  :disc-no="d.discCode"
-                  :disc-type="d.model || d.faceUpSide"
-                  :writable="d.status === 'UNUSED' || d.status === 'WRITING'"
-                />
-              </MagazineCard>
-            </div>
-          </div>
-        </section>
-
-        <!-- 光驱 -->
-        <section class="dv-sec">
-          <div class="dv-sec-h" @click="toggleSec('drives')">
-            <svg
-              class="dv-ch"
-              :class="{ on: secs.drives }"
-              width="11"
-              height="11"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            >
-              <rect x="4" y="6" width="16" height="12" rx="1" />
-              <circle cx="12" cy="12" r="4" />
-              <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-            </svg>
-            <span>光驱</span>
-            <span class="dv-pill">{{ drives.length }}</span>
-            <div class="dv-sp"></div>
-            <div class="dv-acts" v-if="secs.drives" @click.stop>
-              <label class="dv-cb">
-                <input
-                  type="checkbox"
-                  :checked="allChk"
-                  :indeterminate.prop="indet"
-                  @change="chkAll(!!($event.target as HTMLInputElement).checked)"
-                />
-                <span>全选</span>
-              </label>
-              <button class="dv-btn dv-btn-xs dv-btn-gld" :disabled="!selDr.length" @click="handleCreateTask('BURN')">
-                刻录
-              </button>
-              <button class="dv-btn dv-btn-xs dv-btn-amb" :disabled="!selDr.length" @click="handleCreateTask('MIGRATE')">
-                回迁
-              </button>
-              <button class="dv-btn dv-btn-xs dv-btn-ros" :disabled="!selDr.length" @click="handleCreateTask('CLEANUP')">
-                清理
-              </button>
-              <span v-if="selDr.length" class="dv-sn">{{ selDr.length }}</span>
-            </div>
-            <span class="dv-tg">{{ secs.drives ? "收起" : "展开" }}</span>
-          </div>
-          <div v-show="secs.drives" class="dv-sec-b">
-            <div v-if="!drives.length" class="dv-none">暂无光驱</div>
-            <div class="dv-drv-g">
-              <DriveCard
-                v-for="d in drives"
-                :key="d.id"
-                :name="d.driveName || d.driveCode"
-                :code="d.driveCode"
-                :status="d.status"
-                :selected="selDr.includes(d.id)"
-                @click="toggleDr(d.id)"
-              >
-                <input type="checkbox" :checked="selDr.includes(d.id)" @click.stop />
-              </DriveCard>
-            </div>
-          </div>
-        </section>
-
-        <!-- 机械手 -->
-        <section class="dv-sec">
-          <div class="dv-sec-h" @click="toggleSec('robots')">
-            <svg
-              class="dv-ch"
-              :class="{ on: secs.robots }"
-              width="11"
-              height="11"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            >
-              <rect x="4" y="11" width="16" height="10" rx="2" />
-              <circle cx="12" cy="6" r="3" />
-              <line x1="12" y1="9" x2="12" y2="11" />
-              <line x1="8" y1="21" x2="6" y2="24" />
-              <line x1="16" y1="21" x2="18" y2="24" />
-            </svg>
-            <span>机械手</span>
-            <span class="dv-pill">{{ robots.length }}</span>
-            <div class="dv-sp"></div>
-            <span class="dv-tg">{{ secs.robots ? "收起" : "展开" }}</span>
-          </div>
-          <div v-show="secs.robots" class="dv-sec-b">
-            <div v-if="!robots.length" class="dv-none">暂无机械手</div>
-            <div class="dv-rbt-g">
-              <RobotCard
-                v-for="r in robots"
-                :key="r.id"
-                :name="r.robotName || r.robotCode"
-                :code="r.robotCode"
-                :status="r.status"
-              />
-            </div>
-          </div>
-        </section>
-      </div>
+    <template v-if="device">
+      <DeviceOverview :device="device" @toggle-activation="toggleActivation" @delete-device="deleteCurrent" />
+      <DeviceStats v-if="stats" :stats="stats" />
+      <DeviceResources :device="device" :selection="selected" @select="handleSelect" />
     </template>
 
-    <DeviceForm ref="addRef" @saved="fetchDevices" />
-    <Teleport to="body">
-      <div class="dv-ol" v-if="syncVisible" @click.self="syncVisible = false">
-        <div class="dv-mdl">
-          <div class="dv-mdl-h">
-            <span>同步配置</span>
-            <button class="dv-mdl-x" @click="syncVisible = false">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          <div class="dv-mdl-b">
-            <label class="dv-fl"><span>设备编码</span><input v-model="syncForm.deviceCode" placeholder="请输入设备编码" /></label>
-            <label class="dv-fl"><span>设备名称</span><input v-model="syncForm.deviceName" placeholder="请输入设备名称" /></label>
-            <label class="dv-fl"><span>主机地址</span><input v-model="syncForm.host" placeholder="请输入主机地址" /></label>
-            <label class="dv-fl"
-              ><span>端口号</span><input type="number" v-model.number="syncForm.port" placeholder="8080"
-            /></label>
-          </div>
-          <div class="dv-mdl-f">
-            <button class="dv-btn dv-btn-gh" @click="syncVisible = false">取消</button>
-            <button class="dv-btn dv-btn-gold" :disabled="syncSaving" @click="handleSyncSubmit">
-              {{ syncSaving ? "同步中…" : "提交" }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
+    <el-empty v-else-if="!loading && !tabs.length" description="暂无设备，请先添加设备" />
+    <el-empty v-else-if="!loading" description="请选择设备" />
+
+    <ResourceDrawer
+      v-if="device"
+      v-model:visible="drawerVisible"
+      :device="device"
+      :selection="selected"
+      @refresh="reloadCurrent"
+    />
+
+    <AddDeviceDialog v-model:visible="addVisible" @saved="handleDeviceSaved" />
   </div>
 </template>
 
-<script setup lang="ts" name="deviceManage">
-import { ref, reactive, computed, onMounted } from "vue";
-import { ElMessage } from "element-plus";
+<script setup lang="ts" name="DevicePage">
+import { computed, onMounted, ref } from "vue";
+import { ElMessageBox } from "element-plus";
 import {
-  syncDeviceConfigApi,
-  createTaskApi,
-  getDeviceListApi,
-  getDriveListApi,
-  getMagazineListApi,
-  getDiscListApi,
-  getRobotListApi
-} from "@/api/modules/system";
-import type { System } from "@/api/interface";
-import DeviceForm from "./form.vue";
-import DriveCard from "./components/DriveCard.vue";
-import DiscCard from "./components/DiscCard.vue";
-import MagazineCard from "./components/MagazineCard.vue";
-import RobotCard from "./components/RobotCard.vue";
+  activateDeviceApi,
+  deleteDeviceApi,
+  queryDeviceDetailApi,
+  queryDevicesApi,
+  queryDiscsApi
+} from "@/api/modules/deviceControl";
+import type { DiscVO, DeviceVO } from "@/api/interface/deviceControl";
+import AddDeviceDialog from "./components/AddDeviceDialog.vue";
+import DeviceHeader from "./components/DeviceHeader.vue";
+import DeviceOverview from "./components/DeviceOverview.vue";
+import DeviceResources from "./components/DeviceResources.vue";
+import DeviceStats from "./components/DeviceStats.vue";
+import DeviceTabs from "./components/DeviceTabs.vue";
+import ResourceDrawer from "./components/ResourceDrawer.vue";
+import { toDevicePage, toDeviceTab, toStats } from "./mapper";
+import type { DevicePageModel, DeviceTab, ResourceSelection } from "./types";
 
+const tabs = ref<DeviceTab[]>([]);
+const activeId = ref(0);
+const details = ref<Record<number, DevicePageModel>>({});
 const loading = ref(false);
-const addRef = ref<InstanceType<typeof DeviceForm>>();
-const syncVisible = ref(false);
-const syncSaving = ref(false);
-const activeId = ref<string | null>(null);
-const selDr = ref<string[]>([]);
-const secs = reactive<Record<string, boolean>>({ magazines: true, drives: true, robots: false });
-const devices = ref<any[]>([]);
-const drives = ref<any[]>([]);
-const magazines = ref<any[]>([]);
-const discs = ref<any[]>([]);
-const robots = ref<any[]>([]);
-const allChk = computed(() => drives.value.length > 0 && selDr.value.length === drives.value.length);
-const indet = computed(() => selDr.value.length > 0 && !allChk.value);
-const activeDev = computed(() => devices.value.find((d: any) => d.id === activeId.value));
-const maxM = computed(() =>
-  Math.max(devices.value.length, drives.value.length, magazines.value.length, discs.value.length, robots.value.length, 1)
-);
-const metrics = computed(() => [
-  { val: devices.value.length, label: "设备", pct: (devices.value.length / maxM.value) * 100 },
-  { val: drives.value.length, label: "光驱", pct: (drives.value.length / maxM.value) * 100 },
-  { val: magazines.value.length, label: "盘匣", pct: (magazines.value.length / maxM.value) * 100 },
-  { val: discs.value.length, label: "光盘", pct: (discs.value.length / maxM.value) * 100 },
-  { val: robots.value.length, label: "机械手", pct: (robots.value.length / maxM.value) * 100 }
-]);
-const syncForm = reactive<System.Device.SyncRequest>({ deviceCode: "", deviceName: "", host: "", port: 8080 });
+const detailLoading = ref(false);
+const selected = ref<ResourceSelection | null>(null);
+const drawerVisible = ref(false);
+const addVisible = ref(false);
 
-async function fetchDevices() {
+const device = computed(() => details.value[activeId.value] ?? null);
+const stats = computed(() => (device.value ? toStats(device.value) : null));
+
+async function loadDevices() {
   loading.value = true;
   try {
-    const res: any = await getDeviceListApi();
-    devices.value = Array.isArray(res) ? res : res.data || [];
-    if (devices.value.length && !activeId.value) selectDevice(devices.value[0].id);
-  } finally {
-    loading.value = false;
-  }
-}
-async function selectDevice(id: string) {
-  activeId.value = id;
-  selDr.value = [];
-  loading.value = true;
-  try {
-    const [dr, mr, di, ro] = await Promise.all([
-      getDriveListApi(id),
-      getMagazineListApi(id),
-      getDiscListApi(id),
-      getRobotListApi(id)
-    ]);
-    drives.value = Array.isArray(dr) ? dr : dr.data || [];
-    magazines.value = Array.isArray(mr) ? mr : mr.data || [];
-    discs.value = Array.isArray(di) ? di : di.data || [];
-    robots.value = Array.isArray(ro) ? ro : ro.data || [];
-  } finally {
-    loading.value = false;
-  }
-}
-function toggleSec(k: string) {
-  secs[k] = !secs[k];
-}
-function toggleDr(id: string) {
-  const i = selDr.value.indexOf(id);
-  i >= 0 ? selDr.value.splice(i, 1) : selDr.value.push(id);
-}
-function chkAll(v: boolean) {
-  selDr.value = v ? drives.value.map((d: any) => d.id) : [];
-}
-function discsByMagazine(magId: string) {
-  return discs.value.filter((d: any) => d.magazineId === magId);
-}
-async function handleCreateTask(t: string) {
-  if (!activeId.value) return;
-  try {
-    await createTaskApi({ deviceId: activeId.value, taskType: t });
-    ElMessage.success(`${t} 任务已创建`);
-  } catch {}
-}
-function handleAdd() {
-  addRef.value?.openDialog();
-}
-function handleSync() {
-  syncForm.deviceCode = "";
-  syncForm.deviceName = "";
-  syncForm.host = "";
-  syncForm.port = 8080;
-  syncVisible.value = true;
-}
-async function handleSyncSubmit() {
-  syncSaving.value = true;
-  try {
-    await syncDeviceConfigApi(syncForm);
-    ElMessage.success("配置同步成功");
-    syncVisible.value = false;
-    fetchDevices();
+    const list = (await queryDevicesApi()) || [];
+    tabs.value = list.map(toDeviceTab);
+    if (!tabs.value.some(tab => tab.id === activeId.value)) {
+      activeId.value = tabs.value[0]?.id ?? 0;
+    }
+    if (activeId.value) {
+      await loadDetail(activeId.value);
+    }
   } catch {
+    tabs.value = [];
   } finally {
-    syncSaving.value = false;
+    loading.value = false;
   }
 }
+
+async function loadDetail(deviceId: number, force = false) {
+  if (!deviceId) return;
+  if (!force && details.value[deviceId]) return;
+  detailLoading.value = true;
+  try {
+    const summary = tabs.value.find(tab => tab.id === deviceId);
+    const [detail, discs] = await Promise.all([
+      queryDeviceDetailApi(deviceId) as Promise<DeviceVO>,
+      queryDiscsApi({ deviceId }) as Promise<DiscVO[]>
+    ]);
+    details.value = {
+      ...details.value,
+      [deviceId]: toDevicePage(summary, detail, discs || [])
+    };
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+function handleDeviceChange(deviceId: number) {
+  activeId.value = deviceId;
+  selected.value = null;
+  drawerVisible.value = false;
+  void loadDetail(deviceId);
+}
+
+function handleSelect(selection: ResourceSelection) {
+  selected.value = selection;
+  drawerVisible.value = true;
+}
+
+async function reloadCurrent() {
+  if (!activeId.value) return;
+  await loadDetail(activeId.value, true);
+}
+
+async function refresh() {
+  details.value = {};
+  await loadDevices();
+}
+
+async function syncCurrent() {
+  await reloadCurrent();
+}
+
+async function toggleActivation() {
+  if (!device.value) return;
+  try {
+    await activateDeviceApi({
+      deviceId: device.value.id,
+      activated: !device.value.activated
+    });
+    await reloadCurrent();
+  } catch {
+    // 错误已由请求层提示
+  }
+}
+
+async function deleteCurrent() {
+  if (!device.value) return;
+  try {
+    await ElMessageBox.confirm(`确认删除设备「${device.value.name}」？`, "删除设备", {
+      confirmButtonText: "删除",
+      cancelButtonText: "取消",
+      type: "warning"
+    });
+  } catch {
+    return;
+  }
+  try {
+    await deleteDeviceApi(device.value.id);
+    details.value = {};
+    await loadDevices();
+  } catch {
+    // 错误已由请求层提示
+  }
+}
+
+async function handleDeviceSaved(deviceId: number) {
+  details.value = {};
+  await loadDevices();
+  if (deviceId) {
+    activeId.value = deviceId;
+    await loadDetail(deviceId, true);
+  }
+}
+
 onMounted(() => {
-  fetchDevices();
+  void loadDevices();
 });
 </script>
 
 <style scoped>
-@import url("https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
-
-.dv {
-  --c-bg: #0a0908;
-  --c-s: #141210;
-  --c-s2: #1c1916;
-  --c-b: #282420;
-  --c-b2: #322e29;
-  --c-t: #e0dbd5;
-  --c-t2: #857e76;
-  --c-t3: #56504a;
-  --c-gold: #c9a84c;
-  --c-gs: rgba(201, 168, 76, 0.12);
-  --c-gg: rgba(201, 168, 76, 0.25);
-  --c-grn: #5ab06a;
-  --c-gs2: rgba(90, 176, 106, 0.12);
-  --c-rd: #d9554a;
-  --c-rs: rgba(217, 85, 74, 0.12);
-  --c-amb: #d9992a;
-  --c-as: rgba(217, 153, 42, 0.12);
-  --c-ros: #c9506a;
-  --c-rs2: rgba(201, 80, 106, 0.12);
-  --c-m: rgba(255, 255, 255, 0.04);
-  --rad: 10px;
-  --rad-s: 7px;
-  --rad-xs: 5px;
-  font-family:
-    "Instrument Sans",
-    system-ui,
-    -apple-system,
-    sans-serif;
-  color: var(--c-t);
-  background: var(--c-bg);
-  min-height: 100%;
-  padding: 24px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  position: relative;
-}
-.dv::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 70% 50% at 50% -5%, rgba(201, 168, 76, 0.04) 0%, transparent 70%),
-    repeating-linear-gradient(0deg, transparent, transparent 1px, rgba(255, 255, 255, 0.006) 1px, rgba(255, 255, 255, 0.006) 2px);
-  pointer-events: none;
-  z-index: 0;
-}
-.dv > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* Header */
-.dv-hdr {
-  background: var(--c-s);
-  border: 1px solid var(--c-b);
-  border-radius: var(--rad);
-  padding: 18px 22px 14px;
+.device-page {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-.dv-hdr-t {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-}
-.dv-hdr-l {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.dv-hdr-title {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  margin: 0;
-  line-height: 1.2;
-}
-.dv-hdr-sub {
-  font-size: 11px;
-  color: var(--c-t3);
-  font-weight: 500;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  margin: 0;
-}
-.dv-hdr-r {
-  display: flex;
-  gap: 8px;
-}
-
-/* Buttons */
-.dv-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 15px;
-  border-radius: var(--rad-s);
-  border: 1px solid var(--c-b);
-  background: var(--c-s2);
-  color: var(--c-t);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-  white-space: nowrap;
-  line-height: 1.4;
-  outline: none;
-}
-.dv-btn:hover {
-  border-color: var(--c-b2);
-  background: #25221e;
-}
-.dv-btn:active {
-  transform: scale(0.97);
-}
-.dv-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  transform: none;
-}
-.dv-btn-gold {
-  background: var(--c-gold);
-  color: #0a0908;
-  border-color: var(--c-gold);
-}
-.dv-btn-gold:hover {
-  background: #dbb956;
-  border-color: #dbb956;
-  box-shadow: 0 2px 12px var(--c-gg);
-}
-.dv-btn-gh {
-  background: transparent;
-  border-color: transparent;
-  color: var(--c-t2);
-}
-.dv-btn-gh:hover {
-  background: var(--c-m);
-  color: var(--c-t);
-}
-.dv-btn-xs {
-  padding: 4px 9px;
-  font-size: 11px;
-  border-radius: var(--rad-xs);
-}
-.dv-btn-gld {
-  background: var(--c-gs);
-  color: var(--c-gold);
-  border-color: transparent;
-}
-.dv-btn-gld:hover {
-  background: rgba(201, 168, 76, 0.2);
-}
-.dv-btn-amb {
-  background: var(--c-as);
-  color: var(--c-amb);
-  border-color: transparent;
-}
-.dv-btn-amb:hover {
-  background: rgba(217, 153, 42, 0.2);
-}
-.dv-btn-ros {
-  background: var(--c-rs2);
-  color: var(--c-ros);
-  border-color: transparent;
-}
-.dv-btn-ros:hover {
-  background: rgba(201, 80, 106, 0.2);
-}
-
-/* Metrics */
-.dv-mtrs {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 7px;
-}
-.dv-mtr {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 9px 13px;
-  background: var(--c-bg);
-  border-radius: var(--rad-s);
-  position: relative;
-  overflow: hidden;
-}
-.dv-mtr-v {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 21px;
-  font-weight: 600;
-  color: var(--c-gold);
-  line-height: 1.2;
-}
-.dv-mtr-l {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--c-t3);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.dv-mtr-tr {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.04);
-}
-.dv-mtr-f {
-  height: 100%;
-  background: linear-gradient(90deg, var(--c-gold), transparent);
-  transition: width 0.5s ease;
-}
-
-/* Rack / Device selector */
-.dv-rack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.dv-rack-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--c-t3);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.dv-rack-c {
-  background: var(--c-m);
-  padding: 1px 6px;
-  border-radius: 100px;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 9px;
-}
-.dv-rack-b {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.dv-blade {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px 8px 12px;
-  border: 1px solid var(--c-b);
-  border-radius: var(--rad-s);
-  background: var(--c-bg);
-  cursor: pointer;
-  transition: all 0.15s;
-  font-family: inherit;
-  outline: none;
-  min-width: 0;
-}
-.dv-blade:hover {
-  border-color: var(--c-b2);
-  background: var(--c-s2);
-}
-.dv-blade.on {
-  border-color: var(--c-gold);
-  background: var(--c-gs);
-  box-shadow: inset 0 0 0 1px rgba(201, 168, 76, 0.1);
-}
-.dv-blade-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.dv-blade-dot.idle {
-  background: var(--c-amb);
-}
-.dv-blade-dot.running {
-  background: var(--c-grn);
-  box-shadow: 0 0 8px var(--c-grn);
-}
-.dv-blade-dot.fault {
-  background: var(--c-rd);
-  box-shadow: 0 0 8px var(--c-rd);
-}
-.dv-blade.on .dv-blade-dot.idle,
-.dv-blade.on .dv-blade-dot.running,
-.dv-blade.on .dv-blade-dot.fault {
-  background: #0a0908;
-  box-shadow: none;
-}
-.dv-blade-b {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.dv-blade-n {
-  font-size: 13px;
-  font-weight: 600;
-}
-.dv-blade-c {
-  font-size: 10px;
-  color: var(--c-t3);
-  font-family: "JetBrains Mono", monospace;
-}
-.dv-blade.on .dv-blade-n {
-  color: var(--c-gold);
-}
-.dv-rack-empty {
-  color: var(--c-t3);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* Body */
-.dv-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* Section */
-.dv-sec {
-  background: var(--c-s);
-  border: 1px solid var(--c-b);
-  border-radius: var(--rad);
-  overflow: hidden;
-}
-.dv-sec-h {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px 18px;
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.12s;
-}
-.dv-sec-h:hover {
-  background: var(--c-m);
-}
-.dv-sec-h > svg:nth-child(2) {
-  color: var(--c-gold);
-  opacity: 0.8;
-  flex-shrink: 0;
-}
-.dv-sec-h > span:nth-child(3) {
-  font-size: 13px;
-  font-weight: 600;
-}
-.dv-ch {
-  color: var(--c-t3);
-  transition: transform 0.2s;
-  flex-shrink: 0;
-}
-.dv-ch.on {
-  transform: rotate(90deg);
-}
-.dv-pill {
-  font-size: 10px;
-  font-weight: 600;
-  background: var(--c-gs);
-  color: var(--c-gold);
-  padding: 1px 7px;
-  border-radius: 100px;
-  font-family: "JetBrains Mono", monospace;
-}
-.dv-sp {
-  flex: 1;
-}
-.dv-acts {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.dv-tg {
-  font-size: 11px;
-  color: var(--c-t3);
-  font-weight: 500;
-}
-.dv-sec-b {
-  padding: 14px 18px 18px;
-  border-top: 1px solid var(--c-b);
-}
-.dv-none {
-  padding: 22px 14px;
-  text-align: center;
-  color: var(--c-t3);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* Info grid */
-.dv-info-g {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
-}
-.dv-info-c {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 9px 13px;
-  background: var(--c-bg);
-  border-radius: var(--rad-s);
-}
-.dv-info-l {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--c-t3);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
-.dv-info-v {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--c-t);
-}
-.dv-info-v.mono {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
-  font-weight: 500;
-}
-.dv-badge {
-  display: inline-flex;
-  padding: 2px 9px;
-  border-radius: 100px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  align-self: flex-start;
-}
-.dv-badge.idle {
-  background: var(--c-as);
-  color: var(--c-amb);
-}
-.dv-badge.running {
-  background: var(--c-gs2);
-  color: var(--c-grn);
-}
-.dv-badge.fault {
-  background: var(--c-rs);
-  color: var(--c-rd);
-}
-
-/* Magazine list */
-.dv-mag-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* Drive grid */
-.dv-drv-g {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 10px;
-}
-
-/* Robot grid */
-.dv-rbt-g {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-  gap: 10px;
-}
-
-/* Checkbox */
-.dv-cb {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--c-t2);
-  cursor: pointer;
-}
-.dv-cb input {
-  accent-color: var(--c-gold);
-}
-.dv-sn {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--c-gold);
-  font-family: "JetBrains Mono", monospace;
-  background: var(--c-gs);
-  padding: 1px 6px;
-  border-radius: 100px;
-}
-
-/* Modal */
-.dv-ol {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(10px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: dvFi 0.15s ease;
-}
-.dv-mdl {
-  background: var(--c-s);
-  border: 1px solid var(--c-b);
-  border-radius: var(--rad);
-  width: 420px;
-  max-width: 92vw;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  animation: dvSi 0.2s ease;
-}
-.dv-mdl-h {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 22px 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-.dv-mdl-x {
-  border: none;
-  background: none;
-  color: var(--c-t3);
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  display: flex;
-}
-.dv-mdl-x:hover {
-  background: var(--c-m);
-  color: var(--c-t);
-}
-.dv-mdl-b {
-  padding: 18px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-}
-.dv-mdl-f {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 0 22px 18px;
-}
-.dv-fl {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.dv-fl > span {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--c-t3);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
-.dv-fl input {
-  padding: 8px 11px;
-  border: 1px solid var(--c-b);
-  border-radius: var(--rad-xs);
-  font-family: inherit;
-  font-size: 14px;
-  color: var(--c-t);
-  background: var(--c-bg);
-  outline: none;
-  transition: border-color 0.15s;
-}
-.dv-fl input:focus {
-  border-color: var(--c-gold);
-  box-shadow: 0 0 0 3px var(--c-gs);
-}
-.dv-fl input::placeholder {
-  color: var(--c-t3);
-}
-
-@keyframes dvFi {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes dvSi {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@media (max-width: 860px) {
-  .dv {
-    padding: 18px 20px;
-  }
-  .dv-mtrs {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .dv-info-g {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-@media (max-width: 600px) {
-  .dv {
-    padding: 12px;
-  }
-  .dv-mtrs {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .dv-info-g {
-    grid-template-columns: 1fr;
-  }
-  .dv-drv-g {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-  .dv-rbt-g {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-  .dv-hdr-t {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
+  min-height: 100%;
+  padding: 20px 22px 28px;
+  background: var(--next-bg-main-color, #f5f7fa);
 }
 </style>

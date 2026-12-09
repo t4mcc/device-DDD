@@ -19,7 +19,9 @@ import org.dxy.infrastructure.service.DeviceStatusQueryService;
 import org.dxy.type.dto.device.ActivateDeviceRequest;
 import org.dxy.type.dto.device.CreateDeviceRequest;
 import org.dxy.type.dto.device.ConfirmDiscMediaRequest;
+import org.dxy.type.dto.device.DeviceQueryRequest;
 import org.dxy.type.vo.DeviceVO;
+import org.dxy.type.vo.DiscVO;
 import org.dxy.type.vo.DeviceSummaryVO;
 import org.dxy.type.vo.R;
 import org.springframework.web.bind.annotation.*;
@@ -52,6 +54,15 @@ public class DeviceController {
     public R<DeviceVO> detail(@PathVariable Long deviceId) {
         DeviceVO status = queryService.getStatus(deviceId);
         return status == null ? R.fail("设备不存在: " + deviceId) : R.ok(status);
+    }
+
+    /** 设备光盘台账。 */
+    @PostMapping("/query/discs")
+    public R<List<DiscVO>> discs(@RequestBody DeviceQueryRequest request) {
+        if (request == null || request.deviceId() == null) {
+            return R.ok(List.of());
+        }
+        return R.ok(queryService.getDiscs(request.deviceId()));
     }
 
     /** 添加设备：设备 ID 已存在则失败。 */

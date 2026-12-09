@@ -1,10 +1,10 @@
 package org.dxy.app.config;
 
-import org.dxy.domain.port.DeviceExecution;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.service.DiscMoveDomainService;
 import org.dxy.domain.service.LogicalDiscAllocationService;
 import org.dxy.domain.service.StrategyMagazineService;
-import org.dxy.domain.service.impl.DiscMoveDomainServiceImpl;
+import org.dxy.cases.service.impl.DiscMoveDomainServiceImpl;
 import org.dxy.domain.service.impl.LogicalDiscAllocationServiceImpl;
 import org.dxy.domain.service.impl.StrategyMagazineServiceImpl;
 import org.springframework.context.annotation.Bean;

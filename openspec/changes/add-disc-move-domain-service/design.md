@@ -2,7 +2,7 @@
 
 原移盘顺序分散在应用层动作类中：`MoveProcessActions` 以及 BURN/SCAN/MIGRATE 的 actions 各自调用盘匣、机械手、光驱相关方法。领域层没有独立的移盘领域服务来表达“把一张盘从 A 搬到 B”的原子能力组合。本次变更后，MOVE 由 `MoveTaskHandler` 直接调用 `DiscMoveService`，`MoveProcessActions` 已删除；BURN/SCAN/MIGRATE 仍保持原 actions。
 
-设备原子能力已经通过 `org.dxy.domain.port.DeviceExecution` 暴露：`openMagazine`、`pickDisc`、`closeMagazine`、`carryMove`、`ejectTray`、`placeDisc`、`retractTray` 等。领域服务可以依赖这个领域端口，组合出一次移盘，而不需要访问仓储、事件总线或事务。
+设备原子能力已经通过 `org.dxy.cases.port.out.DeviceExecution` 暴露：`openMagazine`、`pickDisc`、`closeMagazine`、`carryMove`、`ejectTray`、`placeDisc`、`retractTray` 等。领域服务可以依赖这个领域端口，组合出一次移盘，而不需要访问仓储、事件总线或事务。
 
 ## Goals / Non-Goals
 

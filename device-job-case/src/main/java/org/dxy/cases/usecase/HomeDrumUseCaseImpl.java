@@ -9,7 +9,7 @@ import org.dxy.domain.command.device.HomeDrumCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Device;
 import org.dxy.domain.model.vo.id.DeviceId;
-import org.dxy.domain.port.DeviceExecution;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;

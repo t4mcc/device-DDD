@@ -8,7 +8,7 @@ import org.dxy.cases.support.HardwareResults;
 import org.dxy.domain.command.drive.ClearDriveFaultCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Drive;
-import org.dxy.domain.port.DeviceExecution;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;

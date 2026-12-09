@@ -1,4 +1,4 @@
-package org.dxy.domain.service.impl;
+package org.dxy.cases.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.dxy.domain.event.DomainEvent;
@@ -13,7 +13,7 @@ import org.dxy.domain.model.vo.CarryTarget;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.DiscPosition;
 import org.dxy.domain.model.vo.id.TaskId;
-import org.dxy.domain.port.DeviceExecution;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.service.DiscMoveContext;
 import org.dxy.domain.service.DiscMoveResult;
 import org.dxy.domain.service.DiscMoveDomainService;

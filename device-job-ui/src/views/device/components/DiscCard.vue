@@ -1,99 +1,104 @@
 <template>
-  <div class="disc-card" :class="{ writable }">
+  <div class="disc-card" :class="{ writable, selected }" @click="$emit('click')">
     <div class="disc-image">
-      <img v-if="image" :src="image" :alt="discNo" />
-      <img v-else :src="writable ? discRwSvg : discSvg" :alt="discNo" />
+      <img :src="writable ? discRwSvg : discSvg" :alt="code" />
     </div>
     <div class="disc-info">
-      <span class="disc-no">{{ discNo }}</span>
-      <span class="disc-type">{{ discType || "-" }}</span>
+      <span class="disc-code">{{ code }}</span>
+      <span class="disc-meta">{{ model }} · {{ location }}</span>
     </div>
-    <span class="disc-badge" :class="writable ? 'rw' : 'rom'">
-      {{ writable ? "RW" : "ROM" }}
-    </span>
+    <span class="disc-badge" :class="[writable ? 'rw' : 'rom', statusClass]">{{ statusLabel }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import discSvg from "@/assets/svg/disc-placeholder.svg";
 import discRwSvg from "@/assets/svg/disc-rw-placeholder.svg";
 
-defineProps<{
-  discNo: string;
-  discType?: string;
+const props = defineProps<{
+  code: string;
+  model?: string;
+  location?: string;
+  status?: string;
   writable?: boolean;
-  image?: string;
+  selected?: boolean;
 }>();
+
+defineEmits<{ click: [] }>();
+
+const statusClass = computed(() => (props.status || "unknown").toLowerCase());
+
+const statusLabel = computed(() => {
+  const map: Record<string, string> = {
+    UNUSED: "空白",
+    WRITING: "写入中",
+    FULL: "已写满",
+    CLOSED: "已封盘",
+    ABNORMAL: "异常",
+    UNKNOWN: "未知"
+  };
+  return map[props.status || "UNKNOWN"] || props.status || "未知";
+});
 </script>
 
 <style scoped>
 .disc-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px 8px 8px;
-  border-radius: 8px;
-  background: #0f0d0b;
-  border: 1px solid #282420;
-  transition: all 0.15s ease;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border-radius: 7px;
+  background: var(--next-bg-main-color, #fff);
+  cursor: pointer;
 }
-.disc-card:hover {
-  border-color: #3a3632;
-  background: #141210;
-}
-.disc-card.writable {
-  border-left: 3px solid #c9a84c;
+.disc-card.selected {
+  border-color: var(--el-color-primary, #409eff);
 }
 .disc-image {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
-  background: #1a1612;
-  overflow: hidden;
 }
 .disc-image img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
 }
 .disc-info {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
-.disc-no {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 11px;
+.disc-code {
+  font-size: 12px;
   font-weight: 600;
-  color: #e0dbd5;
-  white-space: nowrap;
+  color: var(--el-text-color-primary, #303133);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.disc-type {
+.disc-meta {
   font-size: 10px;
-  color: #56504a;
+  color: var(--el-text-color-secondary, #909399);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .disc-badge {
-  font-size: 8px;
-  font-weight: 800;
+  font-size: 10px;
   padding: 2px 6px;
-  border-radius: 3px;
-  letter-spacing: 0.5px;
+  border-radius: 999px;
+  background: var(--el-fill-color-light, #f5f7fa);
+  color: var(--el-text-color-secondary, #909399);
   flex-shrink: 0;
 }
 .disc-badge.rw {
-  background: rgba(201, 168, 76, 0.12);
-  color: #c9a84c;
+  color: var(--el-color-success, #67c23a);
 }
-.disc-badge.rom {
-  background: rgba(255, 255, 255, 0.04);
-  color: #56504a;
+.disc-badge.abnormal {
+  color: var(--el-color-danger, #f56c6c);
 }
 </style>

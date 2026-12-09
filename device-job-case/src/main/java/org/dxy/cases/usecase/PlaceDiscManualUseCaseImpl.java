@@ -15,7 +15,7 @@ import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
-import org.dxy.domain.port.DeviceExecution;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.port.repository.DeviceRepository;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.MagazineRepository;

@@ -8,7 +8,7 @@ import org.dxy.cases.support.HardwareResults;
 import org.dxy.domain.command.magazine.OpenMagazineCommand;
 import org.dxy.domain.event.DomainEvent;
 import org.dxy.domain.model.aggregate.Magazine;
-import org.dxy.domain.port.DeviceExecution;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.model.vo.DeviceResult;
 import org.springframework.stereotype.Component;

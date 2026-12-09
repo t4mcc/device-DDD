@@ -106,6 +106,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\Move
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\scheduling\strategy\MoveTaskStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\HomeRobotArmUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\PickDiscManualUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\out\DeviceExecution.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\executor\MovePositionService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\OpenMagazineTaskCreationStrategy.java
@@ -121,6 +122,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\manag
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\BucketUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\HomeDrumTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessActions.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\service\impl\DiscMoveDomainServiceImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanReturnProcess.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\CloseMagazineTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.java

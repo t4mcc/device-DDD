@@ -11,7 +11,7 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.DiscSide;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.vo.DiscScanResult;
-import org.dxy.domain.port.DeviceExecution;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.port.repository.DiscRepository;
 import org.dxy.domain.port.repository.DiscSideRepository;
 import org.springframework.stereotype.Component;
