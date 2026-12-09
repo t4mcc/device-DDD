@@ -13,9 +13,11 @@ org\dxy\cases\process\scan\ScanMoveProcess.class
 org\dxy\cases\port\in\command\ClearRobotFaultUseCase.class
 org\dxy\cases\execution\RotateDrumTaskExecutor.class
 org\dxy\cases\process\burn\BurnTaskFinalizer.class
+org\dxy\cases\service\impl\DiscMoveDomainServiceImpl.class
 org\dxy\cases\port\in\command\PlaceDiscManualUseCase.class
 org\dxy\cases\port\in\command\RetractTrayUseCase.class
 org\dxy\cases\execution\ClearRobotFaultTaskExecutor.class
+org\dxy\cases\port\in\QueryDeviceUseCase.class
 org\dxy\cases\port\in\command\CreateTaskUseCase.class
 org\dxy\cases\policy\HardwareFactPolicy.class
 org\dxy\cases\execution\HomeDrumTaskExecutor.class
@@ -42,6 +44,7 @@ org\dxy\cases\process\scan\ScanTaskFinalizer.class
 org\dxy\cases\logicaldisc\LogicalDiscBurnCoordinator.class
 org\dxy\cases\usecase\ConfirmDiscMediaUseCaseImpl.class
 org\dxy\cases\scheduling\strategy\ScanTaskStrategy.class
+org\dxy\cases\port\out\DeviceQueryPort.class
 org\dxy\cases\process\manager\ScanProcessManager.class
 org\dxy\cases\execution\MigrateTaskExecutor.class
 org\dxy\cases\process\executor\DevicePositionResolver.class
@@ -110,6 +113,7 @@ org\dxy\cases\scheduling\strategy\TaskExecutionStrategy.class
 org\dxy\cases\support\TransactionRunner.class
 org\dxy\cases\port\in\command\RecoverDiscUseCase.class
 org\dxy\cases\scheduling\strategy\MoveTaskStrategy.class
+org\dxy\cases\port\out\DeviceExecution.class
 org\dxy\cases\creation\CleanTaskCreationStrategy.class
 org\dxy\cases\creation\OpenMagazineTaskCreationStrategy.class
 org\dxy\cases\port\in\command\PickDiscManualUseCase.class
@@ -127,12 +131,14 @@ org\dxy\cases\creation\MoveRobotArmTaskCreationStrategy.class
 org\dxy\cases\execution\EjectTrayTaskExecutor.class
 org\dxy\cases\usecase\ClearRobotFaultUseCaseImpl.class
 org\dxy\cases\process\handler\DeviceResultHandler.class
+org\dxy\cases\usecase\device\QueryDeviceUseCaseImpl.class
 org\dxy\cases\process\executor\MoveProcessExecutor.class
 org\dxy\cases\scheduling\strategy\TaskExecutionStrategyFactory.class
 org\dxy\cases\execution\ClearDriveFaultTaskExecutor.class
 org\dxy\cases\execution\OpenMagazineTaskExecutor.class
 org\dxy\cases\scheduling\resource\ScanTaskResourceStrategy.class
 org\dxy\cases\scheduling\resource\NoResourceTaskResourceStrategy.class
+org\dxy\cases\service\impl\DiscMoveDomainServiceImpl$MoveStepException.class
 org\dxy\cases\usecase\SetDeviceActivatedUseCaseImpl.class
 org\dxy\cases\creation\MigrateTaskCreationStrategy.class
 org\dxy\cases\port\in\command\EjectTrayUseCase.class

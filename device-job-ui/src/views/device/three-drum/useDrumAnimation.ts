@@ -5,7 +5,7 @@ import {
   activateDeviceApi,
   createDeviceApi,
   deleteDeviceApi,
-  queryDeviceDetailApi,
+  queryDeviceSnapshotApi,
   queryDevicesApi
 } from "@/api/modules/deviceControl";
 import {
@@ -26,7 +26,7 @@ import {
   createRotateDrumTaskApi
 } from "@/api/modules/taskControl";
 import type { TaskResult } from "@/api/modules/taskControl";
-import type { DeviceVO, DeviceSummary } from "@/api/interface/deviceControl";
+import type { DeviceVO, DeviceSummaryVO } from "@/api/interface/deviceControl";
 
 export type DrumState = "idle" | "rotating";
 export type ArmState = "idle" | "moving" | "grabbing" | "releasing";
@@ -67,7 +67,7 @@ export function useDrumAnimation(
   /** 快照光驱序号 → driveId */
   const driveIds = ref<number[]>([]);
   /** 后端设备摘要列表（Tab 数据） */
-  const devices = ref<DeviceSummary[]>([]);
+  const devices = ref<DeviceSummaryVO[]>([]);
   /** 详情请求序号：丢弃过期响应 */
   let detailRequestSeq = 0;
   /** 快照查表："列-层-匣" → magazineId */
@@ -240,7 +240,7 @@ export function useDrumAnimation(
   async function loadDeviceDetail(id: number) {
     if (!id) return null;
     const seq = ++detailRequestSeq;
-    const detail = await queryDeviceDetailApi(id);
+    const detail = await queryDeviceSnapshotApi(id);
     if (seq !== detailRequestSeq || deviceId.value !== id) {
       return null;
     }

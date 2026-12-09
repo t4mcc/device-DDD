@@ -11,28 +11,7 @@
         </header>
 
         <div class="drawer-body">
-          <template v-if="magazine">
-            <div class="detail-grid">
-              <div>
-                <span>盘匣ID</span><strong>{{ magazine.id }}</strong>
-              </div>
-              <div>
-                <span>位置</span><strong>{{ magazine.label }}</strong>
-              </div>
-              <div>
-                <span>开合</span><strong>{{ magazine.open ? "已拉开" : "已关闭" }}</strong>
-              </div>
-              <div>
-                <span>占用</span><strong>{{ magazine.occupied }} / {{ magazine.total }}</strong>
-              </div>
-            </div>
-            <div class="drawer-actions">
-              <button class="action-btn" :disabled="disabled" @click="openMagazine">拉开盘匣</button>
-              <button class="action-btn" :disabled="disabled" @click="closeMagazine">关闭盘匣</button>
-            </div>
-          </template>
-
-          <template v-else-if="drive">
+          <template v-if="drive">
             <div class="detail-grid">
               <div>
                 <span>光驱ID</span><strong>{{ drive.id }}</strong>
@@ -83,35 +62,6 @@
             </div>
           </template>
 
-          <template v-else-if="disc">
-            <div class="detail-grid">
-              <div>
-                <span>光盘ID</span><strong>{{ disc.id }}</strong>
-              </div>
-              <div>
-                <span>编码</span><strong>{{ disc.code }}</strong>
-              </div>
-              <div>
-                <span>型号</span><strong>{{ disc.model }}</strong>
-              </div>
-              <div>
-                <span>位置</span><strong>{{ disc.location }}</strong>
-              </div>
-            </div>
-            <div class="side-list">
-              <div v-for="side in disc.sides" :key="side.id" class="side-row">
-                <span>{{ side.side }} 面</span>
-                <span>{{ side.status }}</span>
-                <span>{{ formatBytes(side.usedCapacity) }} / {{ formatBytes(side.usableCapacity) }}</span>
-              </div>
-            </div>
-            <div class="drawer-actions">
-              <button class="action-btn" :disabled="disabled" @click="createBurn">刻录</button>
-              <button class="action-btn" :disabled="disabled" @click="createScan">扫描</button>
-              <button class="action-btn" :disabled="disabled" @click="createMigrate">回迁</button>
-            </div>
-          </template>
-
           <div v-else class="drawer-empty">未选择资源</div>
         </div>
       </aside>
@@ -123,20 +73,15 @@
 import { computed, ref } from "vue";
 import { ElMessage } from "element-plus";
 import {
-  createBurnTaskApi,
   createClearDriveFaultTaskApi,
   createClearRobotFaultTaskApi,
-  createCloseMagazineTaskApi,
   createEjectTrayTaskApi,
   createHomeRobotArmTaskApi,
-  createMigrateTaskApi,
   createMoveRobotArmTaskApi,
-  createOpenMagazineTaskApi,
   createPickDiscTaskApi,
   createPlaceDiscTaskApi,
   createRetractTrayTaskApi,
-  createReturnDriveDiscTaskApi,
-  createScanTaskApi
+  createReturnDriveDiscTaskApi
 } from "@/api/modules/taskControl";
 import type { DevicePageModel, ResourceSelection } from "../types";
 
@@ -157,22 +102,14 @@ const robotSlot = ref(1);
 const robotDiscId = ref<number | null>(null);
 const robotDriveId = ref<number | null>(null);
 
-const magazine = computed(() =>
-  props.selection?.kind === "magazine" ? (props.device.magazines.find(item => item.id === props.selection?.id) ?? null) : null
-);
 const drive = computed(() =>
   props.selection?.kind === "drive" ? (props.device.drives.find(item => item.id === props.selection?.id) ?? null) : null
 );
 const robot = computed(() => (props.selection?.kind === "robot" ? props.device.robot : null));
-const disc = computed(() =>
-  props.selection?.kind === "disc" ? (props.device.discs.find(item => item.id === props.selection?.id) ?? null) : null
-);
 
 const title = computed(() => {
-  if (magazine.value) return "盘匣详情";
   if (drive.value) return "光驱详情";
   if (robot.value) return "机械手详情";
-  if (disc.value) return "光盘详情";
   return "资源详情";
 });
 
@@ -193,30 +130,6 @@ async function run(action: () => Promise<unknown>, success: string) {
   } finally {
     busy.value = false;
   }
-}
-
-function openMagazine() {
-  if (!magazine.value) return;
-  void run(
-    () =>
-      createOpenMagazineTaskApi({
-        deviceId: props.device.id,
-        magazineId: magazine.value!.id
-      }),
-    "已创建拉开盘匣任务"
-  );
-}
-
-function closeMagazine() {
-  if (!magazine.value) return;
-  void run(
-    () =>
-      createCloseMagazineTaskApi({
-        deviceId: props.device.id,
-        magazineId: magazine.value!.id
-      }),
-    "已创建关闭盘匣任务"
-  );
 }
 
 function ejectTray() {
@@ -304,33 +217,6 @@ function placeDisc() {
     "已创建放盘任务"
   );
 }
-
-function createBurn() {
-  if (!disc.value) return;
-  void run(() => createBurnTaskApi({ discId: disc.value!.id }), "已创建刻录任务");
-}
-
-function createScan() {
-  if (!disc.value) return;
-  void run(() => createScanTaskApi({ discId: disc.value!.id }), "已创建扫描任务");
-}
-
-function createMigrate() {
-  if (!disc.value) return;
-  void run(() => createMigrateTaskApi({ discId: disc.value!.id }), "已创建回迁任务");
-}
-
-function formatBytes(value: number) {
-  if (!value) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let size = value;
-  let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit += 1;
-  }
-  return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
-}
 </script>
 
 <style scoped>
@@ -403,6 +289,9 @@ function formatBytes(value: number) {
 .detail-grid strong {
   font-size: 13px;
   color: var(--el-text-color-primary, #303133);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .drawer-actions {
   display: flex;
@@ -446,22 +335,6 @@ function formatBytes(value: number) {
   font-size: 12px;
   color: var(--el-text-color-primary, #303133);
   background: var(--el-fill-color-blank, #fff);
-}
-.side-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-.side-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
-  border-radius: 6px;
-  padding: 7px 9px;
-  font-size: 12px;
-  color: var(--el-text-color-regular, #606266);
 }
 .drawer-empty {
   color: var(--el-text-color-secondary, #909399);

@@ -42,22 +42,22 @@
 
     <div class="topology">
       <div class="topology-item">
-        <span>列</span><strong>{{ device.drum.columns }}</strong>
+        <span>列</span><strong>{{ device.topology.columns }}</strong>
       </div>
       <div class="topology-item">
-        <span>层</span><strong>{{ device.drum.layers }}</strong>
+        <span>层</span><strong>{{ device.topology.layers }}</strong>
       </div>
       <div class="topology-item">
-        <span>每层盘匣</span><strong>{{ device.drum.magazinesPerLayer }}</strong>
+        <span>每层盘匣</span><strong>{{ device.topology.magazinesPerLayer }}</strong>
       </div>
       <div class="topology-item">
-        <span>每匣槽位</span><strong>{{ device.drum.slotsPerMagazine }}</strong>
+        <span>每匣槽位</span><strong>{{ device.topology.slotsPerMagazine }}</strong>
       </div>
       <div class="topology-item">
-        <span>当前列</span><strong>{{ device.drum.currentColumn }}</strong>
+        <span>当前列</span><strong>{{ device.currentColumn }}</strong>
       </div>
       <div class="topology-item">
-        <span>转筒状态</span><strong>{{ device.drum.status }}</strong>
+        <span>转筒状态</span><strong>{{ device.drumStatus }}</strong>
       </div>
     </div>
   </section>

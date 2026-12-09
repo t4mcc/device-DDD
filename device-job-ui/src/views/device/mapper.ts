@@ -1,52 +1,147 @@
-import type { DeviceSummary, DeviceVO, DiscSideVO, DiscVO, DriveVO, MagazineVO, RobotVO } from "@/api/interface/deviceControl";
 import type {
+  DeviceColumnVO,
+  DeviceDetailVO,
+  DeviceDiscVO,
+  DeviceDriveVO,
+  DeviceLayerVO,
+  DeviceMagazineVO,
+  DeviceRobotVO,
+  DeviceSlotVO,
+  DeviceSummaryVO,
+  DiscSideVO
+} from "@/api/interface/deviceControl";
+import type {
+  DeviceColumnView,
+  DeviceLayerView,
   DevicePageModel,
   DeviceStatsModel,
   DeviceTab,
   DiscSideView,
-  DiscView,
   DriveView,
   MagazineView,
   RobotView,
+  SlotDiscView,
   SlotView
 } from "./types";
 
-export function toDeviceTab(item: DeviceSummary): DeviceTab {
+export function toDeviceTab(item: DeviceSummaryVO): DeviceTab {
   return {
     id: Number(item.deviceId),
     name: item.deviceName || `设备 ${item.deviceId}`,
-    model: item.model,
+    model: item.deviceModel || "",
     status: item.status || "OFFLINE",
-    activated: item.activated !== false,
+    activated: item.active === true,
     online: item.status === "ONLINE"
   };
 }
 
-export function toDevicePage(summary: DeviceTab | undefined, detail: DeviceVO, discs: DiscVO[]): DevicePageModel {
-  const drum = detail.drum;
-  const slotsPerMagazine = drum?.slotsPerMagazine ?? 0;
+export function toDevicePage(summary: DeviceTab | undefined, detail: DeviceDetailVO): DevicePageModel {
+  const columns = (detail.columns || []).map(toColumn);
+  const magazines = columns.flatMap(column => column.layers.flatMap(layer => layer.magazines));
+  const topology = detail.topology ?? {
+    columns: 0,
+    layers: 0,
+    magazinesPerLayer: 0,
+    slotsPerMagazine: 0
+  };
   return {
     id: Number(detail.deviceId),
-    name: summary?.name || `设备 ${detail.deviceId}`,
-    model: detail.model || summary?.model || "-",
-    ip: detail.ip || "-",
-    port: detail.port ?? 0,
+    name: detail.deviceName || summary?.name || `设备 ${detail.deviceId}`,
+    model: detail.deviceModel || summary?.model || "-",
+    ip: detail.deviceIp || "-",
+    port: detail.devicePort ?? 0,
     status: detail.status || summary?.status || "OFFLINE",
-    activated: detail.activated !== false,
+    activated: detail.active === true,
     online: (detail.status || summary?.status) === "ONLINE",
-    drum: drum || {
-      deviceId: detail.deviceId,
-      columns: 0,
-      layers: 0,
-      magazinesPerLayer: 0,
-      slotsPerMagazine: 0,
-      status: "UNKNOWN",
-      currentColumn: 0
-    },
-    magazines: (detail.magazines || []).map(magazine => toMagazine(magazine, slotsPerMagazine)),
+    topology,
+    drumStatus: detail.drumStatus || "UNKNOWN",
+    currentColumn: detail.currentColumn ?? 0,
+    magazineCount: detail.magazineCount ?? magazines.length,
+    discCount: detail.discCount ?? 0,
+    magazines,
+    columns,
     drives: (detail.drives || []).map(toDrive),
-    robot: detail.robot ? toRobot(detail.robot) : null,
-    discs: (discs || []).map(toDisc)
+    robot: detail.robot ? toRobot(detail.robot) : null
+  };
+}
+
+function toColumn(column: DeviceColumnVO): DeviceColumnView {
+  return {
+    index: column.columnIndex,
+    layers: (column.layers || []).map(toLayer)
+  };
+}
+
+function toLayer(layer: DeviceLayerVO): DeviceLayerView {
+  return {
+    index: layer.layerIndex,
+    magazines: (layer.magazines || []).map(toMagazine)
+  };
+}
+
+function toMagazine(magazine: DeviceMagazineVO): MagazineView {
+  return {
+    id: Number(magazine.magazineId),
+    column: magazine.columnIndex,
+    layer: magazine.layerIndex,
+    indexInLayer: magazine.magazineIndex,
+    globalIndex: magazine.globalMagazineIndex,
+    label: `盘匣 ${magazine.magazineIndex}`,
+    open: magazine.openState === "OPEN",
+    openState: magazine.openState || "CLOSED",
+    occupied: magazine.occupiedCount,
+    total: magazine.slotCount
+  };
+}
+
+function toDrive(drive: DeviceDriveVO): DriveView {
+  return {
+    id: Number(drive.driveId),
+    label: `光驱 ${drive.driveId}`,
+    status: drive.status || "IDLE",
+    discId: drive.currentDiscId == null ? null : Number(drive.currentDiscId),
+    trayState: drive.trayState || "RETRACTED",
+    trayOpen: drive.trayOpen === true
+  };
+}
+
+function toRobot(robot: DeviceRobotVO): RobotView {
+  return {
+    status: robot.status || "UNKNOWN",
+    carryingDiscId: robot.carryingDiscId == null ? null : Number(robot.carryingDiscId)
+  };
+}
+
+export function toSlots(slots: DeviceSlotVO[]): SlotView[] {
+  return (slots || []).map(slot => ({
+    position: slot.position,
+    state: slot.state || (slot.disc ? "OCCUPIED" : "EMPTY"),
+    disc: slot.disc ? toSlotDisc(slot.disc) : null
+  }));
+}
+
+function toSlotDisc(disc: DeviceDiscVO): SlotDiscView {
+  return {
+    id: Number(disc.discId),
+    code: disc.discCode,
+    model: disc.model || "-",
+    faceUpSide: disc.faceUpSide || "A",
+    sides: (disc.sides || []).map(toSide)
+  };
+}
+
+function toSide(side: DiscSideVO): DiscSideView {
+  const usable = side.usableCapacity ?? 0;
+  const used = side.usedCapacity ?? 0;
+  return {
+    id: Number(side.discSideId),
+    side: side.side,
+    status: side.status,
+    capacity: side.capacity ?? 0,
+    usableCapacity: usable,
+    usedCapacity: used,
+    disabled: side.disabled === true,
+    usagePercent: usable > 0 ? Math.round((used / usable) * 100) : 0
   };
 }
 
@@ -54,100 +149,11 @@ export function toStats(device: DevicePageModel): DeviceStatsModel {
   const slotTotal = device.magazines.reduce((sum, magazine) => sum + magazine.total, 0);
   const slotOccupied = device.magazines.reduce((sum, magazine) => sum + magazine.occupied, 0);
   return {
-    magazineCount: device.magazines.length,
+    magazineCount: device.magazineCount,
     slotTotal,
     slotOccupied,
     slotFree: Math.max(0, slotTotal - slotOccupied),
-    discCount: device.discs.length,
     driveCount: device.drives.length,
     robotStatus: device.robot?.status || "UNKNOWN"
-  };
-}
-
-export function parseSlots(value: string, total: number): SlotView[] {
-  const occupied = new Map<number, number>();
-  if (value) {
-    value.split(",").forEach(part => {
-      const [slotText, discText] = part.split(":");
-      const index = Number(slotText);
-      const discId = Number(discText);
-      if (Number.isFinite(index) && Number.isFinite(discId)) {
-        occupied.set(index, discId);
-      }
-    });
-  }
-  const count = Math.max(total, 0, ...Array.from(occupied.keys()));
-  return Array.from({ length: count }, (_, offset) => {
-    const index = offset + 1;
-    return {
-      index,
-      label: `槽位 ${index}`,
-      discId: occupied.get(index) ?? null
-    };
-  });
-}
-
-function toMagazine(magazine: MagazineVO, slotsPerMagazine: number): MagazineView {
-  const column = magazine.columnNo ?? 0;
-  const layer = magazine.layerNo ?? 0;
-  const slots = parseSlots(magazine.slots, slotsPerMagazine);
-  return {
-    id: Number(magazine.magazineId),
-    column,
-    layer,
-    label: `列 ${column} / 层 ${layer}`,
-    open: magazine.open === true || magazine.openState === "OPEN",
-    openState: magazine.openState || "CLOSED",
-    slots,
-    occupied: slots.filter(slot => slot.discId != null).length,
-    total: slots.length
-  };
-}
-
-function toDrive(drive: DriveVO): DriveView {
-  return {
-    id: Number(drive.driveId),
-    label: `光驱 ${drive.driveId}`,
-    status: drive.status || "IDLE",
-    discId: drive.currentDiscId ?? null,
-    trayState: drive.trayState || "RETRACTED",
-    trayOpen: drive.trayOpen === true || drive.trayState === "EJECTED"
-  };
-}
-
-function toRobot(robot: RobotVO): RobotView {
-  return {
-    status: robot.status || "IDLE",
-    carryingDiscId: robot.carryingDiscId ?? null
-  };
-}
-
-function toDisc(disc: DiscVO): DiscView {
-  const sides = (disc.sides || []).map(toDiscSide);
-  const faceUp = disc.faceUpSide || "A";
-  const faceUpSide = sides.find(side => side.side === faceUp);
-  return {
-    id: Number(disc.discId),
-    code: disc.discCode || `#${disc.discId}`,
-    model: disc.model || "-",
-    faceUpSide: faceUp,
-    location: disc.currentLocation || "-",
-    driveId: disc.currentDriveId ?? null,
-    status: faceUpSide?.status || disc.status || "UNKNOWN",
-    sides
-  };
-}
-
-function toDiscSide(side: DiscSideVO): DiscSideView {
-  const usable = side.usableCapacity ?? 0;
-  return {
-    id: Number(side.discSideId),
-    side: side.side || "A",
-    status: side.status || "UNUSED",
-    capacity: side.capacity ?? 0,
-    usableCapacity: usable,
-    usedCapacity: side.usedCapacity ?? 0,
-    disabled: side.disabled === true,
-    usagePercent: usable > 0 ? Math.round(((side.usedCapacity ?? 0) / usable) * 100) : 0
   };
 }

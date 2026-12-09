@@ -100,7 +100,7 @@
                 :class="{ 'td-tab-active': Number(d.deviceId) === deviceId }"
                 @click="selectDevice(Number(d.deviceId))"
               >
-                {{ d.deviceName || d.model || `设备-${d.deviceId}` }}
+                {{ d.deviceName || d.deviceModel || `设备-${d.deviceId}` }}
               </button>
               <span v-if="devices.length === 0" class="td-tabs-empty">暂无设备</span>
             </div>

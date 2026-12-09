@@ -62,13 +62,91 @@ export interface DiscVO {
   currentDriveId: number | null;
 }
 
-/** 设备摘要：Tab/列表使用，不含光驱/机械手/盘匣。 */
-export interface DeviceSummary {
-  deviceId: number;
-  deviceName?: string;
-  model?: string;
-  status?: string;
-  activated?: boolean;
+/** 设备摘要（GET /api/devices）：设备页签只使用摘要。 */
+export interface DeviceSummaryVO {
+  deviceId: string;
+  deviceName: string;
+  deviceModel: string;
+  status: string;
+  active: boolean;
+}
+
+/** 设备型号拓扑参数。 */
+export interface DeviceTopologyVO {
+  columns: number;
+  layers: number;
+  magazinesPerLayer: number;
+  slotsPerMagazine: number;
+}
+
+/** 盘匣节点：位置、槽位统计与开合状态。 */
+export interface DeviceMagazineVO {
+  magazineId: string;
+  columnIndex: number;
+  layerIndex: number;
+  magazineIndex: number;
+  globalMagazineIndex: number;
+  slotCount: number;
+  occupiedCount: number;
+  openState: string;
+}
+
+export interface DeviceLayerVO {
+  layerIndex: number;
+  magazines: DeviceMagazineVO[];
+}
+
+export interface DeviceColumnVO {
+  columnIndex: number;
+  layers: DeviceLayerVO[];
+}
+
+/** 槽位上的光盘。 */
+export interface DeviceDiscVO {
+  discId: string;
+  discCode: string;
+  model: string;
+  faceUpSide: string;
+  sides: DiscSideVO[];
+}
+
+/** 盘匣槽位；空槽位 disc 为 null。 */
+export interface DeviceSlotVO {
+  position: number;
+  state: string;
+  disc: DeviceDiscVO | null;
+}
+
+export interface DeviceDriveVO {
+  driveId: string;
+  status: string;
+  trayState: string;
+  trayOpen: boolean;
+  currentDiscId: string | null;
+}
+
+export interface DeviceRobotVO {
+  status: string;
+  carryingDiscId: string | null;
+}
+
+/** 设备详情（GET /api/devices/{deviceId}）。 */
+export interface DeviceDetailVO {
+  deviceId: string;
+  deviceName: string;
+  deviceModel: string;
+  deviceIp: string;
+  devicePort: number;
+  active: boolean;
+  status: string;
+  topology: DeviceTopologyVO;
+  drumStatus: string;
+  currentColumn: number;
+  magazineCount: number;
+  discCount: number;
+  columns: DeviceColumnVO[];
+  drives: DeviceDriveVO[];
+  robot: DeviceRobotVO | null;
 }
 
 export interface DeviceVO {
@@ -85,10 +163,6 @@ export interface DeviceVO {
   drives: DriveVO[];
   robot: RobotVO;
   magazines: MagazineVO[];
-}
-
-export interface DeviceQuery {
-  deviceId: number;
 }
 
 export interface RotateDrumParams {

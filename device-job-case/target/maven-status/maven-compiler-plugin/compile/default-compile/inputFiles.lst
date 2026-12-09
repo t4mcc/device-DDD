@@ -13,6 +13,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\Pla
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\CleanTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\ClearDriveFaultUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnStartProcess.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\device\QueryDeviceUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\PlaceDiscTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\ClearRobotFaultTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\logicaldisc\LogicalDiscBurnCoordinator.java
@@ -110,6 +111,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\out\Devi
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\executor\MovePositionService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\OpenMagazineTaskCreationStrategy.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\out\DeviceQueryPort.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\logicaldisc\IngestLogicalDiscFileUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\scheduling\resource\TaskResourceSelector.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\ClearDriveFaultTaskCreationStrategy.java
@@ -119,6 +121,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\handl
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\TaskExecutorRegistry.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\RetractTrayUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\manager\MoveProcessManager.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\QueryDeviceUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\BucketUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\HomeDrumTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcessActions.java

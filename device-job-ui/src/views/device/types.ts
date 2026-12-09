@@ -1,30 +1,59 @@
-import type { DrumVO } from "@/api/interface/deviceControl";
-
 export interface DeviceTab {
   id: number;
   name: string;
-  model?: string;
+  model: string;
   status: string;
   activated: boolean;
   online: boolean;
 }
 
+export interface DiscSideView {
+  id: number;
+  side: string;
+  status: string;
+  capacity: number;
+  usableCapacity: number;
+  usedCapacity: number;
+  disabled: boolean;
+  usagePercent: number;
+}
+
+/** 槽位内的光盘：设备页只在盘匣抽屉里展示。 */
+export interface SlotDiscView {
+  id: number;
+  code: string;
+  model: string;
+  faceUpSide: string;
+  sides: DiscSideView[];
+}
+
 export interface SlotView {
-  index: number;
-  label: string;
-  discId: number | null;
+  position: number;
+  state: string;
+  disc: SlotDiscView | null;
 }
 
 export interface MagazineView {
   id: number;
   column: number;
   layer: number;
+  indexInLayer: number;
+  globalIndex: number;
   label: string;
   open: boolean;
   openState: string;
-  slots: SlotView[];
   occupied: number;
   total: number;
+}
+
+export interface DeviceLayerView {
+  index: number;
+  magazines: MagazineView[];
+}
+
+export interface DeviceColumnView {
+  index: number;
+  layers: DeviceLayerView[];
 }
 
 export interface DriveView {
@@ -41,26 +70,11 @@ export interface RobotView {
   carryingDiscId: number | null;
 }
 
-export interface DiscSideView {
-  id: number;
-  side: string;
-  status: string;
-  capacity: number;
-  usableCapacity: number;
-  usedCapacity: number;
-  disabled: boolean;
-  usagePercent: number;
-}
-
-export interface DiscView {
-  id: number;
-  code: string;
-  model: string;
-  faceUpSide: string;
-  location: string;
-  driveId: number | null;
-  status: string;
-  sides: DiscSideView[];
+export interface TopologyView {
+  columns: number;
+  layers: number;
+  magazinesPerLayer: number;
+  slotsPerMagazine: number;
 }
 
 export interface DevicePageModel {
@@ -72,14 +86,18 @@ export interface DevicePageModel {
   status: string;
   activated: boolean;
   online: boolean;
-  drum: DrumVO;
+  topology: TopologyView;
+  drumStatus: string;
+  currentColumn: number;
+  magazineCount: number;
+  discCount: number;
   magazines: MagazineView[];
+  columns: DeviceColumnView[];
   drives: DriveView[];
   robot: RobotView | null;
-  discs: DiscView[];
 }
 
-export type ResourceKind = "magazine" | "drive" | "robot" | "disc";
+export type ResourceKind = "drive" | "robot";
 
 export interface ResourceSelection {
   kind: ResourceKind;
@@ -92,7 +110,6 @@ export interface DeviceStatsModel {
   slotTotal: number;
   slotOccupied: number;
   slotFree: number;
-  discCount: number;
   driveCount: number;
   robotStatus: string;
 }

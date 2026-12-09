@@ -89,9 +89,9 @@ interface DeviceColumnView {
 - 标题：`盘匣 N`
 - 元信息：`占用 / 总数`、开合状态
 - 不再渲染槽位网格
-- 点击整卡打开资源抽屉
+- 双击整卡打开盘匣槽位弹窗
 
-槽位网格移动到 `ResourceDrawer.vue` 的盘匣分支，保持原有槽位点击/查看能力。
+槽位网格移动到 `MagazineSlotsDialog.vue`，保持原有槽位查看与光盘动作能力。
 
 ### 4. 性能
 
@@ -101,14 +101,14 @@ interface DeviceColumnView {
 
 - 设备切换：`DeviceResources` 通过 `watch(() => props.device.id)` 重置列/层。
 - 刷新设备详情：如果当前列/层仍存在，保持不变；不存在则回退。
-- 抽屉打开/关闭不改变列/层选择。
+- 弹窗打开/关闭不改变列/层选择。
 
 ## Risks / Trade-offs
 
 - **[列/层缺失]** 旧数据可能没有 `columnNo/layerNo` → 按 1 回退分组，保证不丢盘匣。
 - **[盘匣序号不稳定]** 同层盘匣没有后端序号 → 按 `magazineId` 排序生成序号；后端补字段后可替换。
-- **[槽位查看路径变长]** 槽位从主页面移到抽屉 → 盘匣卡片点击必须明确可点，抽屉标题展示列/层/盘匣。
-- **[Tab 过多]** 15 层 Tab 可能横向溢出 → 使用横向滚动/紧凑样式。
+- **[槽位查看路径变长]** 槽位从主页面移到弹窗 → 盘匣卡片必须提示“双击查看槽位”。
+- **[列/层过多]** 15 层逐条展开可能很长 → 同一时间只展开一个列和一个层。
 - **[状态保持]** 切换设备后旧列/层可能不存在 → watch 重置 + 回退兜底。
 
 ## Migration Plan
@@ -116,7 +116,7 @@ interface DeviceColumnView {
 1. 扩展页面类型与 mapper，生成 `columns/layers/magazines`。
 2. 改造 `MagazinePanel` 为摘要卡。
 3. 新增列/层 Tab 组件并接入 `DeviceResources`。
-4. 在 `ResourceDrawer` 增加盘匣槽位网格。
+4. 新增 `MagazineSlotsDialog` 展示盘匣槽位与光盘动作。
 5. 前端类型检查、ESLint、构建与页面冒烟。
 6. 回滚：恢复旧平铺盘匣区域与映射。
 

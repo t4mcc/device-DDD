@@ -2,30 +2,39 @@ import { del, get, post } from "@/api/deviceJob";
 import type {
   ActivateDeviceParams,
   CreateDeviceParams,
-  DeviceQuery,
+  DeviceDetailVO,
+  DeviceSlotVO,
+  DeviceSummaryVO,
   DeviceVO,
-  DeviceSummary,
-  DiscVO,
   DriveParams,
-  DriveVO,
-  DrumVO,
   MagazineParams,
-  MagazineVO,
   MoveRobotArmParams,
   PickDiscParams,
   PlaceDiscParams,
   RobotParams,
-  RobotVO,
   RotateDrumParams
 } from "@/api/interface/deviceControl";
 
-// ==================== 设备状态查询（只读） ====================
+/** 仅按设备标识的旧手动接口参数（设备页已改走任务接口）。 */
+export interface DeviceQuery {
+  deviceId: number;
+}
+
+// ==================== 设备查询（只读） ====================
 
 /** 设备列表/Tab：只返回设备摘要 */
-export const queryDevicesApi = () => get<DeviceSummary[]>(`/api/devices`);
+export const queryDevicesApi = () => get<DeviceSummaryVO[]>(`/api/devices`);
 
-/** 按 ID 查询完整设备详情 */
-export const queryDeviceDetailApi = (deviceId: number) => get<DeviceVO>(`/api/devices/${deviceId}`);
+/** 按 ID 查询设备详情：列 → 层 → 盘匣 + 光驱/机械手 */
+export const queryDeviceDetailApi = (deviceId: number) => get<DeviceDetailVO>(`/api/devices/${deviceId}`);
+
+/** 盘匣槽位：打开盘匣抽屉时按需查询 */
+export const queryMagazineSlotsApi = (magazineId: number) => get<DeviceSlotVO[]>(`/api/magazines/${magazineId}/slots`);
+
+/** 3D 转筒页快照：与 WebSocket snapshot 共用的平铺结构 */
+export const queryDeviceSnapshotApi = (deviceId: number) => get<DeviceVO>(`/api/devices/${deviceId}/snapshot`);
+
+// ==================== 设备增删与激活 ====================
 
 /** 添加设备（设备 ID 已存在则失败） */
 export const createDeviceApi = (params: CreateDeviceParams) => post<DeviceVO>(`/api/devices`, params);
@@ -33,42 +42,12 @@ export const createDeviceApi = (params: CreateDeviceParams) => post<DeviceVO>(`/
 /** 删除设备（忙碌/持锁时后端拒绝） */
 export const deleteDeviceApi = (deviceId: number) => del<void>(`/api/devices/${deviceId}`);
 
-/** 设备综合状态（内部兼容接口，设备页不再使用） */
-export const queryDeviceVOApi = (params: DeviceQuery) => {
-  return post<DeviceVO>(`/api/devices/query/status`, params);
-};
-
-/** 转筒状态（当前对位列） */
-export const queryDrumApi = (params: DeviceQuery) => {
-  return post<DrumVO>(`/api/devices/query/drum`, params);
-};
-
-/** 光驱台账 */
-export const queryDrivesApi = (params: DeviceQuery) => {
-  return post<DriveVO[]>(`/api/devices/query/drives`, params);
-};
-
-/** 机械手台账 */
-export const queryRobotsApi = (params: DeviceQuery) => {
-  return post<RobotVO[]>(`/api/devices/query/robots`, params);
-};
-
-/** 盘匣台账 */
-export const queryMagazinesApi = (params: DeviceQuery) => {
-  return post<MagazineVO[]>(`/api/devices/query/magazines`, params);
-};
-
-/** 光盘台账 */
-export const queryDiscsApi = (params: DeviceQuery) => {
-  return post<DiscVO[]>(`/api/devices/query/discs`, params);
-};
-
-// ==================== 设备机构手动控制 ====================
-
 /** 激活/停用设备（纯状态变更，不创建任务） */
 export const activateDeviceApi = (params: ActivateDeviceParams) => {
   return post<void>(`/api/devices/activate`, params);
 };
+
+// ==================== 设备机构手动控制（旧接口） ====================
 
 /** 转筒旋转对位 */
 export const rotateDrumApi = (params: RotateDrumParams) => {

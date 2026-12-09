@@ -18,7 +18,6 @@ const items = computed(() => [
   { label: "槽位总数", value: props.stats.slotTotal },
   { label: "已占用", value: props.stats.slotOccupied },
   { label: "空闲槽位", value: props.stats.slotFree },
-  { label: "光盘", value: props.stats.discCount },
   { label: "光驱", value: props.stats.driveCount },
   { label: "机械手", value: props.stats.robotStatus }
 ]);

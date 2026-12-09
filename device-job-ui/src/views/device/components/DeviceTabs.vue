@@ -1,23 +1,22 @@
 <template>
-  <div class="device-tabs">
-    <button
-      v-for="device in devices"
-      :key="device.id"
-      class="device-tab"
-      :class="{ active: device.id === modelValue }"
-      @click="$emit('update:modelValue', device.id)"
-    >
-      <span class="tab-dot" :class="{ online: device.online }"></span>
-      <span class="tab-main">
-        <span class="tab-name">{{ device.name }}</span>
-        <span class="tab-meta">{{ device.model || "-" }}</span>
-      </span>
-    </button>
-    <span v-if="!devices.length" class="device-tabs-empty">暂无设备</span>
-  </div>
+  <el-tabs v-if="devices.length" class="device-tabs" :model-value="String(modelValue)" @update:model-value="handleChange">
+    <el-tab-pane v-for="device in devices" :key="device.id" :name="String(device.id)">
+      <template #label>
+        <span class="device-tab">
+          <span class="device-tab__dot" :class="{ 'is-online': device.online }"></span>
+          <span class="device-tab__copy">
+            <span class="device-tab__name">{{ device.name }}</span>
+            <span class="device-tab__meta">{{ device.model || "—" }}</span>
+          </span>
+        </span>
+      </template>
+    </el-tab-pane>
+  </el-tabs>
+  <div v-else class="device-tabs-empty">暂无设备</div>
 </template>
 
 <script setup lang="ts">
+import type { TabPaneName } from "element-plus";
 import type { DeviceTab } from "../types";
 
 defineProps<{
@@ -25,56 +24,88 @@ defineProps<{
   modelValue: number;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   "update:modelValue": [number];
 }>();
+
+function handleChange(name: TabPaneName) {
+  emit("update:modelValue", Number(name));
+}
 </script>
 
 <style scoped>
 .device-tabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  background: var(--next-bg-main-color, #fff);
+  border: 1px solid var(--el-border-color-lighter, #ebeef5);
+  border-radius: 10px;
+  padding: 0 14px;
+}
+.device-tabs :deep(.el-tabs__header) {
+  margin: 0;
+}
+.device-tabs :deep(.el-tabs__nav-wrap::after) {
+  height: 1px;
+  background: var(--el-border-color-lighter, #ebeef5);
+}
+/* 页签只作为设备切换器，内容区由页面统一渲染 */
+.device-tabs :deep(.el-tabs__content) {
+  display: none;
+}
+.device-tabs :deep(.el-tabs__active-bar) {
+  height: 2px;
+  background: var(--el-color-primary, #409eff);
+}
+.device-tabs :deep(.el-tabs__item) {
+  height: 56px;
+  padding: 0 18px !important;
+  color: var(--el-text-color-secondary, #909399);
+}
+.device-tabs :deep(.el-tabs__item:hover) {
+  color: var(--el-text-color-primary, #303133);
+}
+.device-tabs :deep(.el-tabs__item.is-active .device-tab__name) {
+  color: var(--el-text-color-primary, #303133);
+  font-weight: 600;
+}
+.device-tabs :deep(.el-tabs__nav) {
+  gap: 4px;
 }
 .device-tab {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-width: 180px;
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
-  background: var(--next-bg-main-color, #fff);
-  border-radius: 8px;
-  padding: 10px 14px;
-  cursor: pointer;
-  text-align: left;
 }
-.device-tab.active {
-  border-color: var(--el-color-primary, #409eff);
-  box-shadow: 0 0 0 1px var(--el-color-primary-light-7, #b3d8ff) inset;
-}
-.tab-dot {
-  width: 8px;
-  height: 8px;
+.device-tab__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--el-color-info, #909399);
 }
-.tab-dot.online {
+.device-tab__dot.is-online {
   background: var(--el-color-success, #67c23a);
+  box-shadow: 0 0 0 3px var(--el-color-success-light-9, #f0f9eb);
 }
-.tab-main {
+.device-tab__copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  min-width: 0;
 }
-.tab-name {
+.device-tab__name {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--el-text-color-regular, #606266);
   font-size: 13px;
-  font-weight: 600;
-  color: var(--el-text-color-primary, #303133);
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tab-meta {
-  font-size: 11px;
+.device-tab__meta {
   color: var(--el-text-color-secondary, #909399);
+  font-size: 11px;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
 }
 .device-tabs-empty {
   color: var(--el-text-color-secondary, #909399);
