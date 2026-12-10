@@ -236,6 +236,8 @@ export interface MigrateTaskParams {
 export interface MoveTaskParams {
   discId?: number;
   targetDriveId?: number;
+  targetMagazineId?: number;
+  targetSlotIndex?: number;
 }
 
 export interface ReturnDriveDiscTaskParams {

@@ -111,6 +111,8 @@ public class TaskController {
                 .taskType(TaskType.MOVE)
                 .discId(toDiscId(request.discId()))
                 .driveId(toDriveId(request.targetDriveId()))
+                .magazineId(toMagazineId(request.targetMagazineId()))
+                .targetSlot(request.targetSlotIndex())
                 .build()));
     }
 

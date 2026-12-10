@@ -23,6 +23,8 @@ import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
 import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
+import org.dxy.domain.model.aggregate.spec.MoveSpec;
+import org.dxy.domain.model.aggregate.spec.MoveTarget;
 import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
 import org.dxy.domain.model.aggregate.spec.RetractTraySpec;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -158,6 +160,10 @@ public class TaskTerminationPolicy implements EventListener<BurnFailedEvent> {
     }
 
     private DriveId driveIdOf(Task task) {
+        if (task.getSpec() instanceof MoveSpec spec
+                && spec.target() instanceof MoveTarget.ToDrive toDrive) {
+            return toDrive.driveId();
+        }
         if (task.getSpec() instanceof DiscDriveSpec spec) {
             return spec.driveId();
         }

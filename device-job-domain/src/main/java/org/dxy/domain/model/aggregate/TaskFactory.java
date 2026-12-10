@@ -28,6 +28,7 @@ import org.dxy.domain.model.aggregate.spec.HomeRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MigrateSpec;
 import org.dxy.domain.model.aggregate.spec.MoveRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
+import org.dxy.domain.model.aggregate.spec.MoveTarget;
 import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
 import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
@@ -97,11 +98,12 @@ public final class TaskFactory {
         return task;
     }
 
-    public static Task createMove(TaskId taskId, DiscId discId, DriveId driveId) {
-        MoveSpec spec = new MoveSpec(discId, driveId);
+    public static Task createMove(TaskId taskId, DiscId discId, MoveTarget target) {
+        MoveSpec spec = new MoveSpec(discId, target);
         Task task = base(taskId, spec);
+        DriveId targetDriveId = target instanceof MoveTarget.ToDrive toDrive ? toDrive.driveId() : null;
         task.addEvent(MoveTaskCreatedEvent.builder()
-                .taskId(taskId).discId(discId).targetDriveId(driveId).build());
+                .taskId(taskId).discId(discId).targetDriveId(targetDriveId).build());
         return task;
     }
 

@@ -118,4 +118,18 @@ public class DiscRepositoryImpl
         return po == null ? null : discConverter.toDomain(po);
     }
 
+    @Override
+    public Disc findByCurrentSlot(MagazineId magazineId, int slotIndex) {
+        if (magazineId == null || magazineId.value() == null || slotIndex < 1) {
+            return null;
+        }
+        LambdaQueryWrapper<DiscPO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(DiscPO::getCurrentType, DiscLocationType.IN_MAGAZINE_SLOT.name())
+                .eq(DiscPO::getCurrentMagazineId, magazineId.value())
+                .eq(DiscPO::getCurrentSlotIndex, slotIndex)
+                .last("limit 1");
+        DiscPO po = discService.getOne(wrapper);
+        return po == null ? null : discConverter.toDomain(po);
+    }
+
 }

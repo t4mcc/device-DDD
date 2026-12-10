@@ -8,6 +8,8 @@ import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
 import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
+import org.dxy.domain.model.aggregate.spec.MoveSpec;
+import org.dxy.domain.model.aggregate.spec.MoveTarget;
 import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
 import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
@@ -36,6 +38,9 @@ public class TaskDeviceResolver {
         }
         if (task.getSpec() instanceof DiscDriveSpec spec) {
             return resolve(spec.driveId(), spec.discId());
+        }
+        if (task.getSpec() instanceof MoveSpec spec) {
+            return resolveMove(spec);
         }
         if (task.getSpec() instanceof OpenMagazineSpec spec) {
             return magazineDevice(spec.magazineId());
@@ -83,5 +88,22 @@ public class TaskDeviceResolver {
         }
         Magazine magazine = magazineRepository.getById(magazineId);
         return magazine != null ? magazine.getDeviceId() : null;
+    }
+
+    /** 移盘设备：优先目标槽位/光驱所属设备，回退光盘所属设备。 */
+    private DeviceId resolveMove(MoveSpec spec) {
+        if (spec.target() instanceof MoveTarget.ToSlot toSlot) {
+            DeviceId deviceId = magazineDevice(toSlot.magazineId());
+            if (deviceId != null) {
+                return deviceId;
+            }
+        }
+        if (spec.target() instanceof MoveTarget.ToDrive toDrive) {
+            DeviceId deviceId = resolve(toDrive.driveId(), null);
+            if (deviceId != null) {
+                return deviceId;
+            }
+        }
+        return discDevice(spec.discId());
     }
 }

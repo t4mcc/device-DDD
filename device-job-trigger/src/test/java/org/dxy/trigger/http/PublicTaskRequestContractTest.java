@@ -22,7 +22,8 @@ class PublicTaskRequestContractTest {
 
     @Test
     void 移盘刻录扫描回迁只包含资源ID() {
-        assertEquals(List.of("discId", "targetDriveId"), components(MoveTaskRequest.class));
+        assertEquals(List.of("discId", "targetDriveId", "targetMagazineId", "targetSlotIndex"),
+                components(MoveTaskRequest.class));
         assertEquals(List.of("discId", "targetDriveId"), components(BurnTaskRequest.class));
         assertEquals(List.of("discId", "targetDriveId"), components(ScanTaskRequest.class));
         assertEquals(List.of("discId", "targetDriveId"), components(MigrateTaskRequest.class));

@@ -17,6 +17,7 @@ import org.dxy.domain.model.aggregate.spec.HomeRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MigrateSpec;
 import org.dxy.domain.model.aggregate.spec.MoveRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
+import org.dxy.domain.model.aggregate.spec.MoveTarget;
 import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
 import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
@@ -73,7 +74,14 @@ public class TaskSpecCodec {
             }
         } else if (spec instanceof MoveSpec s) {
             putId(root, "discId", s.discId());
-            putId(root, "driveId", s.driveId());
+            if (s.target() instanceof MoveTarget.ToSlot toSlot) {
+                root.put("targetType", "SLOT");
+                putId(root, "targetMagazineId", toSlot.magazineId());
+                root.put("targetSlotIndex", toSlot.slotIndex());
+            } else if (s.target() instanceof MoveTarget.ToDrive toDrive) {
+                root.put("targetType", "DRIVE");
+                putId(root, "targetDriveId", toDrive.driveId());
+            }
         } else if (spec instanceof OpenMagazineSpec s) {
             putId(root, "magazineId", s.magazineId());
         } else if (spec instanceof CloseMagazineSpec s) {
@@ -130,7 +138,7 @@ public class TaskSpecCodec {
                 case SCAN -> new ScanSpec(discId(root, "discId"), driveId(root, "driveId"));
                 case MIGRATE -> new MigrateSpec(discId(root, "discId"), driveId(root, "driveId"),
                         logicalDiscId(root, "logicalDiscId"), returnMode(root));
-                case MOVE -> new MoveSpec(discId(root, "discId"), driveId(root, "driveId"));
+                case MOVE -> new MoveSpec(discId(root, "discId"), moveTarget(root));
                 case OPEN_MAGAZINE -> new OpenMagazineSpec(magazineId(root, "magazineId"));
                 case CLOSE_MAGAZINE -> new CloseMagazineSpec(magazineId(root, "magazineId"));
                 case PICK_DISC -> new PickDiscSpec(discId(root, "discId"));
@@ -216,6 +224,23 @@ public class TaskSpecCodec {
     private MagazineId magazineId(JsonNode root, String name) {
         Long value = longValue(root, name);
         return value != null ? MagazineId.builder().value(value).build() : null;
+    }
+
+    /** 解析移盘目标；兼容旧任务只有 driveId 的格式。 */
+    private MoveTarget moveTarget(JsonNode root) {
+        MagazineId magazineId = magazineId(root, "targetMagazineId");
+        Integer slotIndex = integer(root, "targetSlotIndex");
+        if (magazineId != null && slotIndex != null) {
+            return new MoveTarget.ToSlot(magazineId, slotIndex);
+        }
+        DriveId driveId = driveId(root, "targetDriveId");
+        if (driveId == null) {
+            driveId = driveId(root, "driveId");
+        }
+        if (driveId != null) {
+            return new MoveTarget.ToDrive(driveId);
+        }
+        throw new IllegalArgumentException("移盘任务缺少目标位置");
     }
 
     private LogicalDiscId logicalDiscId(JsonNode root, String name) {

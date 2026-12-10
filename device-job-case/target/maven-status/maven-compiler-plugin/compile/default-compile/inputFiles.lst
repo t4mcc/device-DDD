@@ -109,7 +109,6 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\HomeR
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\PickDiscManualUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\out\DeviceExecution.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\AcknowledgeAlarmUseCase.java
-D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\executor\MovePositionService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\OpenMagazineTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\out\DeviceQueryPort.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\logicaldisc\IngestLogicalDiscFileUseCaseImpl.java

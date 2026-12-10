@@ -95,6 +95,44 @@ public class TaskResourceResolver {
     }
 
     private CreateTaskCommand resolveMove(CreateTaskCommand command, Device device) {
+        if (command.magazineId() != null) {
+            return resolveMoveToSlot(command, device);
+        }
+        if (command.driveId() == null) {
+            throw new IllegalArgumentException("移盘必须指定目标盘匣槽位或目标光驱");
+        }
+        return resolveMoveByDrive(command, device);
+    }
+
+    private CreateTaskCommand resolveMoveToSlot(CreateTaskCommand command, Device device) {
+        if (command.discId() == null) {
+            throw new IllegalArgumentException("移盘到槽位必须指定光盘ID");
+        }
+        if (command.targetSlot() == null) {
+            throw new IllegalArgumentException("缺少目标槽位");
+        }
+        Magazine magazine = magazineRepository.getById(command.magazineId());
+        if (magazine == null) {
+            throw new IllegalArgumentException("盘匣不存在: " + command.magazineId().value());
+        }
+        Disc disc = discRepository.getById(command.discId());
+        if (disc == null) {
+            throw new IllegalArgumentException("光盘不存在: " + command.discId().value());
+        }
+        requireSameDevice(device, magazine, disc);
+        if (device != null && device.getDrum() != null
+                && (command.targetSlot() < 1 || command.targetSlot() > device.getDrum().getSlotsPerMagazine())) {
+            throw new IllegalArgumentException("目标槽位超出盘匣范围: " + command.targetSlot());
+        }
+        Disc occupant = discRepository.findByCurrentSlot(command.magazineId(), command.targetSlot());
+        if (occupant != null && !occupant.getDiscId().equals(disc.getDiscId())) {
+            throw new DomainException("目标槽位已被占用: " + command.targetSlot());
+        }
+        return command;
+    }
+
+    /** 目标为光驱；未指定 discId 时保持旧“还盘”语义，目标改为原盘匣槽位。 */
+    private CreateTaskCommand resolveMoveByDrive(CreateTaskCommand command, Device device) {
         requireDrive(command.driveId());
         Drive drive = driveRepository.getById(command.driveId());
         if (drive == null) {
@@ -102,6 +140,8 @@ public class TaskResourceResolver {
         }
         if (command.discId() != null) {
             requireDisc(command.discId());
+            Disc disc = discRepository.getById(command.discId());
+            requireSameDevice(device, drive, disc);
             return command;
         }
         Disc disc = discRepository.findByCurrentDrive(command.driveId());
@@ -120,7 +160,26 @@ public class TaskResourceResolver {
             throw new IllegalStateException("光盘原盘匣不存在: " + home.magazineId().value());
         }
         requireSameDevice(device, drive, disc, magazine);
-        return copy(command).discId(disc.getDiscId()).build();
+        return copy(command).discId(disc.getDiscId())
+                .magazineId(home.magazineId()).targetSlot(home.discSlot()).build();
+    }
+
+    private void requireSameDevice(Device device, Drive drive, Disc disc) {
+        DeviceId deviceId = device != null ? device.getDeviceId() : null;
+        if (deviceId == null
+                || !deviceId.equals(drive.getDeviceId())
+                || !deviceId.equals(disc.getDeviceId())) {
+            throw new IllegalStateException("不允许跨设备移盘: " + (deviceId != null ? deviceId.value() : null));
+        }
+    }
+
+    private void requireSameDevice(Device device, Magazine magazine, Disc disc) {
+        DeviceId deviceId = device != null ? device.getDeviceId() : null;
+        if (deviceId == null
+                || !deviceId.equals(magazine.getDeviceId())
+                || !deviceId.equals(disc.getDeviceId())) {
+            throw new IllegalStateException("不允许跨设备移盘: " + (deviceId != null ? deviceId.value() : null));
+        }
     }
 
     private void requireSameDevice(Device device, Drive drive, Disc disc, Magazine magazine) {

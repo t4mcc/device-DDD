@@ -126,6 +126,13 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
             if (command.taskType() == TaskType.CLEAN) {
                 return resolveHostDeviceIdForClean(command);
             }
+            if (command.taskType() == TaskType.MOVE && command.discId() != null) {
+                Disc disc = discRepository.getById(command.discId());
+                if (disc == null || disc.getDeviceId() == null) {
+                    throw new IllegalArgumentException("光盘不存在或未绑定设备: " + command.discId().value());
+                }
+                return disc.getDeviceId();
+            }
             throw new IllegalArgumentException("缺少设备ID或光驱ID，无法确定宿主设备");
         }
         Drive drive = driveRepository.getById(command.driveId());

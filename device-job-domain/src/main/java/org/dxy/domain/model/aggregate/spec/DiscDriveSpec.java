@@ -4,7 +4,7 @@ import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 
 public sealed interface DiscDriveSpec extends TaskSpec
-        permits BurnSpec, ScanSpec, MigrateSpec, MoveSpec {
+        permits BurnSpec, ScanSpec, MigrateSpec {
 
     DiscId discId();
 

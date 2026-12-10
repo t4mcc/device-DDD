@@ -63,7 +63,7 @@ class ProcessConverterTest {
 
         assertEquals("MOVE", po.getProcessType());
         assertTrue(po.getSpec().contains("\"deviceId\":40"));
-        assertTrue(po.getSpec().contains("\"sourceLocation\":null"));
+        assertTrue(po.getSpec().contains("\"source\":null"));
         assertRoundTrip(process);
     }
 

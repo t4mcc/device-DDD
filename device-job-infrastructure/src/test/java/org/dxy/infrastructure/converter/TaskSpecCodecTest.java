@@ -12,6 +12,7 @@ import org.dxy.domain.model.aggregate.spec.HomeRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MigrateSpec;
 import org.dxy.domain.model.aggregate.spec.MoveRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
+import org.dxy.domain.model.aggregate.spec.MoveTarget;
 import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
 import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
@@ -50,6 +51,7 @@ class TaskSpecCodecTest {
                 new ScanSpec(discId, driveId),
                 new MigrateSpec(discId, driveId, logicalDiscId, MigrateReturnMode.KEEP_DISC),
                 new MoveSpec(discId, driveId),
+                new MoveSpec(discId, new MoveTarget.ToSlot(magazineId, 2)),
                 new OpenMagazineSpec(magazineId),
                 new CloseMagazineSpec(magazineId),
                 new PickDiscSpec(discId),

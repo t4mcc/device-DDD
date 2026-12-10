@@ -80,7 +80,6 @@ org\dxy\cases\policy\FileArchiveStatePolicy$1.class
 org\dxy\cases\execution\TaskExecutor.class
 org\dxy\cases\port\in\command\HomeDrumUseCase.class
 org\dxy\cases\disc\DiscSideProvisioner.class
-org\dxy\cases\process\executor\MovePositionService.class
 org\dxy\cases\usecase\PlaceDiscManualUseCaseImpl.class
 org\dxy\cases\usecase\PickDiscManualUseCaseImpl.class
 org\dxy\cases\scheduling\strategy\FetchTaskStrategy.class

@@ -7,11 +7,13 @@ import org.dxy.domain.model.aggregate.process.spec.FlipProcessSpec;
 import org.dxy.domain.model.aggregate.process.spec.MoveProcessSpec;
 import org.dxy.domain.model.aggregate.process.spec.ProcessSpec;
 import org.dxy.domain.model.aggregate.process.spec.ScanProcessSpec;
+import org.dxy.domain.model.vo.DiscLocation;
 import org.dxy.domain.model.vo.ProcessType;
 import org.dxy.domain.model.vo.id.DeviceId;
 import org.dxy.domain.model.vo.id.DiscId;
 import org.dxy.domain.model.vo.id.DriveId;
 import org.dxy.domain.model.vo.id.LogicalDiscId;
+import org.dxy.domain.model.vo.id.MagazineId;
 import org.dxy.type.vo.ProcessSpecVO;
 import org.junit.jupiter.api.Test;
 
@@ -27,13 +29,15 @@ class ProcessSpecCodecTest {
     private final DriveId driveId = DriveId.builder().value(2L).build();
     private final DeviceId deviceId = DeviceId.builder().value(3L).build();
     private final LogicalDiscId logicalDiscId = LogicalDiscId.builder().value(4L).build();
+    private final MagazineId magazineId = MagazineId.builder().value(5L).build();
 
     @Test
     void allSpecsRoundTrip() {
         List<ProcessSpec> specs = List.of(
                 new BurnProcessSpec(discId, driveId, logicalDiscId),
                 new ScanProcessSpec(discId, driveId),
-                new MoveProcessSpec(discId, deviceId, "from", "to"),
+                new MoveProcessSpec(discId, deviceId,
+                        new DiscLocation.InMagazineSlot(magazineId, 2), new DiscLocation.InDrive(driveId)),
                 new FetchProcessSpec(discId, driveId, logicalDiscId),
                 new FlipProcessSpec(discId, "B")
         );

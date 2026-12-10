@@ -30,6 +30,9 @@ public interface DiscRepository extends BaseRepository<Disc, DiscId> {
     /** 按当前位置查询光驱内的光盘 */
     Disc findByCurrentDrive(org.dxy.domain.model.vo.id.DriveId driveId);
 
+    /** 按盘匣槽位查询当前位置上的光盘 */
+    Disc findByCurrentSlot(MagazineId magazineId, int slotIndex);
+
     /** 查询某设备机械手当前携带的光盘（位置由 Disc 权威维护） */
     Disc findCarried(DeviceId deviceId);
 }
