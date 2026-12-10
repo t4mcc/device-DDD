@@ -35,15 +35,25 @@
           </div>
         </div>
         <div class="dialog-actions">
-          <span class="dialog-selected">
-            {{ selectedSlot?.disc ? `已选槽位 ${pad(selectedSlot.position)} · ${selectedSlot.disc.code}` : "点击槽位选择光盘" }}
-          </span>
-          <el-button :disabled="disabled" @click="openMagazine">拉开盘匣</el-button>
-          <el-button :disabled="disabled" @click="closeMagazine">关闭盘匣</el-button>
+          <span class="dialog-selected">{{ selectionSummary }}</span>
+          <button class="action-btn" :disabled="disabled || !scopeDiscs.length" @click="openSpec">规格确认</button>
+          <button class="action-btn" :disabled="disabled || !selectedSlots.size" @click="initializeSlots">初始化</button>
           <span class="action-divider"></span>
-          <el-button :disabled="disabled || !selectedSlot?.disc" @click="createBurn">刻录</el-button>
-          <el-button :disabled="disabled || !selectedSlot?.disc" @click="createScan">扫描</el-button>
-          <el-button :disabled="disabled || !selectedSlot?.disc" @click="createMigrate">回迁</el-button>
+          <button class="action-btn" :disabled="disabled || !selectedDiscs.length || !idleDrive" @click="scanSelected">
+            扫描
+          </button>
+          <button class="action-btn" :disabled="disabled || !selectedDiscs.length || !idleDrive" @click="burnSelected">
+            刻录
+          </button>
+          <button class="action-btn" :disabled="disabled || !selectedDiscs.length || !idleDrive" @click="migrateSelected">
+            回迁
+          </button>
+          <span class="action-divider"></span>
+          <button class="action-btn" :disabled="disabled || !selectedSides.size" @click="setSidesEnabled(false)">禁用盘面</button>
+          <button class="action-btn" :disabled="disabled || !selectedSides.size" @click="setSidesEnabled(true)">启用盘面</button>
+          <span class="action-divider"></span>
+          <button class="action-btn" :disabled="disabled" @click="openMagazine">拉开盘匣</button>
+          <button class="action-btn" :disabled="disabled" @click="closeMagazine">关闭盘匣</button>
         </div>
       </div>
     </template>
@@ -56,33 +66,57 @@
     </div>
     <div v-else-if="slots.length" class="dialog-body">
       <div class="slot-grid">
-        <button
+        <div
           v-for="slot in slots"
           :key="slot.position"
-          type="button"
           class="slot-card"
           :class="{
             'is-occupied': slot.disc != null,
-            'is-selected': selectedSlot?.position === slot.position
+            'is-selected': isSlotSelected(slot.position),
+            'is-focused': focusedSlot?.position === slot.position
           }"
-          @click="selectSlot(slot)"
+          role="button"
+          tabindex="0"
+          @click="toggleSlot(slot)"
+          @keydown.enter.prevent="toggleSlot(slot)"
+          @keydown.space.prevent="toggleSlot(slot)"
         >
           <div class="slot-head">
             <span class="slot-code">槽位 {{ pad(slot.position) }}</span>
             <span class="slot-state" :class="{ 'is-on': slot.disc != null }">
               {{ slot.disc ? "占用" : "空" }}
             </span>
+            <el-checkbox
+              class="slot-check"
+              :aria-label="`选择槽位 ${pad(slot.position)}`"
+              :model-value="isSlotSelected(slot.position)"
+              @change="toggleSlot(slot)"
+              @click.stop
+            />
           </div>
 
           <template v-if="slot.disc">
             <span class="disc-code">{{ slot.disc.code }}</span>
             <span class="disc-model">{{ slot.disc.model || "未确认型号" }}</span>
             <div v-if="slot.disc.sides.length" class="disc-sides">
-              <div v-for="side in slot.disc.sides" :key="side.id" class="disc-face">
+              <div
+                v-for="side in slot.disc.sides"
+                :key="side.id"
+                class="disc-face"
+                :class="{ 'is-selected': isSideSelected(side.id), 'is-disabled': side.disabled }"
+              >
+                <el-checkbox
+                  class="side-check"
+                  :aria-label="`选择 ${slot.disc.code} ${side.side} 面`"
+                  :model-value="isSideSelected(side.id)"
+                  @change="toggleSide(side.id)"
+                  @click.stop
+                />
                 <img class="platter" :src="discFace" alt="" />
                 <span class="face-side">{{ side.side }} 面</span>
                 <span class="face-status">{{ sideStatusLabel(side.status) }}</span>
                 <span class="face-capacity"> {{ formatBytes(side.usedCapacity) }} / {{ formatBytes(side.usableCapacity) }} </span>
+                <span v-if="side.disabled" class="face-disabled">已禁用</span>
               </div>
             </div>
             <div v-else class="disc-pending">规格待确认</div>
@@ -93,10 +127,12 @@
             <span class="empty-title">空槽位</span>
             <span class="empty-hint">尚未存放光盘</span>
           </div>
-        </button>
+        </div>
       </div>
     </div>
     <el-empty v-else description="该盘匣没有槽位" :image-size="48" />
+
+    <DiscSpecConfirmDialog v-model:visible="specVisible" :disc-count="scopeDiscs.length" @confirm="submitSpecConfirm" />
   </el-dialog>
 </template>
 
@@ -104,16 +140,18 @@
 import { computed, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import discFace from "@/assets/images/disc-face.svg";
-import { queryMagazineSlotsApi } from "@/api/modules/deviceControl";
+import { confirmDiscMediaApi, queryMagazineSlotsApi, setDiscSidesEnabledApi } from "@/api/modules/deviceControl";
 import {
   createBurnTaskApi,
   createCloseMagazineTaskApi,
+  createInitializeSlotTaskApi,
   createMigrateTaskApi,
   createOpenMagazineTaskApi,
   createScanTaskApi
 } from "@/api/modules/taskControl";
+import DiscSpecConfirmDialog from "./DiscSpecConfirmDialog.vue";
 import { toSlots } from "../mapper";
-import type { MagazineView, SlotView } from "../types";
+import type { DriveView, MagazineView, SlotDiscView, SlotView } from "../types";
 
 const props = defineProps<{
   visible: boolean;
@@ -121,6 +159,7 @@ const props = defineProps<{
   deviceName: string;
   activated: boolean;
   magazine: MagazineView | null;
+  drives: DriveView[];
 }>();
 
 const emit = defineEmits<{
@@ -136,11 +175,15 @@ const visible = computed({
 const slots = ref<SlotView[]>([]);
 const loading = ref(false);
 const error = ref("");
-const selectedSlot = ref<SlotView | null>(null);
 const busy = ref(false);
+const focusedSlot = ref<SlotView | null>(null);
+const selectedSlots = ref<Set<number>>(new Set());
+const selectedSides = ref<Set<number>>(new Set());
+const specVisible = ref(false);
 let requestSeq = 0;
 
 const disabled = computed(() => busy.value || !props.activated);
+const idleDrive = computed(() => props.drives.find(drive => drive.status === "IDLE") ?? null);
 
 const facts = computed(() => {
   const total = props.magazine?.total ?? slots.value.length;
@@ -148,10 +191,31 @@ const facts = computed(() => {
   return { total, occupied, empty: Math.max(total - occupied, 0) };
 });
 
+const selectedDiscs = computed<SlotDiscView[]>(() =>
+  slots.value.filter(slot => selectedSlots.value.has(slot.position) && slot.disc != null).map(slot => slot.disc!)
+);
+
+const scopeDiscs = computed<SlotDiscView[]>(() => {
+  if (selectedSlots.value.size) {
+    return selectedDiscs.value;
+  }
+  return slots.value.filter(slot => slot.disc != null).map(slot => slot.disc!);
+});
+
+const selectionSummary = computed(() => {
+  if (!selectedSlots.value.size && !selectedSides.value.size) {
+    return "点击槽位选择光盘";
+  }
+  return `已选 ${selectedSlots.value.size} 槽位 · ${selectedSides.value.size} 盘面`;
+});
+
 watch(
   () => [props.visible, props.magazine?.id] as const,
   () => {
-    selectedSlot.value = null;
+    focusedSlot.value = null;
+    selectedSlots.value = new Set();
+    selectedSides.value = new Set();
+    specVisible.value = false;
     if (props.visible) {
       void loadSlots();
     }
@@ -173,6 +237,7 @@ async function loadSlots() {
     const list = await queryMagazineSlotsApi(magazineId);
     if (seq !== requestSeq) return;
     slots.value = toSlots(list || []);
+    pruneSelection();
   } catch (err: any) {
     if (seq !== requestSeq) return;
     slots.value = [];
@@ -184,8 +249,43 @@ async function loadSlots() {
   }
 }
 
-function selectSlot(slot: SlotView) {
-  selectedSlot.value = slot.disc ? slot : null;
+function pruneSelection() {
+  const positions = new Set(slots.value.map(slot => slot.position));
+  selectedSlots.value = new Set([...selectedSlots.value].filter(position => positions.has(position)));
+  const sideIds = new Set(slots.value.flatMap(slot => (slot.disc?.sides.map(side => side.id) ?? []) as number[]));
+  selectedSides.value = new Set([...selectedSides.value].filter(id => sideIds.has(id)));
+  if (focusedSlot.value) {
+    focusedSlot.value = slots.value.find(slot => slot.position === focusedSlot.value!.position) ?? null;
+  }
+}
+
+function isSlotSelected(position: number) {
+  return selectedSlots.value.has(position);
+}
+
+function isSideSelected(sideId: number) {
+  return selectedSides.value.has(sideId);
+}
+
+function toggleSlot(slot: SlotView) {
+  focusedSlot.value = slot;
+  const next = new Set(selectedSlots.value);
+  if (next.has(slot.position)) {
+    next.delete(slot.position);
+  } else {
+    next.add(slot.position);
+  }
+  selectedSlots.value = next;
+}
+
+function toggleSide(sideId: number) {
+  const next = new Set(selectedSides.value);
+  if (next.has(sideId)) {
+    next.delete(sideId);
+  } else {
+    next.add(sideId);
+  }
+  selectedSides.value = next;
 }
 
 async function run(action: () => Promise<unknown>, success: string) {
@@ -201,6 +301,154 @@ async function run(action: () => Promise<unknown>, success: string) {
   }
 }
 
+async function runTaskBatch<T>(targets: T[], build: (target: T) => Promise<unknown>, label: string) {
+  if (!targets.length) {
+    ElMessage.warning("请先选择目标");
+    return false;
+  }
+  busy.value = true;
+  let success = 0;
+  let failed = 0;
+  for (const target of targets) {
+    try {
+      await build(target);
+      success += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  busy.value = false;
+  if (success > 0) {
+    emit("refresh");
+  }
+  if (failed === 0) {
+    ElMessage.success(`已创建 ${success} 个${label}任务`);
+    return true;
+  }
+  if (success === 0) {
+    ElMessage.error(`${label}任务创建失败`);
+    return false;
+  }
+  ElMessage.warning(`成功 ${success} 个，失败 ${failed} 个`);
+  return false;
+}
+
+function openSpec() {
+  if (!scopeDiscs.value.length) {
+    ElMessage.warning("当前范围没有需要确认的光盘");
+    return;
+  }
+  specVisible.value = true;
+}
+
+async function submitSpecConfirm(payload: { model: string; side: string; status: string }) {
+  const discIds = scopeDiscs.value.map(disc => disc.id);
+  if (!discIds.length) {
+    ElMessage.warning("当前范围没有需要确认的光盘");
+    return;
+  }
+  busy.value = true;
+  try {
+    await confirmDiscMediaApi({ discIds, model: payload.model, side: payload.side, status: payload.status });
+    ElMessage.success(`已确认 ${discIds.length} 张光盘`);
+    specVisible.value = false;
+    selectedSlots.value = new Set();
+    emit("refresh");
+    await loadSlots();
+  } catch (err: any) {
+    ElMessage.error(err?.msg || err?.message || "规格确认失败");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function initializeSlots() {
+  const magazineId = props.magazine?.id;
+  if (!magazineId) return;
+  const positions = [...selectedSlots.value].sort((left, right) => left - right);
+  const ok = await runTaskBatch(
+    positions,
+    slotIndex =>
+      createInitializeSlotTaskApi({
+        deviceId: props.deviceId,
+        magazineId,
+        slotIndex
+      }),
+    "初始化"
+  );
+  if (ok) {
+    selectedSlots.value = new Set();
+  }
+}
+
+async function scanSelected() {
+  if (!idleDrive.value) {
+    ElMessage.warning("当前没有空闲光驱");
+    return;
+  }
+  const driveId = idleDrive.value.id;
+  const ok = await runTaskBatch(
+    selectedDiscs.value,
+    disc => createScanTaskApi({ discId: disc.id, targetDriveId: driveId }),
+    "扫描"
+  );
+  if (ok) {
+    selectedSlots.value = new Set();
+  }
+}
+
+async function burnSelected() {
+  if (!idleDrive.value) {
+    ElMessage.warning("当前没有空闲光驱");
+    return;
+  }
+  const driveId = idleDrive.value.id;
+  const ok = await runTaskBatch(
+    selectedDiscs.value,
+    disc => createBurnTaskApi({ discId: disc.id, targetDriveId: driveId }),
+    "刻录"
+  );
+  if (ok) {
+    selectedSlots.value = new Set();
+  }
+}
+
+async function migrateSelected() {
+  if (!idleDrive.value) {
+    ElMessage.warning("当前没有空闲光驱");
+    return;
+  }
+  const driveId = idleDrive.value.id;
+  const ok = await runTaskBatch(
+    selectedDiscs.value,
+    disc => createMigrateTaskApi({ discId: disc.id, targetDriveId: driveId }),
+    "回迁"
+  );
+  if (ok) {
+    selectedSlots.value = new Set();
+  }
+}
+
+async function setSidesEnabled(enabled: boolean) {
+  const sideIds = [...selectedSides.value];
+  if (!sideIds.length) {
+    ElMessage.warning("请先选择盘面");
+    return;
+  }
+  busy.value = true;
+  try {
+    await setDiscSidesEnabledApi({ sideIds, enabled });
+    ElMessage.success(`已${enabled ? "启用" : "禁用"} ${sideIds.length} 个盘面`);
+    selectedSides.value = new Set();
+    emit("refresh");
+    await loadSlots();
+  } catch (err: any) {
+    ElMessage.error(err?.msg || err?.message || "盘面操作失败");
+  } finally {
+    busy.value = false;
+  }
+}
+
 function openMagazine() {
   if (!props.magazine) return;
   void run(() => createOpenMagazineTaskApi({ deviceId: props.deviceId, magazineId: props.magazine!.id }), "已创建拉开盘匣任务");
@@ -209,24 +457,6 @@ function openMagazine() {
 function closeMagazine() {
   if (!props.magazine) return;
   void run(() => createCloseMagazineTaskApi({ deviceId: props.deviceId, magazineId: props.magazine!.id }), "已创建关闭盘匣任务");
-}
-
-function createBurn() {
-  const disc = selectedSlot.value?.disc;
-  if (!disc) return;
-  void run(() => createBurnTaskApi({ discId: disc.id }), "已创建刻录任务");
-}
-
-function createScan() {
-  const disc = selectedSlot.value?.disc;
-  if (!disc) return;
-  void run(() => createScanTaskApi({ discId: disc.id }), "已创建扫描任务");
-}
-
-function createMigrate() {
-  const disc = selectedSlot.value?.disc;
-  if (!disc) return;
-  void run(() => createMigrateTaskApi({ discId: disc.id }), "已创建回迁任务");
 }
 
 const SIDE_STATUS_LABEL: Record<string, string> = {
@@ -369,6 +599,23 @@ function pad(value?: number) {
   height: 18px;
   background: var(--el-border-color, #dcdfe6);
 }
+.action-btn {
+  border: 1px solid var(--el-border-color, #dcdfe6);
+  background: var(--el-fill-color-blank, #fff);
+  color: var(--el-text-color-regular, #606266);
+  border-radius: 6px;
+  padding: 6px 11px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.action-btn:hover:not(:disabled) {
+  border-color: var(--el-color-primary, #409eff);
+  color: var(--el-color-primary, #409eff);
+}
+.action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .dialog-body {
   min-height: 200px;
   overscroll-behavior: contain;
@@ -405,15 +652,17 @@ function pad(value?: number) {
 .slot-card.is-occupied {
   border-left-color: var(--el-color-primary, #409eff);
 }
+.slot-card.is-focused {
+  border-color: var(--el-color-primary, #409eff);
+}
 .slot-card.is-selected {
+  background: var(--el-color-primary-light-9, #ecf5ff);
   border-color: var(--el-color-primary, #409eff);
   box-shadow: 0 0 0 1px var(--el-color-primary, #409eff) inset;
-  background: var(--el-color-primary-light-9, #ecf5ff);
 }
 .slot-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 .slot-code {
@@ -434,6 +683,10 @@ function pad(value?: number) {
   color: var(--el-color-primary, #409eff);
   background: var(--el-color-primary-light-9, #ecf5ff);
 }
+.slot-check {
+  margin-left: auto;
+  height: 18px;
+}
 .disc-code {
   overflow: hidden;
   color: var(--el-text-color-regular, #606266);
@@ -452,6 +705,7 @@ function pad(value?: number) {
   margin-top: 4px;
 }
 .disc-face {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -462,6 +716,19 @@ function pad(value?: number) {
   background: var(--el-fill-color-lighter, #fafafa);
   border: 1px solid var(--el-border-color-lighter, #ebeef5);
   border-radius: 8px;
+}
+.disc-face.is-selected {
+  background: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--el-color-primary, #409eff);
+}
+.disc-face.is-disabled {
+  border-color: var(--el-color-danger-light-5, #fab6b6);
+}
+.side-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  height: 16px;
 }
 .platter {
   width: 42px;
@@ -486,6 +753,10 @@ function pad(value?: number) {
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.face-disabled {
+  color: var(--el-color-danger, #f56c6c);
+  font-size: 10px;
 }
 .disc-pending {
   padding: 12px 0;

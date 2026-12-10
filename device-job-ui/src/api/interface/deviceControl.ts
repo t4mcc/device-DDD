@@ -62,6 +62,32 @@ export interface DiscVO {
   currentDriveId: number | null;
 }
 
+/** 光盘型号目录项 */
+export interface DiscModelVO {
+  model: string;
+  capacityPerSide: number;
+  usableCapacityPerSide: number;
+  sideCount: number;
+}
+
+export interface ConfirmDiscMediaParams {
+  discIds: number[];
+  model: string;
+  status: string;
+  side?: string;
+}
+
+export interface SetDiscSidesEnabledParams {
+  sideIds: number[];
+  enabled: boolean;
+}
+
+export interface InitializeSlotTaskParams {
+  deviceId?: number;
+  magazineId: number;
+  slotIndex: number;
+}
+
 /** 设备摘要（GET /api/devices）：设备页签只使用摘要。 */
 export interface DeviceSummaryVO {
   deviceId: string;

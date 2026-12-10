@@ -8,6 +8,7 @@ import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.ClearDriveFaultSpec;
 import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.DiscDriveSpec;
+import org.dxy.domain.model.aggregate.spec.InitializeSlotSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
 import org.dxy.domain.model.aggregate.spec.MoveTarget;
 import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
@@ -46,6 +47,9 @@ public class TaskDeviceResolver {
             return magazineDevice(spec.magazineId());
         }
         if (task.getSpec() instanceof CloseMagazineSpec spec) {
+            return magazineDevice(spec.magazineId());
+        }
+        if (task.getSpec() instanceof InitializeSlotSpec spec) {
             return magazineDevice(spec.magazineId());
         }
         if (task.getSpec() instanceof PickDiscSpec spec) {

@@ -15,6 +15,7 @@ import org.dxy.domain.model.aggregate.Disc;
 import org.dxy.domain.model.aggregate.Drive;
 import org.dxy.domain.model.aggregate.File;
 import org.dxy.domain.model.aggregate.LogicalDisc;
+import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.entity.FileBlock;
 import org.dxy.domain.model.vo.id.DeviceId;
@@ -28,6 +29,7 @@ import org.dxy.domain.port.repository.DriveRepository;
 import org.dxy.domain.port.repository.FileRepository;
 import org.dxy.domain.port.repository.IdGenerator;
 import org.dxy.domain.port.repository.LogicalDiscRepository;
+import org.dxy.domain.port.repository.MagazineRepository;
 import org.dxy.domain.port.repository.TaskRepository;
 import org.dxy.domain.port.TaskCodeGenerator;
 import org.dxy.domain.model.vo.TaskType;
@@ -53,6 +55,7 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
     private final DriveRepository driveRepository;
     private final DiscRepository discRepository;
     private final LogicalDiscRepository logicalDiscRepository;
+    private final MagazineRepository magazineRepository;
     private final FileRepository fileRepository;
     private final IdGenerator idGenerator;
     private final TaskCreationStrategyRegistry strategyRegistry;
@@ -132,6 +135,13 @@ public class CreateTaskUseCaseImpl implements CreateTaskUseCase {
                     throw new IllegalArgumentException("光盘不存在或未绑定设备: " + command.discId().value());
                 }
                 return disc.getDeviceId();
+            }
+            if (command.magazineId() != null) {
+                Magazine magazine = magazineRepository.getById(command.magazineId());
+                if (magazine == null || magazine.getDeviceId() == null) {
+                    throw new IllegalArgumentException("盘匣不存在或未绑定设备: " + command.magazineId().value());
+                }
+                return magazine.getDeviceId();
             }
             throw new IllegalArgumentException("缺少设备ID或光驱ID，无法确定宿主设备");
         }

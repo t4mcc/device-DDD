@@ -9,6 +9,7 @@ import type {
   EjectTrayTaskParams,
   HomeDrumTaskParams,
   HomeRobotArmTaskParams,
+  InitializeSlotTaskParams,
   MigrateTaskParams,
   MoveRobotArmTaskParams,
   MoveTaskParams,
@@ -49,6 +50,9 @@ export const createOpenMagazineTaskApi = (params: OpenMagazineTaskParams) => pos
 
 export const createCloseMagazineTaskApi = (params: CloseMagazineTaskParams) =>
   post<TaskResult>(`/api/tasks/magazine/close`, params);
+
+export const createInitializeSlotTaskApi = (params: InitializeSlotTaskParams) =>
+  post<TaskResult>(`/api/tasks/magazines/slots/initialize`, params);
 
 export const createPickDiscTaskApi = (params: PickDiscTaskParams) => post<TaskResult>(`/api/tasks/disc/pick`, params);
 

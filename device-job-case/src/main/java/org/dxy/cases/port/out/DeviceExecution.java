@@ -56,6 +56,15 @@ public interface DeviceExecution {
     DeviceResult closeMagazine(MagazineId magazineId);
 
     /**
+     * 初始化盘匣槽位：校准槽位并确认是否有盘。
+     *
+     * @param magazineId 盘匣ID
+     * @param slotIndex  槽位号，从 1 开始
+     * @return 硬件执行结果
+     */
+    DeviceResult initializeSlot(MagazineId magazineId, int slotIndex);
+
+    /**
      * 机械手从指定物理位置抓取光盘。
      *
      * @param deviceId 设备ID

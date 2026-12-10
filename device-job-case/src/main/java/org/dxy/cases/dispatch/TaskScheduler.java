@@ -20,6 +20,7 @@ import org.dxy.domain.event.task.CloseMagazineTaskCreatedEvent;
 import org.dxy.domain.event.task.EjectTrayTaskCreatedEvent;
 import org.dxy.domain.event.task.HomeDrumTaskCreatedEvent;
 import org.dxy.domain.event.task.HomeRobotArmTaskCreatedEvent;
+import org.dxy.domain.event.task.InitializeSlotTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
@@ -100,6 +101,11 @@ public class TaskScheduler implements EventListener<BurnTaskCreatedEvent> {
 
     @Subscribe
     public void on(CloseMagazineTaskCreatedEvent event) {
+        schedule(event.taskId());
+    }
+
+    @Subscribe
+    public void on(InitializeSlotTaskCreatedEvent event) {
         schedule(event.taskId());
     }
 

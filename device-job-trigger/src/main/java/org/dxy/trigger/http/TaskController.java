@@ -29,6 +29,7 @@ import org.dxy.type.dto.task.CloseMagazineTaskRequest;
 import org.dxy.type.dto.task.EjectTrayTaskRequest;
 import org.dxy.type.dto.task.HomeDrumTaskRequest;
 import org.dxy.type.dto.task.HomeRobotArmTaskRequest;
+import org.dxy.type.dto.task.InitializeSlotTaskRequest;
 import org.dxy.type.dto.task.MigrateTaskRequest;
 import org.dxy.type.dto.task.MoveRobotArmTaskRequest;
 import org.dxy.type.dto.task.MoveTaskRequest;
@@ -145,6 +146,18 @@ public class TaskController {
                 .taskType(TaskType.CLOSE_MAGAZINE)
                 .deviceId(toDeviceId(request.deviceId()))
                 .magazineId(toMagazineId(request.magazineId()))
+                .build()));
+    }
+
+    /** 初始化盘匣槽位。 */
+    @PostMapping("/magazines/slots/initialize")
+    public R<TaskResult> initializeSlot(@RequestBody InitializeSlotTaskRequest request) {
+        log.info("[创建初始化槽位任务] 请求={}", request);
+        return R.ok(createTaskUseCase.create(CreateTaskCommand.builder()
+                .taskType(TaskType.INITIALIZE_SLOT)
+                .deviceId(toDeviceId(request.deviceId()))
+                .magazineId(toMagazineId(request.magazineId()))
+                .targetSlot(request.slotIndex())
                 .build()));
     }
 

@@ -14,6 +14,7 @@ import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
 import org.dxy.domain.model.aggregate.spec.HomeDrumSpec;
 import org.dxy.domain.model.aggregate.spec.HomeRobotArmSpec;
+import org.dxy.domain.model.aggregate.spec.InitializeSlotSpec;
 import org.dxy.domain.model.aggregate.spec.MigrateSpec;
 import org.dxy.domain.model.aggregate.spec.MoveRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
@@ -86,6 +87,9 @@ public class TaskSpecCodec {
             putId(root, "magazineId", s.magazineId());
         } else if (spec instanceof CloseMagazineSpec s) {
             putId(root, "magazineId", s.magazineId());
+        } else if (spec instanceof InitializeSlotSpec s) {
+            putId(root, "magazineId", s.magazineId());
+            root.put("targetSlot", s.slotIndex());
         } else if (spec instanceof PickDiscSpec s) {
             putId(root, "discId", s.discId());
         } else if (spec instanceof PlaceDiscSpec s) {
@@ -141,6 +145,8 @@ public class TaskSpecCodec {
                 case MOVE -> new MoveSpec(discId(root, "discId"), moveTarget(root));
                 case OPEN_MAGAZINE -> new OpenMagazineSpec(magazineId(root, "magazineId"));
                 case CLOSE_MAGAZINE -> new CloseMagazineSpec(magazineId(root, "magazineId"));
+                case INITIALIZE_SLOT -> new InitializeSlotSpec(magazineId(root, "magazineId"),
+                        integer(root, "targetSlot"));
                 case PICK_DISC -> new PickDiscSpec(discId(root, "discId"));
                 case PLACE_DISC -> new PlaceDiscSpec(discId(root, "discId"),
                         driveId(root, "driveId"), position(root));

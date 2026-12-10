@@ -10,6 +10,7 @@ org\dxy\type\vo\device\DeviceDiscVO$DeviceDiscVOBuilder.class
 org\dxy\type\dto\device\RetractTrayRequest.class
 org\dxy\type\po\BucketPO.class
 org\dxy\type\vo\SystemStatusVo$SystemStatusVoBuilder.class
+org\dxy\type\vo\DiscModelVO$DiscModelVOBuilder.class
 org\dxy\type\vo\BucketVO.class
 org\dxy\type\po\BasePO.class
 org\dxy\type\vo\DriveVO$DriveVOBuilder.class
@@ -26,6 +27,7 @@ org\dxy\type\po\DevicePO.class
 org\dxy\type\constant\FlowType.class
 org\dxy\type\vo\DeviceVO.class
 org\dxy\type\dto\device\MagazineConfig.class
+org\dxy\type\dto\device\SetDiscSidesEnabledRequest.class
 org\dxy\type\dto\device\CreateTaskResult.class
 org\dxy\type\dto\device\TaskResult.class
 org\dxy\type\vo\device\DeviceRobotVO$DeviceRobotVOBuilder.class
@@ -77,6 +79,7 @@ org\dxy\type\vo\device\DeviceSummaryVO$DeviceSummaryVOBuilder.class
 org\dxy\type\po\TaskPO$TaskPOBuilder.class
 org\dxy\type\vo\R$RBuilder.class
 org\dxy\type\dto\device\ClearDriveFaultRequest.class
+org\dxy\type\dto\task\InitializeSlotTaskRequest.class
 org\dxy\type\dto\device\HomeRobotArmRequest.class
 org\dxy\type\dto\device\MoveRobotArmRequest.class
 org\dxy\type\po\FileCrossDiscPO$FileCrossDiscPOBuilder.class
@@ -135,6 +138,7 @@ org\dxy\type\dto\device\SlotConfig.class
 org\dxy\type\vo\device\DeviceRobotVO.class
 org\dxy\type\vo\device\DeviceLayerVO.class
 org\dxy\type\vo\device\DeviceMagazineVO$DeviceMagazineVOBuilder.class
+org\dxy\type\vo\DiscModelVO.class
 org\dxy\type\dto\device\AddDeviceRequest.class
 org\dxy\type\dto\device\DriveConfig$DriveConfigBuilder.class
 org\dxy\type\dto\device\DeviceResourceSyncResult$DeviceResourceSyncResultBuilder.class

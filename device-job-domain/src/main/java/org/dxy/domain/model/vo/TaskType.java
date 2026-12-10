@@ -16,6 +16,8 @@ public enum TaskType {
     OPEN_MAGAZINE,
     /** 关闭盘匣 */
     CLOSE_MAGAZINE,
+    /** 初始化盘匣槽位 */
+    INITIALIZE_SLOT,
     /** 机械手取盘 */
     PICK_DISC,
     /** 机械手放盘 */

@@ -11,6 +11,7 @@ import org.dxy.domain.event.task.HomeRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MigrateTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveRobotArmTaskCreatedEvent;
 import org.dxy.domain.event.task.MoveTaskCreatedEvent;
+import org.dxy.domain.event.task.InitializeSlotTaskCreatedEvent;
 import org.dxy.domain.event.task.OpenMagazineTaskCreatedEvent;
 import org.dxy.domain.event.task.PickDiscTaskCreatedEvent;
 import org.dxy.domain.event.task.PlaceDiscTaskCreatedEvent;
@@ -25,6 +26,7 @@ import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
 import org.dxy.domain.model.aggregate.spec.HomeDrumSpec;
 import org.dxy.domain.model.aggregate.spec.HomeRobotArmSpec;
+import org.dxy.domain.model.aggregate.spec.InitializeSlotSpec;
 import org.dxy.domain.model.aggregate.spec.MigrateSpec;
 import org.dxy.domain.model.aggregate.spec.MoveRobotArmSpec;
 import org.dxy.domain.model.aggregate.spec.MoveSpec;
@@ -118,6 +120,13 @@ public final class TaskFactory {
         Task task = base(taskId, new CloseMagazineSpec(magazineId));
         task.addEvent(CloseMagazineTaskCreatedEvent.builder()
                 .taskId(taskId).deviceId(deviceId).magazineId(magazineId).build());
+        return task;
+    }
+
+    public static Task createInitializeSlot(TaskId taskId, DeviceId deviceId, MagazineId magazineId, int slotIndex) {
+        Task task = base(taskId, new InitializeSlotSpec(magazineId, slotIndex));
+        task.addEvent(InitializeSlotTaskCreatedEvent.builder()
+                .taskId(taskId).deviceId(deviceId).magazineId(magazineId).slotIndex(slotIndex).build());
         return task;
     }
 

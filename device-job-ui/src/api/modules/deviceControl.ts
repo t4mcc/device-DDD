@@ -1,18 +1,21 @@
 import { del, get, post } from "@/api/deviceJob";
 import type {
   ActivateDeviceParams,
+  ConfirmDiscMediaParams,
   CreateDeviceParams,
   DeviceDetailVO,
   DeviceSlotVO,
   DeviceSummaryVO,
   DeviceVO,
+  DiscModelVO,
   DriveParams,
   MagazineParams,
   MoveRobotArmParams,
   PickDiscParams,
   PlaceDiscParams,
   RobotParams,
-  RotateDrumParams
+  RotateDrumParams,
+  SetDiscSidesEnabledParams
 } from "@/api/interface/deviceControl";
 
 /** 仅按设备标识的旧手动接口参数（设备页已改走任务接口）。 */
@@ -33,6 +36,15 @@ export const queryMagazineSlotsApi = (magazineId: number) => get<DeviceSlotVO[]>
 
 /** 3D 转筒页快照：与 WebSocket snapshot 共用的平铺结构 */
 export const queryDeviceSnapshotApi = (deviceId: number) => get<DeviceVO>(`/api/devices/${deviceId}/snapshot`);
+
+/** 光盘型号目录 */
+export const queryDiscModelsApi = () => get<DiscModelVO[]>(`/api/discs/models`);
+
+/** 批量确认光盘介质规格 */
+export const confirmDiscMediaApi = (params: ConfirmDiscMediaParams) => post<void>(`/api/devices/discs/confirm-media`, params);
+
+/** 批量启用/禁用盘面 */
+export const setDiscSidesEnabledApi = (params: SetDiscSidesEnabledParams) => post<void>(`/api/disc-sides/enabled`, params);
 
 // ==================== 设备增删与激活 ====================
 

@@ -46,6 +46,12 @@ public class DefaultDeviceOperator implements DeviceOperator {
     }
 
     @Override
+    public DeviceResult initializeSlot(MagazineId magazineId, int slotIndex) {
+        log.info("[device] initialize slot: magazineId={}, slotIndex={}", magazineId.value(), slotIndex);
+        return DeviceResult.ok();
+    }
+
+    @Override
     public DeviceResult homeRobotArm(DeviceId deviceId) {
         log.info("[device] home robot arm: deviceId={}", deviceId.value());
         return DeviceResult.ok();

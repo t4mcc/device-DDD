@@ -27,6 +27,8 @@ public interface DeviceOperator {
 
     DeviceResult closeMagazine(MagazineId magazineId);
 
+    DeviceResult initializeSlot(MagazineId magazineId, int slotIndex);
+
     DeviceResult pickDisc(DeviceId deviceId, DiscId discId, DiscPosition source);
 
     DeviceResult carryMove(DeviceId deviceId, Integer targetZ);

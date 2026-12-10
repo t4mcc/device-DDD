@@ -43,6 +43,18 @@ public class TaskResourceResolver {
                 requireMagazine(command.magazineId());
                 yield command;
             }
+            case INITIALIZE_SLOT -> {
+                requireMagazine(command.magazineId());
+                if (command.targetSlot() == null) {
+                    throw new IllegalArgumentException("缺少初始化槽位");
+                }
+                if (device != null && device.getDrum() != null
+                        && (command.targetSlot() < 1
+                        || command.targetSlot() > device.getDrum().getSlotsPerMagazine())) {
+                    throw new IllegalArgumentException("初始化槽位超出盘匣范围: " + command.targetSlot());
+                }
+                yield command;
+            }
             case PICK_DISC -> {
                 requireDisc(command.discId());
                 yield command;

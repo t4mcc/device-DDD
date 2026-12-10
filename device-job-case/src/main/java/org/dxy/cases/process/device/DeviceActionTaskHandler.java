@@ -9,6 +9,7 @@ import org.dxy.cases.port.in.command.OpenMagazineUseCase;
 import org.dxy.cases.port.in.command.PickDiscManualUseCase;
 import org.dxy.cases.port.in.command.PlaceDiscManualUseCase;
 import org.dxy.cases.port.in.command.RetractTrayUseCase;
+import org.dxy.cases.port.out.DeviceExecution;
 import org.dxy.domain.command.drive.EjectTrayCommand;
 import org.dxy.domain.command.drive.RetractTrayCommand;
 import org.dxy.domain.command.magazine.CloseMagazineCommand;
@@ -21,6 +22,7 @@ import org.dxy.domain.model.aggregate.Magazine;
 import org.dxy.domain.model.aggregate.Task;
 import org.dxy.domain.model.aggregate.spec.CloseMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.EjectTraySpec;
+import org.dxy.domain.model.aggregate.spec.InitializeSlotSpec;
 import org.dxy.domain.model.aggregate.spec.OpenMagazineSpec;
 import org.dxy.domain.model.aggregate.spec.PickDiscSpec;
 import org.dxy.domain.model.aggregate.spec.PlaceDiscSpec;
@@ -52,6 +54,7 @@ public class DeviceActionTaskHandler {
     private final PlaceDiscManualUseCase placeDiscManualUseCase;
     private final EjectTrayUseCase ejectTrayUseCase;
     private final RetractTrayUseCase retractTrayUseCase;
+    private final DeviceExecution deviceExecution;
     private final EventBus eventBus;
 
     public void handle(TaskId taskId) {
@@ -94,6 +97,9 @@ public class DeviceActionTaskHandler {
         if (spec instanceof CloseMagazineSpec s) {
             return closeMagazineUseCase.execute(CloseMagazineCommand.builder()
                     .taskId(taskId).magazineId(s.magazineId()).build());
+        }
+        if (spec instanceof InitializeSlotSpec s) {
+            return deviceExecution.initializeSlot(s.magazineId(), s.slotIndex());
         }
         if (spec instanceof EjectTraySpec s) {
             return ejectTrayUseCase.execute(EjectTrayCommand.builder()

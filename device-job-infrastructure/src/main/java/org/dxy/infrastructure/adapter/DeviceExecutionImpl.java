@@ -51,6 +51,11 @@ public class DeviceExecutionImpl implements DeviceExecution {
     }
 
     @Override
+    public DeviceResult initializeSlot(MagazineId magazineId, int slotIndex) {
+        return deviceOperator.initializeSlot(magazineId, slotIndex);
+    }
+
+    @Override
     public DeviceResult homeRobotArm(DeviceId deviceId) {
         return deviceOperator.homeRobotArm(deviceId);
     }

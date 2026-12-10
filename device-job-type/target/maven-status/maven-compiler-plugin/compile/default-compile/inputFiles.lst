@@ -61,6 +61,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Cle
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\BurnTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DrivePO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\BasePO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DiscModelVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\TaskResult.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\TaskVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\PlaceDiscRequest.java
@@ -93,6 +94,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\Rot
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\HomeRobotArmRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\strategy\CreateOperationStrategyRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\po\DiscSidePO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\InitializeSlotTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\OpenMagazineTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\ClearRobotFaultTaskRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\MoveTaskRequest.java
@@ -105,6 +107,7 @@ D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\DiscSideVO.
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\MagazineVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\ActivateDeviceRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\TaskPageVO.java
+D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\device\SetDiscSidesEnabledRequest.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\device\DeviceSummaryVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\vo\TaskSpecVO.java
 D:\javaDemo\device-job\device-job-type\src\main\java\org\dxy\type\dto\task\CloseMagazineTaskRequest.java

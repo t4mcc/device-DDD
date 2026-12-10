@@ -36,8 +36,10 @@ org\dxy\cases\process\burn\BurnReturnProcess.class
 org\dxy\cases\creation\BurnTaskCreationStrategy.class
 org\dxy\cases\usecase\BucketUseCaseImpl.class
 org\dxy\cases\handler\DeviceStateCommandHandler.class
+org\dxy\cases\port\in\command\SetDiscSidesEnabledUseCase.class
 org\dxy\cases\logicaldisc\IngestLogicalDiscFileUseCaseImpl.class
 org\dxy\cases\port\in\command\ClearDriveFaultUseCase.class
+org\dxy\cases\execution\InitializeSlotTaskExecutor.class
 org\dxy\cases\port\in\command\HomeRobotArmUseCase.class
 org\dxy\cases\dispatch\TaskScheduler.class
 org\dxy\cases\process\scan\ScanTaskFinalizer.class
@@ -48,6 +50,7 @@ org\dxy\cases\port\out\DeviceQueryPort.class
 org\dxy\cases\process\manager\ScanProcessManager.class
 org\dxy\cases\execution\MigrateTaskExecutor.class
 org\dxy\cases\process\executor\DevicePositionResolver.class
+org\dxy\cases\usecase\SetDiscSidesEnabledUseCaseImpl.class
 org\dxy\cases\port\package-info.class
 org\dxy\cases\process\manager\FetchProcessManager.class
 org\dxy\cases\policy\StateSyncPolicy$1.class
@@ -90,6 +93,7 @@ org\dxy\cases\process\manager\MoveProcessManager.class
 org\dxy\cases\creation\PlaceDiscTaskCreationStrategy.class
 org\dxy\cases\execution\PlaceDiscTaskExecutor.class
 org\dxy\cases\process\handler\DeviceResultHandlerFactory.class
+org\dxy\cases\creation\InitializeSlotTaskCreationStrategy.class
 org\dxy\cases\logicaldisc\LogicalDiscBurnCoordinator$1.class
 org\dxy\cases\policy\ResourceDiscoveryPolicy.class
 org\dxy\cases\port\in\command\OperationStrategyUseCase.class

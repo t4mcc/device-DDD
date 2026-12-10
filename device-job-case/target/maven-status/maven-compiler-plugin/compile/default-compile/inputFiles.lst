@@ -44,6 +44,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\Recov
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\burn\BurnProcess.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\OperationStrategyUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\logicaldisc\IngestLogicalDiscFileUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\SetDiscSidesEnabledUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\manager\BurnProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\EjectTrayUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\HomeDrumUseCaseImpl.java
@@ -83,6 +84,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\Creat
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\manager\ScanProcessManager.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\move\MoveTaskHandler.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\ScanProcess.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\InitializeSlotTaskExecutor.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\ClearDriveFaultUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\logicaldisc\FileStatusQueryService.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\policy\ExplicitResourcePolicy.java
@@ -129,6 +131,7 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\process\scan\
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\CloseMagazineTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\SetDeviceActivatedUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\RecoverDiscUseCase.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\SetDiscSidesEnabledUseCaseImpl.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\MoveRobotArmUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\scheduling\resource\TaskResourceStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\scheduling\strategy\TaskExecutionStrategy.java
@@ -147,4 +150,5 @@ D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\comma
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\port\in\command\CreateTaskUseCase.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\execution\TaskExecutorSupport.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\CloseMagazineUseCaseImpl.java
+D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\creation\InitializeSlotTaskCreationStrategy.java
 D:\javaDemo\device-job\device-job-case\src\main\java\org\dxy\cases\usecase\OpenMagazineUseCaseImpl.java

@@ -27,6 +27,7 @@
       :activated="device.activated"
       :device-id="device.id"
       :device-name="device.name"
+      :drives="device.drives"
       :magazine="selectedMagazine"
       @refresh="reloadCurrent"
     />
